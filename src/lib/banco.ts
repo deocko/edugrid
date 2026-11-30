@@ -12,11 +12,8 @@ export function clabeValida(t: string): boolean {
   return (10 - (suma % 10)) % 10 === Number(d[17])
 }
 
-/** CLABE en grupos de 3-3-11-1 para leerla fácil: 002 180 70012345678 9. */
-export const formatClabe = (t: string) => {
-  const d = clabeDigits(t)
-  return d.length === 18 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 17)} ${d.slice(17)}` : d
-}
+/** CLABE en grupos de 4 dígitos para leerla fácil: 0021 8000 0123 4567 89. Solo cambia cómo se ve; se guarda sin espacios. */
+export const formatClabe = (t: string) => clabeDigits(t).replace(/(\d{4})(?=\d)/g, '$1 ')
 
 /** Datos bancarios completos de la escuela, o null si falta alguno (entonces no se ofrece la transferencia). */
 export function bankOf(meta: Meta): BankInfo | null {

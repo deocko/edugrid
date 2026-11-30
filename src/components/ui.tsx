@@ -157,8 +157,8 @@ export function ErrorState({ title = 'Algo salió mal', children, action }: { ti
 export function Notice({ tone = 'info', icon = 'alerta', children }: { tone?: Tone; icon?: IconName; children: ReactNode }) {
   return (
     <div className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${TONE[tone]}`}>
-      <Icon name={icon} size={18} className="mt-0.5" />
-      <div className="min-w-0">{children}</div>
+      <Icon name={icon} size={18} className="mt-0.5 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
 }
@@ -322,7 +322,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
           <Icon name="cerrar" />
         </button>
       </div>
-      <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{open && children}</div>
+      <div className="max-h-[75vh] min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">{open && children}</div>
     </dialog>
   )
 }

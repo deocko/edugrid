@@ -73,11 +73,10 @@ export function FamilyPayments() {
                           <p className="font-semibold text-heading">{formatMoney(c.balance)}</p>
                           <Badge tone={c.status === 'vencido' ? 'peligro' : c.status === 'parcial' ? 'aviso' : 'neutro'}>{c.status === 'vencido' ? 'Vencido' : c.status === 'parcial' ? 'Pago parcial' : 'Por vencer'}</Badge>
                         </div>
-                        {canPay && (
-                          <Button icon="pagos" onClick={() => { setPaid(null); setPaying(c) }} aria-label={`Pagar ${c.description} de ${k.firstName}${bank ? '' : ' con tarjeta'}`}>
-                            Pagar
-                          </Button>
-                        )}
+                        {/* «Pagar» siempre está: si falta tarjeta y la escuela no tiene datos bancarios, el diálogo explica qué falta. */}
+                        <Button icon="pagos" onClick={() => { setPaid(null); setPaying(c) }} aria-label={`Pagar ${c.description} de ${k.firstName}${bank || !canPay ? '' : ' con tarjeta'}`}>
+                          Pagar
+                        </Button>
                       </div>
                     </li>
                   ))}
@@ -88,7 +87,7 @@ export function FamilyPayments() {
           )
         })}
       </div>
-      <Modal open={!!paying} onClose={() => setPaying(null)} title={bank ? 'Pagar' : 'Pagar con tarjeta'}>
+      <Modal open={!!paying} onClose={() => setPaying(null)} title={bank || !canPay ? 'Pagar' : 'Pagar con tarjeta'}>
         {paying && <PayDialog charge={paying} onDone={(p) => { setPaying(null); setPaid(p) }} />}
       </Modal>
     </>
@@ -174,7 +173,23 @@ function PayWithCard({ charge, onDone }: { charge: ChargeView; onDone: (p: Payme
     await act((repo) => repo.insert('payments', [p]), { action: 'Pagó con tarjeta', detail: `${student ? studentName(student) : ''} · ${charge.description} · ${formatMoney(p.amount)} · ${BRAND_LABEL[card.brand]} ${card.last4}` })
     onDone(p)
   }
-  if (cards.length === 0) return <Notice tone="aviso">No tienes tarjetas vigentes. <LinkButton to="/familia/tarjetas" variant="fantasma">Agregar tarjeta</LinkButton></Notice>
+  if (cards.length === 0)
+    return (
+      <div className="space-y-4" data-pagar-falta>
+        <div className="rounded-2xl bg-surface-2 p-4">
+          <p className="text-sm text-muted">{student ? studentName(student) : ''}</p>
+          <p className="font-semibold text-heading">{charge.description}</p>
+          <p className="mt-1 text-2xl font-extrabold tabular-nums text-heading">{formatMoney(charge.balance)}</p>
+        </div>
+        <Notice tone="aviso">
+          {db.cards.some((c) => c.guardianId === session.personId) ? 'Tus tarjetas guardadas están vencidas. ' : 'Todavía no tienes una tarjeta guardada. '}
+          Agrega una tarjeta en Mis tarjetas o paga en la escuela.
+        </Notice>
+        <div className="flex justify-end">
+          <LinkButton to="/familia/tarjetas" icon="tarjeta">Ir a Mis tarjetas</LinkButton>
+        </div>
+      </div>
+    )
   return (
     <div className="space-y-4">
       <div className="rounded-2xl bg-surface-2 p-4">

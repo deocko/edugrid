@@ -11,7 +11,7 @@ import { useApp } from '../../state/context'
 export function BankSettings() {
   const { db, act } = useApp()
   const actual = db.meta.bank
-  const [form, setForm] = useState<BankInfo>({ banco: actual?.banco ?? '', clabe: actual?.clabe ?? '', beneficiario: actual?.beneficiario ?? '', referencia: actual?.referencia ?? '' })
+  const [form, setForm] = useState<BankInfo>({ banco: actual?.banco ?? '', clabe: formatClabe(actual?.clabe ?? ''), beneficiario: actual?.beneficiario ?? '', referencia: actual?.referencia ?? '' })
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
   const activos = !!bankOf(db.meta)
@@ -26,7 +26,7 @@ export function BankSettings() {
     if (!clabeValida(form.clabe)) return setError('La CLABE no es válida: el último dígito (de control) no coincide. Cópiala tal cual del estado de cuenta del banco.')
     const bank: BankInfo = { banco: form.banco.trim(), clabe: clabeDigits(form.clabe), beneficiario: form.beneficiario.trim(), referencia: form.referencia.trim() }
     await act((repo) => repo.updateMeta({ bank }), { action: 'Actualizó datos bancarios', detail: `${bank.banco} · CLABE terminación ${bank.clabe.slice(-4)}` })
-    setForm(bank)
+    setForm({ ...bank, clabe: formatClabe(bank.clabe) })
     setOk('Datos guardados. Las familias ya ven la opción «Transferencia» al pagar.')
   }
 
@@ -45,7 +45,7 @@ export function BankSettings() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Banco">{(id) => <Input id={id} value={form.banco} autoComplete="off" onChange={(e) => setForm({ ...form, banco: e.target.value })} />}</Field>
               <Field label="CLABE interbancaria" hint="18 dígitos.">
-                {(id) => <Input id={id} value={form.clabe} inputMode="numeric" autoComplete="off" maxLength={24} onChange={(e) => setForm({ ...form, clabe: e.target.value.replace(/[^\d ]/g, '') })} className="font-mono" />}
+                {(id) => <Input id={id} value={form.clabe} inputMode="numeric" autoComplete="off" maxLength={24} onChange={(e) => setForm({ ...form, clabe: e.target.value.replace(/[^\d ]/g, '') })} onBlur={() => setForm((f) => ({ ...f, clabe: formatClabe(f.clabe) }))} className="font-mono" data-clabe />}
               </Field>
               <Field label="Beneficiario" hint="Nombre o razón social del titular de la cuenta.">{(id) => <Input id={id} value={form.beneficiario} autoComplete="off" onChange={(e) => setForm({ ...form, beneficiario: e.target.value })} />}</Field>
               <Field label="Referencia (opcional)" hint="Qué deben escribir en el concepto. Por ejemplo: matrícula del alumno.">{(id) => <Input id={id} value={form.referencia} autoComplete="off" onChange={(e) => setForm({ ...form, referencia: e.target.value })} />}</Field>
@@ -61,7 +61,7 @@ export function BankSettings() {
         <Card title="Qué ven las familias" className="h-fit lg:col-span-2">
           {activos ? (
             <p className="text-sm">
-              Al tocar «Pagar» eligen <strong>Tarjeta</strong> o <strong>Transferencia</strong>. Con transferencia ven el banco, la CLABE {formatClabe(db.meta.bank!.clabe)}, el beneficiario y la referencia, con botón para copiar. Cuando llegue el depósito, regístralo en Pagos → Registrar pago (forma de pago: Transferencia).
+              Al tocar «Pagar» eligen <strong>Tarjeta</strong> o <strong>Transferencia</strong>. Con transferencia ven el banco, la CLABE <span className="font-mono whitespace-nowrap" data-clabe-formato>{formatClabe(db.meta.bank!.clabe)}</span>, el beneficiario y la referencia, con botón para copiar. Cuando llegue el depósito, regístralo en Pagos → Registrar pago (forma de pago: Transferencia).
             </p>
           ) : (
             <p className="text-sm">Mientras no guardes estos datos, a las familias solo se les ofrece pagar con tarjeta o en la escuela; la transferencia no aparece.</p>

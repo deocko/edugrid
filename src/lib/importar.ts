@@ -5,7 +5,7 @@ import type { Database, Group, Guardian, Level, SchoolGrade, Student, Subject, T
 import { nowISO, uid } from './format'
 import { EMAIL_RE } from './profile'
 import { newQrCode } from './qr'
-import { isPreschool, LEVEL_LABEL, schoolLevels } from './scope'
+import { groupLabel, isPreschool, LEVEL_LABEL, schoolLevels, teacherName } from './scope'
 
 /**
  * Importar desde Excel: alumnos, docentes y familias. Las columnas se definen UNA
@@ -17,6 +17,8 @@ export interface Columna {
   clave: string
   titulo: string
   obligatoria: boolean
+  /** Otros títulos que también se aceptan al leer (por ejemplo «Materias» en lugar de «Materia»). */
+  alias?: string[]
   ayuda: string
   /** Valores de las 2 filas de ejemplo de la plantilla. */
   ejemplo: [string, string]
@@ -44,8 +46,17 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
   docentes: [
     { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres.', ejemplo: ['EJEMPLO Carmen', 'EJEMPLO Jorge'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Salinas Ruiz (DEMO)', 'Medina Paz (DEMO)'] },
-    { clave: 'especialidad', titulo: 'Especialidad', obligatoria: true, ayuda: 'Por ejemplo: Titular de primaria, Inglés, Educación Física.', ejemplo: ['Titular de primaria', 'Inglés'] },
-    { clave: 'materias', titulo: 'Materia', obligatoria: false, ayuda: 'Una o varias materias separadas por coma, escritas como aparecen en Ciclos y grupos → Materias. Se le asignan en los grupos que todavía no tienen docente para esa materia.', ejemplo: ['Español, Matemáticas', 'Inglés'] },
+    {
+      clave: 'materias', titulo: 'Materia', alias: ['Materias', 'Materia(s)', 'Asignatura', 'Asignaturas'], obligatoria: false,
+      ayuda: 'Una o varias materias separadas por coma, escritas como aparecen en Ciclos y grupos → Materias. Se le ASIGNAN al docente: aparecen en su ficha, en Docentes y en Materias y docentes de cada grupo.',
+      ejemplo: ['Español, Matemáticas', 'Inglés'],
+    },
+    {
+      clave: 'grupos', titulo: 'Grupos', alias: ['Grupo'], obligatoria: false,
+      ayuda: 'Opcional. Grupos donde imparte esas materias, separados por coma: 3° A, 4° B (o 3° de primaria A). Vacío: se le asignan los grupos que todavía no tienen docente para esa materia. Si el grupo ya tiene docente para esa materia, pasa a este docente (la vista previa lo avisa antes).',
+      ejemplo: ['3° A', ''],
+    },
+    { clave: 'especialidad', titulo: 'Especialidad', obligatoria: false, ayuda: 'Opcional. Dato complementario, por ejemplo: Licenciada en Educación Primaria. No asigna materias: para eso está la columna Materia.', ejemplo: ['Titular de primaria', 'Idiomas'] },
     { clave: 'correo', titulo: 'Correo', obligatoria: false, ayuda: 'Ahí le llega su invitación para crear su contraseña.', ejemplo: ['carmen.ejemplo@demo.edugrid.mx', 'jorge.ejemplo@demo.edugrid.mx'] },
     { clave: 'telefono', titulo: 'Teléfono', obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000001', '5500000002'] },
   ],
@@ -132,7 +143,7 @@ export async function leerExcel(tipo: TipoImportacion, archivo: File | ArrayBuff
   const cols = COLUMNAS[tipo]
   const indice = new Map<string, number>()
   for (const c of cols) {
-    const i = encabezados.indexOf(normal(c.titulo))
+    const i = encabezados.findIndex((h) => [c.titulo, ...(c.alias ?? [])].some((t) => normal(t) === h))
     if (i >= 0) indice.set(c.clave, i)
   }
   const faltan = cols.filter((c) => c.obligatoria && !indice.has(c.clave)).map((c) => `«${c.titulo}»`)
@@ -160,6 +171,17 @@ export interface FilaRevisada {
   grupoNuevo?: string
   /** Familias: id de la familia que ya tiene este correo (se reutiliza en lugar de duplicarla). */
   familiaExistente?: string
+  /** Docentes: materias que quedan en su ficha (las de la columna Materia). */
+  materiaIds?: string[]
+  /** Docentes: materia + grupo que se le asignan (y a quién reemplaza, si el grupo ya tenía docente). */
+  asignaciones?: AsignacionImportada[]
+}
+
+export interface AsignacionImportada {
+  groupId: string
+  subjectId: string
+  /** Asignación que ya existía para esa materia en ese grupo (pasa a este docente). */
+  reemplaza?: { assignmentId: string; teacherId: string }
 }
 
 const fechaISO = (t: string): string | null => {
@@ -188,6 +210,86 @@ const nombresMateria = (t: string) => t.split(/[,;]/).map((m) => m.trim()).filte
 const materiasPorNombre = (db: Database, nombre: string): Subject[] => {
   const niveles = schoolLevels(db)
   return db.subjects.filter((s) => niveles.includes(s.level) && normal(s.name) === normal(nombre))
+}
+
+/** «3° de primaria A», «3° A», «3A» o «3 A» → misma clave sin acentos, «°», «de» ni espacios. */
+const claveGrupo = (t: string) => normal(t).replace(/[°º]/g, '').replace(/\bde\b/g, '').replace(/[\s.\-_]/g, '')
+/** Nombre de la materia con su nivel cuando la escuela la tiene en varios niveles: «Inglés (Primaria)». */
+const nombreMateria = (db: Database, s: Subject) => (db.subjects.some((x) => x.id !== s.id && normal(x.name) === normal(s.name) && schoolLevels(db).includes(x.level)) ? `${s.name} (${LEVEL_LABEL[s.level]})` : s.name)
+
+/**
+ * Columna Materia (y Grupos) de un docente: qué materias quedan en su ficha y en qué grupos se le asignan.
+ * La materia que no existe marca la fila con su motivo (no se crea sola). Sin «Grupos», se le asignan los
+ * grupos del ciclo actual que no tienen docente para esa materia; si no queda ninguno libre, se avisa.
+ */
+function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas: Map<string, number>) {
+  const errores: string[] = []
+  const asignaciones: AsignacionImportada[] = []
+  const nombres = nombresMateria(datos.materias ?? '')
+  const tokens = nombresMateria(datos.grupos ?? '')
+  if (!nombres.length) {
+    if (tokens.length) errores.push('Escribe en «Materia» qué imparte en esos grupos.')
+    return { errores, materiaIds: [] as string[], asignaciones, aviso: '' }
+  }
+  const faltan = nombres.filter((m) => materiasPorNombre(db, m).length === 0)
+  if (faltan.length)
+    errores.push(`${faltan.length === 1 ? 'La materia' : 'Las materias'} ${faltan.map((m) => `«${m}»`).join(', ')} no ${faltan.length === 1 ? 'existe' : 'existen'} en la escuela: la fila no se importa. Escríbela${faltan.length === 1 ? '' : 's'} como aparece${faltan.length === 1 ? '' : 'n'} en Ciclos y grupos → Materias, o agrégala${faltan.length === 1 ? '' : 's'} ahí antes de importar.`)
+  const materias = [...new Set(nombres.flatMap((m) => materiasPorNombre(db, m)))]
+  if (errores.length) return { errores, materiaIds: [], asignaciones, aviso: '' }
+  const ciclo = db.cycles.find((c) => c.active)
+  const gruposCiclo = db.groups.filter((g) => !ciclo || g.cycleId === ciclo.id)
+  const nivelDeG = (g: Group) => levelDeGrupo(db, g)
+  const ocupadaPorArchivo = (groupId: string, subjectId: string) => tomadas.get(`${groupId}|${subjectId}`)
+  let materiaIds: string[]
+  if (tokens.length) {
+    const niveles = new Set(materias.map((m) => m.level))
+    const grupos: Group[] = []
+    for (const t of tokens) {
+      const k = claveGrupo(t)
+      const candidatos = gruposCiclo.filter((g) => {
+        const grado = db.grades.find((x) => x.id === g.gradeId)
+        return niveles.has(nivelDeG(g)!) && (claveGrupo(groupLabel(db, g)) === k || (!!grado && `${grado.order}${normal(g.name)}` === k))
+      })
+      if (candidatos.length === 0) errores.push(`El grupo «${t}» no existe en el ciclo actual para ${nombres.join(', ')}. Escríbelo como aparece en Ciclos y grupos, por ejemplo «3° de primaria A».`)
+      else if (candidatos.length > 1) errores.push(`«${t}» coincide con varios grupos (${candidatos.map((g) => groupLabel(db, g)).join(', ')}): escribe el grado completo, por ejemplo «${groupLabel(db, candidatos[0])}».`)
+      else if (!grupos.includes(candidatos[0]!)) grupos.push(candidatos[0]!)
+    }
+    if (errores.length) return { errores, materiaIds: [], asignaciones, aviso: '' }
+    for (const g of grupos) {
+      const deEseNivel = materias.filter((m) => m.level === nivelDeG(g))
+      for (const m of deEseNivel) {
+        const otraFila = ocupadaPorArchivo(g.id, m.id)
+        if (otraFila) {
+          errores.push(`${nombreMateria(db, m)} en ${groupLabel(db, g)} ya se la asigna la fila ${otraFila} del archivo.`)
+          continue
+        }
+        const actual = db.assignments.find((a) => a.groupId === g.id && a.subjectId === m.id)
+        asignaciones.push({ groupId: g.id, subjectId: m.id, ...(actual ? { reemplaza: { assignmentId: actual.id, teacherId: actual.teacherId } } : {}) })
+      }
+    }
+    // Solo las materias que sí se imparten en alguno de esos grupos (Inglés de secundaria no entra si los grupos son de primaria).
+    materiaIds = materias.filter((m) => asignaciones.some((a) => a.subjectId === m.id)).map((m) => m.id)
+    const sinUso = nombres.filter((n) => !materias.some((m) => normal(m.name) === normal(n) && materiaIds.includes(m.id)))
+    if (sinUso.length && !errores.length) errores.push(`${sinUso.map((n) => `«${n}»`).join(', ')} no se imparte en ${tokens.join(', ')}. Revisa la columna «Grupos».`)
+  } else {
+    for (const m of materias) {
+      const libres = gruposCiclo.filter((g) => nivelDeG(g) === m.level && !db.assignments.some((a) => a.groupId === g.id && a.subjectId === m.id) && !ocupadaPorArchivo(g.id, m.id))
+      for (const g of libres) asignaciones.push({ groupId: g.id, subjectId: m.id })
+    }
+    materiaIds = materias.map((m) => m.id)
+  }
+  if (errores.length) return { errores, materiaIds: [], asignaciones: [], aviso: '' }
+  const partes = materias
+    .filter((m) => materiaIds.includes(m.id))
+    .map((m) => {
+      const suyas = asignaciones.filter((a) => a.subjectId === m.id)
+      if (!suyas.length) return `${nombreMateria(db, m)}: todos sus grupos ya tienen docente, queda en su ficha sin grupo (escribe la columna «Grupos» o asígnala en Ciclos y grupos → Materias y docentes)`
+      const delNivel = gruposCiclo.filter((g) => nivelDeG(g) === m.level)
+      // Resumen corto cuando son todos los grupos del nivel y ninguno cambia de docente.
+      if (suyas.length > 2 && suyas.length === delNivel.length && !suyas.some((a) => a.reemplaza)) return `${nombreMateria(db, m)} en los ${suyas.length} grupos de ${LEVEL_LABEL[m.level]}`
+      return `${nombreMateria(db, m)} en ${suyas.map((a) => `${groupLabel(db, a.groupId)}${a.reemplaza ? ` (en lugar de ${teacherName(db, a.reemplaza.teacherId)})` : ''}`).join(', ')}`
+    })
+  return { errores, materiaIds, asignaciones, aviso: `Se le asigna: ${partes.join('; ')}.` }
 }
 
 /** Por qué una fila válida queda sin cuenta (sin correo a dónde invitarla). Vacío si sí recibe invitación. */
@@ -221,6 +323,8 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
       : (tipo === 'docentes' ? db.teachers : db.guardians).map((p) => [clavePersona(p.firstName, p.lastName), ''] as [string, string]),
   )
   const personasEnArchivo = new Map<string, number>()
+  // Docentes: materia+grupo que ya tomó una fila anterior del mismo archivo.
+  const tomadas = new Map<string, number>()
   return lectura.filas.map(({ numero, datos }) => {
     const nombre = `${datos.nombre ?? ''} ${datos.apellidos ?? ''}`.trim()
     const fila: FilaRevisada = { numero, datos, nombre, ejemplo: esEjemplo(datos), errores: [] }
@@ -246,10 +350,6 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
         } else if (personasEnArchivo.has(clave)) e.push(`${quien} se repite (ya está en la fila ${personasEnArchivo.get(clave)}).`)
         else personasEnArchivo.set(clave, numero)
       }
-    }
-    if (tipo === 'docentes' && datos.materias) {
-      const faltan = nombresMateria(datos.materias).filter((m) => materiasPorNombre(db, m).length === 0)
-      if (faltan.length) e.push(`${faltan.length === 1 ? 'La materia' : 'Las materias'} ${faltan.map((m) => `«${m}»`).join(', ')} no ${faltan.length === 1 ? 'existe' : 'existen'} en la escuela. Escríbelas como aparecen en Ciclos y grupos → Materias.`)
     }
     if (tipo === 'alumnos') {
       if (datos.fechaNacimiento && !fechaISO(datos.fechaNacimiento)) e.push('La fecha de nacimiento no es válida (usa AAAA-MM-DD o DD/MM/AAAA).')
@@ -282,7 +382,16 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
         fila.aviso = `Ya existe la familia de ${g.firstName} ${g.lastName} con este correo: se reutiliza (no se duplica) y conserva su misma invitación.`
       }
       if (!correo) fila.aviso = 'Sin correo: invítalo después.'
-      if (tipo === 'docentes' && datos.materias && !e.length) fila.aviso = [fila.aviso, `Materias: ${nombresMateria(datos.materias).join(', ')}.`].filter(Boolean).join(' ')
+      if (tipo === 'docentes') {
+        const r = materiasDeDocente(db, datos, tomadas)
+        e.push(...r.errores)
+        if (!e.length) {
+          fila.materiaIds = r.materiaIds
+          fila.asignaciones = r.asignaciones
+          for (const a of r.asignaciones) tomadas.set(`${a.groupId}|${a.subjectId}`, numero)
+          if (r.aviso) fila.aviso = [fila.aviso, r.aviso].filter(Boolean).join(' ')
+        }
+      }
     }
     return fila
   })
@@ -298,8 +407,12 @@ export interface PlanImportacion {
   invitaciones: PersonaInvitada[]
   /** Filas que se importaron sin correo y por eso quedaron sin cuenta (solo esas). */
   sinCorreo: FilaRevisada[]
-  /** Docentes: materias que quedaron asignadas (para el resumen). */
+  /** Docentes: materias que quedaron asignadas en algún grupo (para el resumen). */
   materiasAsignadas?: number
+  /** Docentes: grupos donde quedó asignada alguna materia. */
+  gruposConMateria?: number
+  /** Docentes: materias que quedaron en la ficha sin grupo (todos sus grupos ya tenían docente). */
+  materiasSinGrupo?: number
 }
 
 /**
@@ -314,28 +427,37 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
   // Solo quienes de verdad no tienen a dónde recibir su invitación (no basta con que la fila tenga un aviso).
   const sinCorreo = validas.filter((f) => motivoSinCuenta(tipo, f))
   if (tipo === 'docentes') {
-    const ciclo = db.cycles.find((c) => c.active)
     const asignaciones: TeachingAssignment[] = []
-    const ocupada = (groupId: string, subjectId: string) => [...db.assignments, ...asignaciones].some((a) => a.groupId === groupId && a.subjectId === subjectId)
+    const reemplazos: { assignmentId: string; groupId: string; subjectId: string; teacherId: string }[] = []
     const nuevos: Teacher[] = validas.map((f) => {
       const id = uid('t')
-      const materias = [...new Set(nombresMateria(f.datos.materias ?? '').flatMap((m) => materiasPorNombre(db, m)))]
-      // Igual que al elegir materias en la ficha: se le asignan los grupos del ciclo actual que no tienen docente para esa materia.
-      for (const m of materias)
-        for (const g of db.groups.filter((x) => (!ciclo || x.cycleId === ciclo.id) && levelDeGrupo(db, x) === m.level && !ocupada(x.id, m.id)))
-          asignaciones.push({ id: uid('a'), groupId: g.id, subjectId: m.id, teacherId: id })
-      return { id, firstName: f.datos.nombre!, lastName: f.datos.apellidos!, specialty: f.datos.especialidad!, email: correoDe(f.datos.correo ?? ''), phone: f.datos.telefono ?? '', active: true, ...(materias.length ? { subjectIds: materias.map((m) => m.id) } : {}) }
+      // Asignación real (no texto libre): la ficha guarda sus materias y cada grupo queda con este docente.
+      for (const a of f.asignaciones ?? []) {
+        if (a.reemplaza) reemplazos.push({ assignmentId: a.reemplaza.assignmentId, groupId: a.groupId, subjectId: a.subjectId, teacherId: id })
+        else asignaciones.push({ id: uid('a'), groupId: a.groupId, subjectId: a.subjectId, teacherId: id })
+      }
+      const materias = f.materiaIds ?? []
+      const especialidad = f.datos.especialidad?.trim() || nombresMateria(f.datos.materias ?? '').join(', ') || 'Docente'
+      return { id, firstName: f.datos.nombre!, lastName: f.datos.apellidos!, specialty: especialidad, email: correoDe(f.datos.correo ?? ''), phone: f.datos.telefono ?? '', active: true, ...(materias.length ? { subjectIds: materias } : {}) }
     })
     for (const t of nuevos) if (t.email) invitaciones.push({ tipo: 'docente', referencia: t.id, correo: t.email, nombre: `${t.firstName} ${t.lastName}` })
+    const todas = [...asignaciones, ...reemplazos]
     return {
       aplicar: async (r) => {
         if (nuevos.length) await r.insert('teachers', nuevos)
         if (asignaciones.length) await r.insert('assignments', asignaciones)
+        for (const x of reemplazos) {
+          await r.update('assignments', x.assignmentId, { teacherId: x.teacherId })
+          // El horario sigue al docente asignado, igual que en Ciclos y grupos → Materias y docentes.
+          for (const slot of db.schedule.filter((s) => s.groupId === x.groupId && s.subjectId === x.subjectId && s.teacherId !== x.teacherId)) await r.update('schedule', slot.id, { teacherId: x.teacherId })
+        }
       },
       importadas: nuevos.length,
       invitaciones: o.demo ? [] : invitaciones,
       sinCorreo,
-      materiasAsignadas: nuevos.reduce((n, t) => n + (t.subjectIds?.length ?? 0), 0),
+      materiasAsignadas: new Set(todas.map((a) => `${a.subjectId}|${a.teacherId}`)).size,
+      gruposConMateria: new Set(todas.map((a) => a.groupId)).size,
+      materiasSinGrupo: nuevos.reduce((n, t) => n + (t.subjectIds ?? []).filter((sid) => !todas.some((a) => a.teacherId === t.id && a.subjectId === sid)).length, 0),
     }
   }
   const tutorNuevo = (nombre: string, apellidos: string, relacion: Guardian['relation'], correo: string, telefono: string): Guardian => ({

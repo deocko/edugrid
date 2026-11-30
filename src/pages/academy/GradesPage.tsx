@@ -115,6 +115,22 @@ export function GradesPage() {
             )}
           </Field>
         </div>
+        {/* Exportar siempre a la vista (no solo cuando el grupo ya tiene materia y alumnos): baja Alumno y Calificación en .xlsx. */}
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2" data-exportar-calificaciones>
+          <BotonExportar
+            datos={() => ({
+              archivo: `calificaciones-${groupLabel(db, groupId)}-${subjectName(db, subjectId)}-${periods.find((p) => p.id === periodId)?.name ?? ''}`,
+              hoja: 'Calificaciones',
+              columnas: ['Alumno', preschool ? 'Nivel de logro' : 'Calificación'],
+              filas: subjectId
+                ? students.map((st) => {
+                    const v = current(st.id)
+                    return [studentName(st), v === '' ? 'Sin capturar' : preschool ? (PRESCHOOL_SCALE[Number(v)] ?? v) : Number(v)]
+                  })
+                : [],
+            })}
+          />
+        </div>
       </Card>
 
       {subjects.length === 0 ? (
@@ -129,20 +145,7 @@ export function GradesPage() {
         <Card
           title={<span className="inline-flex flex-wrap items-center gap-2"><SubjectDot db={db} id={subjectId} size={12} />{subjectName(db, subjectId)} · {groupLabel(db, groupId)}</span>}
           action={
-            <span className="inline-flex flex-wrap items-center gap-2">
-              {closure ? <Badge tone="exito">Cerrado el {formatDateTime(closure.closedAt)}</Badge> : <Badge tone="aviso">Periodo abierto</Badge>}
-              <BotonExportar
-                datos={() => ({
-                  archivo: `calificaciones-${groupLabel(db, groupId)}-${subjectName(db, subjectId)}-${periods.find((p) => p.id === periodId)?.name ?? ''}`,
-                  hoja: 'Calificaciones',
-                  columnas: ['Alumno', preschool ? 'Nivel de logro' : 'Calificación'],
-                  filas: students.map((st) => {
-                    const v = current(st.id)
-                    return [studentName(st), v === '' ? 'Sin capturar' : preschool ? (PRESCHOOL_SCALE[Number(v)] ?? v) : Number(v)]
-                  }),
-                })}
-              />
-            </span>
+closure ? <Badge tone="exito">Cerrado el {formatDateTime(closure.closedAt)}</Badge> : <Badge tone="aviso">Periodo abierto</Badge>
           }
         >
           {records.length === 0 && !closure && (
