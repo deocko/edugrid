@@ -212,6 +212,8 @@ export interface SchoolEvent {
   title: string
   date: string
   endDate?: string
+  /** Hora de inicio (HH:MM). Sin hora: evento de todo el día. */
+  time?: string
   description: string
   audience: Audience
 }
@@ -406,6 +408,18 @@ export interface Meta {
   checkinPlaces?: string[]
   /** Colores de tarjetas y del menú de abajo. Si falta, se usan los de cada sección. */
   appearance?: Appearance
+  /** Datos bancarios para que las familias paguen por transferencia. Sin ellos, la transferencia no se ofrece. */
+  bank?: BankInfo
+}
+
+/** Cuenta de la escuela para recibir transferencias (SPEI). */
+export interface BankInfo {
+  banco: string
+  /** CLABE interbancaria de 18 dígitos. */
+  clabe: string
+  beneficiario: string
+  /** Qué escribir como referencia o concepto de la transferencia (por ejemplo, la matrícula del alumno). */
+  referencia: string
 }
 
 /** Fondo pastel de tarjetas y menú: el de cada sección, uno fijo de la paleta o blanco. */

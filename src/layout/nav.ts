@@ -83,6 +83,7 @@ export const ADMIN_SETTINGS: SettingsItem[] = [
   { to: '/admin/escuela', label: 'Ciclos y grupos', icon: 'estructura', description: 'Ciclos, grados, grupos y materias', color: 'indigo' },
   { to: '/pagos', label: 'Pagos', icon: 'pagos', description: 'Cargos, cobros y adeudos', color: 'ambar' },
   { to: '/facturacion', label: 'Facturación', icon: 'factura', description: 'CFDI de demostración', color: 'rojo' },
+  { to: '/admin/datos-bancarios', label: 'Datos bancarios', icon: 'banco', description: 'CLABE para pagos por transferencia', color: 'ambar' },
   { to: '/admin/configuracion', label: 'Marca', icon: 'ajustes', description: 'Logo, colores, tarjetas y menú', color: 'azul' },
   { to: '/admin/lugares-qr', label: 'Entradas QR', icon: 'qr', description: 'Dónde se escanean entradas y salidas', color: 'verde' },
   { to: '/admin/permisos', label: 'Permisos', icon: 'escudo', description: 'Qué ve cada perfil', color: 'morado' },

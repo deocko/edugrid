@@ -50,7 +50,7 @@ export function StatementPage() {
       </div>
       <Card title="Movimientos">
         {charges.length === 0 ? (
-          <EmptyState icon="pagos" title="Sin cargos registrados" />
+          <EmptyState icon="pagos" title="Sin cargos registrados">Aquí aparecen las colegiaturas, inscripciones y otros cargos en cuanto la escuela los genera.</EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {charges.map((c) => (

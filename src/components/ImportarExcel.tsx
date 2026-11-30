@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
+import { Link } from 'react-router'
 import { NOMBRE_PERFIL, type ResultadoInvitacion } from '../data/cuentaTipos'
 import { enviarInvitaciones } from '../lib/invitar'
 import { saveFile } from '../lib/env'
 import { plural } from '../lib/format'
-import { leerExcel, NOMBRE_TIPO, planear, plantilla, revisar, type FilaRevisada, type TipoImportacion } from '../lib/importar'
+import { leerExcel, motivoSinCuenta, NOMBRE_TIPO, planear, plantilla, revisar, type FilaRevisada, type TipoImportacion } from '../lib/importar'
 import { useApp } from '../state/context'
 import { Badge, Button, FilePickButton, Modal, Notice } from './ui'
 
@@ -13,6 +14,37 @@ const ESTADO: Record<ResultadoInvitacion['estado'], { texto: string; tono: 'exit
   reutilizada: { texto: 'Misma invitación', tono: 'info' },
   'ya-tiene-perfil': { texto: 'Ya tiene cuenta', tono: 'info' },
   error: { texto: 'No se invitó', tono: 'peligro' },
+}
+
+// Correos (y cualquier palabra muy larga, como un correo mal escrito) que no deben partirse entre líneas.
+const CORREO_EN_TEXTO = /[^\s«»()<>,;:"']+@[^\s«»()<>,;:"']+\.[^\s«»()<>,;:"']*[^\s«»()<>,;:"'.]|[^\s«»()<>,;:"']{28,}/g
+
+/**
+ * Texto que puede llevar correos (errores y avisos de la importación): cada correo va en una sola
+ * línea, con «…» si no cabe y completo al pasar el cursor. Nunca se parte a mitad de palabra.
+ */
+export function TextoConCorreos({ texto }: { texto: string }) {
+  const partes: (string | { correo: string })[] = []
+  let ultimo = 0
+  for (const m of texto.matchAll(CORREO_EN_TEXTO)) {
+    if (m.index > ultimo) partes.push(texto.slice(ultimo, m.index))
+    partes.push({ correo: m[0] })
+    ultimo = m.index + m[0].length
+  }
+  if (ultimo < texto.length) partes.push(texto.slice(ultimo))
+  return (
+    <>
+      {partes.map((p, i) =>
+        typeof p === 'string' ? (
+          <Fragment key={i}>{p}</Fragment>
+        ) : (
+          <span key={i} className="inline-block max-w-full truncate align-bottom" title={p.correo} data-correo-truncado>
+            {p.correo}
+          </span>
+        ),
+      )}
+    </>
+  )
 }
 
 /** Lista de invitaciones con su estado y, en modo demo, la liga para probar. */
@@ -31,7 +63,7 @@ export function ListaInvitaciones({ resultados }: { resultados: ResultadoInvitac
               <span className="min-w-0 text-muted">· {NOMBRE_PERFIL[r.tipo]} · <span className="inline-block max-w-full truncate align-bottom" title={r.correo}>{r.correo}</span></span>
               <Badge tone={ESTADO[r.estado].tono}>{ESTADO[r.estado].texto}</Badge>
             </span>
-            {r.motivo && r.estado !== 'no-enviada' && <span className="mt-1 block text-xs text-muted">{r.motivo}</span>}
+            {r.motivo && r.estado !== 'no-enviada' && <span className="mt-1 block text-xs text-muted"><TextoConCorreos texto={r.motivo} /></span>}
             {r.liga && (
               <a href={`#${r.liga.split('#')[1] ?? ''}`} className="mt-1 block text-xs font-semibold break-all text-link underline" data-liga-invitacion={r.correo}>
                 {r.liga}
@@ -50,6 +82,8 @@ export interface Reporte {
   reutilizadas?: number
   /** Grupos que se crearon porque no existían (avisados en la vista previa). */
   gruposNuevos?: string[]
+  /** Docentes: cuántas materias quedaron asignadas. */
+  materiasAsignadas?: number
   rechazadas: FilaRevisada[]
   sinCorreo: FilaRevisada[]
   invitaciones: ResultadoInvitacion[]
@@ -68,23 +102,36 @@ export function ReporteImportacion({ tipo, reporte }: { tipo: TipoImportacion; r
         <Notice tone="info">{plural(reporte.reutilizadas, 'familia ya existía', 'familias ya existían')} con ese correo: se {reporte.reutilizadas === 1 ? 'reutilizó' : 'reutilizaron'} sin duplicarlas y conservan su misma invitación.</Notice>
       )}
       {!!reporte.gruposNuevos?.length && (
-        <Notice tone="info">Se {reporte.gruposNuevos.length === 1 ? 'creó el grupo' : 'crearon los grupos'} {reporte.gruposNuevos.join(', ')}. Ya aparece{reporte.gruposNuevos.length === 1 ? '' : 'n'} en Ciclos y grupos y en el conteo del tablero.</Notice>
+        <div data-grupos-sin-docentes>
+          <Notice tone="aviso">
+            Se {reporte.gruposNuevos.length === 1 ? 'creó el grupo' : 'crearon los grupos'} {reporte.gruposNuevos.join(', ')}. Ya aparece{reporte.gruposNuevos.length === 1 ? '' : 'n'} en Ciclos y grupos y en el conteo del tablero.{' '}
+            <strong>{reporte.gruposNuevos.length === 1 ? 'Queda' : 'Quedan'} sin titular ni docentes por materia</strong> hasta que los asignes.{' '}
+            <Link to="/admin/escuela" className="font-semibold underline">Asignar docentes en Ciclos y grupos</Link>
+          </Notice>
+        </div>
+      )}
+      {!!reporte.materiasAsignadas && (
+        <Notice tone="info">Se {reporte.materiasAsignadas === 1 ? 'asignó 1 materia' : `asignaron ${reporte.materiasAsignadas} materias`} a los docentes importados, en los grupos que no tenían docente para esa materia.</Notice>
       )}
       {reporte.rechazadas.length > 0 && (
         <div className="rounded-xl border border-danger/40 bg-danger-bg p-3 text-sm text-danger">
           <p className="font-bold">Filas rechazadas</p>
           <ul className="mt-1 list-disc pl-5">
             {reporte.rechazadas.map((f) => (
-              <li key={f.numero}>Fila {f.numero}{f.nombre ? ` (${f.nombre})` : ''}: {f.errores.join(' ')}</li>
+              <li key={f.numero}>Fila {f.numero}{f.nombre ? ` (${f.nombre})` : ''}: <TextoConCorreos texto={f.errores.join(' ')} /></li>
             ))}
           </ul>
         </div>
       )}
       {reporte.sinCorreo.length > 0 && (
-        <Notice tone="info">
-          {plural(reporte.sinCorreo.length, 'registro quedó', 'registros quedaron')} sin cuenta porque no tienen correo: invítalos después desde su ficha.
-          <span className="mt-1 block text-xs">{reporte.sinCorreo.map((f) => f.nombre).join(', ')}</span>
-        </Notice>
+        <div data-sin-cuenta>
+          <Notice tone="info">
+            {reporte.sinCorreo.length === 1 ? 'Esta persona quedó' : `Estas ${reporte.sinCorreo.length} personas quedaron`} sin cuenta porque no hay correo a dónde mandar su invitación. Agrégale correo en su ficha e invítala después.
+            <ul className="mt-1 list-disc pl-5 text-xs">
+              {reporte.sinCorreo.map((f) => <li key={f.numero}>{f.nombre}: {motivoSinCuenta(tipo, f)}</li>)}
+            </ul>
+          </Notice>
+        </div>
       )}
       {reporte.errorInvitaciones && <Notice tone="peligro">No se pudieron crear las invitaciones: {reporte.errorInvitaciones}</Notice>}
       <ListaInvitaciones resultados={reporte.invitaciones} />
@@ -105,6 +152,7 @@ export function VistaPrevia({ filas }: { filas: FilaRevisada[] }) {
         <div data-grupos-nuevos>
           <Notice tone="aviso">
             La importación creará {gruposNuevos.length === 1 ? 'el grupo' : 'los grupos'} <strong>{gruposNuevos.join(', ')}</strong> porque todavía no {gruposNuevos.length === 1 ? 'existe' : 'existen'} en el ciclo actual.
+            {gruposNuevos.length === 1 ? ' Quedará' : ' Quedarán'} sin titular ni docentes por materia hasta que los asignes en Ciclos y grupos → Materias y docentes.
             Si es un error, corrige la columna «Grupo» del Excel antes de importar.
           </Notice>
         </div>
@@ -129,7 +177,7 @@ export function VistaPrevia({ filas }: { filas: FilaRevisada[] }) {
               <tr key={f.numero} className="border-t border-line align-top" data-fila={f.numero} data-estado={f.ejemplo ? 'ejemplo' : f.errores.length ? 'error' : 'lista'}>
                 <td className="px-3 py-2 text-muted">{f.numero}</td>
                 <td className="px-3 py-2 text-heading">
-                  <span className="block">{f.nombre || '—'}</span>
+                  <span className="block truncate" title={f.nombre}>{f.nombre || '—'}</span>
                   {/* Correos sin cortes a mitad de palabra: si no cabe, «…» y completo al pasar el cursor. */}
                   {f.datos.correo && (
                     <span className="block truncate text-xs text-muted" title={f.datos.correo} data-correo-vista-previa>
@@ -148,12 +196,12 @@ export function VistaPrevia({ filas }: { filas: FilaRevisada[] }) {
                   ) : f.errores.length ? (
                     <span className="grid gap-1 text-danger">
                       <Badge tone="peligro">No se importa</Badge>
-                      {f.errores.map((e) => <span key={e} className="text-xs">{e}</span>)}
+                      {f.errores.map((e) => <span key={e} className="min-w-0 text-xs"><TextoConCorreos texto={e} /></span>)}
                     </span>
                   ) : (
                     <span className="grid gap-1">
                       <Badge tone="exito">Lista</Badge>
-                      {f.aviso && <span className="text-xs text-muted">{f.aviso}</span>}
+                      {f.aviso && <span className="min-w-0 text-xs text-muted"><TextoConCorreos texto={f.aviso} /></span>}
                     </span>
                   )}
                 </td>
@@ -226,6 +274,7 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
       const r: Reporte = {
         importadas: plan.importadas,
         reutilizadas: plan.reutilizadas,
+        materiasAsignadas: plan.materiasAsignadas,
         gruposNuevos: [...new Set(validasFilas.filter((f) => f.grupoNuevo).map((f) => f.grupoNuevo!))],
         rechazadas: filas.filter((f) => !f.ejemplo && f.errores.length),
         sinCorreo: plan.sinCorreo,

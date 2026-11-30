@@ -44,7 +44,7 @@ function HomeworkList({ limit }: { limit?: number }) {
 
 export function StudentHome() {
   const { db, session, me, simple } = useMe()
-  if (!me) return <EmptyState icon="alerta" title="No encontramos tu información" />
+  if (!me) return <EmptyState icon="alerta" title="No encontramos tu información">Pide a la dirección de tu escuela que revise tu inscripción.</EmptyState>
   const wd = demoDate().getDay()
   const day = wd >= 1 && wd <= 5 ? wd : 1
   const classes = db.schedule.filter((s) => s.groupId === me.groupId && s.day === day).sort((a, b) => a.start.localeCompare(b.start))

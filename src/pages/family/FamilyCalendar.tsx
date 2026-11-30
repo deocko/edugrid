@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Card, EmptyState, PageHeader, Tabs } from '../../components/ui'
-import { formatDate, todayISO } from '../../lib/format'
-import { audienceLabel, groupLabel, studentName, subjectName, visibleEvents, visibleStudents } from '../../lib/scope'
+import { todayISO } from '../../lib/format'
+import { eventDetail, groupLabel, studentName, subjectName, visibleEvents, visibleStudents } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { subjectClass } from '../../lib/subjects'
 import { WeekAgenda } from '../../components/WeekAgenda'
@@ -27,7 +27,7 @@ export function FamilyCalendar() {
   const shown = who === 'todos' ? kids : kids.filter((k) => k.id === who)
   const weekAgo = shiftDate(today, -7)
   const items: Item[] = [
-    ...visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= today).map((e) => ({ date: e.date, title: e.title, detail: `${e.description}${e.endDate ? ` Hasta el ${formatDate(e.endDate)}.` : ''} · ${audienceLabel(db, e.audience)}`, kind: 'evento' as const })),
+    ...visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= today).map((e) => ({ date: e.date, title: e.title, detail: eventDetail(db, e), kind: 'evento' as const })),
     ...shown.flatMap((k) => db.homework.filter((h) => h.groupId === k.groupId && h.dueDate >= today).map((h) => ({ date: h.dueDate, title: `${k.firstName}: ${h.title}`, detail: `Tarea de ${subjectName(db, h.subjectId)} · ${groupLabel(db, k.groupId)}`, kind: 'tarea' as const, subjectId: h.subjectId }))),
     ...shown.flatMap((k) => {
       const days = [...new Set(db.checkins.filter((c) => c.studentId === k.id && c.date >= weekAgo).map((c) => c.date))]
@@ -55,7 +55,7 @@ export function FamilyCalendar() {
         }))}
       />
       {items.length === 0 ? (
-        <EmptyState icon="calendario" title="No hay fechas próximas" />
+        <EmptyState icon="calendario" title="No hay fechas próximas">Aquí aparecerán los eventos de la escuela, las entregas de tareas y los cierres de trimestre.</EmptyState>
       ) : (
         <div className="space-y-4">
           {months.map((m) => (

@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Badge, Button, Card, EmptyState, LinkButton, Modal, Notice, PageHeader, Select } from '../../components/ui'
+import { Icon } from '../../components/Icon'
+import { Badge, Button, Card, EmptyState, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
 import type { Payment } from '../../data/types'
 import { BRAND_LABEL, formatExpiry, isExpired } from '../../lib/cards'
+import { bankOf, formatClabe } from '../../lib/banco'
 import { nowISO, todayISO, uid } from '../../lib/format'
 import { formatDate, formatMoney } from '../../lib/format'
 import { studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
@@ -15,10 +17,13 @@ export function FamilyPayments() {
   const [paying, setPaying] = useState<ChargeView | null>(null)
   const [paid, setPaid] = useState<Payment | null>(null)
   const hasCards = db.cards.some((c) => c.guardianId === session.personId)
+  // La transferencia solo se ofrece si la escuela configuró sus datos bancarios.
+  const bank = bankOf(db.meta)
+  const canPay = hasCards || !!bank
   const reminders = db.reminders.filter((r) => r.guardianId === session.personId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return (
     <>
-      <PageHeader title="Pagos" subtitle="Consulta lo que falta y paga con tu tarjeta, por transferencia o en la escuela." />
+      <PageHeader title="Pagos" subtitle={bank ? 'Consulta lo que falta y paga con tu tarjeta, por transferencia o en la escuela.' : 'Consulta lo que falta y paga con tu tarjeta o en la escuela.'} />
       {paid && (
         <div className="mb-4" role="status">
           <Notice tone="exito" icon="check">
@@ -28,7 +33,7 @@ export function FamilyPayments() {
       )}
       {!hasCards && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint rounded-2xl border p-4 shadow-sm">
-          <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso.</p>
+          <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso{bank ? ', o paga por transferencia con los datos de la escuela' : ''}.</p>
           <LinkButton to="/familia/tarjetas" icon="tarjeta">Agregar tarjeta</LinkButton>
         </div>
       )}
@@ -44,7 +49,7 @@ export function FamilyPayments() {
           </ul>
         </Card>
       )}
-      {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnos vinculados" />}
+      {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnos vinculados">Pide a la escuela que vincule a tus hijos con tu cuenta para ver sus pagos.</EmptyState>}
       <div className="grid gap-4 lg:grid-cols-2">
         {kids.map((k) => {
           const bal = studentBalance(db, k.id)
@@ -68,8 +73,8 @@ export function FamilyPayments() {
                           <p className="font-semibold text-heading">{formatMoney(c.balance)}</p>
                           <Badge tone={c.status === 'vencido' ? 'peligro' : c.status === 'parcial' ? 'aviso' : 'neutro'}>{c.status === 'vencido' ? 'Vencido' : c.status === 'parcial' ? 'Pago parcial' : 'Por vencer'}</Badge>
                         </div>
-                        {hasCards && (
-                          <Button icon="tarjeta" onClick={() => { setPaid(null); setPaying(c) }} aria-label={`Pagar ${c.description} de ${k.firstName} con tarjeta`}>
+                        {canPay && (
+                          <Button icon="pagos" onClick={() => { setPaid(null); setPaying(c) }} aria-label={`Pagar ${c.description} de ${k.firstName}${bank ? '' : ' con tarjeta'}`}>
                             Pagar
                           </Button>
                         )}
@@ -83,10 +88,74 @@ export function FamilyPayments() {
           )
         })}
       </div>
-      <Modal open={!!paying} onClose={() => setPaying(null)} title="Pagar con tarjeta">
-        {paying && <PayWithCard charge={paying} onDone={(p) => { setPaying(null); setPaid(p) }} />}
+      <Modal open={!!paying} onClose={() => setPaying(null)} title={bank ? 'Pagar' : 'Pagar con tarjeta'}>
+        {paying && <PayDialog charge={paying} onDone={(p) => { setPaying(null); setPaid(p) }} />}
       </Modal>
     </>
+  )
+}
+
+/** Diálogo de pago: tarjeta y, si la escuela tiene datos bancarios, transferencia. */
+function PayDialog({ charge, onDone }: { charge: ChargeView; onDone: (p: Payment) => void }) {
+  const { db, session } = useApp()
+  const bank = bankOf(db.meta)
+  const hasCards = db.cards.some((c) => c.guardianId === session.personId)
+  const [method, setMethod] = useState<'tarjeta' | 'transferencia'>(hasCards || !bank ? 'tarjeta' : 'transferencia')
+  if (!bank) return <PayWithCard charge={charge} onDone={onDone} />
+  return (
+    <div className="space-y-4">
+      <Tabs label="Forma de pago" value={method} onChange={setMethod} options={[{ value: 'tarjeta', label: 'Tarjeta' }, { value: 'transferencia', label: 'Transferencia' }]} />
+      {method === 'tarjeta' ? <PayWithCard charge={charge} onDone={onDone} /> : <PayByTransfer charge={charge} />}
+    </div>
+  )
+}
+
+function CopyRow({ label, value, shown, mono }: { label: string; value: string; shown?: string; mono?: boolean }) {
+  const [copied, setCopied] = useState<'si' | 'no' | ''>('')
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied('si')
+    } catch {
+      setCopied('no')
+    }
+    window.setTimeout(() => setCopied(''), 2500)
+  }
+  return (
+    <div className="flex items-center justify-between gap-2 py-2">
+      <div className="min-w-0">
+        <dt className="text-xs text-muted">{label}</dt>
+        <dd className={`font-semibold text-heading ${mono ? 'font-mono text-sm whitespace-nowrap tabular-nums' : 'break-words'}`}>{shown ?? value}</dd>
+      </div>
+      <Button variant="fantasma" icon={copied === 'si' ? 'check' : 'copiar'} onClick={() => void copy()} aria-label={`Copiar ${label.toLowerCase()}`}>
+        {copied === 'si' ? 'Copiado' : copied === 'no' ? 'Selecciónalo y cópialo' : 'Copiar'}
+      </Button>
+    </div>
+  )
+}
+
+function PayByTransfer({ charge }: { charge: ChargeView }) {
+  const { db } = useApp()
+  const bank = bankOf(db.meta)!
+  const student = db.students.find((s) => s.id === charge.studentId)
+  return (
+    <div className="space-y-3" data-pago-transferencia>
+      <div className="rounded-2xl bg-surface-2 p-4">
+        <p className="text-sm text-muted">{student ? studentName(student) : ''}</p>
+        <p className="font-semibold text-heading">{charge.description}</p>
+        <p className="mt-1 text-2xl font-extrabold tabular-nums text-heading">{formatMoney(charge.balance)}</p>
+      </div>
+      <p className="flex items-center gap-2 text-sm font-semibold text-heading"><Icon name="banco" size={18} /> Transfiere a la cuenta de la escuela</p>
+      <dl className="divide-y divide-line rounded-xl border border-line px-3">
+        <CopyRow label="Banco" value={bank.banco} />
+        <CopyRow label="CLABE" value={bank.clabe} shown={formatClabe(bank.clabe)} mono />
+        <CopyRow label="Beneficiario" value={bank.beneficiario} />
+        <CopyRow label="Monto" value={charge.balance.toFixed(2)} shown={formatMoney(charge.balance)} />
+        {bank.referencia && <CopyRow label="Referencia" value={bank.referencia} />}
+        {student?.enrollmentId && <CopyRow label="Matrícula del alumno" value={student.enrollmentId} />}
+      </dl>
+      <p className="text-xs text-muted">Escribe la referencia y la matrícula en el concepto de la transferencia. Cuando la escuela reciba tu transferencia la registrará y aparecerá en tu estado de cuenta. Conserva tu comprobante.</p>
+    </div>
   )
 }
 

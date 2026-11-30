@@ -27,7 +27,7 @@ export function HomeworkPage() {
     setError('')
   }
 
-  if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados" />
+  if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados">La dirección te asigna grupos en Ciclos y grupos → Materias y docentes. Cuando lo haga, podrás dejar tareas.</EmptyState>
   return (
     <>
       <PageHeader title="Tareas" subtitle="Lo que dejes aquí lo ven tus alumnos y sus familias." />
@@ -50,7 +50,7 @@ export function HomeworkPage() {
         </Card>
         <Card title="Tareas publicadas" className="lg:col-span-2 lg:order-1">
           {list.length === 0 ? (
-            <EmptyState icon="tareas" title="Aún no dejas tareas" />
+            <EmptyState icon="tareas" title="Aún no dejas tareas">Las tareas que dejes a este grupo aparecerán aquí con su fecha de entrega.</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
               {list.map((h) => (

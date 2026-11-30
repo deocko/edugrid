@@ -1,7 +1,7 @@
 import type { EdugridRepository } from '../data/repository'
 import type { PersonaInvitada } from '../data/cuentaTipos'
 import { GRADOS_POR_NIVEL } from '../data/escuelaNueva'
-import type { Database, Group, Guardian, Level, SchoolGrade, Student, Teacher } from '../data/types'
+import type { Database, Group, Guardian, Level, SchoolGrade, Student, Subject, Teacher, TeachingAssignment } from '../data/types'
 import { nowISO, uid } from './format'
 import { EMAIL_RE } from './profile'
 import { newQrCode } from './qr'
@@ -45,6 +45,7 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
     { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres.', ejemplo: ['EJEMPLO Carmen', 'EJEMPLO Jorge'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Salinas Ruiz (DEMO)', 'Medina Paz (DEMO)'] },
     { clave: 'especialidad', titulo: 'Especialidad', obligatoria: true, ayuda: 'Por ejemplo: Titular de primaria, Inglés, Educación Física.', ejemplo: ['Titular de primaria', 'Inglés'] },
+    { clave: 'materias', titulo: 'Materia', obligatoria: false, ayuda: 'Una o varias materias separadas por coma, escritas como aparecen en Ciclos y grupos → Materias. Se le asignan en los grupos que todavía no tienen docente para esa materia.', ejemplo: ['Español, Matemáticas', 'Inglés'] },
     { clave: 'correo', titulo: 'Correo', obligatoria: false, ayuda: 'Ahí le llega su invitación para crear su contraseña.', ejemplo: ['carmen.ejemplo@demo.edugrid.mx', 'jorge.ejemplo@demo.edugrid.mx'] },
     { clave: 'telefono', titulo: 'Teléfono', obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000001', '5500000002'] },
   ],
@@ -176,9 +177,24 @@ const fechaISO = (t: string): string | null => {
   return `${y}-${p2(mo)}-${p2(d)}`
 }
 const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
+const levelDeGrupo = (db: Database, g: Group): Level | undefined => db.grades.find((x) => x.id === g.gradeId)?.level
 const nivelDe = (t: string): Level | null => NIVELES.find((n) => normal(n) === normal(t) || (n === 'preparatoria' && ['prepa', 'bachillerato'].includes(normal(t)))) ?? null
 const parentescoDe = (t: string): Guardian['relation'] | null => PARENTESCOS.find((p) => normal(p) === normal(t)) ?? null
 const correoDe = (t: string) => t.trim().toLowerCase()
+/** Misma persona: nombre + apellidos (+ fecha de nacimiento en alumnos), sin acentos, mayúsculas ni espacios extra. */
+const clavePersona = (nombre: string, apellidos: string, fecha = '') => `${normal(nombre)}|${normal(apellidos)}|${fecha}`
+const nombresMateria = (t: string) => t.split(/[,;]/).map((m) => m.trim()).filter(Boolean)
+/** Materias de la escuela (de los niveles que atiende) que se llaman así; puede haber una por nivel. */
+const materiasPorNombre = (db: Database, nombre: string): Subject[] => {
+  const niveles = schoolLevels(db)
+  return db.subjects.filter((s) => niveles.includes(s.level) && normal(s.name) === normal(nombre))
+}
+
+/** Por qué una fila válida queda sin cuenta (sin correo a dónde invitarla). Vacío si sí recibe invitación. */
+export function motivoSinCuenta(tipo: TipoImportacion, f: FilaRevisada): string {
+  if (tipo === 'alumnos') return !correoDe(f.datos.correo ?? '') && !correoDe(f.datos.tutorCorreo ?? '') ? 'sin correo del alumno ni del tutor' : ''
+  return correoDe(f.datos.correo ?? '') ? '' : 'sin correo'
+}
 
 /**
  * Revisa cada fila ANTES de importar: obligatorios, formato de correo, fechas,
@@ -197,6 +213,14 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
   const niveles = schoolLevels(db)
   const ciclo = db.cycles.find((c) => c.active) ?? db.cycles[0]
   const enArchivo = new Map<string, number>()
+  // Duplicados por persona (no solo por correo): alumnos por nombre + apellidos + fecha de nacimiento;
+  // docentes y familias por nombre + apellidos.
+  const personas = new Map<string, string>(
+    tipo === 'alumnos'
+      ? db.students.map((s) => [clavePersona(s.firstName, s.lastName, s.birthDate), s.enrollmentId ? `matrícula ${s.enrollmentId}` : ''])
+      : (tipo === 'docentes' ? db.teachers : db.guardians).map((p) => [clavePersona(p.firstName, p.lastName), ''] as [string, string]),
+  )
+  const personasEnArchivo = new Map<string, number>()
   return lectura.filas.map(({ numero, datos }) => {
     const nombre = `${datos.nombre ?? ''} ${datos.apellidos ?? ''}`.trim()
     const fila: FilaRevisada = { numero, datos, nombre, ejemplo: esEjemplo(datos), errores: [] }
@@ -209,6 +233,23 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
       else if (existentes.has(correo)) e.push(`El correo ${correo} ya está registrado en la escuela.`)
       else if (enArchivo.has(correo)) e.push(`El correo ${correo} se repite (ya está en la fila ${enArchivo.get(correo)}).`)
       else enArchivo.set(correo, numero)
+    }
+    if (datos.nombre && datos.apellidos) {
+      const fecha = tipo === 'alumnos' ? fechaISO(datos.fechaNacimiento ?? '') : ''
+      const reutiliza = tipo === 'familias' && !!correo && familiaPorCorreo.has(correo)
+      if (fecha !== null && !reutiliza) {
+        const clave = clavePersona(datos.nombre, datos.apellidos, fecha)
+        const quien = tipo === 'alumnos' ? `${nombre} (nacimiento ${fecha})` : nombre
+        if (personas.has(clave)) {
+          const extra = personas.get(clave)
+          e.push(`${quien} ya existe en esta escuela${extra ? ` (${extra})` : ''}: no se duplica.`)
+        } else if (personasEnArchivo.has(clave)) e.push(`${quien} se repite (ya está en la fila ${personasEnArchivo.get(clave)}).`)
+        else personasEnArchivo.set(clave, numero)
+      }
+    }
+    if (tipo === 'docentes' && datos.materias) {
+      const faltan = nombresMateria(datos.materias).filter((m) => materiasPorNombre(db, m).length === 0)
+      if (faltan.length) e.push(`${faltan.length === 1 ? 'La materia' : 'Las materias'} ${faltan.map((m) => `«${m}»`).join(', ')} no ${faltan.length === 1 ? 'existe' : 'existen'} en la escuela. Escríbelas como aparecen en Ciclos y grupos → Materias.`)
     }
     if (tipo === 'alumnos') {
       if (datos.fechaNacimiento && !fechaISO(datos.fechaNacimiento)) e.push('La fecha de nacimiento no es válida (usa AAAA-MM-DD o DD/MM/AAAA).')
@@ -241,6 +282,7 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
         fila.aviso = `Ya existe la familia de ${g.firstName} ${g.lastName} con este correo: se reutiliza (no se duplica) y conserva su misma invitación.`
       }
       if (!correo) fila.aviso = 'Sin correo: invítalo después.'
+      if (tipo === 'docentes' && datos.materias && !e.length) fila.aviso = [fila.aviso, `Materias: ${nombresMateria(datos.materias).join(', ')}.`].filter(Boolean).join(' ')
     }
     return fila
   })
@@ -254,8 +296,10 @@ export interface PlanImportacion {
   reutilizadas?: number
   /** Personas a invitar por correo (vacío en la demo). */
   invitaciones: PersonaInvitada[]
-  /** Filas que se importaron sin correo (sin cuenta). */
+  /** Filas que se importaron sin correo y por eso quedaron sin cuenta (solo esas). */
   sinCorreo: FilaRevisada[]
+  /** Docentes: materias que quedaron asignadas (para el resumen). */
+  materiasAsignadas?: number
 }
 
 /**
@@ -267,11 +311,32 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
   const validas = filas.filter((f) => !f.ejemplo && f.errores.length === 0)
   const ahora = nowISO()
   const invitaciones: PersonaInvitada[] = []
-  const sinCorreo = validas.filter((f) => f.aviso)
+  // Solo quienes de verdad no tienen a dónde recibir su invitación (no basta con que la fila tenga un aviso).
+  const sinCorreo = validas.filter((f) => motivoSinCuenta(tipo, f))
   if (tipo === 'docentes') {
-    const nuevos: Teacher[] = validas.map((f) => ({ id: uid('t'), firstName: f.datos.nombre!, lastName: f.datos.apellidos!, specialty: f.datos.especialidad!, email: correoDe(f.datos.correo ?? ''), phone: f.datos.telefono ?? '', active: true }))
+    const ciclo = db.cycles.find((c) => c.active)
+    const asignaciones: TeachingAssignment[] = []
+    const ocupada = (groupId: string, subjectId: string) => [...db.assignments, ...asignaciones].some((a) => a.groupId === groupId && a.subjectId === subjectId)
+    const nuevos: Teacher[] = validas.map((f) => {
+      const id = uid('t')
+      const materias = [...new Set(nombresMateria(f.datos.materias ?? '').flatMap((m) => materiasPorNombre(db, m)))]
+      // Igual que al elegir materias en la ficha: se le asignan los grupos del ciclo actual que no tienen docente para esa materia.
+      for (const m of materias)
+        for (const g of db.groups.filter((x) => (!ciclo || x.cycleId === ciclo.id) && levelDeGrupo(db, x) === m.level && !ocupada(x.id, m.id)))
+          asignaciones.push({ id: uid('a'), groupId: g.id, subjectId: m.id, teacherId: id })
+      return { id, firstName: f.datos.nombre!, lastName: f.datos.apellidos!, specialty: f.datos.especialidad!, email: correoDe(f.datos.correo ?? ''), phone: f.datos.telefono ?? '', active: true, ...(materias.length ? { subjectIds: materias.map((m) => m.id) } : {}) }
+    })
     for (const t of nuevos) if (t.email) invitaciones.push({ tipo: 'docente', referencia: t.id, correo: t.email, nombre: `${t.firstName} ${t.lastName}` })
-    return { aplicar: (r) => (nuevos.length ? r.insert('teachers', nuevos) : Promise.resolve()), importadas: nuevos.length, invitaciones: o.demo ? [] : invitaciones, sinCorreo }
+    return {
+      aplicar: async (r) => {
+        if (nuevos.length) await r.insert('teachers', nuevos)
+        if (asignaciones.length) await r.insert('assignments', asignaciones)
+      },
+      importadas: nuevos.length,
+      invitaciones: o.demo ? [] : invitaciones,
+      sinCorreo,
+      materiasAsignadas: nuevos.reduce((n, t) => n + (t.subjectIds?.length ?? 0), 0),
+    }
   }
   const tutorNuevo = (nombre: string, apellidos: string, relacion: Guardian['relation'], correo: string, telefono: string): Guardian => ({
     id: uid('tu'), firstName: nombre, lastName: apellidos, relation: relacion, email: correo, phone: telefono,

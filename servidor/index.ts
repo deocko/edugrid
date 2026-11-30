@@ -57,6 +57,8 @@ const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2',
 }
+// La misma política de seguridad de contenido que vercel.json (una sola fuente de verdad).
+const CSP = (JSON.parse(readFileSync('vercel.json', 'utf8')) as { headers?: { headers: { key: string; value: string }[] }[] }).headers?.flatMap((h) => h.headers).find((h) => h.key === 'Content-Security-Policy')?.value
 const puerto = Number(process.env.PORT ?? 3000)
 const RUTAS = { '/api/datos': manejarDatos, '/api/salud': manejarSalud } as const
 /** Solo para pruebas: simula una red lenta (por ejemplo EDUGRID_LATENCIA_MS=800). */
@@ -80,7 +82,7 @@ createServer(async (req, res) => {
     }
     let archivo = join('dist', normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, ''))
     if (!existsSync(archivo) || statSync(archivo).isDirectory()) archivo = join('dist', 'index.html')
-    res.writeHead(200, { 'content-type': TIPOS[extname(archivo)] ?? 'application/octet-stream' })
+    res.writeHead(200, { 'content-type': TIPOS[extname(archivo)] ?? 'application/octet-stream', ...(CSP ? { 'content-security-policy': CSP } : {}) })
     res.end(readFileSync(archivo))
   } catch (e) {
     console.error('[edugrid-servidor]', e)
