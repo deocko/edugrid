@@ -1,11 +1,14 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
+import { BotonCopiar } from '../../components/BotonCopiar'
+import { CampoSubdominio } from '../../components/CampoSubdominio'
 import { BotonPlantilla, VistaPrevia, type Reporte } from '../../components/ImportarExcel'
 import { Button, Field, FilePickButton, Input, Notice } from '../../components/ui'
 import { ApiRepository, apiUrl } from '../../data/apiAdapter'
-import { cuentaApi, hayServidor } from '../../data/cuenta'
-import { CONTRASENA_MINIMA } from '../../data/cuentaTipos'
+import { cuentaApi, ErrorApi, hayServidor } from '../../data/cuenta'
+import { CONTRASENA_MINIMA, type SesionPublica } from '../../data/cuentaTipos'
 import { datosEscuelaNueva } from '../../data/escuelaNueva'
+import { direccionDe, errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio } from '../../data/subdominio'
 import type { Level } from '../../data/types'
 import { plural } from '../../lib/format'
 import { leerExcel, NOMBRE_TIPO, planear, revisar, type FilaRevisada, type Lectura, type TipoImportacion } from '../../lib/importar'
@@ -53,6 +56,16 @@ export function RegistroEscuela() {
   const [consentimiento, setConsentimiento] = useState(false)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  // Subdominio: se propone a partir del nombre hasta que la persona lo edita.
+  const [subEditado, setSubEditado] = useState<string | null>(null)
+  const propuesta = escuela.nombre.trim() ? proponerSubdominio(escuela.nombre) : ''
+  // Si la propuesta ya está ocupada, se propone directo la siguiente libre (san-angel → san-angel-2).
+  const [libreDe, setLibreDe] = useState<{ base: string; libre: string } | null>(null)
+  const subdominio = subEditado ?? (libreDe?.base === propuesta ? libreDe.libre : propuesta)
+  const alOcupado = useCallback((ocupadoSub: string, sugerencia: string) => {
+    if (ocupadoSub === propuesta) setLibreDe({ base: propuesta, libre: sugerencia })
+  }, [propuesta])
+  const [creada, setCreada] = useState<{ sesion: SesionPublica; reporte: Reporte | null } | null>(null)
 
   // Vista previa contra una escuela vacía con los niveles elegidos (así se revisan grados y correos repetidos).
   const vacia = useMemo(
@@ -62,13 +75,24 @@ export function RegistroEscuela() {
   const filas: FilaRevisada[] | null = useMemo(() => (lectura ? revisar(vacia, tipo, lectura) : null), [lectura, vacia, tipo])
   const validas = filas?.filter((f) => !f.ejemplo && !f.errores.length).length ?? 0
 
-  const siguiente = (e: FormEvent) => {
+  const siguiente = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
     if (paso === 0) {
       if (escuela.nombre.trim().length < 3) return setError('Escribe el nombre de la escuela.')
+      const errSub = errorSubdominio(limpiarSubdominio(subdominio))
+      if (errSub) return setError(errSub)
       if (escuela.niveles.length === 0) return setError('Elige al menos un nivel.')
       if (!EMAIL_RE.test(escuela.correoContacto.trim())) return setError('Escribe un correo de contacto válido.')
+      setOcupado(true)
+      try {
+        const r = await cuentaApi.subdominioLibre(limpiarSubdominio(subdominio))
+        if (!r.libre) return setError(r.sugerencia ? `${r.error ?? MENSAJE_OCUPADO} Prueba con «${r.sugerencia}».` : (r.error ?? MENSAJE_OCUPADO))
+      } catch (err) {
+        return setError(err instanceof Error ? err.message : 'No se pudo revisar el subdominio.')
+      } finally {
+        setOcupado(false)
+      }
     }
     if (paso === 1) {
       if (admin.nombre.trim().length < 3) return setError('Escribe tu nombre.')
@@ -84,7 +108,7 @@ export function RegistroEscuela() {
     setError('')
     setOcupado(true)
     try {
-      const sesion = await cuentaApi.registrar({ escuela: { ...escuela, nombre: escuela.nombre.trim() }, admin: { nombre: admin.nombre.trim(), correo: admin.correo.trim(), contrasena: admin.contrasena } })
+      const sesion = await cuentaApi.registrar({ escuela: { ...escuela, nombre: escuela.nombre.trim(), subdominio: limpiarSubdominio(subdominio) }, admin: { nombre: admin.nombre.trim(), correo: admin.correo.trim(), contrasena: admin.contrasena } })
       let reporte: Reporte | null = null
       if (lectura && validas > 0) {
         // Importa con la escuela ya creada (sus datos reales) y luego manda las invitaciones.
@@ -101,12 +125,41 @@ export function RegistroEscuela() {
           reporte.errorInvitaciones = e instanceof Error ? e.message : 'Error desconocido'
         }
       }
-      entrarConCuenta(sesion, 'Dio de alta la escuela')
-      navigate('/admin', { replace: true, state: reporte ? { importacion: { tipo, reporte } } : null })
+      setCreada({ sesion, reporte })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo crear la escuela.')
+      if (e instanceof ErrorApi && e.estado === 409 && typeof e.datos.sugerencia === 'string') {
+        // Alguien tomó el subdominio mientras llenaban el wizard: vuelve al paso 1 con el siguiente libre.
+        setSubEditado(e.datos.sugerencia)
+        setPaso(0)
+        setError(`${e.message} Te proponemos «${e.datos.sugerencia}».`)
+      } else setError(e instanceof Error ? e.message : 'No se pudo crear la escuela.')
       setOcupado(false)
     }
+  }
+
+  const entrarALaEscuela = () => {
+    if (!creada) return
+    entrarConCuenta(creada.sesion, 'Dio de alta la escuela')
+    navigate('/admin', { replace: true, state: creada.reporte ? { importacion: { tipo, reporte: creada.reporte } } : null })
+  }
+
+  if (creada) {
+    const direccion = direccionDe(creada.sesion.escuela.subdominio)
+    return (
+      <AuthLayout title="¡Tu escuela está lista!" subtitle={`${creada.sesion.escuela.nombre} ya tiene 30 días de prueba gratis.`}>
+        <div className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" data-escuela-creada>
+          <p className="text-ink">
+            Tu escuela ya tiene su dirección:{' '}
+            <strong className="break-all text-heading" data-direccion>{direccion}</strong>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <BotonCopiar valor={direccion} etiqueta="Copiar dirección" nombre="la dirección" />
+          </div>
+          <p className="text-sm text-muted">Compártela con docentes y familias: ahí entran directo a tu escuela.</p>
+          <Button icon="derecha" onClick={entrarALaEscuela}>Entrar a mi escuela</Button>
+        </div>
+      </AuthLayout>
+    )
   }
 
   if (!hayServidor())
@@ -119,12 +172,13 @@ export function RegistroEscuela() {
   return (
     <AuthLayout title="Registra tu escuela" subtitle="4 pasos y listo: 30 días de prueba gratis, sin tarjeta." wide>
       <Avance paso={paso} />
-      <form onSubmit={paso < 3 ? siguiente : (e) => (e.preventDefault(), void crear())} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" noValidate>
+      <form onSubmit={paso < 3 ? (e) => void siguiente(e) : (e) => (e.preventDefault(), void crear())} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" noValidate>
         <h2 className="text-lg font-bold text-heading">Paso {paso + 1} de 4 · {PASOS[paso]}</h2>
 
         {paso === 0 && (
           <>
             <Field label="Nombre de la escuela">{(id) => <Input id={id} value={escuela.nombre} onChange={(e) => setEscuela({ ...escuela, nombre: e.target.value })} autoComplete="organization" />}</Field>
+            <CampoSubdominio valor={subdominio} onChange={(v) => setSubEditado(v)} onOcupado={subEditado === null ? alOcupado : undefined} />
             <fieldset>
               <legend className="mb-2 text-sm font-semibold text-heading">Niveles que atiende</legend>
               <div className="grid gap-2 sm:grid-cols-3">
@@ -188,6 +242,7 @@ export function RegistroEscuela() {
         {paso === 3 && (
           <dl className="grid gap-3 text-sm">
             <div><dt className="text-muted">Escuela</dt><dd className="font-semibold text-heading">{escuela.nombre}</dd></div>
+            <div><dt className="text-muted">Dirección</dt><dd className="font-semibold break-all text-heading">{direccionDe(limpiarSubdominio(subdominio))}</dd></div>
             <div><dt className="text-muted">Niveles</dt><dd className="font-semibold text-heading">{LEVELS.filter((l) => escuela.niveles.includes(l)).map((l) => LEVEL_LABEL[l]).join(', ')}</dd></div>
             <div><dt className="text-muted">Contacto</dt><dd className="font-semibold break-all text-heading">{escuela.correoContacto}</dd></div>
             <div><dt className="text-muted">Administrador</dt><dd className="font-semibold break-all text-heading">{admin.nombre} · {admin.correo}</dd></div>

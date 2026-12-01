@@ -1,12 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { Logo } from '../../brand/Logo'
+import { BotonCopiar } from '../../components/BotonCopiar'
+import { CampoSubdominio } from '../../components/CampoSubdominio'
 import { Badge, Button, Card, Field, FilePickButton, Input, Notice, PageHeader } from '../../components/ui'
+import { cuentaApi } from '../../data/cuenta'
+import { direccionDe, errorSubdominio, limpiarSubdominio } from '../../data/subdominio'
 import type { Appearance, Branding, SubjectColor } from '../../data/types'
 import { Icon } from '../../components/Icon'
 import { appearanceOf, DEFAULT_APPEARANCE } from '../../lib/appearance'
 import { SUBJECT_COLORS } from '../../lib/subjects'
 import { DEFAULT_BRANDING, SCHOOL_PRESETS, brandTokens, brandingOf, isHex, logoToPng, type SchoolPreset } from '../../lib/branding'
-import { useApp } from '../../state/context'
+import { useApp, useStore } from '../../state/context'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
 
@@ -16,11 +20,76 @@ export function SchoolSettings() {
     <>
       <PageHeader title="Configuración de la escuela" subtitle="Tu escuela con su propio logo y colores. Todos los miembros la ven así." />
       <div className="space-y-4">
+        <DireccionEscuela />
         <PresetPicker />
         <IdentityForm />
         <AppearanceForm />
       </div>
     </>
+  )
+}
+
+/** General: dirección propia de la escuela (<subdominio>.edugrid.mx). Solo con cuenta real, no en la demo. */
+function DireccionEscuela() {
+  const { cuenta, actualizarCuenta } = useStore()
+  const actual = cuenta?.escuela.subdominio ?? ''
+  const [editando, setEditando] = useState(false)
+  const [valor, setValor] = useState(actual)
+  const [error, setError] = useState('')
+  const [ok, setOk] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  if (!cuenta || !actual) return null
+  const direccion = direccionDe(actual)
+  const esAdmin = cuenta.perfil?.tipo === 'administrador'
+
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setOk('')
+    const nuevo = limpiarSubdominio(valor)
+    if (nuevo === actual) return setEditando(false)
+    const err = errorSubdominio(nuevo)
+    if (err) return setError(err)
+    setOcupado(true)
+    try {
+      actualizarCuenta(await cuentaApi.cambiarSubdominio(cuenta.token, nuevo))
+      setOk(`Listo. La dirección de tu escuela ahora es ${direccionDe(nuevo)}.`)
+      setEditando(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar la dirección.')
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <Card title="General">
+      <div className="grid gap-3" data-direccion-escuela>
+        <p className="text-ink">
+          Dirección de tu escuela: <strong className="break-all text-heading" data-direccion>{direccion}</strong>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <BotonCopiar valor={direccion} etiqueta="Copiar dirección" nombre="la dirección de la escuela" />
+          {esAdmin && !editando && (
+            <Button variant="secundario" onClick={() => { setValor(actual); setOk(''); setError(''); setEditando(true) }}>
+              Cambiar dirección
+            </Button>
+          )}
+        </div>
+        {ok && <Notice tone="exito" icon="check">{ok}</Notice>}
+        {editando && (
+          <form onSubmit={(e) => void guardar(e)} className="grid gap-3 rounded-xl border border-line p-4" noValidate>
+            <CampoSubdominio valor={valor} onChange={setValor} propio={actual} label="Nueva dirección" />
+            <Notice tone="aviso">Al cambiarlo, la dirección anterior dejará de funcionar.</Notice>
+            {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" disabled={ocupado} icon="check">{ocupado ? 'Guardando…' : 'Guardar dirección'}</Button>
+              <Button variant="fantasma" disabled={ocupado} onClick={() => { setEditando(false); setError('') }}>Cancelar</Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </Card>
   )
 }
 

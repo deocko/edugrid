@@ -17,13 +17,17 @@ import {
   type TipoPerfil,
 } from '../../src/data/cuentaTipos.js'
 import type { Level } from '../../src/data/types'
+import { errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio, slug, variantes } from '../../src/data/subdominio.js'
 
 /** Error con mensaje para la persona y su código HTTP. */
 export class ErrorCuenta extends Error {
   readonly estado: number
-  constructor(estado: number, mensaje: string) {
+  /** Datos extra para la app (por ejemplo, el siguiente subdominio libre). */
+  readonly extra?: Record<string, unknown>
+  constructor(estado: number, mensaje: string, extra?: Record<string, unknown>) {
     super(mensaje)
     this.estado = estado
+    this.extra = extra
   }
 }
 
@@ -146,7 +150,7 @@ join "sesiones" s on s.school_id = p.school_id and s.usuario_id = p.usuario_id
 where s.school_id = $1 and s.token = $2 order by ${ORDEN_PERFIL}`,
       params: [escuela, h],
     },
-    { text: `select nombre, trial_ends_at from "escuelas" where school_id = $1`, params: [escuela] },
+    { text: `select nombre, trial_ends_at, subdominio from "escuelas" where school_id = $1`, params: [escuela] },
   ])
   const fila = s?.[0]
   const e = esc?.[0]
@@ -163,6 +167,7 @@ where s.school_id = $1 and s.token = $2 order by ${ORDEN_PERFIL}`,
     escuela: {
       id: escuela,
       nombre: String(e.nombre ?? ''),
+      subdominio: String(e.subdominio ?? ''),
       trialEndsAt: fin ? fin.toISOString() : null,
       diasRestantes: restante === null ? null : Math.max(0, Math.ceil(restante / DIA)),
       pruebaVencida: restante !== null && restante <= 0,
@@ -202,12 +207,18 @@ export type ResultadoInicio = { sesion: SesionPublica } | { elegir: { id: string
  * correo (política RLS «por_correo»). Si el correo tiene cuenta en varias
  * escuelas con la misma contraseña, se pide elegir la escuela.
  */
-export async function iniciarSesion(db: Ejecutor, cuerpo: { correo?: unknown; contrasena?: unknown; escuela?: unknown }, op: Opciones): Promise<ResultadoInicio> {
+export async function iniciarSesion(db: Ejecutor, cuerpo: { correo?: unknown; contrasena?: unknown; escuela?: unknown; subdominio?: unknown }, op: Opciones): Promise<ResultadoInicio> {
   const correo = normalizarCorreo(cuerpo.correo)
   const contrasena = typeof cuerpo.contrasena === 'string' ? cuerpo.contrasena : ''
   const incorrecto = new ErrorCuenta(401, 'El correo o la contraseña no son correctos.')
   if (!correoValido(correo) || !contrasena) throw incorrecto
   await asegurarEsquema(db)
+  // Entrar por la dirección de una escuela (<subdominio>.edugrid.mx): el inicio queda fijado a ESA escuela.
+  let fijada: string | null = null
+  if (typeof cuerpo.subdominio === 'string' && cuerpo.subdominio) {
+    fijada = await idPorSubdominio(db, limpiarSubdominio(cuerpo.subdominio))
+    if (!fijada) throw new ErrorCuenta(404, 'Esta escuela no existe.')
+  }
   const [filas] = await enContexto(db, { 'edugrid.correo': correo }, [
     {
       text: `select u.school_id, u.id, u.hash_contrasena, e.nombre as escuela from "usuarios" u
@@ -216,7 +227,12 @@ where u.correo = $1 and u.estado = 'activo' order by e.creada`,
       params: [correo],
     },
   ])
-  const candidatas = filas ?? []
+  // Fijada a una escuela: solo cuenta la cuenta de esa escuela (sin decir si el correo existe en otras).
+  const candidatas = (filas ?? []).filter((f) => !fijada || f.school_id === fijada)
+  if (fijada && candidatas.length === 0) {
+    await verificarContrasena(contrasena, null)
+    throw new ErrorCuenta(401, 'Ese correo no tiene cuenta en esta escuela.')
+  }
   if (candidatas.length === 0) {
     await verificarContrasena(contrasena, null)
     throw incorrecto
@@ -260,16 +276,6 @@ export async function cambiarPerfil(db: Ejecutor, sesion: SesionPublica, perfilI
 
 // ───────────── Alta de escuela (wizard) ─────────────
 
-const slug = (t: string) =>
-  t
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-    .replace(/-+$/g, '') || 'escuela'
-
 export function leerRegistro(cuerpo: unknown): DatosRegistro {
   const c = (cuerpo ?? {}) as { escuela?: Record<string, unknown>; admin?: Record<string, unknown> }
   const nombre = typeof c.escuela?.nombre === 'string' ? c.escuela.nombre.trim() : ''
@@ -277,12 +283,14 @@ export function leerRegistro(cuerpo: unknown): DatosRegistro {
   const correoContacto = normalizarCorreo(c.escuela?.correoContacto)
   const adminNombre = typeof c.admin?.nombre === 'string' ? c.admin.nombre.trim() : ''
   const adminCorreo = normalizarCorreo(c.admin?.correo)
+  const subdominio = typeof c.escuela?.subdominio === 'string' ? limpiarSubdominio(c.escuela.subdominio) : ''
   if (nombre.length < 3 || nombre.length > 120) throw new ErrorCuenta(400, 'Escribe el nombre de la escuela (de 3 a 120 caracteres).')
   if (niveles.length === 0) throw new ErrorCuenta(400, 'Elige al menos un nivel que atiende la escuela.')
   if (!correoValido(correoContacto)) throw new ErrorCuenta(400, 'El correo de contacto de la escuela no tiene un formato válido.')
   if (adminNombre.length < 3 || adminNombre.length > 120) throw new ErrorCuenta(400, 'Escribe el nombre del administrador.')
   if (!correoValido(adminCorreo)) throw new ErrorCuenta(400, 'El correo del administrador no tiene un formato válido.')
-  return { escuela: { nombre, niveles: [...new Set(niveles)], correoContacto }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) } }
+  if (subdominio && errorSubdominio(subdominio)) throw new ErrorCuenta(400, errorSubdominio(subdominio))
+  return { escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) } }
 }
 
 /**
@@ -292,6 +300,9 @@ export function leerRegistro(cuerpo: unknown): DatosRegistro {
 export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opciones, escuelaDemo: string): Promise<SesionPublica> {
   await asegurarEsquema(db)
   let escuela = `${slug(d.escuela.nombre)}-${randomBytes(3).toString('hex')}`
+  // La dirección propia de la escuela. Si la que eligió ya está ocupada, se rechaza y se sugiere la siguiente libre.
+  const subdominio = d.escuela.subdominio ?? (await primeroLibre(db, proponerSubdominio(d.escuela.nombre)))
+  await exigirLibre(db, subdominio)
   if (escuela === escuelaDemo) escuela = `${escuela}-1`
   const ahora = op.ahora()
   const adminId = nuevoId('adm')
@@ -302,8 +313,8 @@ export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opcio
   const ses = consultaSesion(escuela, usuarioId, perfilId, ahora)
   const consultas: Consulta[] = [
     {
-      text: `insert into "escuelas" (school_id, data, nombre, niveles, trial_ends_at) values ($1, $2::jsonb, $3, $4, $5)`,
-      params: [escuela, JSON.stringify(datos.meta), d.escuela.nombre, d.escuela.niveles, new Date(ahora.getTime() + DIAS_PRUEBA * DIA)],
+      text: `insert into "escuelas" (school_id, data, nombre, niveles, trial_ends_at, subdominio) values ($1, $2::jsonb, $3, $4, $5, $6)`,
+      params: [escuela, JSON.stringify(datos.meta), d.escuela.nombre, d.escuela.niveles, new Date(ahora.getTime() + DIAS_PRUEBA * DIA), subdominio],
     },
     ...NOMBRES_TABLAS.filter((t) => (datos[t] as unknown[]).length).map((t) => insertarFilas(escuela, t, datos[t] as unknown[])),
     {
@@ -313,8 +324,93 @@ export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opcio
     { text: `insert into "perfiles" (school_id, id, usuario_id, tipo, personal_id) values ($1, $2, $3, 'administrador', $4)`, params: [escuela, perfilId, usuarioId, adminId] },
     ses.consulta,
   ]
-  await enEscuela(db, escuela, consultas)
+  try {
+    await enEscuela(db, escuela, consultas)
+  } catch (e) {
+    // Dos registros al mismo tiempo con el mismo subdominio: el índice único lo detiene.
+    if (esDuplicado(e)) throw await ocupado(db, subdominio)
+    throw e
+  }
   return sesionObligatoria(db, ses.token, op)
+}
+
+// ───────────── Subdominio (dirección propia de la escuela) ─────────────
+
+const esDuplicado = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === '23505'
+
+/**
+ * ¿Qué subdominios de la lista ya usa alguna escuela? Cada búsqueda fija «edugrid.subdominio»: la política
+ * RLS «por_subdominio» solo deja ver la escuela de ese subdominio exacto, nunca las demás.
+ */
+async function ocupados(db: Ejecutor, lista: string[]): Promise<Set<string>> {
+  await asegurarEsquema(db)
+  const consultas: Consulta[] = lista.flatMap((sd) => [
+    { text: `select set_config('edugrid.subdominio', $1, true)`, params: [sd] },
+    { text: `select subdominio from "escuelas" where subdominio = $1`, params: [sd] },
+  ])
+  const r = await enContexto(db, { 'edugrid.subdominio': lista[0] ?? '' }, consultas)
+  return new Set(r.flatMap((filas) => filas.map((f) => String(f.subdominio ?? ''))).filter(Boolean))
+}
+
+async function primeroLibre(db: Ejecutor, base: string): Promise<string> {
+  const lista = [base, ...variantes(base)]
+  const usados = await ocupados(db, lista)
+  return lista.find((x) => !usados.has(x)) ?? `${base.slice(0, 33)}-${randomBytes(3).toString('hex')}`
+}
+
+async function ocupado(db: Ejecutor, subdominio: string): Promise<ErrorCuenta> {
+  const sugerencia = await primeroLibre(db, subdominio)
+  return new ErrorCuenta(409, MENSAJE_OCUPADO, { sugerencia })
+}
+
+async function exigirLibre(db: Ejecutor, subdominio: string, propio?: string): Promise<void> {
+  const e = errorSubdominio(subdominio)
+  if (e) throw new ErrorCuenta(400, e)
+  if (subdominio !== propio && (await ocupados(db, [subdominio])).has(subdominio)) throw await ocupado(db, subdominio)
+}
+
+/** Para el wizard y Configuración: ¿está libre? Si no, cuál es el siguiente libre. */
+export async function revisarSubdominio(db: Ejecutor, valor: unknown, propio?: string): Promise<{ subdominio: string; libre: boolean; error?: string; sugerencia?: string }> {
+  const subdominio = typeof valor === 'string' ? limpiarSubdominio(valor) : ''
+  const e = errorSubdominio(subdominio)
+  if (e) return { subdominio, libre: false, error: e }
+  if (subdominio === propio) return { subdominio, libre: true }
+  if (!(await ocupados(db, [subdominio])).has(subdominio)) return { subdominio, libre: true }
+  return { subdominio, libre: false, error: MENSAJE_OCUPADO, sugerencia: await primeroLibre(db, subdominio) }
+}
+
+/** Escuela de una dirección web. Busca SOLO por subdominio (nunca por school_id) y devuelve solo su nombre. */
+export async function escuelaPorSubdominio(db: Ejecutor, valor: unknown): Promise<{ existe: true; nombre: string; subdominio: string }> {
+  const subdominio = typeof valor === 'string' ? limpiarSubdominio(valor) : ''
+  const noExiste = new ErrorCuenta(404, 'Esta escuela no existe.')
+  if (errorSubdominio(subdominio) && subdominio !== 'demo') throw noExiste
+  await asegurarEsquema(db)
+  const [filas] = await enContexto(db, { 'edugrid.subdominio': subdominio }, [
+    { text: `select coalesce(nullif(nombre, ''), data->'school'->>'name', subdominio) as nombre from "escuelas" where subdominio = $1`, params: [subdominio] },
+  ])
+  const f = filas?.[0]
+  if (!f) throw noExiste
+  return { existe: true, nombre: String(f.nombre), subdominio }
+}
+
+/** school_id de un subdominio (solo dentro de la API: nunca sale al navegador). */
+async function idPorSubdominio(db: Ejecutor, subdominio: string): Promise<string | null> {
+  const [filas] = await enContexto(db, { 'edugrid.subdominio': subdominio }, [{ text: `select school_id from "escuelas" where subdominio = $1`, params: [subdominio] }])
+  return filas?.[0] ? String(filas[0].school_id) : null
+}
+
+/** Configuración → General: el administrador cambia el subdominio. La dirección anterior deja de funcionar. */
+export async function cambiarSubdominio(db: Ejecutor, sesion: SesionPublica, valor: unknown, op: Opciones): Promise<SesionPublica> {
+  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el administrador puede cambiar la dirección de la escuela.')
+  const subdominio = typeof valor === 'string' ? limpiarSubdominio(valor) : ''
+  await exigirLibre(db, subdominio, sesion.escuela.subdominio)
+  try {
+    await enEscuela(db, sesion.escuela.id, [{ text: `update "escuelas" set subdominio = $2 where school_id = $1`, params: [sesion.escuela.id, subdominio] }])
+  } catch (e) {
+    if (esDuplicado(e)) throw await ocupado(db, subdominio)
+    throw e
+  }
+  return sesionObligatoria(db, sesion.token, op)
 }
 
 /** Solo desarrollo y vista previa: vence la prueba ahora o la regresa a 30 días. */

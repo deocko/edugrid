@@ -14,6 +14,8 @@ import { TODAS_LAS_TABLAS } from '../src/data/escuelaNueva'
 import type { Database } from '../src/data/types'
 import type { InvitacionAdmin, InvitacionPublica, ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos'
 import { correoDe, CorreoResend, type AdaptadorCorreo, type Mensaje } from '../api/_lib/correo'
+import { MIGRACIONES, migrar } from '../api/_lib/esquema'
+import { proponerSubdominio, subdominioDeDireccion } from '../src/data/subdominio'
 
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database
 const pg = new PGlite()
@@ -323,6 +325,73 @@ assert.equal((r.body as unknown as SesionPublica).escuela.pruebaVencida, true)
 delete variables.EDUGRID_SIMULAR_PRUEBA
 assert.equal((await cuenta('prueba', { accion: 'reiniciar' }, adminA)).status, 403)
 ok('la prueba de 30 días cuenta los días, vence y bloquea los datos; simularla solo en desarrollo')
+
+// 13. Subdominio propio por escuela (Mensaje 16)
+variables.EDUGRID_SIMULAR_PRUEBA = 'si'
+assert.equal(proponerSubdominio('Colegio San Ángel'), 'san-angel')
+r = await cuenta('registro', registro('Colegio San Ángel', 'dir@sanangel.example.com'))
+assert.equal(r.status, 201)
+const sanAngel = r.body as unknown as SesionPublica
+assert.equal(sanAngel.escuela.subdominio, 'san-angel')
+assert.ok(!sanAngel.escuela.id.startsWith('san-angel'), 'el school_id interno sigue con su slug + sufijo hex')
+r = await cuenta('subdominio-libre', undefined, undefined, '?subdominio=san-angel')
+assert.deepEqual(r.body, { subdominio: 'san-angel', libre: false, error: 'Ese subdominio ya está en uso, elige otro.', sugerencia: 'san-angel-2' })
+r = await cuenta('registro', { ...registro('Colegio San Ángel', 'otra@sanangel.example.com'), escuela: { ...registro('Colegio San Ángel', '').escuela, subdominio: 'san-angel' } })
+assert.equal(r.status, 409)
+assert.equal(r.body.error, 'Ese subdominio ya está en uso, elige otro.')
+assert.equal(r.body.sugerencia, 'san-angel-2')
+r = await cuenta('registro', registro('Colegio San Ángel', 'otra@sanangel.example.com'))
+assert.equal((r.body as unknown as SesionPublica).escuela.subdominio, 'san-angel-2', 'sin elegir, se propone el siguiente libre')
+for (const malo of ['www', 'ab', 'San-Angel!', '-hola', 'hola-', 'a'.repeat(41)]) {
+  r = await cuenta('registro', { ...registro('Colegio Malo', 'malo@example.com'), escuela: { ...registro('Colegio Malo', '').escuela, subdominio: malo } })
+  assert.equal(r.status, 400, malo)
+}
+ok('el wizard propone san-angel, lo guarda, rechaza el ocupado con «Ese subdominio ya está en uso, elige otro.» y sugiere san-angel-2; reservados e inválidos no')
+
+r = await cuenta('escuela', undefined, undefined, '?subdominio=san-angel')
+assert.deepEqual(r.body, { existe: true, nombre: 'Colegio San Ángel', subdominio: 'san-angel' })
+assert.equal((await cuenta('escuela', undefined, undefined, '?subdominio=escuela-que-no-existe')).status, 404)
+assert.equal((await cuenta('escuela', undefined, undefined, `?subdominio=${sanAngel.escuela.id}`)).status, 404, 'nunca busca por school_id')
+r = await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Secreta-2026', subdominio: 'san-angel' })
+assert.equal((r.body.sesion as SesionPublica).escuela.id, sanAngel.escuela.id)
+r = await cuenta('iniciar', { correo: 'dir@faro.demo', contrasena: 'Igual-En-Ambas-1', subdominio: 'san-angel' })
+assert.deepEqual([r.status, r.body.error], [401, 'Ese correo no tiene cuenta en esta escuela.'])
+r = await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Mala-Contra-1', subdominio: 'san-angel' })
+assert.deepEqual([r.status, r.body.error], [401, 'El correo o la contraseña no son correctos.'])
+assert.equal((await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Secreta-2026', subdominio: 'no-existe-x' })).status, 404)
+r = await cuenta('iniciar', { correo: 'dir@faro.demo', contrasena: 'Igual-En-Ambas-1' })
+assert.equal((r.body.elegir as unknown[]).length, 2, 'sin subdominio el login genérico sigue preguntando la escuela')
+ok('la dirección resuelve la escuela solo por subdominio; el login queda fijado a ella («Ese correo no tiene cuenta en esta escuela.») y sin subdominio sigue como antes')
+
+r = await cuenta('subdominio', { subdominio: 'san-angel-2' }, sanAngel.token)
+assert.deepEqual([r.status, r.body.error, r.body.sugerencia], [409, 'Ese subdominio ya está en uso, elige otro.', 'san-angel-3'])
+r = await cuenta('subdominio', { subdominio: 'colegio-san-angel' }, sanAngel.token)
+assert.equal((r.body as unknown as SesionPublica).escuela.subdominio, 'colegio-san-angel')
+assert.equal((await cuenta('escuela', undefined, undefined, '?subdominio=san-angel')).status, 404, 'la dirección anterior deja de funcionar')
+assert.equal((await cuenta('escuela', undefined, undefined, '?subdominio=colegio-san-angel')).body.nombre, 'Colegio San Ángel')
+assert.equal((await cuenta('subdominio', { subdominio: 'otra-cosa' })).status, 401, 'sin sesión no se cambia')
+ok('Configuración: el administrador cambia el subdominio (único; la dirección anterior deja de funcionar)')
+
+assert.equal(subdominioDeDireccion('san-angel.edugrid.mx', '?escuela=otra'), 'san-angel')
+for (const h of ['edugrid.mx', 'www.edugrid.mx', 'app.edugrid.mx']) assert.equal(subdominioDeDireccion(h, '?escuela=otra'), null, h)
+assert.equal(subdominioDeDireccion('edugrid-git-x.vercel.app', '?escuela=San-Angel'), 'san-angel')
+assert.equal(subdominioDeDireccion('localhost', '', '#/?escuela=san-angel'), 'san-angel')
+assert.equal(subdominioDeDireccion('localhost', ''), null)
+ok('la app lee la escuela de *.edugrid.mx; ?escuela= solo fuera de edugrid.mx (localhost y vistas previas)')
+
+// Migración 5 sobre una base que ya tenía escuelas: cada una recibe su subdominio (y demo queda «demo»)
+const pg2 = new PGlite()
+const ej2 = ejecutorPglite(pg2)
+await ej2.consulta('create table "edugrid_migraciones" (version integer primary key, nombre text not null, aplicada timestamptz not null default now())')
+for (const m of MIGRACIONES.filter((x) => x.version <= 4))
+  await ej2.transaccion([...m.sql.map((text) => ({ text })), { text: 'insert into "edugrid_migraciones" (version, nombre) values ($1, $2)', params: [m.version, m.nombre] }])
+for (const [id, min] of [['demo', 1], ['colegio-prueba-subdominio-a1b2c3', 2], ['colegio-prueba-subdominio-0f0f0f', 3], ['ab-123abc', 4]] as const)
+  await ej2.consulta(`insert into "escuelas" (school_id, data, creada) values ($1, '{}'::jsonb, now() + make_interval(mins => $2))`, [id, min])
+assert.deepEqual(await migrar(ej2), [5])
+const subs = Object.fromEntries((await ej2.consulta('select school_id, subdominio from "escuelas"')).map((f) => [f.school_id, f.subdominio]))
+assert.deepEqual(subs, { demo: 'demo', 'colegio-prueba-subdominio-a1b2c3': 'colegio-prueba-subdominio', 'colegio-prueba-subdominio-0f0f0f': 'colegio-prueba-subdominio-2', 'ab-123abc': 'ab-escuela' })
+await pg2.close()
+ok('migración 5: las escuelas que ya existían reciben subdominio desde su school_id (-2 si choca) y demo queda «demo»')
 
 console.log(`\n${pasos} comprobaciones de cuentas correctas.`)
 await pg.close()

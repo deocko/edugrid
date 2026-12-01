@@ -10,9 +10,12 @@ const CLAVE = 'edugrid.sesion'
 
 export class ErrorApi extends Error {
   readonly estado: number
-  constructor(estado: number, mensaje: string) {
+  /** Datos extra de la respuesta (por ejemplo, la sugerencia de subdominio libre). */
+  readonly datos: Record<string, unknown>
+  constructor(estado: number, mensaje: string, datos: Record<string, unknown> = {}) {
     super(mensaje)
     this.estado = estado
+    this.datos = datos
   }
 }
 
@@ -29,14 +32,19 @@ async function pedir<T>(accion: string, o: { cuerpo?: unknown; token?: string; q
     throw new ErrorApi(0, 'Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
   }
   const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null
-  if (!res.ok) throw new ErrorApi(res.status, cuerpo?.error ?? `El servidor respondió con error ${res.status}.`)
+  if (!res.ok) throw new ErrorApi(res.status, cuerpo?.error ?? `El servidor respondió con error ${res.status}.`, (cuerpo ?? {}) as Record<string, unknown>)
   return cuerpo as T
 }
 
 export const cuentaApi = {
   registrar: (d: DatosRegistro) => pedir<SesionPublica>('registro', { cuerpo: d }),
-  iniciar: (correo: string, contrasena: string, escuela?: string) =>
-    pedir<{ sesion: SesionPublica } | { elegir: { id: string; nombre: string }[] }>('iniciar', { cuerpo: { correo, contrasena, escuela } }),
+  iniciar: (correo: string, contrasena: string, escuela?: string, subdominio?: string) =>
+    pedir<{ sesion: SesionPublica } | { elegir: { id: string; nombre: string }[] }>('iniciar', { cuerpo: { correo, contrasena, escuela, subdominio } }),
+  /** Escuela de una dirección web (<subdominio>.edugrid.mx). 404 si no existe. */
+  escuela: (subdominio: string) => pedir<{ existe: true; nombre: string; subdominio: string }>('escuela', { query: `?subdominio=${encodeURIComponent(subdominio)}` }),
+  subdominioLibre: (subdominio: string) =>
+    pedir<{ subdominio: string; libre: boolean; error?: string; sugerencia?: string }>('subdominio-libre', { query: `?subdominio=${encodeURIComponent(subdominio)}` }),
+  cambiarSubdominio: (token: string, subdominio: string) => pedir<SesionPublica>('subdominio', { cuerpo: { subdominio }, token }),
   cerrar: (token: string) => pedir<{ ok: true }>('cerrar', { cuerpo: {}, token }),
   sesion: (token: string) => pedir<SesionPublica>('sesion', { token }),
   perfil: (token: string, perfilId: string) => pedir<SesionPublica>('perfil', { cuerpo: { perfilId }, token }),
