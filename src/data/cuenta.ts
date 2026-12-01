@@ -1,5 +1,6 @@
 import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
+import type { Branding } from './types'
 
 /**
  * Cliente de /api/cuenta: inicio de sesión real, alta de escuela e invitaciones.
@@ -41,7 +42,7 @@ export const cuentaApi = {
   iniciar: (correo: string, contrasena: string, escuela?: string, subdominio?: string) =>
     pedir<{ sesion: SesionPublica } | { elegir: { id: string; nombre: string }[] }>('iniciar', { cuerpo: { correo, contrasena, escuela, subdominio } }),
   /** Escuela de una dirección web (<subdominio>.edugrid.mx). 404 si no existe. */
-  escuela: (subdominio: string) => pedir<{ existe: true; nombre: string; subdominio: string }>('escuela', { query: `?subdominio=${encodeURIComponent(subdominio)}` }),
+  escuela: (subdominio: string) => pedir<{ existe: true; nombre: string; subdominio: string; branding: Branding }>('escuela', { query: `?subdominio=${encodeURIComponent(subdominio)}` }),
   subdominioLibre: (subdominio: string) =>
     pedir<{ subdominio: string; libre: boolean; error?: string; sugerencia?: string }>('subdominio-libre', { query: `?subdominio=${encodeURIComponent(subdominio)}` }),
   cambiarSubdominio: (token: string, subdominio: string) => pedir<SesionPublica>('subdominio', { cuerpo: { subdominio }, token }),

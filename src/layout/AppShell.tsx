@@ -1,7 +1,8 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../components/Icon'
-import { Avatar, DemoBadge, Switch } from '../components/ui'
+import { Avatar, DemoBadge } from '../components/ui'
+import { ThemeSwitch } from '../components/ThemeSwitch'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
@@ -11,30 +12,6 @@ import { ByEdugrid, SchoolLogo } from '../brand/SchoolBrand'
 import { brandingOf } from '../lib/branding'
 import { profileOf } from '../lib/profile'
 import { appearanceOf, cardColorFor, menuColorFor } from '../lib/appearance'
-
-const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
-const subscribeDark = (cb: () => void) => {
-  const m = darkQuery()
-  m.addEventListener('change', cb)
-  return () => m.removeEventListener('change', cb)
-}
-
-/** Interruptor claro/oscuro. Mientras no se toque, sigue el tema del dispositivo. */
-function ThemeSwitch() {
-  const { theme, setTheme } = useApp()
-  const systemDark = useSyncExternalStore(subscribeDark, () => darkQuery().matches, () => false)
-  const dark = theme === 'oscuro' || (theme === 'sistema' && systemDark)
-  return (
-    <Switch
-      checked={dark}
-      onChange={(next) => setTheme(next ? 'oscuro' : 'claro')}
-      label="Modo oscuro"
-      hideLabel
-      icons={{ off: 'sol', on: 'luna' }}
-      className="px-1"
-    />
-  )
-}
 
 /** Botón de la barra inferior: círculo con ícono, o píldora con ícono y nombre si es la sección activa. */
 const pillClass = (active: boolean) =>

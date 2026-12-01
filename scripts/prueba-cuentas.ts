@@ -349,7 +349,15 @@ for (const malo of ['www', 'ab', 'San-Angel!', '-hola', 'hola-', 'a'.repeat(41)]
 ok('el wizard propone san-angel, lo guarda, rechaza el ocupado con «Ese subdominio ya está en uso, elige otro.» y sugiere san-angel-2; reservados e inválidos no')
 
 r = await cuenta('escuela', undefined, undefined, '?subdominio=san-angel')
-assert.deepEqual(r.body, { existe: true, nombre: 'Colegio San Ángel', subdominio: 'san-angel' })
+assert.deepEqual(r.body, { existe: true, nombre: 'Colegio San Ángel', subdominio: 'san-angel', branding: { logo: null, primary: '#1769d2', accent: '#35c5d9' } }, 'sin marca propia: la de EDUGRID')
+// Mensaje 18: la marca de la escuela (escuelas.data->branding, que es el meta de la escuela) llega al login por su subdominio.
+const logoPrueba = 'data:image/png;base64,iVBORw0KGgo='
+await pg.query(`update "escuelas" set data = jsonb_set(data, '{branding}', $2::jsonb) where subdominio = $1`, ['san-angel', JSON.stringify({ logo: logoPrueba, primary: '#7A1F3D', accent: '#E0A100' })])
+r = await cuenta('escuela', undefined, undefined, '?subdominio=san-angel')
+assert.deepEqual(r.body.branding, { logo: logoPrueba, primary: '#7a1f3d', accent: '#e0a100' })
+await pg.query(`update "escuelas" set data = jsonb_set(data, '{branding}', $2::jsonb) where subdominio = $1`, ['san-angel', JSON.stringify({ logo: 'javascript:alert(1)', primary: 'rojo', accent: null })])
+r = await cuenta('escuela', undefined, undefined, '?subdominio=san-angel')
+assert.deepEqual(r.body.branding, { logo: null, primary: '#1769d2', accent: '#35c5d9' }, 'valores inválidos caen a la marca de EDUGRID')
 assert.equal((await cuenta('escuela', undefined, undefined, '?subdominio=escuela-que-no-existe')).status, 404)
 assert.equal((await cuenta('escuela', undefined, undefined, `?subdominio=${sanAngel.escuela.id}`)).status, 404, 'nunca busca por school_id')
 r = await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Secreta-2026', subdominio: 'san-angel' })
@@ -361,7 +369,7 @@ assert.deepEqual([r.status, r.body.error], [401, 'El correo o la contraseña no 
 assert.equal((await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Secreta-2026', subdominio: 'no-existe-x' })).status, 404)
 r = await cuenta('iniciar', { correo: 'dir@faro.demo', contrasena: 'Igual-En-Ambas-1' })
 assert.equal((r.body.elegir as unknown[]).length, 2, 'sin subdominio el login genérico sigue preguntando la escuela')
-ok('la dirección resuelve la escuela solo por subdominio; el login queda fijado a ella («Ese correo no tiene cuenta en esta escuela.») y sin subdominio sigue como antes')
+ok('la dirección resuelve la escuela solo por subdominio y trae su marca (logo y colores); el login queda fijado a ella («Ese correo no tiene cuenta en esta escuela.») y sin subdominio sigue como antes')
 
 r = await cuenta('subdominio', { subdominio: 'san-angel-2' }, sanAngel.token)
 assert.deepEqual([r.status, r.body.error, r.body.sugerencia], [409, 'Ese subdominio ya está en uso, elige otro.', 'san-angel-3'])

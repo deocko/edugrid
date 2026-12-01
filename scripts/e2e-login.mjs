@@ -43,7 +43,7 @@ const abrirLiga = async (page, liga) => {
   await page.waitForLoadState('networkidle')
 }
 
-// 1. Pantalla de inicio: login real, «Registrar mi escuela» y «Ver demo»
+// 1. Pantalla de inicio: login real, pestaña «Registrar escuela» y «Ver demo»
 const p = await nuevaPagina()
 await p.goto(`${BASE}#/`)
 await p.getByRole('heading', { name: 'Inicia sesión' }).waitFor()
@@ -52,7 +52,7 @@ await p.getByRole('link', { name: 'Ver demo' }).waitFor()
 step('La pantalla de inicio pide correo y contraseña; el demo queda aparte en «Ver demo»')
 
 // 2. Wizard de 4 pasos
-await p.getByRole('link', { name: 'Registrar mi escuela' }).click()
+await p.getByRole('link', { name: 'Registrar escuela' }).click()
 await p.getByText('Paso 1 de 4 · Escuela').waitFor()
 await p.getByRole('button', { name: 'Siguiente' }).click()
 await p.getByText('Escribe el nombre de la escuela.').waitFor()

@@ -9,6 +9,7 @@ import { groupLabel, isPreschool, levelOfGroup, studentName } from '../lib/scope
 import { useStore } from '../state/context'
 import { plural } from '../lib/format'
 import { ByEdugrid, SchoolLogo } from '../brand/SchoolBrand'
+import { ThemeSwitch } from '../components/ThemeSwitch'
 import { brandingOf } from '../lib/branding'
 
 interface RoleCard {
@@ -83,9 +84,10 @@ export function DemoLogin() {
 
   const branded = !!brandingOf(db.meta).logo
   return (
-    <div className="min-h-dvh bg-bg">
+    <div className="acceso min-h-dvh bg-bg">
       <div className="bg-navy text-white">
-        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
+        <div className="relative mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
+          <div className="absolute top-3 right-3 rounded-full bg-surface px-1.5 shadow-sm sm:top-6" data-tema-acceso><ThemeSwitch className="" /></div>
           <Link to="/" className="w-fit text-sm font-semibold text-cyan underline">← Iniciar sesión con tu cuenta</Link>
           <span className="flex flex-wrap items-center gap-4"><SchoolLogo height={48} onDark /><ByEdugrid onDark /></span>
           <div>

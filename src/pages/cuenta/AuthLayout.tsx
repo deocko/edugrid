@@ -1,46 +1,112 @@
-import type { ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Logo } from '../../brand/Logo'
+import { Icon } from '../../components/Icon'
+import { ThemeSwitch } from '../../components/ThemeSwitch'
+import { brandCss, DEFAULT_BRANDING } from '../../lib/branding'
+import { useEscuelaDeDireccion } from '../../lib/direccion'
 
-/** Marco de las pantallas sin sesión (iniciar sesión, alta de escuela, invitación…): mobile-first. */
+/** Eslogan de EDUGRID (el mismo del pie). */
+const ESLOGAN = 'EDUGRID: La gestión escolar, en un solo lugar.'
+
+/**
+ * Marco de las pantallas sin sesión (iniciar sesión, alta de escuela, invitación…): mobile-first.
+ * Celular: encabezado con el color de la escuela y una tarjeta de bordes muy redondeados que se solapa con él.
+ * Escritorio (1024 px o más): dos columnas, panel de marca a la izquierda y la tarjeta a la derecha.
+ * Si la app entró por la dirección de una escuela (<subdominio>.edugrid.mx o ?escuela=), usa su logo y sus colores.
+ */
 export function AuthLayout({ title, subtitle, children, wide = false }: { title: string; subtitle?: ReactNode; children: ReactNode; wide?: boolean }) {
+  const direccion = useEscuelaDeDireccion()
+  const escuela = direccion.estado === 'existe' ? direccion : null
+  const marca = escuela?.branding ?? DEFAULT_BRANDING
+  // Colores de la escuela solo mientras se ve el acceso (ensureContrast cuida el AA del texto blanco).
+  const css = brandCss(marca)
+  const ancho = wide ? 'max-w-3xl' : 'max-w-lg'
+
   return (
-    <div className="min-h-dvh bg-bg">
-      <div className="bg-navy text-white">
-        <div className={`mx-auto flex ${wide ? 'max-w-3xl' : 'max-w-lg'} flex-col gap-3 px-4 py-7 sm:py-10`}>
-          <Link to="/" className="inline-flex w-fit no-underline max-sm:self-center" aria-label="EDUGRID, ir a iniciar sesión">
-            <Logo height={40} tone="invertida" />
+    <div className="acceso min-h-dvh bg-bg lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-acceso>
+      {css && <style data-marca-acceso>{css}</style>}
+      <header className="relative bg-nav text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-center">
+        <div className={`mx-auto flex ${ancho} flex-col gap-3 px-4 pt-6 pb-16 sm:pt-8 lg:w-full lg:max-w-xl lg:gap-5 lg:px-12 lg:py-16`}>
+          <div className="absolute top-3 right-3 rounded-full bg-surface px-1.5 shadow-sm lg:top-6 lg:right-6" data-tema-acceso>
+            <ThemeSwitch className="" />
+          </div>
+          <Link to="/" className="inline-flex w-fit no-underline max-sm:self-center" aria-label={escuela ? `${escuela.nombre}, ir a iniciar sesión` : 'EDUGRID, ir a iniciar sesión'}>
+            {marca.logo ? (
+              // Los logos de escuela suelen venir para fondo blanco: van sobre una placa clara (patrón SchoolLogo).
+              <span className="inline-flex items-center rounded-2xl bg-white px-3 py-2 shadow-sm">
+                <img src={marca.logo} alt="" className="block h-10 max-w-[12rem] object-contain lg:h-16 lg:max-w-[18rem]" />
+              </span>
+            ) : (
+              <>
+                <span className="lg:hidden"><Logo height={40} tone="invertida" /></span>
+                <span className="hidden lg:inline"><Logo height={56} tone="invertida" /></span>
+              </>
+            )}
           </Link>
-          <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>
-          {subtitle && <p className="text-[#dbe3ee]">{subtitle}</p>}
+          <div className="max-sm:text-center">
+            <h1 className="text-2xl font-extrabold text-white sm:text-3xl lg:text-4xl" data-titulo-acceso>{title}</h1>
+            {subtitle && <p className="mt-1.5 text-nav-ink lg:text-lg">{subtitle}</p>}
+          </div>
+          <p className="hidden items-center gap-2 font-semibold text-cyan lg:flex" data-eslogan>
+            <Icon name="escudo" size={18} />
+            {ESLOGAN}
+          </p>
         </div>
-      </div>
-      <main id="contenido" className={`mx-auto ${wide ? 'max-w-3xl' : 'max-w-lg'} px-4 py-6`}>
-        {children}
-        <p className="mt-8 text-center text-xs text-muted">
-          <Link to="/privacidad" className="font-semibold text-link underline">Aviso de privacidad</Link> · EDUGRID: La gestión escolar, en un solo lugar.
-        </p>
+      </header>
+
+      <main id="contenido" className="relative -mt-10 px-3 pb-8 sm:px-4 lg:mt-0 lg:flex lg:min-h-dvh lg:flex-col lg:items-center lg:justify-center lg:px-10 lg:py-12">
+        <div className={`acceso-tarjeta mx-auto w-full ${ancho} rounded-[1.75rem] border border-line bg-surface p-5 shadow-xl shadow-black/10 sm:p-7`}>
+          {children}
+        </div>
+        <footer className={`mx-auto mt-6 w-full ${ancho} text-center text-xs text-muted`}>
+          <p>
+            <Link to="/privacidad" className="font-semibold text-link underline">Aviso de privacidad</Link> · {ESLOGAN}
+          </p>
+          {marca.logo && (
+            <p className="mt-2 inline-flex items-center gap-1.5" data-by-edugrid>
+              by <span className="sr-only">EDUGRID</span>
+              <span aria-hidden="true" className="inline-flex"><Logo height={14} tone="auto" /></span>
+            </p>
+          )}
+        </footer>
       </main>
     </div>
   )
 }
 
-/** Campo de contraseña con botón para mostrarla (útil en el celular). */
+/** Campo con icono dentro (correo, candado…), etiqueta real fuera. */
+export function CampoIcono({ id, icon, ...rest }: { id: string; icon: 'correo' | 'candado' } & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className="relative">
+      <Icon name={icon} size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+      <input id={id} {...rest} className="block min-h-12 w-full min-w-0 rounded-2xl border border-[var(--c-control)] bg-surface py-2.5 pr-3 pl-11 text-ink placeholder:text-muted focus:border-primary focus:outline-2 focus:outline-offset-1 focus:outline-primary" />
+    </div>
+  )
+}
+
+/** Campo de contraseña con candado y botón de ojo para mostrarla (útil en el celular). */
 export function PasswordInput({ id, value, onChange, autoComplete, show, onToggle }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string; show: boolean; onToggle: () => void }) {
   return (
-    <div className="flex gap-2">
+    <div className="relative">
+      <Icon name="candado" size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
       <input
         id={id}
         type={show ? 'text' : 'password'}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete={autoComplete}
-        className="block min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted focus:border-primary"
+        className="block min-h-12 w-full min-w-0 rounded-2xl border border-[var(--c-control)] bg-surface py-2.5 pr-24 pl-11 text-ink placeholder:text-muted focus:border-primary focus:outline-2 focus:outline-offset-1 focus:outline-primary"
       />
-      <button type="button" onClick={onToggle} className="min-h-11 shrink-0 rounded-xl border border-line px-3 text-sm font-semibold text-link hover:bg-info-bg" aria-pressed={show}>
+      <button
+        type="button"
+        onClick={onToggle}
+        className="absolute top-1/2 right-1.5 inline-flex min-h-9 -translate-y-1/2 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-link hover:bg-info-bg"
+        aria-pressed={show}
+      >
+        <Icon name={show ? 'ojoCerrado' : 'ojo'} size={18} />
         {show ? 'Ocultar' : 'Mostrar'}
       </button>
     </div>
   )
 }
-
