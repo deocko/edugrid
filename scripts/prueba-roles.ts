@@ -67,6 +67,12 @@ let r = await datos(a.token, { op: 'lote', operaciones: [
   { op: 'insert', tabla: 'charges', filas: [{ id: 'ch-r', studentId: alumno.id, conceptId: 'k', description: 'Colegiatura', amount: 1500, dueDate: '2026-12-10', createdAt: '2026-11-01' }] },
   { op: 'insert', tabla: 'gradeRecords', filas: [{ id: 'gr-r', studentId: alumno.id, subjectId: 's', periodId: 'p1', score: 9, teacherId: 't', updatedAt: '2026-11-01' }] },
   { op: 'insert', tabla: 'staffRoles', filas: [caja, control] },
+  // D8: datos del administrador que viajan en meta (falsos).
+  { op: 'meta', cambios: {
+    bank: { banco: 'Banco Prueba', clabe: '002180000123456789', beneficiario: 'Colegio Roles SC', referencia: 'matrícula' },
+    cobro: { metodos: { tarjeta: true, spei: true, oxxo: false, efectivo: true, deposito: true }, alumnosPagan: false },
+    cfdiConfig: { ...db0.meta.cfdiConfig, rfcEmisor: 'XAXX010101000', razonSocial: 'COLEGIO ROLES SC', regimenFiscal: '603', codigoPostal: '01000' },
+  } },
 ] })
 assert.equal(r.status, 200, JSON.stringify(r.body))
 ok('el administrador crea los roles Caja y Control Escolar desde las plantillas')
@@ -86,12 +92,21 @@ assert.equal(vista.charges.length, 1)
 assert.equal(vista.students.length, 1, 'los nombres de alumnos llegan para mostrar los cobros')
 assert.equal(vista.gradeRecords.length, 0, 'Caja no recibe calificaciones')
 assert.equal(vista.audit.length, 0, 'Caja no recibe la bitácora')
+// D8: la configuración llega sin datos bancarios; el cobro sí (Caja tiene Pagos); lo fiscal sin RFC ni razón social.
+assert.equal('bank' in vista.meta, false, 'Caja no recibe la CLABE ni el beneficiario')
+assert.equal(vista.meta.cobro?.metodos.oxxo, false, 'Caja sí recibe la configuración de cobro')
+assert.deepEqual([vista.meta.cfdiConfig.rfcEmisor, vista.meta.cfdiConfig.razonSocial, vista.meta.cfdiConfig.regimenFiscal, vista.meta.cfdiConfig.codigoPostal], ['', '', '', '01000'])
+assert.equal(vista.meta.school.name, 'Colegio Roles DEMO')
+const metaAdmin = (await datos(a.token)).body.meta
+assert.equal(metaAdmin.bank?.clabe, '002180000123456789', 'el administrador sigue viendo meta completo')
+assert.equal(metaAdmin.cfdiConfig.rfcEmisor, 'XAXX010101000')
+assert.equal(metaAdmin.cobro?.metodos.oxxo, false)
 const pago: Payment = { id: 'pg-r', chargeId: 'ch-r', studentId: alumno.id, amount: 1500, method: 'efectivo', paidAt: '2026-12-01', reference: 'EF-1', registeredBy: idCajera, invoiceId: null, channel: 'ventanilla' }
 r = await datos(cajera.token, { op: 'lote', operaciones: [{ op: 'insert', tabla: 'payments', filas: [pago] }, { op: 'insert', tabla: 'audit', filas: [{ id: 'lg-caja', at: '2026-12-01T16:00:00Z', actorKey: `admin:${idCajera}`, actorName: 'Carla Caja', role: 'admin', action: 'Registró pago', detail: 'x', kind: 'cambio' }] }] })
 assert.equal(r.status, 200, JSON.stringify(r.body))
 r = await cuenta('cobro-recibo', { pagoId: pago.id }, cajera.token)
 assert.equal(r.status, 200, JSON.stringify(r.body))
-ok('Caja recibe solo lo de su área, registra un pago en efectivo y emite su recibo')
+ok('Caja recibe solo lo de su área (meta sin CLABE ni RFC), registra un pago en efectivo y emite su recibo; el administrador ve meta completo')
 
 // 3. Caja no cambia calificaciones ni configuración: 403 y queda en la bitácora (escrito por el servidor)
 r = await datos(cajera.token, { op: 'update', tabla: 'gradeRecords', id: 'gr-r', cambios: { score: 10 } })
@@ -116,10 +131,13 @@ vista = (await datos(control1.token)).body
 assert.equal(vista.gradeRecords.length, 1)
 assert.equal(vista.charges.length, 0)
 assert.equal(vista.payments.length, 0)
+assert.equal('bank' in vista.meta, false)
+assert.equal('cobro' in vista.meta, false, 'sin Pagos no llega la configuración de cobro')
+assert.equal(vista.meta.cfdiConfig.rfcEmisor, '')
 assert.equal((await datos(control1.token, { op: 'update', tabla: 'gradeRecords', id: 'gr-r', cambios: { score: 10 } })).status, 200)
 assert.equal((await datos(control1.token, { op: 'insert', tabla: 'payments', filas: [{ ...pago, id: 'pg-x' }] })).status, 403)
 assert.equal((await cuenta('cobro-recibo', { pagoId: pago.id }, control1.token)).status, 403)
-ok('Control Escolar ve y captura calificaciones, pero no recibe ni registra pagos')
+ok('Control Escolar ve y captura calificaciones, pero no recibe ni registra pagos (ni CLABE ni cobro en meta)')
 
 // 5. Quitar el rol quita el acceso de inmediato (la siguiente consulta ya no trae nada)
 r = await cuenta('rol-asignar', { staffId: idCajera, roleId: '' }, a.token)

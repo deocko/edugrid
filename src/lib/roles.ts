@@ -219,11 +219,31 @@ export function puedeEscribirTabla(p: Permisos, t: TableName): boolean {
   return r.some((a) => puedeEditar(p, a))
 }
 
-/** Datos que recibe una persona con rol: las tablas sin permiso llegan vacías. */
+/**
+ * Datos que recibe una persona con rol: las tablas sin permiso llegan vacías y la configuración
+ * (meta) llega sin lo que es del administrador:
+ *   - `bank` (CLABE, banco, beneficiario): nunca. Ninguna pantalla del personal lo usa.
+ *   - `cobro` (métodos de cobro): solo con «Pagos».
+ *   - `cfdiConfig`: completo solo con «Facturación» o «Configuración». Los demás reciben RFC, razón
+ *     social y régimen vacíos; se conserva el código postal fiscal (lo usan Alumnos y Familias como
+ *     dato fiscal por omisión de una familia nueva), la serie y el folio.
+ */
 export function filtrarDatos(db: Database, p: Permisos): Database {
   const out = { ...db } as Record<string, unknown>
   for (const t of Object.keys(TABLA_AREAS) as TableName[]) if (!puedeLeerTabla(p, t) && Array.isArray(out[t])) out[t] = []
+  out.meta = filtrarMeta(db.meta, p)
   return out as Database
+}
+
+export function filtrarMeta(meta: Meta, p: Permisos): Meta {
+  const { bank: _bank, cobro, cfdiConfig, ...resto } = meta
+  void _bank
+  const fiscal = puedeVer(p, 'facturacion') || puedeVer(p, 'configuracion')
+  return {
+    ...resto,
+    ...(cobro && puedeVer(p, 'pagos') ? { cobro } : {}),
+    cfdiConfig: fiscal || !cfdiConfig ? cfdiConfig : { ...cfdiConfig, rfcEmisor: '', razonSocial: '', regimenFiscal: '' },
+  }
 }
 
 /** Claves de la configuración (meta) que puede cambiar un rol. Datos bancarios y cobro: solo el administrador. */
