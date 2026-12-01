@@ -1,3 +1,4 @@
+import { Recortado } from './Recortado'
 import { useCallback, useEffect, useState } from 'react'
 import { cuentaApi } from '../data/cuenta'
 import { NOMBRE_PERFIL, type InvitacionAdmin, type ResultadoInvitacion, type TipoPerfil } from '../data/cuentaTipos'
@@ -106,7 +107,7 @@ export function InvitacionesModulo({ tipo }: { tipo: TipoPerfil }) {
                   <tr key={i.id} data-invitacion={i.correo} data-estado={i.estado}>
                     <td className={TD}>
                       <p className="font-semibold text-heading">{i.nombre}</p>
-                      <p className="max-w-[16rem] truncate text-xs text-muted sm:max-w-xs" title={i.correo}>{i.correo}</p>
+                      <Recortado texto={i.correo} className="block max-w-[16rem] text-xs text-muted sm:max-w-xs" />
                     </td>
                     <td className={`${TD} hidden text-sm sm:table-cell`}>
                       {[...new Set(i.perfiles.map((p) => p.tipo))].map((t) => `${NOMBRE_PERFIL[t]}${i.perfiles.filter((p) => p.tipo === t).length > 1 ? ` (${i.perfiles.filter((p) => p.tipo === t).length})` : ''}`).join(' · ')}

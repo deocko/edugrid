@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { Badge, Button, Card, EmptyState, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
@@ -96,11 +96,37 @@ export function FamilyPayments() {
 
 /** Diálogo de pago: tarjeta y, si la escuela tiene datos bancarios, transferencia. */
 function PayDialog({ charge, onDone }: { charge: ChargeView; onDone: (p: Payment) => void }) {
-  const { db, session } = useApp()
+  const { db, session, repo } = useApp()
   const bank = bankOf(db.meta)
   const hasCards = db.cards.some((c) => c.guardianId === session.personId)
   const [method, setMethod] = useState<'tarjeta' | 'transferencia'>(hasCards || !bank ? 'tarjeta' : 'transferencia')
-  if (!bank) return <PayWithCard charge={charge} onDone={onDone} />
+  const [habiaBanco] = useState(!!bank)
+  // Con el diálogo abierto se vuelven a pedir los datos de la escuela (al abrir, cada 10 s y al regresar a
+  // la pestaña): si la dirección cambia o quita sus datos bancarios, el diálogo no muestra datos viejos.
+  useEffect(() => {
+    const actualizar = () => void repo.actualizar?.().catch(() => undefined)
+    actualizar()
+    const cada = window.setInterval(actualizar, 10_000)
+    const alVolver = () => document.visibilityState === 'visible' && actualizar()
+    document.addEventListener('visibilitychange', alVolver)
+    window.addEventListener('focus', actualizar)
+    return () => {
+      window.clearInterval(cada)
+      document.removeEventListener('visibilitychange', alVolver)
+      window.removeEventListener('focus', actualizar)
+    }
+  }, [repo])
+  if (!bank)
+    return (
+      <div className="space-y-4">
+        {habiaBanco && (
+          <div data-banco-retirado>
+            <Notice tone="aviso">La escuela quitó sus datos bancarios: la transferencia ya no está disponible. Paga con tarjeta o en la escuela.</Notice>
+          </div>
+        )}
+        <PayWithCard charge={charge} onDone={onDone} />
+      </div>
+    )
   return (
     <div className="space-y-4">
       <Tabs label="Forma de pago" value={method} onChange={setMethod} options={[{ value: 'tarjeta', label: 'Tarjeta' }, { value: 'transferencia', label: 'Transferencia' }]} />

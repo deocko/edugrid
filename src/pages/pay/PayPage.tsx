@@ -338,22 +338,35 @@ const KIND_LABEL: Record<ConceptKind, string> = { inscripcion: 'Inscripción', c
 
 function Concepts() {
   const { db, act } = useApp()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const paraColegiatura = params.get('nuevo') === 'colegiatura'
   const [name, setName] = useState(paraColegiatura ? 'Colegiatura mensual' : '')
   const [kind, setKind] = useState<ConceptKind>(paraColegiatura ? 'colegiatura' : 'otro')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
+  const [creado, setCreado] = useState<PaymentConcept | null>(null)
+  const [guardando, setGuardando] = useState(false)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (guardando) return
     const value = Number(amount)
+    // Un segundo clic justo después de crear el concepto (formulario ya vacío) no es un error: no se avisa nada.
+    if (creado && !name.trim() && !amount) return
+    setCreado(null)
     if (!name.trim() || !(value > 0)) return setError('Escribe el nombre y un monto mayor a cero.')
     const amounts = Object.fromEntries(LEVELS.map((l) => [l, value])) as Record<Level, number>
     const c: PaymentConcept = { id: uid('cp'), name: name.trim(), kind, amounts, satProductCode: '86121500', satUnitCode: 'E48', active: true }
-    await act((repo) => repo.insert('concepts', [c]), { action: 'Creó concepto de cobro', detail: `${c.name} · ${formatMoney(value)}` })
+    setGuardando(true)
+    try {
+      await act((repo) => repo.insert('concepts', [c]), { action: 'Creó concepto de cobro', detail: `${c.name} · ${formatMoney(value)}` })
+    } finally {
+      setGuardando(false)
+    }
     setName('')
     setAmount('')
     setError('')
+    setCreado(c)
+    if (paraColegiatura) setParams({ vista: 'conceptos' }, { replace: true })
   }
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -397,8 +410,16 @@ function Concepts() {
             )}
           </Field>
           <Field label="Monto (igual para todos los niveles)">{(id) => <Input id={id} type="number" min={0} step={0.01} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+          {creado && (
+            <div role="status" data-concepto-creado>
+              <Notice tone="exito" icon="check">
+                Concepto «{creado.name}» creado. Ya aparece en la lista.{' '}
+                {creado.kind === 'colegiatura' && <button type="button" className="font-semibold underline" onClick={() => setParams({ vista: 'cargos' })}>Generar los cargos</button>}
+              </Notice>
+            </div>
+          )}
           {error && <Notice tone="peligro">{error}</Notice>}
-          <Button type="submit" icon="mas" className="w-full">Agregar concepto</Button>
+          <Button type="submit" icon="mas" className="w-full" disabled={guardando}>{guardando ? 'Guardando…' : 'Agregar concepto'}</Button>
         </form>
       </Card>
     </div>

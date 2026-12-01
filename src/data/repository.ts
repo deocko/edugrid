@@ -30,6 +30,8 @@ export interface EdugridRepository {
   reset(): Promise<void>
   /** Espera a que lo pendiente quede guardado en el servidor (solo adaptadores en línea). */
   confirmar?(): Promise<void>
+  /** Trae ya los datos del servidor (sin esperar a que la copia local caduque) y avisa si llegaron. */
+  actualizar?(): Promise<void>
   /** Avisa cuando llegan datos nuevos del servidor o falla un guardado en segundo plano. */
   suscribir?(fn: (e: EventoRepositorio) => void): () => void
 }

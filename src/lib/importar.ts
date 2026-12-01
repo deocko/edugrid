@@ -123,6 +123,8 @@ export interface Lectura {
   filas: { numero: number; datos: Record<string, string> }[]
   /** Problemas de todo el archivo (por ejemplo, falta una columna obligatoria). */
   errores: string[]
+  /** Claves de las columnas que sí trae el archivo (para avisar si falta una opcional importante, como Materia). */
+  columnas?: string[]
 }
 
 /** Lee la primera hoja del Excel (o CSV) y la convierte a filas con las claves de COLUMNAS. */
@@ -143,7 +145,10 @@ export async function leerExcel(tipo: TipoImportacion, archivo: File | ArrayBuff
   const cols = COLUMNAS[tipo]
   const indice = new Map<string, number>()
   for (const c of cols) {
-    const i = encabezados.findIndex((h) => [c.titulo, ...(c.alias ?? [])].some((t) => normal(t) === h))
+    let i = encabezados.findIndex((h) => [c.titulo, ...(c.alias ?? [])].some((t) => normal(t) === h))
+    // Títulos con algo de más («Materia que imparte», «Materias asignadas»): se aceptan si empiezan igual.
+    const alias = c.alias
+    if (i < 0 && alias) i = encabezados.findIndex((h, k) => ![...indice.values()].includes(k) && [c.titulo, ...alias].some((t) => h.startsWith(normal(t))))
     if (i >= 0) indice.set(c.clave, i)
   }
   const faltan = cols.filter((c) => c.obligatoria && !indice.has(c.clave)).map((c) => `«${c.titulo}»`)
@@ -155,7 +160,7 @@ export async function leerExcel(tipo: TipoImportacion, archivo: File | ArrayBuff
     if (Object.values(datos).some((v) => v !== '')) filas.push({ numero: k + 2, datos })
   })
   if (filas.length > 2000) return { filas: [], errores: ['El archivo tiene más de 2,000 filas. Divide la lista en varios archivos.'] }
-  return { filas, errores: [] }
+  return { filas, errores: [], columnas: [...indice.keys()] }
 }
 
 export interface FilaRevisada {
@@ -171,6 +176,10 @@ export interface FilaRevisada {
   grupoNuevo?: string
   /** Familias: id de la familia que ya tiene este correo (se reutiliza en lugar de duplicarla). */
   familiaExistente?: string
+  /** Docentes: qué pasa con la columna Materia de esta fila (se asigna, no coincide, viene vacía…). */
+  materiaAviso?: { tono: 'exito' | 'aviso'; texto: string }
+  /** Docentes: el archivo no trae la columna Materia. */
+  sinColumnaMateria?: boolean
   /** Docentes: materias que quedan en su ficha (las de la columna Materia). */
   materiaIds?: string[]
   /** Docentes: materia + grupo que se le asignan (y a quién reemplaza, si el grupo ya tenía docente). */
@@ -222,14 +231,26 @@ const nombreMateria = (db: Database, s: Subject) => (db.subjects.some((x) => x.i
  * La materia que no existe marca la fila con su motivo (no se crea sola). Sin «Grupos», se le asignan los
  * grupos del ciclo actual que no tienen docente para esa materia; si no queda ninguno libre, se avisa.
  */
-function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas: Map<string, number>) {
+function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas: Map<string, number>, sinColumna: boolean) {
   const errores: string[] = []
   const asignaciones: AsignacionImportada[] = []
-  const nombres = nombresMateria(datos.materias ?? '')
+  let nombres = nombresMateria(datos.materias ?? '')
   const tokens = nombresMateria(datos.grupos ?? '')
+  let deEspecialidad = false
   if (!nombres.length) {
     if (tokens.length) errores.push('Escribe en «Materia» qué imparte en esos grupos.')
-    return { errores, materiaIds: [] as string[], asignaciones, aviso: '' }
+    // Sin Materia: si la Especialidad es exactamente una materia de la escuela («Inglés»), se asigna esa materia.
+    const esp = nombresMateria(datos.especialidad ?? '')
+    if (!errores.length && esp.length && esp.every((m) => materiasPorNombre(db, m).length > 0)) {
+      nombres = esp
+      deEspecialidad = true
+    } else {
+      const ejemplo = db.subjects.find((x) => schoolLevels(db).includes(x.level))?.name
+      const texto = esp.length
+        ? `${sinColumna ? '' : 'Materia vacía. '}«${datos.especialidad}» no es una materia de la escuela: queda solo como Especialidad y el docente entra SIN materias asignadas. Escribe la materia en la columna «Materia»${ejemplo ? ` (por ejemplo «${ejemplo}»)` : ''} o asígnala después en su ficha.`
+        : `${sinColumna ? 'Sin columna «Materia»' : 'Materia vacía'}: el docente entra SIN materias asignadas. Escríbela en la columna «Materia» o asígnala después en su ficha.`
+      return { errores, materiaIds: [] as string[], asignaciones, aviso: errores.length ? '' : texto, tono: 'aviso' as const }
+    }
   }
   const faltan = nombres.filter((m) => materiasPorNombre(db, m).length === 0)
   if (faltan.length)
@@ -289,7 +310,8 @@ function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas:
       if (suyas.length > 2 && suyas.length === delNivel.length && !suyas.some((a) => a.reemplaza)) return `${nombreMateria(db, m)} en los ${suyas.length} grupos de ${LEVEL_LABEL[m.level]}`
       return `${nombreMateria(db, m)} en ${suyas.map((a) => `${groupLabel(db, a.groupId)}${a.reemplaza ? ` (en lugar de ${teacherName(db, a.reemplaza.teacherId)})` : ''}`).join(', ')}`
     })
-  return { errores, materiaIds, asignaciones, aviso: `Se le asigna: ${partes.join('; ')}.` }
+  const origen = deEspecialidad ? 'Materia tomada de Especialidad. ' : ''
+  return { errores, materiaIds, asignaciones, aviso: `${origen}Se le asigna: ${partes.join('; ')}.`, tono: partes.some((t) => t.includes('sin grupo')) ? ('aviso' as const) : ('exito' as const) }
 }
 
 /** Por qué una fila válida queda sin cuenta (sin correo a dónde invitarla). Vacío si sí recibe invitación. */
@@ -383,13 +405,15 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
       }
       if (!correo) fila.aviso = 'Sin correo: invítalo después.'
       if (tipo === 'docentes') {
-        const r = materiasDeDocente(db, datos, tomadas)
+        const sinColumna = !!lectura.columnas && !lectura.columnas.includes('materias')
+        if (sinColumna) fila.sinColumnaMateria = true
+        const r = materiasDeDocente(db, datos, tomadas, sinColumna)
         e.push(...r.errores)
         if (!e.length) {
           fila.materiaIds = r.materiaIds
           fila.asignaciones = r.asignaciones
           for (const a of r.asignaciones) tomadas.set(`${a.groupId}|${a.subjectId}`, numero)
-          if (r.aviso) fila.aviso = [fila.aviso, r.aviso].filter(Boolean).join(' ')
+          if (r.aviso) fila.materiaAviso = { tono: r.tono ?? 'aviso', texto: r.aviso }
         }
       }
     }
@@ -413,6 +437,8 @@ export interface PlanImportacion {
   gruposConMateria?: number
   /** Docentes: materias que quedaron en la ficha sin grupo (todos sus grupos ya tenían docente). */
   materiasSinGrupo?: number
+  /** Docentes que entraron sin ninguna materia (columna Materia vacía o ausente). */
+  docentesSinMateria?: number
 }
 
 /**
@@ -457,6 +483,7 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
       sinCorreo,
       materiasAsignadas: new Set(todas.map((a) => `${a.subjectId}|${a.teacherId}`)).size,
       gruposConMateria: new Set(todas.map((a) => a.groupId)).size,
+      docentesSinMateria: nuevos.filter((t) => !t.subjectIds?.length).length,
       materiasSinGrupo: nuevos.reduce((n, t) => n + (t.subjectIds ?? []).filter((sid) => !todas.some((a) => a.teacherId === t.id && a.subjectId === sid)).length, 0),
     }
   }

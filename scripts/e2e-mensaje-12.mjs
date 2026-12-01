@@ -69,7 +69,7 @@ const revisarCorreosEnTextos = async (page, donde, minimo) => {
     const c = await correos.nth(i).evaluate((el) => {
       const cs = getComputedStyle(el)
       const alto = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5
-      return { blanco: cs.whiteSpace, corte: cs.textOverflow, lineas: Math.round(el.getBoundingClientRect().height / alto), titulo: el.getAttribute('title'), texto: el.textContent }
+      return { blanco: cs.whiteSpace, corte: cs.textOverflow, lineas: Math.round(el.getBoundingClientRect().height / alto), titulo: el.getAttribute('data-completo'), texto: el.textContent }
     })
     if (c.blanco !== 'nowrap' || c.corte !== 'ellipsis' || c.lineas > 1) fail(`En ${donde} el correo «${c.texto}» se parte en ${c.lineas} líneas`)
     if (c.titulo !== c.texto) fail(`En ${donde} el correo no tiene el texto completo al pasar el cursor`)

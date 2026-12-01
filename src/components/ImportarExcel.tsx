@@ -6,6 +6,7 @@ import { saveFile } from '../lib/env'
 import { plural } from '../lib/format'
 import { leerExcel, motivoSinCuenta, NOMBRE_TIPO, planear, plantilla, revisar, type FilaRevisada, type TipoImportacion } from '../lib/importar'
 import { useApp } from '../state/context'
+import { Recortado } from './Recortado'
 import { Badge, Button, FilePickButton, Modal, Notice } from './ui'
 
 const ESTADO: Record<ResultadoInvitacion['estado'], { texto: string; tono: 'exito' | 'aviso' | 'peligro' | 'info' }> = {
@@ -38,9 +39,7 @@ export function TextoConCorreos({ texto }: { texto: string }) {
         typeof p === 'string' ? (
           <Fragment key={i}>{p}</Fragment>
         ) : (
-          <span key={i} className="inline-block max-w-full truncate align-bottom" title={p.correo} data-correo-truncado>
-            {p.correo}
-          </span>
+          <Recortado key={i} texto={p.correo} className="inline-block max-w-full align-bottom" data-correo-truncado />
         ),
       )}
     </>
@@ -60,18 +59,16 @@ export function ListaInvitaciones({ resultados }: { resultados: ResultadoInvitac
           // Correos y ligas largas: una sola línea con «…» y completos al pasar el cursor (title); nunca desbordan la tarjeta.
           <li key={`${r.tipo}-${r.referencia}-${r.correo}`} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface p-3 text-sm" data-invitacion>
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <strong className="min-w-0 max-w-full truncate text-heading" title={r.nombre || r.correo}>{r.nombre || r.correo}</strong>
+              <Recortado as="strong" texto={r.nombre || r.correo} className="min-w-0 max-w-full text-heading" />
               <Badge tone={ESTADO[r.estado].tono}>{ESTADO[r.estado].texto}</Badge>
             </span>
             <span className="mt-0.5 flex min-w-0 gap-1 text-muted">
               <span className="shrink-0">{NOMBRE_PERFIL[r.tipo]} ·</span>
-              <span className="min-w-0 truncate" title={r.correo} data-correo-truncado>{r.correo}</span>
+              <Recortado texto={r.correo} className="min-w-0" data-correo-truncado />
             </span>
             {r.motivo && r.estado !== 'no-enviada' && <span className="mt-1 block min-w-0 text-xs text-muted"><TextoConCorreos texto={r.motivo} /></span>}
             {r.liga && (
-              <a href={`#${r.liga.split('#')[1] ?? ''}`} title={r.liga} className="mt-1 block min-w-0 truncate text-xs font-semibold text-link underline" data-liga-invitacion={r.correo}>
-                {r.liga}
-              </a>
+              <Recortado as="a" href={`#${r.liga.split('#')[1] ?? ''}`} texto={r.liga} className="mt-1 block min-w-0 text-xs font-semibold text-link underline" data-liga-invitacion={r.correo} />
             )}
           </li>
         ))}
@@ -91,6 +88,7 @@ export interface Reporte {
   gruposConMateria?: number
   /** Docentes: materias que quedaron en la ficha sin grupo (todos sus grupos ya tenían docente). */
   materiasSinGrupo?: number
+  docentesSinMateria?: number
   rechazadas: FilaRevisada[]
   sinCorreo: FilaRevisada[]
   invitaciones: ResultadoInvitacion[]
@@ -132,6 +130,13 @@ export function ReporteImportacion({ tipo, reporte }: { tipo: TipoImportacion; r
           </Notice>
         </div>
       )}
+      {!!reporte.docentesSinMateria && (
+        <div data-docentes-sin-materia>
+          <Notice tone="aviso">
+            {reporte.docentesSinMateria === 1 ? '1 docente entró' : `${reporte.docentesSinMateria} docentes entraron`} sin materias asignadas porque la columna «Materia» venía vacía o no estaba en el archivo. Asígnalas en su ficha (Docentes → Editar → Materias).
+          </Notice>
+        </div>
+      )}
       {reporte.rechazadas.length > 0 && (
         <div className="min-w-0 rounded-xl border border-danger/40 bg-danger-bg p-3 text-sm text-danger">
           <p className="font-bold">Filas rechazadas</p>
@@ -165,8 +170,17 @@ export function VistaPrevia({ filas }: { filas: FilaRevisada[] }) {
   const ejemplos = filas.length - reales.length
   // Grupos (y grados) que todavía no existen: se avisan ANTES de confirmar, nunca se crean en silencio.
   const gruposNuevos = [...new Set(reales.filter((f) => !f.errores.length && f.grupoNuevo).map((f) => f.grupoNuevo!))]
+  const sinMateria = reales.length > 0 && reales.every((f) => f.sinColumnaMateria)
   return (
     <div className="grid gap-3">
+      {sinMateria && (
+        <div data-sin-columna-materia>
+          <Notice tone="aviso">
+            El archivo no trae la columna <strong>«Materia»</strong>. Sin ella las materias no se asignan, salvo cuando la Especialidad es exactamente una materia de la escuela (por ejemplo «Inglés»).
+            Descarga la plantilla nueva y escribe ahí la materia, o asígnala después en la ficha de cada docente.
+          </Notice>
+        </div>
+      )}
       {gruposNuevos.length > 0 && (
         <div data-grupos-nuevos>
           <Notice tone="aviso">
@@ -196,17 +210,13 @@ export function VistaPrevia({ filas }: { filas: FilaRevisada[] }) {
               <tr key={f.numero} className="border-t border-line align-top" data-fila={f.numero} data-estado={f.ejemplo ? 'ejemplo' : f.errores.length ? 'error' : 'lista'}>
                 <td className="px-3 py-2 text-muted">{f.numero}</td>
                 <td className="px-3 py-2 text-heading">
-                  <span className="block truncate" title={f.nombre}>{f.nombre || '—'}</span>
+                  <Recortado texto={f.nombre || '—'} className="block" data-nombre-vista-previa />
                   {/* Correos sin cortes a mitad de palabra: si no cabe, «…» y completo al pasar el cursor. */}
                   {f.datos.correo && (
-                    <span className="block truncate text-xs text-muted" title={f.datos.correo} data-correo-vista-previa>
-                      {f.datos.correo}
-                    </span>
+                    <Recortado texto={f.datos.correo} className="block text-xs text-muted" data-correo-vista-previa />
                   )}
                   {f.datos.tutorCorreo && (
-                    <span className="block truncate text-xs text-muted" title={`Tutor: ${f.datos.tutorCorreo}`} data-correo-vista-previa>
-                      Tutor: {f.datos.tutorCorreo}
-                    </span>
+                    <Recortado texto={`Tutor: ${f.datos.tutorCorreo}`} className="block text-xs text-muted" data-correo-vista-previa />
                   )}
                 </td>
                 <td className="px-3 py-2">
@@ -221,6 +231,11 @@ export function VistaPrevia({ filas }: { filas: FilaRevisada[] }) {
                     <span className="grid gap-1">
                       <Badge tone="exito">Lista</Badge>
                       {f.aviso && <span className="min-w-0 text-xs text-muted"><TextoConCorreos texto={f.aviso} /></span>}
+                      {f.materiaAviso && (
+                        <span className={`min-w-0 text-xs font-semibold ${f.materiaAviso.tono === 'exito' ? 'text-success' : 'text-warning'}`} data-materia-aviso={f.materiaAviso.tono}>
+                          {f.materiaAviso.texto}
+                        </span>
+                      )}
                     </span>
                   )}
                 </td>
@@ -296,6 +311,7 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
         materiasAsignadas: plan.materiasAsignadas,
         gruposConMateria: plan.gruposConMateria,
         materiasSinGrupo: plan.materiasSinGrupo,
+        docentesSinMateria: plan.docentesSinMateria,
         gruposNuevos: [...new Set(validasFilas.filter((f) => f.grupoNuevo).map((f) => f.grupoNuevo!))],
         rechazadas: filas.filter((f) => !f.ejemplo && f.errores.length),
         sinCorreo: plan.sinCorreo,
