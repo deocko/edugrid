@@ -52,20 +52,24 @@ export function ListaInvitaciones({ resultados }: { resultados: ResultadoInvitac
   if (resultados.length === 0) return null
   const conLiga = resultados.some((r) => r.liga)
   return (
-    <div className="grid gap-2" data-invitaciones>
+    <div className="grid min-w-0 gap-2" data-invitaciones>
       <p className="text-sm font-bold text-heading">Invitaciones por correo</p>
       {conLiga && <Notice tone="aviso">Modo demo: los correos no se envían. Abre cada liga para crear la contraseña de esa persona.</Notice>}
-      <ul className="grid gap-2">
+      <ul className="grid min-w-0 gap-2">
         {resultados.map((r) => (
-          <li key={`${r.tipo}-${r.referencia}-${r.correo}`} className="rounded-xl border border-line bg-surface p-3 text-sm">
-            <span className="flex flex-wrap items-center gap-2">
-              <strong className="text-heading">{r.nombre || r.correo}</strong>
-              <span className="min-w-0 text-muted">· {NOMBRE_PERFIL[r.tipo]} · <span className="inline-block max-w-full truncate align-bottom" title={r.correo}>{r.correo}</span></span>
+          // Correos y ligas largas: una sola línea con «…» y completos al pasar el cursor (title); nunca desbordan la tarjeta.
+          <li key={`${r.tipo}-${r.referencia}-${r.correo}`} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface p-3 text-sm" data-invitacion>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <strong className="min-w-0 max-w-full truncate text-heading" title={r.nombre || r.correo}>{r.nombre || r.correo}</strong>
               <Badge tone={ESTADO[r.estado].tono}>{ESTADO[r.estado].texto}</Badge>
             </span>
-            {r.motivo && r.estado !== 'no-enviada' && <span className="mt-1 block text-xs text-muted"><TextoConCorreos texto={r.motivo} /></span>}
+            <span className="mt-0.5 flex min-w-0 gap-1 text-muted">
+              <span className="shrink-0">{NOMBRE_PERFIL[r.tipo]} ·</span>
+              <span className="min-w-0 truncate" title={r.correo} data-correo-truncado>{r.correo}</span>
+            </span>
+            {r.motivo && r.estado !== 'no-enviada' && <span className="mt-1 block min-w-0 text-xs text-muted"><TextoConCorreos texto={r.motivo} /></span>}
             {r.liga && (
-              <a href={`#${r.liga.split('#')[1] ?? ''}`} className="mt-1 block text-xs font-semibold break-all text-link underline" data-liga-invitacion={r.correo}>
+              <a href={`#${r.liga.split('#')[1] ?? ''}`} title={r.liga} className="mt-1 block min-w-0 truncate text-xs font-semibold text-link underline" data-liga-invitacion={r.correo}>
                 {r.liga}
               </a>
             )}
@@ -82,8 +86,11 @@ export interface Reporte {
   reutilizadas?: number
   /** Grupos que se crearon porque no existían (avisados en la vista previa). */
   gruposNuevos?: string[]
-  /** Docentes: cuántas materias quedaron asignadas. */
+  /** Docentes: cuántas materias quedaron asignadas y en cuántos grupos. */
   materiasAsignadas?: number
+  gruposConMateria?: number
+  /** Docentes: materias que quedaron en la ficha sin grupo (todos sus grupos ya tenían docente). */
+  materiasSinGrupo?: number
   rechazadas: FilaRevisada[]
   sinCorreo: FilaRevisada[]
   invitaciones: ResultadoInvitacion[]
@@ -94,7 +101,7 @@ export interface Reporte {
 export function ReporteImportacion({ tipo, reporte }: { tipo: TipoImportacion; reporte: Reporte }) {
   const n = NOMBRE_TIPO[tipo]
   return (
-    <div className="grid gap-3" role="status" data-reporte-importacion>
+    <div className="grid min-w-0 gap-3" role="status" data-reporte-importacion>
       <Notice tone="exito" icon="check">
         {reporte.importadas === 1 ? 'Entró' : 'Entraron'} {plural(reporte.importadas, n.singular, n.plural)}.{reporte.rechazadas.length === 1 ? ' Se rechazó 1 fila.' : reporte.rechazadas.length ? ` Se rechazaron ${reporte.rechazadas.length} filas.` : ''}
       </Notice>
@@ -111,14 +118,26 @@ export function ReporteImportacion({ tipo, reporte }: { tipo: TipoImportacion; r
         </div>
       )}
       {!!reporte.materiasAsignadas && (
-        <Notice tone="info">Se {reporte.materiasAsignadas === 1 ? 'asignó 1 materia' : `asignaron ${reporte.materiasAsignadas} materias`} a los docentes importados, en los grupos que no tenían docente para esa materia.</Notice>
+        <div data-materias-asignadas>
+          <Notice tone="info">
+            Se {reporte.materiasAsignadas === 1 ? 'asignó 1 materia' : `asignaron ${reporte.materiasAsignadas} materias`} a los docentes importados, en {plural(reporte.gruposConMateria ?? 0, 'grupo', 'grupos')}. Ya aparecen en su ficha, en la lista de Docentes y en Ciclos y grupos → Materias y docentes.
+          </Notice>
+        </div>
+      )}
+      {!!reporte.materiasSinGrupo && (
+        <div data-materias-sin-grupo>
+          <Notice tone="aviso">
+            {reporte.materiasSinGrupo === 1 ? '1 materia quedó' : `${reporte.materiasSinGrupo} materias quedaron`} en la ficha del docente sin grupo, porque todos sus grupos ya tienen docente.{' '}
+            <Link to="/admin/escuela" className="font-semibold underline">Asignar en Ciclos y grupos</Link>
+          </Notice>
+        </div>
       )}
       {reporte.rechazadas.length > 0 && (
-        <div className="rounded-xl border border-danger/40 bg-danger-bg p-3 text-sm text-danger">
+        <div className="min-w-0 rounded-xl border border-danger/40 bg-danger-bg p-3 text-sm text-danger">
           <p className="font-bold">Filas rechazadas</p>
           <ul className="mt-1 list-disc pl-5">
             {reporte.rechazadas.map((f) => (
-              <li key={f.numero}>Fila {f.numero}{f.nombre ? ` (${f.nombre})` : ''}: <TextoConCorreos texto={f.errores.join(' ')} /></li>
+              <li key={f.numero} className="min-w-0">Fila {f.numero}{f.nombre ? ` (${f.nombre})` : ''}: <TextoConCorreos texto={f.errores.join(' ')} /></li>
             ))}
           </ul>
         </div>
@@ -128,7 +147,7 @@ export function ReporteImportacion({ tipo, reporte }: { tipo: TipoImportacion; r
           <Notice tone="info">
             {reporte.sinCorreo.length === 1 ? 'Esta persona quedó' : `Estas ${reporte.sinCorreo.length} personas quedaron`} sin cuenta porque no hay correo a dónde mandar su invitación. Agrégale correo en su ficha e invítala después.
             <ul className="mt-1 list-disc pl-5 text-xs">
-              {reporte.sinCorreo.map((f) => <li key={f.numero}>{f.nombre}: {motivoSinCuenta(tipo, f)}</li>)}
+              {reporte.sinCorreo.map((f) => <li key={f.numero} className="min-w-0"><TextoConCorreos texto={`${f.nombre}: ${motivoSinCuenta(tipo, f)}`} /></li>)}
             </ul>
           </Notice>
         </div>
@@ -275,6 +294,8 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
         importadas: plan.importadas,
         reutilizadas: plan.reutilizadas,
         materiasAsignadas: plan.materiasAsignadas,
+        gruposConMateria: plan.gruposConMateria,
+        materiasSinGrupo: plan.materiasSinGrupo,
         gruposNuevos: [...new Set(validasFilas.filter((f) => f.grupoNuevo).map((f) => f.grupoNuevo!))],
         rechazadas: filas.filter((f) => !f.ejemplo && f.errores.length),
         sinCorreo: plan.sinCorreo,
@@ -303,7 +324,7 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
         Importar Excel
       </FilePickButton>
       <Modal open={abierto} onClose={cerrar} title={reporte ? 'Importación terminada' : `Importar ${n.plural} desde Excel`}>
-        <div className="grid gap-4">
+        <div className="grid min-w-0 gap-4">
           {error && <Notice tone="peligro">{error}</Notice>}
           {filas && <VistaPrevia filas={filas} />}
           {filas && tipo === 'alumnos' && validas > 0 && (
