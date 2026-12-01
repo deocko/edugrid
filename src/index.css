@@ -32,7 +32,13 @@
   --c-info: #1258b3;
   --c-info-bg: #eaf2fd;
   --c-focus: #1769d2;
+  /* Borde de campos del acceso: 3:1 contra la superficie (WCAG 1.4.11). */
+  --c-control: #7b8798;
   color-scheme: light;
+  /* Sin internet (o mientras carga Google Fonts) se usa la letra del sistema. */
+  --fuente-sistema: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --fuente-texto: 'Inter', var(--fuente-sistema);
+  --fuente-titulos: 'Sora', 'Inter', var(--fuente-sistema);
 }
 
 .dark {
@@ -60,6 +66,7 @@
   --c-info: #8cc0f7;
   --c-info-bg: #12304f;
   --c-focus: #35c5d9;
+  --c-control: #6b7f9e;
   color-scheme: dark;
 }
 
@@ -94,7 +101,9 @@
   --color-info: var(--c-info);
   --color-info-bg: var(--c-info-bg);
 
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  /* Tipografía (Mensaje 18): Inter para texto y Sora para títulos (utilidades font-sans y font-display). */
+  --font-sans: var(--fuente-texto);
+  --font-display: var(--fuente-titulos);
 }
 
 html {
@@ -105,8 +114,26 @@ body {
   margin: 0;
   background: var(--c-bg);
   color: var(--c-ink);
-  font-family: var(--font-sans);
+  /* La app sigue con la letra del sistema; las pantallas de acceso usan .acceso (Inter + Sora). */
+  font-family: var(--fuente-sistema);
   line-height: 1.5;
+}
+
+/* Pantallas de acceso (login, registro, invitación, demo): Inter en el texto y Sora en los títulos. */
+.acceso {
+  font-family: var(--fuente-texto);
+}
+.acceso :where(h1, h2, h3) {
+  font-family: var(--fuente-titulos);
+  letter-spacing: -0.01em;
+}
+
+/* La tarjeta del acceso ya es la superficie: los formularios de cada pantalla no dibujan otra tarjeta dentro. */
+.acceso-tarjeta > :where(form, div).rounded-2xl.border.bg-surface {
+  border-width: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
 }
 
 :focus-visible {

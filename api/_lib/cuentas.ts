@@ -16,7 +16,8 @@ import {
   type SesionPublica,
   type TipoPerfil,
 } from '../../src/data/cuentaTipos.js'
-import type { Level } from '../../src/data/types'
+import type { Branding, Level } from '../../src/data/types'
+import { DEFAULT_BRANDING, isHex } from '../../src/lib/branding.js'
 import { errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio, slug, variantes } from '../../src/data/subdominio.js'
 
 /** Error con mensaje para la persona y su código HTTP. */
@@ -379,18 +380,33 @@ export async function revisarSubdominio(db: Ejecutor, valor: unknown, propio?: s
   return { subdominio, libre: false, error: MENSAJE_OCUPADO, sugerencia: await primeroLibre(db, subdominio) }
 }
 
+/** Marca que se muestra en el acceso: logo (imagen PNG/JPG/SVG/WebP en data:) y colores #hex; si falta algo, la de EDUGRID. */
+function marcaPublica(valor: unknown): Branding {
+  const b = (typeof valor === 'string' ? (() => { try { return JSON.parse(valor) as unknown } catch { return null } })() : valor) as Partial<Branding> | null
+  if (!b || typeof b !== 'object') return { ...DEFAULT_BRANDING }
+  const logo = typeof b.logo === 'string' && /^data:image\/(png|jpeg|svg\+xml|webp)[;,]/.test(b.logo) ? b.logo : null
+  return {
+    logo,
+    primary: typeof b.primary === 'string' && isHex(b.primary) ? b.primary.toLowerCase() : DEFAULT_BRANDING.primary,
+    accent: typeof b.accent === 'string' && isHex(b.accent) ? b.accent.toLowerCase() : DEFAULT_BRANDING.accent,
+  }
+}
+
 /** Escuela de una dirección web. Busca SOLO por subdominio (nunca por school_id) y devuelve solo su nombre. */
-export async function escuelaPorSubdominio(db: Ejecutor, valor: unknown): Promise<{ existe: true; nombre: string; subdominio: string }> {
+export async function escuelaPorSubdominio(db: Ejecutor, valor: unknown): Promise<{ existe: true; nombre: string; subdominio: string; branding: Branding }> {
   const subdominio = typeof valor === 'string' ? limpiarSubdominio(valor) : ''
   const noExiste = new ErrorCuenta(404, 'Esta escuela no existe.')
   if (errorSubdominio(subdominio) && subdominio !== 'demo') throw noExiste
   await asegurarEsquema(db)
   const [filas] = await enContexto(db, { 'edugrid.subdominio': subdominio }, [
-    { text: `select coalesce(nullif(nombre, ''), data->'school'->>'name', subdominio) as nombre from "escuelas" where subdominio = $1`, params: [subdominio] },
+    {
+      text: `select coalesce(nullif(nombre, ''), data->'school'->>'name', subdominio) as nombre, data->'branding' as branding from "escuelas" where subdominio = $1`,
+      params: [subdominio],
+    },
   ])
   const f = filas?.[0]
   if (!f) throw noExiste
-  return { existe: true, nombre: String(f.nombre), subdominio }
+  return { existe: true, nombre: String(f.nombre), subdominio, branding: marcaPublica(f.branding) }
 }
 
 /** school_id de un subdominio (solo dentro de la API: nunca sale al navegador). */

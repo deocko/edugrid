@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Button, Field, Input, LinkButton, Notice } from '../components/ui'
+import { Button, Field, LinkButton, Notice } from '../components/ui'
 import { cuentaApi, hayServidor } from '../data/cuenta'
 import { ROL_DE_PERFIL, type SesionPublica } from '../data/cuentaTipos'
 import { HOME_BY_ROLE } from '../lib/permissions'
 import { EMAIL_RE } from '../lib/profile'
 import { useEscuelaDeDireccion } from '../lib/direccion'
 import { useStore } from '../state/context'
-import { AuthLayout, PasswordInput } from './cuenta/AuthLayout'
+import { AuthLayout, CampoIcono, PasswordInput } from './cuenta/AuthLayout'
 import { ElegirPerfil } from './cuenta/ElegirPerfil'
 
 type Paso = { tipo: 'entrar' } | { tipo: 'escuela'; opciones: { id: string; nombre: string }[] } | { tipo: 'perfil'; sesion: SesionPublica } | { tipo: 'recuperar' }
@@ -98,7 +98,7 @@ export function Login() {
     return (
       <AuthLayout title="Recuperar contraseña" subtitle="Te mandamos una liga a tu correo para crear una contraseña nueva.">
         <form onSubmit={(e) => void recuperar(e)} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" noValidate>
-          <Field label="Correo electrónico">{(id) => <Input id={id} type="email" inputMode="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} />}</Field>
+          <Field label="Correo electrónico">{(id) => <CampoIcono id={id} icon="correo" type="email" inputMode="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} />}</Field>
           {error && <Notice tone="peligro">{error}</Notice>}
           {recuperado && (
             <div role="status" className="grid gap-3">
@@ -137,35 +137,44 @@ export function Login() {
 
   return (
     <AuthLayout
-      title={fijada ? `Entrar a ${fijada.nombre}` : 'Inicia sesión'}
+      title={fijada ? `Entrar a ${fijada.nombre}` : 'Bienvenido de nuevo'}
       subtitle={fijada ? `${fijada.subdominio}.edugrid.mx` : 'Dirección, docentes, familias y alumnos en un solo lugar.'}
     >
+      {servidor && (
+        <nav aria-label="Acceso" className="mb-5 grid grid-cols-2 gap-1 rounded-2xl bg-surface-2 p-1" data-pestanas>
+          <span aria-current="page" className="flex min-h-11 items-center justify-center rounded-xl bg-surface px-2 text-center text-sm font-semibold text-heading shadow-sm">
+            Entrar
+          </span>
+          <Link to="/registro-escuela" className="flex min-h-11 items-center justify-center rounded-xl px-2 text-center text-sm font-semibold text-muted no-underline hover:bg-surface hover:text-heading">
+            Registrar escuela
+          </Link>
+        </nav>
+      )}
+      <h2 className="mb-4 text-xl font-bold text-heading">Inicia sesión</h2>
       {deDireccion.estado === 'error' && <div className="mb-4"><Notice tone="aviso">No pudimos revisar la escuela de esta dirección ({deDireccion.mensaje}). Recarga la página para intentar de nuevo.</Notice></div>}
       {servidor ? (
-        <form onSubmit={(e) => void enviar(e)} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" noValidate>
-          <Field label="Correo electrónico">{(id) => <Input id={id} type="email" inputMode="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} />}</Field>
-          <Field label="Contraseña">{(id) => <PasswordInput id={id} value={contrasena} onChange={setContrasena} autoComplete="current-password" show={ver} onToggle={() => setVer(!ver)} />}</Field>
+        <form onSubmit={(e) => void enviar(e)} className="grid gap-4" noValidate>
+          <Field label="Correo electrónico">{(id) => <CampoIcono id={id} icon="correo" type="email" inputMode="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} />}</Field>
+          <div className="grid gap-1.5">
+            <Field label="Contraseña">{(id) => <PasswordInput id={id} value={contrasena} onChange={setContrasena} autoComplete="current-password" show={ver} onToggle={() => setVer(!ver)} />}</Field>
+            <button type="button" className="min-h-11 justify-self-end rounded-lg px-1 text-sm font-semibold text-link underline" onClick={() => { setPaso({ tipo: 'recuperar' }); setError('') }}>
+              Olvidé mi contraseña
+            </button>
+          </div>
           {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
-          <Button type="submit" disabled={ocupado}>{ocupado ? 'Entrando…' : 'Entrar'}</Button>
-          <button type="button" className="min-h-11 text-sm font-semibold text-link underline" onClick={() => { setPaso({ tipo: 'recuperar' }); setError('') }}>
-            Olvidé mi contraseña
-          </button>
+          <Button type="submit" disabled={ocupado} className="min-h-12 w-full !rounded-2xl text-base">{ocupado ? 'Entrando…' : 'Entrar'}</Button>
         </form>
       ) : (
         <Notice tone="info">Esta copia de EDUGRID no tiene servidor (por ejemplo, GitHub Pages): aquí solo está la demo. Para entrar con tu cuenta usa la dirección de tu escuela.</Notice>
       )}
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        {servidor && (
-          <LinkButton to="/registro-escuela" variant="secundario" icon="mas" className="w-full">
-            Registrar mi escuela
-          </LinkButton>
-        )}
-        <LinkButton to="/demo" variant="secundario" icon="ojo" className={`w-full ${servidor ? '' : 'sm:col-span-2'}`}>
-          Ver demo
-        </LinkButton>
+      <div className="my-5 flex items-center gap-3 text-sm text-muted" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" />o<span className="h-px flex-1 bg-line" />
       </div>
-      <p className="mt-3 text-center text-sm text-muted">
+      <LinkButton to="/demo" variant="secundario" icon="ojo" className="min-h-12 w-full !rounded-2xl">
+        Ver demo
+      </LinkButton>
+      <p className="mt-4 text-center text-sm text-muted">
         {servidor ? '30 días de prueba gratis, sin tarjeta. ' : ''}«Ver demo» abre el Colegio Demo con datos ficticios (DEMO), sin contraseña.{' '}
         <Link to="/privacidad" className="font-semibold text-link underline">Privacidad</Link>
       </p>

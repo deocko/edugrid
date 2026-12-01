@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Branding } from '../data/types'
 import { cuentaApi, hayServidor } from '../data/cuenta'
 import { subdominioDeDireccion } from '../data/subdominio'
 
@@ -6,7 +7,7 @@ import { subdominioDeDireccion } from '../data/subdominio'
 export type EscuelaDeDireccion =
   | { estado: 'ninguna' }
   | { estado: 'cargando'; subdominio: string }
-  | { estado: 'existe'; subdominio: string; nombre: string }
+  | { estado: 'existe'; subdominio: string; nombre: string; branding: Branding }
   | { estado: 'no-existe'; subdominio: string }
   | { estado: 'error'; subdominio: string; mensaje: string }
 
@@ -17,7 +18,7 @@ let pedido: Promise<EscuelaDeDireccion> | null = null
 function resolver(subdominio: string): Promise<EscuelaDeDireccion> {
   pedido ??= cuentaApi
     .escuela(subdominio)
-    .then((r): EscuelaDeDireccion => ({ estado: 'existe', subdominio, nombre: r.nombre }))
+    .then((r): EscuelaDeDireccion => ({ estado: 'existe', subdominio, nombre: r.nombre, branding: r.branding }))
     .catch((e: unknown): EscuelaDeDireccion => {
       pedido = null
       if (typeof e === 'object' && e !== null && (e as { estado?: number }).estado === 404) return { estado: 'no-existe', subdominio }
