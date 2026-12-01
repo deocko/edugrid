@@ -133,7 +133,7 @@ export function ReporteImportacion({ tipo, reporte }: { tipo: TipoImportacion; r
       {!!reporte.docentesSinMateria && (
         <div data-docentes-sin-materia>
           <Notice tone="aviso">
-            {reporte.docentesSinMateria === 1 ? '1 docente entró' : `${reporte.docentesSinMateria} docentes entraron`} sin materias asignadas porque la columna «Materia» venía vacía o no estaba en el archivo. Asígnalas en su ficha (Docentes → Editar → Materias).
+            {reporte.docentesSinMateria === 1 ? '1 docente entró' : `${reporte.docentesSinMateria} docentes entraron`} sin materias asignadas porque la columna «Materia» venía vacía, no estaba en el archivo o no coincidía con una materia de la escuela. Asígnalas en su ficha (Docentes → Editar → Materias).
           </Notice>
         </div>
       )}

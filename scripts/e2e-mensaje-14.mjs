@@ -123,10 +123,10 @@ await subirExcel(p, 'docentes.xlsx', [
   D.fila({ 'Nombre(s)': 'Jorge', Apellidos: 'Medina Paz (DEMO)', Materia: 'Matemáticas', Especialidad: 'Titular de primaria' }),
   D.fila({ 'Nombre(s)': 'Rosa', Apellidos: 'Nava Cruz (DEMO)', Materia: 'Titular de primaria' }),
 ])
-await dlg.locator('[data-fila="3"][data-estado="error"]').getByText('La materia «Titular de primaria» no existe en la escuela: la fila no se importa', { exact: false }).waitFor()
+await dlg.locator('[data-fila="3"][data-estado="lista"] [data-materia-aviso="aviso"]').getByText('«Titular de primaria» no es una materia de la escuela: el docente entra sin materias asignadas', { exact: false }).waitFor()
 await dlg.locator('[data-fila="2"] [data-materia-aviso="exito"]').getByText('Se le asigna: Matemáticas en los 6 grupos de Primaria', { exact: false }).waitFor()
 await p.screenshot({ path: `${SALIDA}/04-vista-previa-materia-no-coincide-movil.png` })
-await dlg.getByRole('button', { name: 'Importar 1 fila válida' }).click()
+await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 await rep.locator('[data-materias-asignadas]').waitFor()
 await dlg.getByRole('button', { name: 'Listo' }).click()
 

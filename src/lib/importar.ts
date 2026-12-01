@@ -228,7 +228,7 @@ const nombreMateria = (db: Database, s: Subject) => (db.subjects.some((x) => x.i
 
 /**
  * Columna Materia (y Grupos) de un docente: qué materias quedan en su ficha y en qué grupos se le asignan.
- * La materia que no existe marca la fila con su motivo (no se crea sola). Sin «Grupos», se le asignan los
+ * La materia que no existe no se crea ni rechaza la fila: el docente entra sin ella y se avisa. Sin «Grupos», se le asignan los
  * grupos del ciclo actual que no tienen docente para esa materia; si no queda ninguno libre, se avisa.
  */
 function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas: Map<string, number>, sinColumna: boolean) {
@@ -252,11 +252,22 @@ function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas:
       return { errores, materiaIds: [] as string[], asignaciones, aviso: errores.length ? '' : texto, tono: 'aviso' as const }
     }
   }
+  // Materia que no existe: la fila NO se rechaza. El docente entra sin esa materia (con las que sí existan)
+  // y la vista previa lo avisa; igual que cuando el archivo no trae la columna Materia.
   const faltan = nombres.filter((m) => materiasPorNombre(db, m).length === 0)
-  if (faltan.length)
-    errores.push(`${faltan.length === 1 ? 'La materia' : 'Las materias'} ${faltan.map((m) => `«${m}»`).join(', ')} no ${faltan.length === 1 ? 'existe' : 'existen'} en la escuela: la fila no se importa. Escríbela${faltan.length === 1 ? '' : 's'} como aparece${faltan.length === 1 ? '' : 'n'} en Ciclos y grupos → Materias, o agrégala${faltan.length === 1 ? '' : 's'} ahí antes de importar.`)
+  const noExisten = faltan.length
+    ? `${faltan.map((m) => `«${m}»`).join(', ')} no ${faltan.length === 1 ? 'es una materia' : 'son materias'} de la escuela`
+    : ''
+  nombres = nombres.filter((m) => !faltan.includes(m))
+  if (!nombres.length)
+    return {
+      errores,
+      materiaIds: [] as string[],
+      asignaciones,
+      aviso: `${noExisten}: el docente entra sin materias asignadas${datos.especialidad ? ` (su Especialidad «${datos.especialidad}» queda como texto)` : ''}. Asígnalas después en su ficha o agrégalas en Ciclos y grupos → Materias.`,
+      tono: 'aviso' as const,
+    }
   const materias = [...new Set(nombres.flatMap((m) => materiasPorNombre(db, m)))]
-  if (errores.length) return { errores, materiaIds: [], asignaciones, aviso: '' }
   const ciclo = db.cycles.find((c) => c.active)
   const gruposCiclo = db.groups.filter((g) => !ciclo || g.cycleId === ciclo.id)
   const nivelDeG = (g: Group) => levelDeGrupo(db, g)
@@ -311,7 +322,8 @@ function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas:
       return `${nombreMateria(db, m)} en ${suyas.map((a) => `${groupLabel(db, a.groupId)}${a.reemplaza ? ` (en lugar de ${teacherName(db, a.reemplaza.teacherId)})` : ''}`).join(', ')}`
     })
   const origen = deEspecialidad ? 'Materia tomada de Especialidad. ' : ''
-  return { errores, materiaIds, asignaciones, aviso: `${origen}Se le asigna: ${partes.join('; ')}.`, tono: partes.some((t) => t.includes('sin grupo')) ? ('aviso' as const) : ('exito' as const) }
+  const extra = noExisten ? ` ${noExisten}: no se asigna${faltan.length === 1 ? '' : 'n'}.` : ''
+  return { errores, materiaIds, asignaciones, aviso: `${origen}Se le asigna: ${partes.join('; ')}.${extra}`, tono: extra || partes.some((t) => t.includes('sin grupo')) ? ('aviso' as const) : ('exito' as const) }
 }
 
 /** Por qué una fila válida queda sin cuenta (sin correo a dónde invitarla). Vacío si sí recibe invitación. */
