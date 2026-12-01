@@ -14,6 +14,8 @@ const es = {
     eslogan: 'Una escuela. Todos conectados.',
     irAIniciar: (escuela: string | null) => (escuela ? `${escuela}, ir a iniciar sesión` : 'EDUGRID, ir a iniciar sesión'),
     avisoPrivacidad: 'Aviso de privacidad',
+    /** Nombre del interruptor claro/oscuro (M2). */
+    modoOscuro: 'Modo oscuro',
     mostrar: 'Mostrar',
     ocultar: 'Ocultar',
     ingles: 'English',
@@ -228,6 +230,7 @@ const en: Textos = {
     eslogan: 'One school. Everyone connected.',
     irAIniciar: (escuela) => (escuela ? `${escuela}, go to sign in` : 'EDUGRID, go to sign in'),
     avisoPrivacidad: 'Privacy notice',
+    modoOscuro: 'Dark mode',
     mostrar: 'Show',
     ocultar: 'Hide',
     ingles: 'English',
