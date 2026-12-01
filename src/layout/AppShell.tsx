@@ -237,7 +237,7 @@ export function AppShell() {
             return (
               <li className="flex justify-center">
                 <Link to={hub.to} aria-current={active ? 'page' : undefined} className={pillClass(active)}>
-                  <Icon name={session.role === 'admin' ? 'ajustes' : 'menu'} size={22} />
+                  <Icon name={hub.label === 'Configuración' ? 'ajustes' : 'menu'} size={22} />
                   {active ? <ActiveLabel label={hub.label} all={barLabels} /> : <span className="sr-only">{hub.label}</span>}
                   {session.role !== 'admin' && unread > 0 && hub.items.some((i) => i.to === '/avisos') && <NavCount n={unread} active={active} />}
                 </Link>

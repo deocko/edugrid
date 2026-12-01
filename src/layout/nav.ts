@@ -1,6 +1,6 @@
 import type { IconName } from '../components/Icon'
 import type { Role, Session, SubjectColor } from '../data/types'
-import { inicioDe, puedeAbrir } from '../lib/roles'
+import { inicioDe, puedeAbrir, puedeVer } from '../lib/roles'
 
 export interface NavItem {
   to: string
@@ -124,20 +124,29 @@ export const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsItem[]> = {
 
 type QuienNavega = Pick<Session, 'role' | 'permisos'>
 
+/** E2: ¿el personal con rol tiene alguna sección de configuración? Sin ella, su menú no dice «Configuración». */
+const sinConfiguracion = (who: QuienNavega) => who.role === 'admin' && !!who.permisos && !puedeVer(who.permisos, 'configuracion')
+const PERFIL_ITEM: NavItem = { to: '/perfil', label: 'Mi perfil', short: 'Perfil', icon: 'persona' }
+
 /** Pantalla de tarjetas de cada perfil: «Configuración» para dirección y «Más» para los demás. Con rol, solo sus secciones. */
 export const hubFor = (who: QuienNavega) =>
   who.role === 'admin'
     ? {
         to: '/admin/ajustes',
-        label: 'Configuración',
-        title: 'Configuración',
+        label: sinConfiguracion(who) ? 'Más' : 'Configuración',
+        title: sinConfiguracion(who) ? 'Más opciones' : 'Configuración',
         subtitle: who.permisos ? 'Las secciones de tu rol, en un solo lugar.' : 'Todo lo que administra la dirección, en un solo lugar.',
         items: ADMIN_SETTINGS.filter((i) => puedeAbrir(who.permisos, i.to)),
       }
     : { to: '/mas', label: 'Más', title: 'Más opciones', subtitle: 'Todo lo que no cabe en la barra de abajo, en un solo lugar.', items: MORE_ITEMS[who.role] }
 
 /** Menú del perfil; el personal con rol solo ve los módulos de su rol. */
-export const navFor = (who: QuienNavega): NavItem[] => NAV[who.role].filter((i) => who.role !== 'admin' || puedeAbrir(who.permisos, i.to))
+export const navFor = (who: QuienNavega): NavItem[] => {
+  if (who.role !== 'admin') return NAV[who.role]
+  const items = NAV.admin.filter((i) => puedeAbrir(who.permisos, i.to))
+  // E2: un rol sin secciones de configuración (Caja, Control Escolar…) no ve «Configuración»; ve «Mi perfil».
+  return sinConfiguracion(who) ? items.map((i) => (i.to === '/admin/ajustes' ? PERFIL_ITEM : i)) : items
+}
 
 /** Inicio de cada sesión: el personal con rol entra a la primera sección que puede abrir. */
 export const homeFor = (who: QuienNavega): string =>

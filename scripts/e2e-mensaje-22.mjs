@@ -143,7 +143,7 @@ if ((await rolEncabezado(caja)) !== 'Caja / Cobranza') fail(`D10: el encabezado 
 if ((await caja.locator('[data-rol-lateral]').innerText()).trim() !== 'Caja / Cobranza') fail('D10: la barra lateral no dice Caja / Cobranza')
 const menu = async (p) => (await p.getByRole('navigation').first().getByRole('link').allInnerTexts()).map((t) => t.trim()).filter(Boolean)
 const menuCaja = await menu(caja)
-if (!menuCaja.includes('Pagos') || menuCaja.includes('Calificaciones') || menuCaja.includes('Bitácora') || menuCaja.includes('Alumnos')) fail(`Menú de Caja: ${menuCaja}`)
+if (!menuCaja.includes('Pagos') || menuCaja.includes('Calificaciones') || menuCaja.includes('Bitácora') || menuCaja.includes('Alumnos') || menuCaja.includes('Configuración')) fail(`Menú de Caja: ${menuCaja}`)
 await caja.screenshot({ path: `${SALIDA}/03-caja-inicio-pagos.png`, fullPage: true })
 await caja.goto(`${BASE}#/pagos?registrar=1&alumno=${mateo.id}`)
 await caja.getByRole('radio', { name: /Inscripción efectivo/ }).check()
@@ -200,7 +200,7 @@ const tokControl = await control.evaluate(() => JSON.parse(localStorage.getItem(
 const vistaControl = (await api('datos', undefined, tokControl)).body
 if ('bank' in vistaControl.meta || 'cobro' in vistaControl.meta) fail('D8: Control Escolar recibe bank o cobro en meta')
 const menuControl = await menu(control)
-if (menuControl.includes('Pagos') || !menuControl.includes('Calificaciones')) fail(`Menú de Control Escolar: ${menuControl}`)
+if (menuControl.includes('Pagos') || !menuControl.includes('Calificaciones') || menuControl.includes('Configuración')) fail(`Menú de Control Escolar: ${menuControl}`)
 await control.goto(`${BASE}#/admin/calificaciones`)
 await control.getByRole('heading', { level: 1 }).filter({ hasNotText: 'No tienes acceso' }).first().waitFor()
 if (await control.getByRole('heading', { name: 'No tienes acceso a esta información' }).count()) fail('Control Escolar no puede abrir calificaciones')
