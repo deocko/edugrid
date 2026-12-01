@@ -325,7 +325,7 @@ await admin.locator('[data-parciales]').count()
 await admin.goto(`${BASE}#/facturacion`)
 await admin.getByRole('heading', { name: /Facturación/ }).first().waitFor()
 const salud = (await api('salud')).body
-if (salud.migracion !== 6 || salud.migracionEsperada !== 6) fail(`/api/salud: ${JSON.stringify(salud)}`)
+if (salud.migracion < 6 || salud.migracion !== salud.migracionEsperada) fail(`/api/salud: ${JSON.stringify(salud)}`)
 const demo = await nuevaPagina()
 await demo.goto(`${BASE}#/demo`)
 await demo.getByRole('heading').first().waitFor()
