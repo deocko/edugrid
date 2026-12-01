@@ -113,7 +113,7 @@ step('?escuela=escuela-que-no-existe muestra «Esta escuela no existe…» con e
 // 5. Sin ?escuela= todo sigue como antes
 await n.goto(url(null))
 await n.getByRole('heading', { name: 'Inicia sesión' }).waitFor()
-await n.getByRole('link', { name: 'Registrar mi escuela' }).waitFor()
+await n.getByRole('link', { name: 'Registrar escuela' }).waitFor()
 await n.getByRole('link', { name: 'Ver demo' }).waitFor()
 step('Sin ?escuela= la pantalla de inicio es la de siempre')
 
