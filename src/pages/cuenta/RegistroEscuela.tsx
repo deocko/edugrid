@@ -168,7 +168,7 @@ export function RegistroEscuela() {
             <strong className="break-all text-heading" data-direccion>{direccion}</strong>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <BotonCopiar valor={direccion} etiqueta={R.copiarDireccion} nombre={R.laDireccion} />
+            <BotonCopiar valor={direccion} etiqueta={R.copiarDireccion} accesible={R.copiarLaDireccion} avisos={{ copiado: R.copiado, aMano: R.copiarAMano }} />
           </div>
           <p className="text-sm text-muted">{R.compartela}</p>
           <Button icon="derecha" onClick={entrarALaEscuela}>{R.entrarAMiEscuela}</Button>
