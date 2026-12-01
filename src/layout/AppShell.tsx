@@ -4,7 +4,6 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Avatar, DemoBadge } from '../components/ui'
 import { ThemeSwitch } from '../components/ThemeSwitch'
-import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
 import { hubFor, inHub, moduleForPath, navFor } from './nav'
@@ -138,7 +137,7 @@ export function AppShell() {
             <Avatar name={me.name} src={me.avatar} size={42} />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block text-sm font-semibold break-words">{me.name}</span>
-              <span className={`block text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`}>{me.roleLabel}</span>
+              <span className={`block text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`} data-rol-lateral>{me.roleLabel}</span>
               <span className={`mt-0.5 block text-xs font-semibold ${onProfile ? 'text-nav-active' : 'text-nav-ink underline'}`}>Editar mi perfil</span>
             </span>
             <Icon name="ajustes" size={18} className={onProfile ? '' : 'text-nav-ink group-hover:text-white'} />
@@ -176,7 +175,7 @@ export function AppShell() {
                 <Avatar name={me.name} src={me.avatar} size={34} />
                 <span className="max-w-[12rem] leading-tight">
                   <span className="block truncate text-sm font-semibold text-heading">{me.name}</span>
-                  <span className="block truncate text-xs text-muted">{ROLE_LABEL[session.role]}</span>
+                  <span className="block truncate text-xs text-muted" data-rol-encabezado>{me.roleLabel}</span>
                 </span>
               </Link>
               <button type="button" onClick={logout} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-heading hover:bg-surface-2" aria-label={esDemo ? 'Salir de la cuenta demo' : 'Cerrar sesión'}>

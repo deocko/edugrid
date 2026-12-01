@@ -49,6 +49,9 @@ const altaConRol = async (admin: SesionPublica, nombre: string, correo: string, 
   r = await cuenta('invitar', { personas: [{ tipo: 'administrador', referencia: staffId, correo, nombre }] }, admin.token)
   const inv = (r.body.resultados as ResultadoInvitacion[])[0]!
   assert.match(inv.liga ?? '', /#\/invitacion\//, JSON.stringify(inv))
+  // D10: la invitación dice el rol real, no «administrador».
+  const ver = await cuenta('invitacion', undefined, undefined, `?token=${encodeURIComponent(decodeURIComponent(inv.liga!.split('/invitacion/')[1]!))}`)
+  assert.equal(ver.body.rol, roleId === 'admin' ? undefined : (await datos(admin.token)).body.staffRoles.find((x) => x.id === roleId)?.nombre)
   r = await cuenta('aceptar', { token: decodeURIComponent(inv.liga!.split('/invitacion/')[1]!), contrasena: 'Personal-2026' })
   assert.equal(r.status, 200, JSON.stringify(r.body))
   return { sesion: r.body as unknown as SesionPublica, staffId }

@@ -739,7 +739,7 @@ async function buscarInvitacion(db: Ejecutor, token: unknown, op: Opciones) {
   const escuela = escuelaDelToken(token)
   if (!escuela) throw new ErrorCuenta(404, 'La liga de invitación no es válida.')
   await asegurarEsquema(db)
-  const [inv, esc] = await enEscuela(db, escuela, [
+  const [inv, esc, rolInv] = await enEscuela(db, escuela, [
     {
       text: `select i.*, u.estado as estado_usuario, u.id as usuario_id from "invitaciones" i
 left join "usuarios" u on u.school_id = i.school_id and u.correo = i.correo
@@ -747,11 +747,20 @@ where i.school_id = $1 and i.token = $2`,
       params: [escuela, huella(String(token))],
     },
     { text: `select nombre from "escuelas" where school_id = $1`, params: [escuela] },
+    // D10: personal con rol (Caja, Control Escolar…): la invitación dice su rol, no «administrador».
+    {
+      text: `select r.data->>'nombre' as rol from "invitaciones" i
+join "role_assignments" a on a.school_id = i.school_id and a.id = i.personal_id
+join "staff_roles" r on r.school_id = a.school_id and r.id = a.data->>'roleId'
+where i.school_id = $1 and i.token = $2 and i.tipo = 'administrador'`,
+      params: [escuela, huella(String(token))],
+    },
   ])
   const f = inv?.[0]
+  const rol = rolInv?.[0]?.rol
   if (!f) throw new ErrorCuenta(404, 'La liga de invitación no es válida.')
   const estado: InvitacionPublica['estado'] = f.usada_at ? 'usada' : fecha(f.expira_at).getTime() <= op.ahora().getTime() ? 'vencida' : 'vigente'
-  return { escuela, fila: f, publica: { escuela: String(esc?.[0]?.nombre ?? ''), nombre: String(f.nombre), correo: String(f.correo), tipo: f.tipo as TipoPerfil, cuentaActiva: f.estado_usuario === 'activo', estado } satisfies InvitacionPublica }
+  return { escuela, fila: f, publica: { escuela: String(esc?.[0]?.nombre ?? ''), nombre: String(f.nombre), correo: String(f.correo), tipo: f.tipo as TipoPerfil, cuentaActiva: f.estado_usuario === 'activo', estado, ...(rol ? { rol: String(rol) } : {}) } satisfies InvitacionPublica }
 }
 
 export async function verInvitacion(db: Ejecutor, token: unknown, op: Opciones): Promise<InvitacionPublica> {

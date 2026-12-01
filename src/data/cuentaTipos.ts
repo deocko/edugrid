@@ -78,6 +78,8 @@ export interface InvitacionPublica {
   /** ¿Ese correo ya tiene cuenta activa en la escuela? Entonces solo se agrega el perfil. */
   cuentaActiva: boolean
   estado: 'vigente' | 'usada' | 'vencida'
+  /** Personal con rol (Caja / Cobranza, Control Escolar…): el nombre del rol. Sin él, el perfil fijo. */
+  rol?: string
 }
 
 export const CONTRASENA_MINIMA = 8
