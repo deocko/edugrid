@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiRepository, apiUrl } from '../data/apiAdapter'
-import { cuentaApi, ErrorApi, guardarSesion, leerSesionGuardada } from '../data/cuenta'
+import { cuentaApi, ErrorApi, guardarSesion, leerSesionGuardada, SESION_TERMINADA } from '../data/cuenta'
 import { ROL_DE_PERFIL, type SesionPublica } from '../data/cuentaTipos'
 import { LocalStorageRepository } from '../data/localAdapter'
 import type { EdugridRepository } from '../data/repository'
@@ -83,6 +83,12 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     setCuenta(null)
     setDb(null)
   }, [])
+
+  // D9: cualquier consulta de cuenta que responda 401 (por ejemplo, le quitaron el rol) cierra la sesión aquí.
+  useEffect(() => {
+    window.addEventListener(SESION_TERMINADA, salirLocal)
+    return () => window.removeEventListener(SESION_TERMINADA, salirLocal)
+  }, [salirLocal])
 
   const actualizarCuenta = useCallback((c: SesionPublica) => {
     guardarSesion(c)

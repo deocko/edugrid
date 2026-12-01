@@ -9,6 +9,8 @@ import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, Registro
  * aquí solo queda el token de la sesión.
  */
 const CLAVE = 'edugrid.sesion'
+/** Evento del navegador cuando el servidor dice que la sesión ya no vale (401). */
+export const SESION_TERMINADA = 'edugrid:sesion-terminada'
 
 export class ErrorApi extends Error {
   readonly estado: number
@@ -34,6 +36,8 @@ async function pedir<T>(accion: string, o: { cuerpo?: unknown; token?: string; q
     throw new ErrorApi(0, 'Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
   }
   const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null
+  // Sesión que ya no vale (cerrada, vencida o sin acceso a la escuela): la app sale en ese momento.
+  if (res.status === 401 && o.token && typeof window !== 'undefined') window.dispatchEvent(new Event(SESION_TERMINADA))
   if (!res.ok) throw new ErrorApi(res.status, cuerpo?.error ?? `El servidor respondió con error ${res.status}.`, (cuerpo ?? {}) as Record<string, unknown>)
   return cuerpo as T
 }

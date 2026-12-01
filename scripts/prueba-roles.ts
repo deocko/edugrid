@@ -142,11 +142,25 @@ ok('Control Escolar ve y captura calificaciones, pero no recibe ni registra pago
 // 5. Quitar el rol quita el acceso de inmediato (la siguiente consulta ya no trae nada)
 r = await cuenta('rol-asignar', { staffId: idCajera, roleId: '' }, a.token)
 assert.equal(r.status, 200, JSON.stringify(r.body))
-vista = (await datos(cajera.token)).body
-assert.equal(vista.charges.length, 0)
-assert.equal(vista.students.length, 0)
-assert.equal((await datos(cajera.token, { op: 'insert', tabla: 'payments', filas: [{ ...pago, id: 'pg-y' }] })).status, 403)
-ok('al quitarle el rol, Caja deja de recibir datos y de poder cambiar nada en la siguiente consulta')
+// D9: la sesión abierta deja de valer en la siguiente consulta (401: la app sale) y ya no puede volver a entrar.
+assert.equal((await datos(cajera.token)).status, 401)
+assert.equal((await datos(cajera.token, { op: 'insert', tabla: 'payments', filas: [{ ...pago, id: 'pg-y' }] })).status, 401)
+assert.equal((await cuenta('sesion', undefined, cajera.token)).status, 401)
+assert.equal((await cuenta('cobro-recibo', { pagoId: pago.id }, cajera.token)).status, 401)
+r = await cuenta('iniciar', { correo: 'carla.caja@example.com', contrasena: 'Personal-2026' })
+assert.equal(r.status, 403, JSON.stringify(r.body))
+assert.match(String(r.body.error), /Ya no tienes acceso a esta escuela/)
+r = await cuenta('iniciar', { correo: 'carla.caja@example.com', contrasena: 'otra-cosa' })
+assert.equal(r.status, 401, 'con contraseña incorrecta no se revela nada')
+assert.equal((await datos(a.token)).body.staff.some((x) => x.id === idCajera), true, 'la ficha y la cuenta no se borran')
+// Si se le vuelve a dar un rol, entra de nuevo con la misma contraseña.
+assert.equal((await cuenta('rol-asignar', { staffId: idCajera, roleId: caja.id }, a.token)).status, 200)
+r = await cuenta('iniciar', { correo: 'carla.caja@example.com', contrasena: 'Personal-2026' })
+assert.equal(r.status, 200, JSON.stringify(r.body))
+assert.equal((r.body.sesion as SesionPublica).rol?.nombre, 'Caja')
+assert.equal((await cuenta('rol-asignar', { staffId: idCajera, roleId: '' }, a.token)).status, 200)
+assert.equal((await datos((r.body.sesion as SesionPublica).token)).status, 401)
+ok('al quitarle el rol, la sesión abierta de Caja deja de valer en la siguiente consulta (401) y ya no entra con su contraseña; la cuenta no se borra')
 
 // 6. El administrador no se quita su propio rol; los roles solo se asignan por la API de roles
 r = await cuenta('rol-asignar', { staffId: a.perfil!.referencia, roleId: caja.id }, a.token)

@@ -131,6 +131,24 @@ const aPerfil = (f: Record<string, unknown>): PerfilPublico => ({
   nombre: String(f.nombre_ficha ?? ''),
 })
 
+/**
+ * Perfiles con los que la cuenta SÍ puede entrar (D9 de la auditoría del Mensaje 22). Un perfil del
+ * personal (administrador) entra solo si su ficha existe y tiene rol activo: sin asignación o «admin»
+ * (administrador) o un rol que todavía existe. Al quitarle el rol («Quitar acceso», roleId '') o
+ * borrar su ficha, ese perfil queda cerrado: su sesión abierta deja de valer en la siguiente
+ * consulta y con la contraseña ya no entra a la escuela. La cuenta no se borra.
+ * Usa $1 = escuela y $2 = id del usuario.
+ */
+const PERFILES_CON_ACCESO = `select p.id from "perfiles" p
+left join "staff" f on f.school_id = p.school_id and f.id = p.personal_id
+left join "role_assignments" a on a.school_id = p.school_id and a.id = p.personal_id
+left join "staff_roles" r on r.school_id = p.school_id and r.id = a.data->>'roleId'
+where p.school_id = $1 and p.usuario_id = $2
+  and (p.tipo <> 'administrador' or (f.id is not null and (coalesce(a.data->>'roleId', 'admin') = 'admin' or r.id is not null)))
+order by ${ORDEN_PERFIL}`
+
+export const MENSAJE_SIN_ACCESO = 'Ya no tienes acceso a esta escuela. Si crees que es un error, habla con la dirección.'
+
 const fecha = (v: unknown): Date => (v instanceof Date ? v : new Date(String(v)))
 
 /** Lee una sesión vigente por su token. null si no existe, expiró o se cerró. */
@@ -139,7 +157,7 @@ export async function leerSesion(db: Ejecutor, token: string, op: Opciones): Pro
   if (!escuela) return null
   await asegurarEsquema(db)
   const h = huella(token)
-  const [s, perfiles, esc, rolFila] = await enEscuela(db, escuela, [
+  const [s, perfiles, esc, rolFila, accesos] = await enEscuela(db, escuela, [
     {
       text: `select s.id, s.perfil_id, s.expira_at, u.id as usuario_id, u.nombre, u.correo from "sesiones" s
 join "usuarios" u on u.school_id = s.school_id and u.id = s.usuario_id
@@ -163,11 +181,18 @@ left join "staff_roles" r on r.school_id = p.school_id and r.id = a.data->>'role
 where s.school_id = $1 and s.token = $2`,
       params: [escuela, h],
     },
+    {
+      text: PERFILES_CON_ACCESO.replace('p.usuario_id = $2', `p.usuario_id = (select usuario_id from "sesiones" where school_id = $1 and token = $2)`),
+      params: [escuela, h],
+    },
   ])
   const fila = s?.[0]
   const e = esc?.[0]
   if (!fila || !e) return null
-  const lista = (perfiles ?? []).map(aPerfil)
+  // Solo los perfiles con acceso. Si el de esta sesión ya no lo tiene, la sesión deja de valer (401).
+  const conAcceso = new Set((accesos ?? []).map((f) => String(f.id)))
+  if (fila.perfil_id && !conAcceso.has(String(fila.perfil_id))) return null
+  const lista = (perfiles ?? []).map(aPerfil).filter((p) => conAcceso.has(p.id))
   const fin = e.trial_ends_at ? fecha(e.trial_ends_at) : null
   const restante = fin ? fin.getTime() - op.ahora().getTime() : null
   return {
@@ -218,12 +243,14 @@ function consultaSesion(escuela: string, usuarioId: string, perfilId: string | n
 
 async function sesionObligatoria(db: Ejecutor, token: string, op: Opciones): Promise<SesionPublica> {
   const s = await leerSesion(db, token, op)
-  if (!s) throw new ErrorCuenta(500, 'No se pudo abrir la sesión.')
+  // La única razón para no leer una sesión recién abierta: ese perfil ya no tiene acceso.
+  if (!s) throw new ErrorCuenta(403, MENSAJE_SIN_ACCESO)
+  if (!s.perfil && s.perfiles.length === 0) throw new ErrorCuenta(403, MENSAJE_SIN_ACCESO)
   return s
 }
 
 /** Primer perfil de la cuenta (administrador, docente, familia, alumno), para entrar directo. */
-const PRIMER_PERFIL = `(select p.id from "perfiles" p where p.school_id = $1 and p.usuario_id = $2 order by ${ORDEN_PERFIL} limit 1)`
+const PRIMER_PERFIL = `(${PERFILES_CON_ACCESO} limit 1)`
 
 // ───────────── Iniciar y cerrar sesión ─────────────
 
@@ -273,10 +300,15 @@ where u.correo = $1 and u.estado = 'activo' order by e.creada`,
   const escuela = String(f.school_id)
   const ahora = op.ahora()
   const token = nuevoToken(escuela)
+  // Entra con el primer perfil que tenga acceso; si a la persona le quitaron el acceso, no entra.
+  const [accesos] = await enEscuela(db, escuela, [{ text: PERFILES_CON_ACCESO, params: [escuela, String(f.id)] }])
+  const primero = accesos?.[0]?.id
+  const [perfilesTodos] = await enEscuela(db, escuela, [{ text: `select 1 from "perfiles" where school_id = $1 and usuario_id = $2 limit 1`, params: [escuela, String(f.id)] }])
+  if (!primero && perfilesTodos?.length) throw new ErrorCuenta(403, MENSAJE_SIN_ACCESO)
   await enEscuela(db, escuela, [
     {
-      text: `insert into "sesiones" (school_id, id, usuario_id, perfil_id, token, expira_at) values ($1, $3, $2, ${PRIMER_PERFIL}, $4, $5)`,
-      params: [escuela, String(f.id), nuevoId('ses'), huella(token), new Date(ahora.getTime() + DURACION_SESION_MS)],
+      text: `insert into "sesiones" (school_id, id, usuario_id, perfil_id, token, expira_at) values ($1, $3, $2, $6, $4, $5)`,
+      params: [escuela, String(f.id), nuevoId('ses'), huella(token), new Date(ahora.getTime() + DURACION_SESION_MS), primero ? String(primero) : null],
     },
   ])
   return { sesion: await sesionObligatoria(db, token, op) }
