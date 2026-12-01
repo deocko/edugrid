@@ -37,7 +37,7 @@ const datos = async (token?: string, cuerpo?: unknown) => {
   return { status: r.status, body: (await r.json()) as Database & { error?: string } }
 }
 const registrar = async (nombre: string, correo: string) => {
-  const r = await cuenta('registro', { escuela: { nombre, niveles: ['primaria'], correoContacto: correo }, admin: { nombre: `Dirección ${nombre}`, correo, contrasena: 'Roles-2026-ok' } })
+  const r = await cuenta('registro', { aceptaTerminos: true, escuela: { nombre, niveles: ['primaria'], correoContacto: correo }, admin: { nombre: `Dirección ${nombre}`, correo, contrasena: 'Roles-2026-ok' } })
   assert.equal(r.status, 201, JSON.stringify(r.body))
   return r.body as unknown as SesionPublica
 }
@@ -52,7 +52,7 @@ const altaConRol = async (admin: SesionPublica, nombre: string, correo: string, 
   // D10: la invitación dice el rol real, no «administrador».
   const ver = await cuenta('invitacion', undefined, undefined, `?token=${encodeURIComponent(decodeURIComponent(inv.liga!.split('/invitacion/')[1]!))}`)
   assert.equal(ver.body.rol, roleId === 'admin' ? undefined : (await datos(admin.token)).body.staffRoles.find((x) => x.id === roleId)?.nombre)
-  r = await cuenta('aceptar', { token: decodeURIComponent(inv.liga!.split('/invitacion/')[1]!), contrasena: 'Personal-2026' })
+  r = await cuenta('aceptar', { token: decodeURIComponent(inv.liga!.split('/invitacion/')[1]!), contrasena: 'Personal-2026', aceptaTerminos: true })
   assert.equal(r.status, 200, JSON.stringify(r.body))
   return { sesion: r.body as unknown as SesionPublica, staffId }
 }
@@ -150,7 +150,7 @@ assert.equal((await datos(cajera.token)).status, 401)
 assert.equal((await datos(cajera.token, { op: 'insert', tabla: 'payments', filas: [{ ...pago, id: 'pg-y' }] })).status, 401)
 assert.equal((await cuenta('sesion', undefined, cajera.token)).status, 401)
 assert.equal((await cuenta('cobro-recibo', { pagoId: pago.id }, cajera.token)).status, 401)
-r = await cuenta('iniciar', { correo: 'carla.caja@example.com', contrasena: 'Personal-2026' })
+r = await cuenta('iniciar', { correo: 'carla.caja@example.com', contrasena: 'Personal-2026', aceptaTerminos: true })
 assert.equal(r.status, 403, JSON.stringify(r.body))
 assert.match(String(r.body.error), /Ya no tienes acceso a esta escuela/)
 r = await cuenta('iniciar', { correo: 'carla.caja@example.com', contrasena: 'otra-cosa' })
@@ -158,7 +158,7 @@ assert.equal(r.status, 401, 'con contraseña incorrecta no se revela nada')
 assert.equal((await datos(a.token)).body.staff.some((x) => x.id === idCajera), true, 'la ficha y la cuenta no se borran')
 // Si se le vuelve a dar un rol, entra de nuevo con la misma contraseña.
 assert.equal((await cuenta('rol-asignar', { staffId: idCajera, roleId: caja.id }, a.token)).status, 200)
-r = await cuenta('iniciar', { correo: 'carla.caja@example.com', contrasena: 'Personal-2026' })
+r = await cuenta('iniciar', { correo: 'carla.caja@example.com', contrasena: 'Personal-2026', aceptaTerminos: true })
 assert.equal(r.status, 200, JSON.stringify(r.body))
 assert.equal((r.body.sesion as SesionPublica).rol?.nombre, 'Caja')
 assert.equal((await cuenta('rol-asignar', { staffId: idCajera, roleId: '' }, a.token)).status, 200)
@@ -306,7 +306,7 @@ log(`Respaldo y almacenamiento: ${pasosR} comprobaciones correctas.`)
 // E1: una familia con 2 hijos tiene un perfil de Alumno por cada hijo, con su nombre y grado
 r = await cuenta('invitar', { personas: [{ tipo: 'familia', referencia: mama.id, correo: mama.email, nombre: 'Rosa' }, { tipo: 'alumno', referencia: alumno.id, correo: mama.email, nombre: 'Iker' }] }, a.token)
 const ligaRosa = (r.body.resultados as ResultadoInvitacion[])[0]!.liga!
-r = await cuenta('aceptar', { token: decodeURIComponent(ligaRosa.split('/invitacion/')[1]!), contrasena: 'Familia-2026' })
+r = await cuenta('aceptar', { token: decodeURIComponent(ligaRosa.split('/invitacion/')[1]!), contrasena: 'Familia-2026', aceptaTerminos: true })
 assert.equal(r.status, 200, JSON.stringify(r.body))
 let rosa = r.body as unknown as SesionPublica
 assert.deepEqual(rosa.perfiles.map((x) => x.tipo), ['familia', 'alumno'])

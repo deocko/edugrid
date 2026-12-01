@@ -46,7 +46,7 @@ const entrar = async (page, correo, contrasena) => {
 }
 
 // ── Escuela de prueba: primaria y preparatoria, una mamá con dos hijos (uno en prepa), cargos y una tarjeta guardada
-const reg = await api('cuenta/registro', { escuela: { nombre: `Colegio Cobro ${sufijo} (prueba)`, niveles: ['primaria', 'preparatoria'], correoContacto: `contacto.${sufijo}@example.com` }, admin: ADMIN })
+const reg = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Colegio Cobro ${sufijo} (prueba)`, niveles: ['primaria', 'preparatoria'], correoContacto: `contacto.${sufijo}@example.com` }, admin: ADMIN })
 if (reg.status >= 300) fail(`No se pudo registrar la escuela: ${JSON.stringify(reg.body)}`)
 const tok = reg.body.token
 const db0 = (await api('datos', undefined, tok)).body
@@ -77,7 +77,7 @@ r = await api('cuenta/invitar', { personas: [{ tipo: 'familia', referencia: mama
 for (const [i, cred] of [[0, MAMA], [1, ALUMNO]]) {
   const liga = r.body.resultados?.[i]?.liga
   if (!liga) fail(`Sin liga de invitación: ${JSON.stringify(r.body)}`)
-  const a = await api('cuenta/aceptar', { token: decodeURIComponent(liga.split('/invitacion/')[1]), contrasena: cred.contrasena })
+  const a = await api('cuenta/aceptar', { token: decodeURIComponent(liga.split('/invitacion/')[1]), contrasena: cred.contrasena, aceptaTerminos: true })
   if (a.status !== 200) fail(`No se aceptó la invitación: ${JSON.stringify(a.body)}`)
 }
 step(`Escuela de prueba con mamá (${MAMA.correo}), Mateo en primaria y Sofía en preparatoria, 7 cargos y una tarjeta Visa 4242`)
