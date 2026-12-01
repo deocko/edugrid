@@ -192,8 +192,9 @@ const D = await titulosPlantilla(m)
 if (!D.titulos.includes('Materia')) fail('La plantilla de docentes no trae la columna Materia')
 const archivoDocentes = [D.titulos, D.fila({ 'Nombre(s)': 'Jorge', Apellidos: 'Medina Paz (DEMO)', Especialidad: 'Matemáticas', Materia: 'Matemáticas, Inglés', Correo: `jorge.${sufijo}@demo.edugrid.mx` }), D.fila({ 'Nombre(s)': 'Rosa', Apellidos: 'Nava Cruz (DEMO)', Especialidad: 'Arte', Materia: 'Astronomía' })]
 await subirExcel(m, 'docentes.xlsx', archivoDocentes)
-await dlg.locator('[data-fila="3"][data-estado="error"]').getByText('La materia «Astronomía» no existe en la escuela', { exact: false }).waitFor()
-await dlg.getByRole('button', { name: 'Importar 1 fila válida' }).click()
+// Mensaje 15: la materia inexistente ya no rechaza la fila; la docente entra sin materias (avisado).
+await dlg.locator('[data-fila="3"][data-estado="lista"] [data-materia-aviso="aviso"]').getByText('«Astronomía» no es una materia de la escuela: el docente entra sin materias asignadas', { exact: false }).waitFor()
+await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 await rep.getByText('Se asignaron 2 materias a los docentes importados', { exact: false }).waitFor()
 await dlg.getByRole('button', { name: 'Listo' }).click()
 await p.goto(`${BASE}#/admin/docentes`)

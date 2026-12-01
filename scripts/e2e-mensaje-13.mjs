@@ -112,11 +112,12 @@ await subirExcel(m, 'docentes.xlsx', [
   D.fila({ 'Nombre(s)': 'Rosa', Apellidos: 'Nava Cruz (DEMO)', Materia: 'Astronomía' }),
   D.fila({ 'Nombre(s)': 'Pablo', Apellidos: 'Ríos Luna (DEMO)', Materia: 'Inglés' }),
 ])
-await dlg.locator('[data-fila="3"][data-estado="error"]').getByText('La materia «Astronomía» no existe en la escuela: la fila no se importa', { exact: false }).waitFor()
+await dlg.locator('[data-fila="3"][data-estado="lista"] [data-materia-aviso="aviso"]').getByText('«Astronomía» no es una materia de la escuela: el docente entra sin materias asignadas', { exact: false }).waitFor()
 await dlg.locator('[data-fila="2"]').getByText('Se le asigna: Matemáticas en los 6 grupos de Primaria; Inglés en los 6 grupos de Primaria.', { exact: false }).waitFor()
 await dlg.locator('[data-fila="4"]').getByText('Inglés: todos sus grupos ya tienen docente, queda en su ficha sin grupo', { exact: false }).waitFor()
 await m.screenshot({ path: `${SALIDA}/02-vista-previa-docentes-movil.png` })
-await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
+await dlg.getByRole('button', { name: 'Importar 3 filas válidas' }).click()
+await rep.locator('[data-docentes-sin-materia]').getByText('1 docente entró sin materias asignadas', { exact: false }).waitFor()
 await rep.locator('[data-materias-asignadas]').getByText('Se asignaron 2 materias a los docentes importados, en 6 grupos', { exact: false }).waitFor()
 await rep.locator('[data-materias-sin-grupo]').getByText('1 materia quedó en la ficha del docente sin grupo', { exact: false }).waitFor()
 await dlg.getByRole('button', { name: 'Listo' }).click()
