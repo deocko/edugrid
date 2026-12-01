@@ -31,6 +31,7 @@ import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js
 import { emitirRecibo, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
+import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, simularFalla, type QuienRespalda } from './respaldo.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -195,6 +196,29 @@ async function quienAsigna(req: Request, db: Ejecutor, op: Opciones, entorno: En
   return { escuela, staffId: null, nombre: 'Colegio Demo' }
 }
 
+/** Respaldo: solo el administrador de la escuela; sin sesión, la demo pública (Colegio Demo). */
+async function quienRespalda(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno): Promise<QuienRespalda> {
+  if (tokenDe(req)) {
+    const s = await sesionDe(req, db, op)
+    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    await exigirAdministrador(db, s, 'usar Respaldo y almacenamiento', op.ahora())
+    return { escuela: s.escuela.id, staffId: s.perfil?.referencia ?? null, nombre: s.perfil?.nombre || s.usuario.nombre }
+  }
+  const escuela = escuelaDe(entorno.variables)
+  await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+  return { escuela, staffId: null, nombre: 'Colegio Demo' }
+}
+
+/**
+ * El cron de Vercel manda «Authorization: Bearer <CRON_SECRET>». Con CRON_SECRET configurado se
+ * exige; sin él, la ruta solo funciona fuera de producción (para probarla en desarrollo y vista previa).
+ */
+function cronAutorizado(req: Request, v: Entorno['variables']): boolean {
+  const secreto = (v.CRON_SECRET ?? '').trim()
+  if (secreto) return tokenDe(req) === secreto
+  return v.VERCEL_ENV !== 'production'
+}
+
 /**
  * /api/datos — GET devuelve todo; POST guarda un cambio.
  * Con sesión, la escuela sale de la cuenta (nunca de lo que mande el navegador);
@@ -289,6 +313,10 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   GET  cobro-adjunto   Entrega un comprobante (?id=…) a la escuela o a quien lo subió.
  *   POST rol-asignar     (administrador) Cambia el rol de una persona del personal (nunca el propio).
  *   POST rol-personal    (administrador) Da de alta a una persona del personal con su rol.
+ *   GET  respaldo        (administrador) Destino, programación e historial de respaldos.
+ *   POST respaldo-destino / respaldo-probar / respaldo-ahora / respaldo-programacion / respaldo-restaurar
+ *   GET  respaldo-descargar  El paquete de un respaldo (?id=…; con ?pc=<código>, la PC vinculada lo marca descargado).
+ *   GET|POST respaldo-automatico  Cron de Vercel (CRON_SECRET): respalda las escuelas cuyo horario llegó.
  */
 export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
@@ -316,6 +344,18 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
     if (metodo === 'GET' && accion === 'cobro-adjunto') return responder(h, 200, await leerAdjunto(db, await quienCobra(req, db, op, entorno, 'lectura'), url.searchParams.get('id')))
+    if (accion === 'respaldo-automatico' && (metodo === 'GET' || post)) {
+      if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
+      const c = post ? await leerCuerpo(req) : {}
+      return responder(h, 200, await respaldosAutomaticos(db, op.ahora(), c.forzar === true && v.VERCEL_ENV !== 'production'))
+    }
+    if (metodo === 'GET' && accion === 'respaldo') {
+      const q = await quienRespalda(req, db, op, entorno)
+      await pendienteDeEscuela(db, q, op.ahora())
+      return responder(h, 200, await estadoRespaldos(db, q.escuela, op.ahora()))
+    }
+    if (metodo === 'GET' && accion === 'respaldo-descargar')
+      return responder(h, 200, await descargar(db, await quienRespalda(req, db, op, entorno), url.searchParams.get('id'), url.searchParams.get('pc'), op.ahora()))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
     switch (accion) {
@@ -365,6 +405,26 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         await exigirAdministrador(db, sesion, 'simular la prueba gratis', op.ahora())
         return responder(h, 200, await simularPrueba(db, sesion, cuerpo.accion, op))
       }
+      case 'respaldo-destino': {
+        const q = await quienRespalda(req, db, op, entorno)
+        return responder(h, 200, await cambiarDestino(db, q.escuela, cuerpo, op.ahora()))
+      }
+      case 'respaldo-probar':
+        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora()))
+      case 'respaldo-ahora':
+        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora()))
+      case 'respaldo-programacion': {
+        const q = await quienRespalda(req, db, op, entorno)
+        return responder(h, 200, await cambiarPrograma(db, q.escuela, cuerpo, op.ahora()))
+      }
+      case 'respaldo-simular-falla': {
+        // Solo para probar la caída al destino EDUGRID; los destinos de nube son demo en este mensaje.
+        if (v.VERCEL_ENV === 'production') return responder(h, 404, { error: 'Acción desconocida.' })
+        const q = await quienRespalda(req, db, op, entorno)
+        return responder(h, 200, await simularFalla(db, q.escuela, cuerpo.falla, op.ahora()))
+      }
+      case 'respaldo-restaurar':
+        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora()))
       case 'rol-asignar':
         return responder(h, 200, await asignarRol(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
       case 'rol-personal':

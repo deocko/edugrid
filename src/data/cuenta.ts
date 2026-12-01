@@ -1,6 +1,7 @@
 import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
 import type { Branding, PaymentReceipt, RoleAssignment, StaffMember } from './types'
+import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
  * Cliente de /api/cuenta: inicio de sesión real, alta de escuela e invitaciones.
@@ -68,6 +69,17 @@ export const cuentaApi = {
   rolAsignar: (token: string | undefined, staffId: string, roleId: string) => pedir<RoleAssignment>('rol-asignar', { cuerpo: { staffId, roleId }, token }),
   rolPersonal: (token: string | undefined, p: { nombre: string; correo: string; puesto: string; roleId: string }) =>
     pedir<{ staff: StaffMember; asignacion: RoleAssignment }>('rol-personal', { cuerpo: p, token }),
+  // Respaldo y almacenamiento (Mensaje 22). Solo el administrador; sin token, el Colegio Demo.
+  respaldo: (token: string | undefined) => pedir<EstadoRespaldos>('respaldo', { token }),
+  respaldoDestino: (token: string | undefined, d: { destino: DestinoId; cuenta?: string; pcNombre?: string }) =>
+    pedir<{ config: RespaldoConfig; codigoPc?: string }>('respaldo-destino', { cuerpo: d, token }),
+  respaldoProbar: (token: string | undefined) => pedir<{ ok: boolean; registro: RegistroRespaldo; config: RespaldoConfig }>('respaldo-probar', { cuerpo: {}, token }),
+  respaldoAhora: (token: string | undefined) => pedir<RegistroRespaldo>('respaldo-ahora', { cuerpo: {}, token }),
+  respaldoPrograma: (token: string | undefined, p: ProgramaRespaldo) => pedir<EstadoRespaldos>('respaldo-programacion', { cuerpo: p, token }),
+  respaldoFalla: (token: string | undefined, falla: boolean) => pedir<RespaldoConfig>('respaldo-simular-falla', { cuerpo: { falla }, token }),
+  respaldoRestaurar: (token: string | undefined, id: string, confirmacion: string) => pedir<{ ok: true }>('respaldo-restaurar', { cuerpo: { id, confirmacion }, token }),
+  respaldoDescargar: (token: string | undefined, id: string, pc?: string) =>
+    pedir<{ manifiesto: Manifiesto }>('respaldo-descargar', { query: `?id=${encodeURIComponent(id)}${pc ? `&pc=${encodeURIComponent(pc)}` : ''}`, token }),
 }
 
 export function leerSesionGuardada(): SesionPublica | null {

@@ -251,6 +251,34 @@ from num where num.school_id = e.school_id`,
       ]),
     ],
   },
+  {
+    version: 8,
+    nombre: 'Respaldo y almacenamiento por escuela: destino, programación e historial con el paquete',
+    sql: [
+      // Destino y programación de cada escuela (nombre de la cuenta conectada, nunca contraseñas ni llaves).
+      `create table if not exists "respaldo_config" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  data jsonb not null,
+  proximo timestamptz,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"respaldo_config"'),
+      // El cron de respaldos automáticos (sin sesión) necesita saber qué escuelas tocan: con
+      // «edugrid.cron» solo puede LEER esta tabla (escuela y hora), nunca los datos de las escuelas.
+      `drop policy if exists para_cron on "respaldo_config"`,
+      `create policy para_cron on "respaldo_config" for select using (current_setting('edugrid.cron', true) = 'si')`,
+      // Historial. «paquete» es la exportación completa de UNA escuela; los más viejos se depuran.
+      `create table if not exists "respaldos" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  data jsonb not null,
+  paquete jsonb,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"respaldos"'),
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

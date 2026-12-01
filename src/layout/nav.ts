@@ -28,7 +28,6 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/facturacion', label: 'Facturación', icon: 'factura' },
     { to: '/admin/ajustes', label: 'Configuración', icon: 'ajustes' },
     { to: '/admin/permisos', label: 'Roles y permisos', icon: 'escudo' },
-    { to: '/admin/respaldo', label: 'Respaldo', icon: 'nube' },
     { to: '/admin/bitacora', label: 'Bitácora', icon: 'bitacora' },
   ],
   docente: [

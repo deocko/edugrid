@@ -51,6 +51,7 @@ import { AdminCalendar } from './pages/admin/AdminCalendar'
 import { SettingsHub } from './pages/admin/SettingsHub'
 import { CheckinPlaces } from './pages/admin/CheckinPlaces'
 import { BankSettings } from './pages/admin/BankSettings'
+import { RespaldoPage } from './pages/admin/RespaldoPage'
 import { ProfilePage } from './pages/shared/ProfilePage'
 
 export function App() {
@@ -119,6 +120,7 @@ export function App() {
           <Route path="/admin/datos-bancarios" element={<RequireRole roles={['admin']}><BankSettings /></RequireRole>} />
           <Route path="/admin/cobro" element={<RequireRole roles={['admin']}><CobroSettings /></RequireRole>} />
           <Route path="/admin/permisos" element={<RequireRole roles={['admin']}><Permissions /></RequireRole>} />
+          <Route path="/admin/respaldo" element={<RequireRole roles={['admin']}><RespaldoPage /></RequireRole>} />
           <Route path="/admin/bitacora" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
 
           <Route path="/docente" element={<RequireRole roles={['docente']}><TeacherHome /></RequireRole>} />
