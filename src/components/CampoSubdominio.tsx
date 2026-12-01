@@ -14,12 +14,15 @@ export function CampoSubdominio({
   onChange,
   propio,
   label = 'Dirección de tu escuela',
+  ayuda = 'Letras minúsculas sin acentos, números y guiones (3 a 40).',
   onOcupado,
 }: {
   valor: string
   onChange: (v: string) => void
   propio?: string
   label?: string
+  /** Ayuda bajo el campo; el registro la pasa traducida (D3). */
+  ayuda?: string
   /** Si está ocupado y hay uno libre: el wizard lo usa para proponer directamente base-2 mientras nadie lo editó. */
   onOcupado?: (subdominio: string, sugerencia: string) => void
 }) {
@@ -51,7 +54,7 @@ export function CampoSubdominio({
 
   return (
     <div className="grid gap-2" data-campo-subdominio>
-      <Field label={label} hint="Letras minúsculas sin acentos, números y guiones (3 a 40).">
+      <Field label={label} hint={ayuda}>
         {(id) => (
           <div className="flex min-w-0 items-stretch overflow-hidden rounded-xl border border-line bg-surface focus-within:border-primary">
             <span className="flex shrink-0 items-center bg-bg px-2 text-sm text-muted sm:px-3">https://</span>

@@ -193,7 +193,7 @@ export function RegistroEscuela() {
         {paso === 0 && (
           <>
             <Field label={R.nombreEscuela}>{(id) => <Input id={id} value={escuela.nombre} onChange={(e) => setEscuela({ ...escuela, nombre: e.target.value })} autoComplete="organization" />}</Field>
-            <CampoSubdominio label={R.direccionEscuela} valor={subdominio} onChange={(v) => setSubEditado(v)} onOcupado={subEditado === null ? alOcupado : undefined} />
+            <CampoSubdominio label={R.direccionEscuela} ayuda={R.ayudaSubdominio} valor={subdominio} onChange={(v) => setSubEditado(v)} onOcupado={subEditado === null ? alOcupado : undefined} />
             <fieldset>
               <legend className="mb-2 text-sm font-semibold text-heading">{R.niveles}</legend>
               <div className="grid gap-2 sm:grid-cols-3">

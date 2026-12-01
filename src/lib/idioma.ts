@@ -100,6 +100,7 @@ const es = {
     copiarAMano: 'Selecciónalo y cópialo',
     /** Nombre accesible del botón de copiar (D2). */
     copiarLaDireccion: 'Copiar la dirección',
+    ayudaSubdominio: 'Letras minúsculas sin acentos, números y guiones (3 a 40).',
     compartela: 'Compártela con docentes y familias: ahí entran directo a tu escuela.',
     entrarAMiEscuela: 'Entrar a mi escuela',
     titulo: 'Registra tu escuela',
@@ -312,6 +313,7 @@ const en: Textos = {
     copiado: 'Copied',
     copiarAMano: 'Select it and copy it',
     copiarLaDireccion: 'Copy address',
+    ayudaSubdominio: 'Lowercase letters without accents, numbers and hyphens (3 to 40).',
     compartela: 'Share it with teachers and families: they go straight to your school from there.',
     entrarAMiEscuela: 'Go to my school',
     titulo: 'Register your school',
