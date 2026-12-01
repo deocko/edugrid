@@ -24,7 +24,7 @@ export interface SesionPublica {
   /** Perfil con el que se está usando la app. */
   perfil: PerfilPublico | null
   perfiles: PerfilPublico[]
-  escuela: { id: string; nombre: string; trialEndsAt: string | null; diasRestantes: number | null; pruebaVencida: boolean }
+  escuela: { id: string; nombre: string; subdominio: string; trialEndsAt: string | null; diasRestantes: number | null; pruebaVencida: boolean }
   /** Solo en desarrollo o vista previa: botón para simular el fin de la prueba. */
   puedeSimularPrueba: boolean
   /** Contacto para contratar cuando termina la prueba (correo o liga). */
@@ -32,7 +32,7 @@ export interface SesionPublica {
 }
 
 export interface DatosRegistro {
-  escuela: { nombre: string; niveles: Level[]; correoContacto: string }
+  escuela: { nombre: string; niveles: Level[]; correoContacto: string; subdominio?: string }
   admin: { nombre: string; correo: string; contrasena: string }
 }
 

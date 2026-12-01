@@ -5,6 +5,7 @@ import { cuentaApi, hayServidor } from '../data/cuenta'
 import { ROL_DE_PERFIL, type SesionPublica } from '../data/cuentaTipos'
 import { HOME_BY_ROLE } from '../lib/permissions'
 import { EMAIL_RE } from '../lib/profile'
+import { useEscuelaDeDireccion } from '../lib/direccion'
 import { useStore } from '../state/context'
 import { AuthLayout, PasswordInput } from './cuenta/AuthLayout'
 import { ElegirPerfil } from './cuenta/ElegirPerfil'
@@ -23,6 +24,9 @@ export function Login() {
   const [ocupado, setOcupado] = useState(false)
   const [recuperado, setRecuperado] = useState<{ mensaje: string; demo: boolean } | null>(null)
   const servidor = hayServidor()
+  /** Escuela fijada por la dirección (<subdominio>.edugrid.mx o ?escuela= en vista previa). */
+  const deDireccion = useEscuelaDeDireccion()
+  const fijada = deDireccion.estado === 'existe' ? deDireccion : null
 
   const entrar = (s: SesionPublica) => {
     entrarConCuenta(s)
@@ -35,7 +39,7 @@ export function Login() {
     if (!EMAIL_RE.test(correo.trim()) || !contrasena) return setError('Escribe tu correo y tu contraseña.')
     setOcupado(true)
     try {
-      const r = await cuentaApi.iniciar(correo, contrasena, escuela)
+      const r = await cuentaApi.iniciar(correo, contrasena, escuela, deDireccion.estado === 'ninguna' ? undefined : deDireccion.subdominio)
       if ('elegir' in r) return setPaso({ tipo: 'escuela', opciones: r.elegir })
       if (r.sesion.perfiles.length > 1) return setPaso({ tipo: 'perfil', sesion: r.sesion })
       entrar(r.sesion)
@@ -112,8 +116,31 @@ export function Login() {
       </AuthLayout>
     )
 
+  if (deDireccion.estado === 'cargando')
+    return (
+      <AuthLayout title="Inicia sesión">
+        <p role="status" className="text-center text-muted">Buscando tu escuela…</p>
+      </AuthLayout>
+    )
+
+  if (deDireccion.estado === 'no-existe')
+    return (
+      <AuthLayout title="Esta escuela no existe">
+        <div className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" data-escuela-no-existe>
+          <p className="text-ink">
+            Esta escuela no existe. Revisa la dirección o entra por{' '}
+            <a href="https://edugrid.mx" className="font-semibold text-link underline">edugrid.mx</a>.
+          </p>
+        </div>
+      </AuthLayout>
+    )
+
   return (
-    <AuthLayout title="Inicia sesión" subtitle="Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.">
+    <AuthLayout
+      title={fijada ? `Entrar a ${fijada.nombre}` : 'Inicia sesión'}
+      subtitle={fijada ? `${fijada.subdominio}.edugrid.mx` : 'Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.'}
+    >
+      {deDireccion.estado === 'error' && <div className="mb-4"><Notice tone="aviso">No pudimos revisar la escuela de esta dirección ({deDireccion.mensaje}). Recarga la página para intentar de nuevo.</Notice></div>}
       {servidor ? (
         <form onSubmit={(e) => void enviar(e)} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" noValidate>
           <Field label="Correo electrónico">{(id) => <Input id={id} type="email" inputMode="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} />}</Field>

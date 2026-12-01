@@ -8,7 +8,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
     <div className="min-h-dvh bg-bg">
       <div className="bg-navy text-white">
         <div className={`mx-auto flex ${wide ? 'max-w-3xl' : 'max-w-lg'} flex-col gap-3 px-4 py-7 sm:py-10`}>
-          <Link to="/" className="inline-flex w-fit no-underline" aria-label="EDUGRID, ir a iniciar sesión">
+          <Link to="/" className="inline-flex w-fit no-underline max-sm:self-center" aria-label="EDUGRID, ir a iniciar sesión">
             <Logo height={40} tone="invertida" />
           </Link>
           <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>

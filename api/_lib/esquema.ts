@@ -166,6 +166,36 @@ end $$`,
       `create index if not exists invitaciones_correo on "invitaciones" (school_id, correo)`,
     ],
   },
+  {
+    version: 5,
+    nombre: 'Subdominio propio por escuela (<subdominio>.edugrid.mx)',
+    sql: [
+      `alter table "escuelas" add column if not exists subdominio text`,
+      // Escuelas existentes: la parte del slug del school_id (sin el sufijo hex); si choca, -2, -3…
+      // La escuela demo queda con «demo». Corre como el dueño de la base (que en Neon y en Postgres local
+      // no pasa por RLS). Si no pudiera ver todas las escuelas, el «set not null» de abajo falla y la
+      // migración entera se revierte: nunca queda a medias.
+      `with base as (
+  select school_id, creada,
+    case when school_id = 'demo' then 'demo' else regexp_replace(school_id, '-[0-9a-f]{6}(-1)?$', '') end as b
+  from "escuelas" where subdominio is null
+), corta as (
+  select school_id, creada, case when length(b) < 3 then b || '-escuela' else left(b, 40) end as b from base
+), num as (
+  select school_id, b, row_number() over (partition by b order by creada, school_id) as n from corta
+)
+update "escuelas" e
+set subdominio = case when num.n = 1 then num.b else rtrim(left(num.b, 40 - length('-' || num.n)), '-') || '-' || num.n end
+from num where num.school_id = e.school_id`,
+      `alter table "escuelas" alter column subdominio set not null`,
+      `create unique index if not exists escuelas_subdominio on "escuelas" (subdominio)`,
+      // Buscar la escuela por su dirección web (sin saber su school_id): con «edugrid.subdominio»
+      // la consulta solo ve LA escuela de ese subdominio, igual que «por_correo» para iniciar sesión.
+      `drop policy if exists por_subdominio on "escuelas"`,
+      `create policy por_subdominio on "escuelas" for select
+  using (subdominio = current_setting('edugrid.subdominio', true))`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (
