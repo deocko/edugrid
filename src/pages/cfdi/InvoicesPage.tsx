@@ -81,7 +81,7 @@ export function InvoicesPage() {
       </Modal>
       <Modal open={picker} onClose={() => setPicker(false)} title="Elige el pago a facturar">
         {uninvoiced.length === 0 ? (
-          <EmptyState icon="check" title="Todos los pagos tienen factura" />
+          <EmptyState icon="check" title="Todos los pagos tienen factura">Cuando se registre un pago nuevo aparecerá aquí para facturarlo.</EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {uninvoiced.map((p) => (

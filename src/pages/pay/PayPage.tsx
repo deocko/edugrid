@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, PageHeader, Select, Stat, Table, Tabs, TD, TH } from '../../components/ui'
 import type { Charge, ConceptKind, Level, Payment, PaymentConcept, PaymentMethod, Reminder } from '../../data/types'
 import { demoDate, formatDate, formatMoney, nowISO, todayISO, uid, plural } from '../../lib/format'
-import { METHOD_LABEL, chargeView, studentCharges } from '../../lib/finance'
+import { METHOD_LABEL, chargeView, monthCollection, studentCharges } from '../../lib/finance'
 import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { StatList } from '../../components/StatList'
@@ -49,8 +49,7 @@ function Debts() {
     return [...by.entries()].map(([studentId, overdue]) => ({ student: db.students.find((s) => s.id === studentId)!, overdue })).filter((r) => r.student).sort((a, b) => b.overdue - a.overdue)
   }, [db, today])
   const total = rows.reduce((s, r) => s + r.overdue, 0)
-  const month = today.slice(0, 7)
-  const monthPaid = db.payments.filter((p) => p.paidAt.startsWith(month)).reduce((s, p) => s + p.amount, 0)
+  const { collected: monthPaid, expected: monthExpected, payments: monthPayments } = monthCollection(db, today)
   const remindedToday = (studentId: string) => db.reminders.some((r) => r.studentId === studentId && r.createdAt.startsWith(today))
 
   const remind = async (list: typeof rows) => {
@@ -66,7 +65,7 @@ function Debts() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" action="Ver por alumno" details={<StatList rows={[...rows].sort((a, b) => b.overdue - a.overdue).map((r) => ({ key: r.student.id, label: studentName(r.student), value: formatMoney(r.overdue), to: `/pagos/estado/${r.student.id}` }))} empty="No hay adeudos vencidos." />} />
         <Stat label="Alumnos con atraso" value={rows.length} hint={`de ${plural(db.students.filter((s) => s.status === 'activo').length, 'alumno', 'alumnos')}`} icon="alumnos" tone="aviso" progress={rows.length / Math.max(1, db.students.filter((s) => s.status === 'activo').length)} details={<StatList rows={rows.map((r) => ({ key: r.student.id, label: studentName(r.student), value: groupLabel(db, r.student.groupId), to: `/pagos/estado/${r.student.id}` }))} empty="Todas las familias están al corriente." />} />
-        <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`${plural(db.payments.filter((p) => p.paidAt.startsWith(month)).length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={db.payments.filter((p) => p.paidAt.startsWith(month)).sort((a, b) => b.paidAt.localeCompare(a.paidAt)).map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: `/pagos/estado/${p.studentId}` }))} empty="Aún no hay pagos este mes." />} />
+        <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`de ${formatMoney(monthExpected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={monthPayments.map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: `/pagos/estado/${p.studentId}` }))} empty="Aún no hay pagos este mes." />} />
         <Stat label="Recordatorios enviados" value={db.reminders.length} icon="campana" tone="info" details={<StatList rows={[...db.reminders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50).map((r) => ({ key: r.id, label: studentName(db.students.find((s) => s.id === r.studentId)), value: `${formatMoney(r.amount)} · ${formatDate(r.createdAt)}`, to: `/pagos/estado/${r.studentId}` }))} empty="Aún no se han enviado recordatorios." />} />
       </div>
       <Card
@@ -241,6 +240,8 @@ function Charges({ initialStudent }: { initialStudent: string }) {
   const [amount, setAmount] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [msg, setMsg] = useState<{ tone: 'exito' | 'peligro'; text: string } | null>(null)
+  const [sinConcepto, setSinConcepto] = useState(false)
+  const [, setParams] = useSearchParams()
   const nextMonth = demoDate()
   nextMonth.setMonth(nextMonth.getMonth() + 1)
   const bulkMonth = MONTHS[nextMonth.getMonth()] ?? ''
@@ -266,8 +267,10 @@ function Charges({ initialStudent }: { initialStudent: string }) {
   }
 
   const bulk = async () => {
-    const col = db.concepts.find((c) => c.kind === 'colegiatura')
-    if (!col) return
+    const col = db.concepts.find((c) => c.kind === 'colegiatura' && c.active)
+    setSinConcepto(false)
+    // Sin concepto de colegiatura no hay tarifa con qué generar: se avisa y se lleva a crearlo (nunca en silencio).
+    if (!col) return setSinConcepto(true)
     const rows: Charge[] = db.students
       .filter((s) => s.status === 'activo' && !db.charges.some((c) => c.studentId === s.id && c.description.toLowerCase() === bulkDesc.toLowerCase()))
       .map((s) => ({ id: uid('cg'), studentId: s.id, conceptId: col.id, description: bulkDesc, amount: col.amounts[levelOfGroup(db, s.groupId) ?? 'primaria'], dueDate: bulkDue, createdAt: nowISO() }))
@@ -303,6 +306,14 @@ function Charges({ initialStudent }: { initialStudent: string }) {
         <Card title="Colegiatura del mes">
           <p className="text-sm">Genera la <strong>{bulkDesc.toLowerCase()}</strong> para todos los alumnos activos con la tarifa de su nivel. Vence el {formatDate(bulkDue)}.</p>
           <Button className="mt-3 w-full" variant="secundario" icon="mas" onClick={() => void bulk()}>Generar para todos</Button>
+          {sinConcepto && (
+            <div className="mt-3" role="alert" data-sin-concepto>
+              <Notice tone="aviso">
+                Primero crea un concepto/tarifa para generar los cargos: un concepto de tipo «Colegiatura» con su monto.
+                <span className="mt-2 block"><Button icon="mas" onClick={() => setParams({ vista: 'conceptos', nuevo: 'colegiatura' })}>Crear concepto de colegiatura</Button></span>
+              </Notice>
+            </div>
+          )}
         </Card>
         <Card title="Cargos recientes">
           {recent.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay cargos. Genera uno con «Nuevo cargo» o la colegiatura del mes.</p>}
@@ -327,8 +338,10 @@ const KIND_LABEL: Record<ConceptKind, string> = { inscripcion: 'Inscripción', c
 
 function Concepts() {
   const { db, act } = useApp()
-  const [name, setName] = useState('')
-  const [kind, setKind] = useState<ConceptKind>('otro')
+  const [params] = useSearchParams()
+  const paraColegiatura = params.get('nuevo') === 'colegiatura'
+  const [name, setName] = useState(paraColegiatura ? 'Colegiatura mensual' : '')
+  const [kind, setKind] = useState<ConceptKind>(paraColegiatura ? 'colegiatura' : 'otro')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
   const submit = async (e: FormEvent) => {
@@ -345,6 +358,9 @@ function Concepts() {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card title="Conceptos de cobro" className="lg:col-span-2">
+        {db.concepts.length === 0 ? (
+          <EmptyState icon="pagos" title="Aún no hay conceptos de cobro">Crea uno con «Nuevo concepto» (por ejemplo, la colegiatura mensual con su monto) para poder generar cargos.</EmptyState>
+        ) : (
         <Table caption="Conceptos y tarifas por nivel">
           <thead>
             <tr>
@@ -366,6 +382,7 @@ function Concepts() {
             ))}
           </tbody>
         </Table>
+        )}
       </Card>
       <Card title="Nuevo concepto" className="h-fit">
         <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>

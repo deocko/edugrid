@@ -12,7 +12,7 @@ export function QrPage() {
   const kids = visibleStudents(db, session)
   const [who, setWho] = useState(kids[0]?.id ?? '')
   const st = kids.find((k) => k.id === who) ?? kids[0]
-  if (!st) return <EmptyState icon="hijo" title="No hay alumnos vinculados a tu cuenta" />
+  if (!st) return <EmptyState icon="hijo" title="No hay alumnos vinculados a tu cuenta">Pide a la escuela que vincule a tu hijo con tu cuenta para ver su credencial.</EmptyState>
   const today = checkinsOfDay(db, st.id)
   const state = presenceOf(db, st.id)
   const mine = session.role === 'alumno'

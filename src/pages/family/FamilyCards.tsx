@@ -22,7 +22,7 @@ export function FamilyCards() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Tarjetas guardadas" action={!adding && <Button variant="secundario" icon="mas" onClick={() => setAdding(true)}>Agregar tarjeta</Button>}>
           {mine.length === 0 ? (
-            <EmptyState icon="tarjeta" title="Aún no tienes tarjetas" />
+            <EmptyState icon="tarjeta" title="Aún no tienes tarjetas">Agrega una tarjeta para pagar colegiaturas desde la app en un paso.</EmptyState>
           ) : (
             <ul className="space-y-6">
               {mine.map((c) => (
@@ -102,14 +102,17 @@ function AddCard({ onDone, first }: { onDone: () => void; first: boolean }) {
     e.preventDefault()
     setError('')
     const d = digits(number)
-    if (!brand) return setError('Escribe un número de tarjeta Visa, Mastercard o American Express.')
-    if (d.length !== cardLength(brand) || !luhn(d)) return setError('El número de tarjeta no es válido. Revísalo.')
+    // Primero, qué falta (los campos empiezan vacíos: no hay datos de ejemplo escritos).
+    const faltan = [!d && 'número de tarjeta', !holder.trim() && 'nombre como aparece en la tarjeta', !expiry && 'vencimiento (MM/AA)', !digits(cvv) && 'código de seguridad'].filter(Boolean)
+    if (faltan.length) return setError(`Falta: ${faltan.join(', ')}.`)
+    if (!brand) return setError('El número no es de una tarjeta Visa, Mastercard o American Express. Revisa los primeros dígitos.')
+    if (d.length !== cardLength(brand)) return setError(`El número de tarjeta tiene ${d.length} dígitos; una ${BRAND_LABEL[brand]} tiene ${cardLength(brand)}.`)
+    if (!luhn(d)) return setError('El número de tarjeta no es válido: revisa que esté bien escrito.')
     if (!isTestCard(d)) return setError('En la demo solo se aceptan tarjetas de prueba. Usa uno de los botones de «Tarjetas de prueba».')
-    if (!holder.trim()) return setError('Escribe el nombre como aparece en la tarjeta.')
     const exp = parseExpiry(expiry)
-    if (!exp) return setError('Escribe el vencimiento como MM/AA.')
+    if (!exp) return setError('El vencimiento debe tener mes y año como MM/AA (por ejemplo, 08/28).')
     if (isExpired(exp.month, exp.year, todayISO())) return setError('La tarjeta está vencida.')
-    if (digits(cvv).length !== cvvLength(brand)) return setError(`El código de seguridad tiene ${cvvLength(brand)} dígitos.`)
+    if (digits(cvv).length !== cvvLength(brand)) return setError(`El código de seguridad tiene ${digits(cvv).length} dígitos; en ${BRAND_LABEL[brand]} son ${cvvLength(brand)}.`)
     const card: PaymentCard = { id: uid('tj'), guardianId: session.personId, brand, last4: d.slice(-4), holder: holder.trim(), expMonth: exp.month, expYear: exp.year, isDefault: first, createdAt: nowISO(), demo: true }
     await act((repo) => repo.insert('cards', [card]), { action: 'Agregó tarjeta', detail: `${BRAND_LABEL[brand]} terminación ${card.last4}` })
     // El número completo y el código de seguridad se descartan aquí: no se guardan en ningún lado.
@@ -132,14 +135,14 @@ function AddCard({ onDone, first }: { onDone: () => void; first: boolean }) {
         </div>
       </div>
       <form onSubmit={(e) => void save(e)} className="space-y-3" noValidate autoComplete="off">
-        <Field label="Número de tarjeta">
-          {(id) => <Input id={id} value={number} inputMode="numeric" autoComplete="off" placeholder="4242 4242 4242 4242" onFocus={() => setFlipped(false)} onChange={(e) => setNumber(formatCardNumber(e.target.value))} className="font-mono tracking-wider" />}
+ <Field label="Número de tarjeta" hint="16 dígitos (15 en American Express).">
+          {(id) => <Input id={id} value={number} inputMode="numeric" autoComplete="off" onFocus={() => setFlipped(false)} onChange={(e) => setNumber(formatCardNumber(e.target.value))} className="font-mono tracking-wider" />}
         </Field>
         <Field label="Nombre como aparece en la tarjeta">{(id) => <Input id={id} value={holder} autoComplete="off" onFocus={() => setFlipped(false)} onChange={(e) => setHolder(e.target.value)} />}</Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Vence (MM/AA)">{(id) => <Input id={id} value={expiry} inputMode="numeric" autoComplete="off" placeholder="12/29" onFocus={() => setFlipped(false)} onChange={(e) => onExpiry(e.target.value)} className="font-mono" />}</Field>
-          <Field label="Código de seguridad" hint="Al reverso de la tarjeta.">
-            {(id) => <Input id={id} value={cvv} type="password" inputMode="numeric" autoComplete="off" maxLength={4} placeholder={brand === 'amex' ? '••••' : '•••'} onFocus={() => setFlipped(true)} onBlur={() => setFlipped(false)} onChange={(e) => setCvv(digits(e.target.value).slice(0, cvvLength(brand)))} className="font-mono" />}
+          <Field label="Vence (MM/AA)">{(id) => <Input id={id} value={expiry} inputMode="numeric" autoComplete="off" onFocus={() => setFlipped(false)} onChange={(e) => onExpiry(e.target.value)} className="font-mono" />}</Field>
+          <Field label="Código de seguridad" hint={brand === 'amex' ? '4 dígitos, al frente de la tarjeta.' : '3 dígitos, al reverso de la tarjeta.'}>
+            {(id) => <Input id={id} value={cvv} type="password" inputMode="numeric" autoComplete="off" maxLength={4} onFocus={() => setFlipped(true)} onBlur={() => setFlipped(false)} onChange={(e) => setCvv(digits(e.target.value).slice(0, cvvLength(brand)))} className="font-mono" />}
           </Field>
         </div>
         {error && <Notice tone="peligro">{error}</Notice>}

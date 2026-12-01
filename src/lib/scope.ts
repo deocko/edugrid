@@ -159,3 +159,7 @@ export function familiesOf(db: Database, students: Student[]): Family[] {
   }
   return [...map.values()]
 }
+
+/** Texto de un evento en los calendarios: hora (si tiene), descripción, fin y a quién va dirigido. */
+export const eventDetail = (db: Database, e: SchoolEvent) =>
+  [e.time ? `${e.time} h` : '', e.description, e.endDate ? `Hasta el ${new Date(`${e.endDate}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}.` : '', audienceLabel(db, e.audience)].filter(Boolean).join(' · ')

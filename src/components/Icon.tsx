@@ -15,6 +15,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Copy,
+  Landmark,
   CreditCard,
   DoorOpen,
   Download,
@@ -55,6 +57,8 @@ import {
 } from 'lucide-react'
 
 const ICONS = {
+  copiar: Copy,
+  banco: Landmark,
   inicio: House,
   alumnos: UsersRound,
   docente: GraduationCap,

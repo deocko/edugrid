@@ -27,7 +27,7 @@ function withBreaks(list: ScheduleSlot[]): Item[] {
 
 /** Horario semanal: columnas por día en escritorio, lista por día en móvil. */
 export function ScheduleView({ db, slots, show }: { db: Database; slots: ScheduleSlot[]; show: 'grupo' | 'docente' }) {
-  if (slots.length === 0) return <EmptyState icon="horario" title="Sin clases en el horario" />
+  if (slots.length === 0) return <EmptyState icon="horario" title="Sin clases en el horario">El horario aparece cuando la dirección agrega las clases del grupo en Clases.</EmptyState>
   const today = demoDate().getDay()
   return (
     <div className="grid gap-3 md:grid-cols-5">

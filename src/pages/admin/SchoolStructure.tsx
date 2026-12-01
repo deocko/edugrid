@@ -304,7 +304,7 @@ export function GroupAssignments({ groupId, onDone }: { groupId: string; onDone:
         <legend className="mb-1 text-sm font-bold text-heading">Docente por materia</legend>
         {subjects.length === 0 && <p className="text-sm text-muted">Este nivel todavía no tiene materias. Agrégalas en la pestaña Materias.</p>}
         {subjects.map((s) => (
-          <Field key={s.id} label={subjectName(db, s.id)}>
+          <Field key={s.id} label={subjectName(db, s.id)} hint={`Hoy: ${(() => { const t = current.find((a) => a.subjectId === s.id)?.teacherId; return t ? teacherName(db, t) : 'Sin asignar' })()}`}>
             {(id) => (
               <Select id={id} value={map[s.id] ?? ''} onChange={(e) => setMap({ ...map, [s.id]: e.target.value })}>
                 <option value="">Sin docente (no se imparte)</option>

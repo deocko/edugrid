@@ -71,7 +71,19 @@ export function ConnectPage() {
         })}
       />
       {list.length === 0 ? (
-        <EmptyState icon={view === 'aviso' ? 'avisos' : 'mensajes'} title={view === 'aviso' ? 'No hay avisos' : 'No hay mensajes de grupo'} />
+        <EmptyState
+          icon={view === 'aviso' ? 'avisos' : 'mensajes'}
+          title={view === 'aviso' ? 'No hay avisos' : 'No hay mensajes de grupo'}
+          action={canWrite ? <Button icon="enviar" onClick={() => setComposer(true)}>{session.role === 'admin' ? 'Publicar aviso' : 'Enviar mensaje al grupo'}</Button> : undefined}
+        >
+          {view === 'aviso'
+            ? canWrite
+              ? 'Los avisos institucionales llegan a todas las familias (o al nivel o grupo que elijas) y puedes pedir que confirmen la lectura.'
+              : 'Aquí aparecerán los avisos de la escuela. Te llegará una notificación cuando haya uno nuevo.'
+            : canWrite
+              ? 'Los mensajes de grupo llegan solo a las familias de ese grupo, con confirmación de lectura.'
+              : 'Aquí aparecerán los mensajes de los docentes para el grupo de tu hijo.'}
+        </EmptyState>
       ) : (
         <ul className="space-y-3">
           {list.map((a) => {

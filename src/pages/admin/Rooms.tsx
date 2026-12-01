@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Badge, Button, Card, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { Room } from '../../data/types'
 import { plural, uid } from '../../lib/format'
 import { groupLabel } from '../../lib/scope'
@@ -21,6 +21,11 @@ export function Rooms() {
     <>
       <PageHeader title="Aulas" subtitle="Salones y espacios de la escuela, su cupo y el grupo que los ocupa." actions={<Button icon="mas" onClick={() => setEditing('nueva')}>Agregar aula</Button>} />
       {freeGroups.length > 0 && <div className="mb-4"><Notice tone="aviso">{plural(freeGroups.length, 'grupo no tiene', 'grupos no tienen')} aula asignada: {freeGroups.map((g) => groupLabel(db, g)).join(', ')}.</Notice></div>}
+      {rooms.length === 0 && (
+        <EmptyState icon="aula" title="Aún no hay aulas registradas" action={<Button icon="mas" onClick={() => setEditing('nueva')}>Crear aula</Button>}>
+          Registra los salones y espacios de la escuela con su cupo. Después asigna a cada grupo su aula para ver la ocupación y evitar sobrecupos.
+        </EmptyState>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {rooms.map((r) => {
           const gs = groupsIn(r)
@@ -71,9 +76,9 @@ function AssignForm({ room, onSave }: { room: Room; onSave: (groupId: string) =>
   return (
     <form onSubmit={(e) => { e.preventDefault(); void onSave(groupId) }} className="space-y-3">
       <Field label="Grupo">
-        {(id) => <Select id={id} value={groupId} onChange={(e) => setGroupId(e.target.value)}>{db.groups.map((x) => <option key={x.id} value={x.id}>{groupLabel(db, x)} (hoy: {x.room})</option>)}</Select>}
+        {(id) => <Select id={id} value={groupId} onChange={(e) => setGroupId(e.target.value)}>{db.groups.map((x) => <option key={x.id} value={x.id}>{groupLabel(db, x)} (hoy: {x.room || 'Sin asignar'})</option>)}</Select>}
       </Field>
-      {g && g.room !== room.name && <p className="text-sm text-muted">{groupLabel(db, g)} deja {g.room} y pasa a {room.name}.</p>}
+      {g && g.room !== room.name && <p className="text-sm text-muted">{g.room ? `${groupLabel(db, g)} deja ${g.room} y pasa a ${room.name}.` : `${groupLabel(db, g)} no tiene aula; pasa a ${room.name}.`}</p>}
       <div className="flex justify-end"><Button type="submit" icon="check">Asignar</Button></div>
     </form>
   )

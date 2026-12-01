@@ -45,7 +45,7 @@ export function ChildPage() {
       {view === 'tareas' && (
         <Card title="Tareas">
           {homework.length === 0 ? (
-            <EmptyState icon="tareas" title="No hay tareas registradas" />
+            <EmptyState icon="tareas" title="No hay tareas registradas">Las tareas que dejen sus docentes aparecerán aquí con su fecha de entrega.</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
               {homework.map((h) => (

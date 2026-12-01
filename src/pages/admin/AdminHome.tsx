@@ -4,7 +4,7 @@ import { ReporteImportacion, type Reporte } from '../../components/ImportarExcel
 import type { TipoImportacion } from '../../lib/importar'
 import { Badge, Card, DemoBadge, LinkButton, PageHeader, Stat } from '../../components/ui'
 import { formatDate, formatMoney, todayISO, plural } from '../../lib/format'
-import { chargeView } from '../../lib/finance'
+import { chargeView, monthCollection } from '../../lib/finance'
 import { LEVEL_LABEL, audienceLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
@@ -13,16 +13,14 @@ export function AdminHome() {
   const importacion = (useLocation().state as { importacion?: { tipo: TipoImportacion; reporte: Reporte } } | null)?.importacion
   const active = db.students.filter((s) => s.status === 'activo')
   const today = todayISO()
-  const month = today.slice(0, 7)
 
   const recentDates = [...new Set(db.attendance.map((a) => a.date))].sort().slice(-5)
   const recent = db.attendance.filter((a) => recentDates.includes(a.date))
   const presentRate = recent.length ? Math.round((recent.filter((a) => a.status === 'presente' || a.status === 'retardo').length / recent.length) * 100) : 0
 
   const views = db.charges.map((c) => chargeView(db, c, today))
-  const monthCharges = views.filter((c) => c.dueDate.startsWith(month))
-  const expected = monthCharges.reduce((s, c) => s + c.amount, 0)
-  const collected = monthCharges.reduce((s, c) => s + c.paid, 0)
+  // Mismos datos que «Cobrado este mes» de Pagos.
+  const { collected, expected, payments: monthPayments } = monthCollection(db, today)
   const overdue = views.filter((c) => c.status === 'vencido')
   const overdueTotal = overdue.reduce((s, c) => s + c.balance, 0)
   const debtors = new Set(overdue.map((c) => c.studentId)).size
@@ -70,7 +68,7 @@ export function AdminHome() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Alumnos activos" value={active.length} hint={`${plural(groupsCount, 'grupo', 'grupos')} en ${levels.length === 1 ? LEVEL_LABEL[levels[0]!] : plural(levels.length, 'nivel', 'niveles')}`} icon="alumnos" tone="info" to="/admin/alumnos" action="Ver alumnos" />
         <Stat label="Asistencia (5 días)" value={`${presentRate}%`} hint="Presentes y retardos" icon="asistencia" tone="exito" progress={presentRate / 100} to="/docente/asistencia" action="Ver listas" />
-        <Stat label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado`} icon="pagos" tone="info" progress={expected ? collected / expected : 0} to="/pagos?vista=cargos" action="Ver cargos" />
+        <Stat label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="info" progress={expected ? Math.min(1, collected / expected) : 0} to="/pagos" action="Ver pagos" />
         <Stat label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumno', 'alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos" action="Cobrar" />
       </div>
 
