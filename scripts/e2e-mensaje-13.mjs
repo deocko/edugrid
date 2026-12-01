@@ -61,7 +61,7 @@ const subirExcel = async (page, nombre, filas) => {
 const reg = await api('cuenta/registro', { escuela: { nombre: `Escuela Mensaje 13 ${sufijo} (DEMO)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@demo.edugrid.mx` }, admin: { nombre: 'Dirección M13 (DEMO)', ...ADMIN } })
 if (reg.status !== 201) fail(`No se pudo registrar la escuela: ${JSON.stringify(reg.body)}`)
 
-// 1. «Importación terminada» en el celular: correo largo y ligas con «…», sin scroll horizontal, completos en title
+// 1. «Importación terminada» en el celular: correo largo y ligas con «…», sin scroll horizontal, completos al pasar el cursor
 const m = await nuevaPagina({ width: 390, height: 844 })
 await entrar(m, ADMIN.correo, ADMIN.contrasena)
 await m.waitForURL(/#\/admin$/)
@@ -83,7 +83,7 @@ const medida = await dlg.evaluate((d, largo) => {
   const cuerpo = d.lastElementChild
   const largos = [...d.querySelectorAll('[data-correo-truncado], [data-liga-invitacion]')].map((el) => {
     const cs = getComputedStyle(el)
-    return { texto: el.textContent, title: el.getAttribute('title'), corte: cs.textOverflow, blanco: cs.whiteSpace, recortado: el.scrollWidth > el.clientWidth, dentro: el.getBoundingClientRect().right <= d.getBoundingClientRect().right }
+    return { texto: el.textContent, title: el.getAttribute('data-completo'), corte: cs.textOverflow, blanco: cs.whiteSpace, recortado: el.scrollWidth > el.clientWidth, dentro: el.getBoundingClientRect().right <= d.getBoundingClientRect().right }
   })
   return { scrollH: cuerpo.scrollWidth - cuerpo.clientWidth, dialogo: d.scrollWidth - d.clientWidth, pagina: document.documentElement.scrollWidth - document.documentElement.clientWidth, largos, conCorreo: largos.filter((l) => l.texto === largo).length }
 }, CORREO_LARGO)
@@ -99,7 +99,7 @@ if (!medida.largos.some((l) => l.texto.startsWith('http') && l.recortado)) fail(
 await m.screenshot({ path: `${SALIDA}/01-importacion-terminada-movil.png` })
 const ligaTutora = await rep.locator(`[data-liga-invitacion="${CORREO_TUTOR}"]`).first().getAttribute('href')
 await dlg.getByRole('button', { name: 'Listo' }).click()
-step(`«Importación terminada» a 390 px: ${medida.largos.length} correos y ligas en una línea con «…», completos en title, sin scroll horizontal`)
+step(`«Importación terminada» a 390 px: ${medida.largos.length} correos y ligas en una línea con «…», completos al pasar el cursor, sin scroll horizontal`)
 
 // 2. Docentes: la columna Materia ASIGNA la materia (ficha, Docentes y Ciclos y grupos); «Grupos» opcional
 await m.goto(`${BASE}#/admin/docentes`)

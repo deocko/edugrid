@@ -131,6 +131,10 @@ export class ApiRepository implements EdugridRepository {
     return this.loteActual ?? this.ultimo
   }
 
+  actualizar(): Promise<void> {
+    return this.revalidar()
+  }
+
   /** Pide los datos al servidor por detrás y avisa si cambiaron. */
   private async revalidar(): Promise<void> {
     if (this.revalidando || this.ocupada() || !this.cache) return
