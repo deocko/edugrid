@@ -60,7 +60,7 @@ const subirExcel = async (page, nombre, filas) => {
 
 
 
-const reg = await api('cuenta/registro', { escuela: { nombre: `Escuela Mensaje 15 ${sufijo} (DEMO)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@demo.edugrid.mx` }, admin: { nombre: 'Dirección M15 (DEMO)', ...ADMIN } })
+const reg = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Escuela Mensaje 15 ${sufijo} (DEMO)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@demo.edugrid.mx` }, admin: { nombre: 'Dirección M15 (DEMO)', ...ADMIN } })
 if (reg.status !== 201) fail(`No se pudo registrar la escuela: ${JSON.stringify(reg.body)}`)
 const p = await nuevaPagina()
 await entrar(p, ADMIN.correo, ADMIN.contrasena)

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
-import { asegurarEsquema, enContexto, enEscuela, insertarFilas } from './servicio.js'
+import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAceptacion, insertarFilas, type AceptacionTerminos } from './servicio.js'
+import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { mensajeConLiga, type AdaptadorCorreo } from './correo.js'
 import { datosEscuelaNueva } from '../../src/data/escuelaNueva.js'
@@ -277,8 +278,10 @@ export async function cambiarPerfil(db: Ejecutor, sesion: SesionPublica, perfilI
 
 // ───────────── Alta de escuela (wizard) ─────────────
 
+export const MENSAJE_SIN_TERMINOS = 'Para continuar hay que aceptar los términos y condiciones y el aviso de privacidad.'
+
 export function leerRegistro(cuerpo: unknown): DatosRegistro {
-  const c = (cuerpo ?? {}) as { escuela?: Record<string, unknown>; admin?: Record<string, unknown> }
+  const c = (cuerpo ?? {}) as { escuela?: Record<string, unknown>; admin?: Record<string, unknown>; aceptaTerminos?: unknown }
   const nombre = typeof c.escuela?.nombre === 'string' ? c.escuela.nombre.trim() : ''
   const niveles = Array.isArray(c.escuela?.niveles) ? (c.escuela.niveles as unknown[]).filter((n): n is Level => (NIVELES as unknown[]).includes(n)) : []
   const correoContacto = normalizarCorreo(c.escuela?.correoContacto)
@@ -291,8 +294,12 @@ export function leerRegistro(cuerpo: unknown): DatosRegistro {
   if (adminNombre.length < 3 || adminNombre.length > 120) throw new ErrorCuenta(400, 'Escribe el nombre del administrador.')
   if (!correoValido(adminCorreo)) throw new ErrorCuenta(400, 'El correo del administrador no tiene un formato válido.')
   if (subdominio && errorSubdominio(subdominio)) throw new ErrorCuenta(400, errorSubdominio(subdominio))
-  return { escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) } }
+  // Mensaje 23: sin la casilla de términos marcada no se crea nada.
+  if (c.aceptaTerminos !== true) throw new ErrorCuenta(400, MENSAJE_SIN_TERMINOS)
+  return { escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) }, aceptaTerminos: true }
 }
+
+const aceptacion = (correo: string, origen: AceptacionTerminos['origen'], ahora: Date): AceptacionTerminos => ({ at: ahora.toISOString(), version: TERMINOS_VERSION, correo, origen })
 
 /**
  * Crea la escuela con sus datos iniciales, la cuenta del administrador (activa) y
@@ -315,7 +322,8 @@ export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opcio
   const consultas: Consulta[] = [
     {
       text: `insert into "escuelas" (school_id, data, nombre, niveles, trial_ends_at, subdominio) values ($1, $2::jsonb, $3, $4, $5, $6)`,
-      params: [escuela, JSON.stringify(datos.meta), d.escuela.nombre, d.escuela.niveles, new Date(ahora.getTime() + DIAS_PRUEBA * DIA), subdominio],
+      // La aceptación de los términos (fecha y versión) queda en el registro de la escuela.
+      params: [escuela, JSON.stringify({ ...datos.meta, [CLAVE_ACEPTACIONES]: { [usuarioId]: aceptacion(d.admin.correo, 'registro', ahora) } }), d.escuela.nombre, d.escuela.niveles, new Date(ahora.getTime() + DIAS_PRUEBA * DIA), subdominio],
     },
     ...NOMBRES_TABLAS.filter((t) => (datos[t] as unknown[]).length).map((t) => insertarFilas(escuela, t, datos[t] as unknown[])),
     {
@@ -704,7 +712,7 @@ export async function verInvitacion(db: Ejecutor, token: unknown, op: Opciones):
  * La persona abre la liga y crea su contraseña (o, si ya tiene cuenta en esa
  * escuela, escribe la que ya tiene). Queda vinculada a su perfil y entra.
  */
-export async function aceptarInvitacion(db: Ejecutor, cuerpo: { token?: unknown; contrasena?: unknown }, op: Opciones): Promise<SesionPublica> {
+export async function aceptarInvitacion(db: Ejecutor, cuerpo: { token?: unknown; contrasena?: unknown; aceptaTerminos?: unknown }, op: Opciones): Promise<SesionPublica> {
   const { escuela, fila, publica } = await buscarInvitacion(db, cuerpo.token, op)
   if (publica.estado === 'usada') throw new ErrorCuenta(410, 'Esta invitación ya se usó. Entra con tu correo y contraseña.')
   if (publica.estado === 'vencida') throw new ErrorCuenta(410, 'Esta invitación ya venció. Pide a la escuela que te la envíe de nuevo.')
@@ -716,6 +724,8 @@ export async function aceptarInvitacion(db: Ejecutor, cuerpo: { token?: unknown;
     if (!(await verificarContrasena(String(cuerpo.contrasena ?? ''), u?.[0]?.hash_contrasena as string)))
       throw new ErrorCuenta(401, 'Ese correo ya tiene cuenta en esta escuela: escribe la contraseña que ya usas.')
   } else {
+    // Cuenta nueva: se exigen los términos y la aceptación se guarda con fecha y versión.
+    if (cuerpo.aceptaTerminos !== true) throw new ErrorCuenta(400, MENSAJE_SIN_TERMINOS)
     const hash = await hashContrasena(validarContrasena(cuerpo.contrasena))
     if (fila.usuario_id) consultas.push({ text: `update "usuarios" set hash_contrasena = $3, estado = 'activo' where school_id = $1 and id = $2`, params: [escuela, usuarioId, hash] })
     else {
@@ -725,6 +735,7 @@ export async function aceptarInvitacion(db: Ejecutor, cuerpo: { token?: unknown;
         params: [escuela, usuarioId, publica.correo, hash, publica.nombre],
       })
     }
+    consultas.push(guardarAceptacion(escuela, usuarioId, aceptacion(publica.correo, 'invitacion', ahora)))
   }
   const tipo = publica.tipo
   const col = REFERENCIA[tipo].columna

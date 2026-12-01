@@ -39,6 +39,8 @@ import { PruebaTerminada } from './pages/cuenta/PruebaTerminada'
 import { PayPage } from './pages/pay/PayPage'
 import { StatementPage } from './pages/pay/StatementPage'
 import { Privacy } from './pages/Privacy'
+import { Terminos } from './pages/Terminos'
+import { AvisoPrivacidad } from './pages/AvisoPrivacidad'
 import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './pages/student/StudentPages'
 import { useStore } from './state/context'
 import { BrandStyle } from './brand/SchoolBrand'
@@ -91,6 +93,9 @@ export function App() {
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
         <Route path="/invitacion/:token" element={<Invitacion />} />
         <Route path="/restablecer/:token" element={<Restablecer />} />
+        {/* Documentos legales de la plataforma (Mensaje 23): públicos, con o sin sesión. */}
+        <Route path="/terminos" element={<Terminos />} />
+        <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
         {!session && <Route path="/demo" element={<DemoLogin />} />}
         {!session && <Route path="/registro-escuela" element={<RegistroEscuela />} />}
         {!session && <Route path="/privacidad" element={<Privacy />} />}

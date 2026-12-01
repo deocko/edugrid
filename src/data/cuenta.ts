@@ -52,7 +52,9 @@ export const cuentaApi = {
   recuperar: (correo: string) => pedir<{ mensaje: string; demo: boolean }>('recuperar', { cuerpo: { correo } }),
   restablecer: (token: string, contrasena: string) => pedir<SesionPublica>('restablecer', { cuerpo: { token, contrasena } }),
   invitacion: (token: string) => pedir<InvitacionPublica>('invitacion', { query: `?token=${encodeURIComponent(token)}` }),
-  aceptar: (token: string, contrasena: string) => pedir<SesionPublica>('aceptar', { cuerpo: { token, contrasena } }),
+  /** aceptaTerminos solo se pide al crear una cuenta nueva; recaptcha es null en modo demo. */
+  aceptar: (token: string, contrasena: string, extra: { aceptaTerminos?: boolean; recaptcha?: string | null } = {}) =>
+    pedir<SesionPublica>('aceptar', { cuerpo: { token, contrasena, ...extra } }),
   invitar: (token: string, personas: PersonaInvitada[]) => pedir<{ demo: boolean; resultados: ResultadoInvitacion[] }>('invitar', { cuerpo: { personas }, token }),
   invitaciones: (token: string) => pedir<{ demo: boolean; invitaciones: InvitacionAdmin[] }>('invitaciones', { token }),
   reenviar: (token: string, id: string) => pedir<{ demo: boolean; resultado: ResultadoInvitacion }>('reenviar', { cuerpo: { id }, token }),

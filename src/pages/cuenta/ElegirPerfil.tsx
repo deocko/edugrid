@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Icon, type IconName } from '../../components/Icon'
 import { Notice } from '../../components/ui'
-import { NOMBRE_PERFIL, type PerfilPublico, type TipoPerfil } from '../../data/cuentaTipos'
+import type { PerfilPublico, TipoPerfil } from '../../data/cuentaTipos'
+import { textosDe, type Textos } from '../../lib/idioma'
 
 const ICONO: Record<TipoPerfil, IconName> = { administrador: 'escudo', docente: 'docente', familia: 'hijo', alumno: 'libro' }
 const COLOR: Record<TipoPerfil, string> = { administrador: 'subj-indigo', docente: 'subj-verde', familia: 'subj-rosa', alumno: 'subj-azul' }
 
 /** Lista de perfiles de una cuenta (por ejemplo, docente y familia) para elegir con cuál entrar. */
-export function ElegirPerfil({ perfiles, actual, onElegir }: { perfiles: PerfilPublico[]; actual?: string | null; onElegir: (id: string) => Promise<void> }) {
+/** `textos`: los de la pantalla de acceso (sigue el idioma elegido); dentro de la app, español. */
+export function ElegirPerfil({ perfiles, actual, onElegir, textos = textosDe('es').perfiles }: { perfiles: PerfilPublico[]; actual?: string | null; onElegir: (id: string) => Promise<void>; textos?: Textos['perfiles'] }) {
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [error, setError] = useState('')
   return (
@@ -22,7 +24,7 @@ export function ElegirPerfil({ perfiles, actual, onElegir }: { perfiles: PerfilP
             setOcupado(p.id)
             setError('')
             onElegir(p.id).catch((e: unknown) => {
-              setError(e instanceof Error ? e.message : 'No se pudo cambiar de perfil.')
+              setError(e instanceof Error ? e.message : textos.errCambiar)
               setOcupado(null)
             })
           }}
@@ -30,8 +32,8 @@ export function ElegirPerfil({ perfiles, actual, onElegir }: { perfiles: PerfilP
         >
           <span className="rounded-xl bg-info-bg p-2.5 text-info"><Icon name={ICONO[p.tipo]} size={22} /></span>
           <span className="min-w-0 flex-1">
-            <span className="block font-bold text-heading">Entrar como {NOMBRE_PERFIL[p.tipo]}</span>
-            <span className="block text-sm break-words text-muted">{p.nombre}{p.id === actual ? ' · perfil actual' : ''}</span>
+            <span className="block font-bold text-heading">{textos.entrarComo(textos.nombre[p.tipo])}</span>
+            <span className="block text-sm break-words text-muted">{p.nombre}{p.id === actual ? textos.actual : ''}</span>
           </span>
           <Icon name="derecha" size={18} className="text-muted" />
         </button>

@@ -4,6 +4,7 @@ import { MIGRACIONES } from './esquema.js'
 import { aislamiento, aplicar, contar, leerTodo, NoEncontrado, prepararBase, type Cambio, type Operacion } from './servicio.js'
 import { esTabla } from './tablas.js'
 import { correoDe, type AdaptadorCorreo } from './correo.js'
+import { recaptchaDe, type VerificadorRecaptcha } from './recaptcha.js'
 import {
   aceptarInvitacion,
   cambiarPerfil,
@@ -38,6 +39,8 @@ export interface Entorno {
   ahora?: () => Date
   /** Solo pruebas: un buzón en memoria en lugar de Resend o del correo demo. */
   correo?: AdaptadorCorreo
+  /** Solo pruebas: un verificador de reCAPTCHA simulado. */
+  recaptcha?: VerificadorRecaptcha
 }
 
 class Invalida extends Error {}
@@ -226,6 +229,15 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST aceptar         Acepta la invitación con su contraseña y entra.
  *   POST prueba          (solo desarrollo y vista previa) Vence o reinicia la prueba de 30 días.
  */
+async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown, req: Request, accion: string): Promise<void> {
+  if (verificador.demo) return
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null
+  const r = await verificador.verificar(token, ip)
+  if (r.ok) return
+  console.warn(`[edugrid-recaptcha] ${accion} rechazado: ${r.motivo ?? 'sin motivo'}`)
+  throw new ErrorCuenta(400, 'No pudimos confirmar que eres una persona (reCAPTCHA). Recarga la página e intenta de nuevo.')
+}
+
 export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
@@ -246,6 +258,8 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
+    // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
+    if (accion === 'registro' || accion === 'aceptar') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
     switch (accion) {
       case 'registro':
         return responder(h, 201, await registrarEscuela(db, leerRegistro(cuerpo), op, escuelaDe(v)))

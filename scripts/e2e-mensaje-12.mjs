@@ -78,14 +78,16 @@ const revisarCorreosEnTextos = async (page, donde, minimo) => {
 const valorStat = async (loc) => (await loc.locator('span.tabular-nums').first().textContent())?.trim()
 
 // 0. Escuela solo de Primaria
-const reg = await api('cuenta/registro', { escuela: { nombre: `Escuela Mensaje 12 ${sufijo} (DEMO)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@demo.edugrid.mx` }, admin: { nombre: 'Dirección M12 (DEMO)', ...ADMIN } })
+const reg = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Escuela Mensaje 12 ${sufijo} (DEMO)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@demo.edugrid.mx` }, admin: { nombre: 'Dirección M12 (DEMO)', ...ADMIN } })
 if (reg.status !== 201) fail(`No se pudo registrar la escuela: ${JSON.stringify(reg.body)}`)
 const p = await nuevaPagina()
 const csp = (await p.goto(`${BASE}#/`))?.headers()['content-security-policy'] ?? ''
-if (!/script-src 'self'(;|$)/.test(csp)) fail(`La página no manda la CSP que bloquea scripts de terceros (como la Vercel Toolbar): «${csp}»`)
+// Mensaje 23: además de 'self', solo se permite el script de reCAPTCHA de Google (rutas /recaptcha/).
+const scriptSrc = /script-src ([^;]*)/.exec(csp)?.[1].trim().split(/\s+/) ?? []
+if (scriptSrc[0] !== "'self'" || scriptSrc.slice(1).some((s) => !/^https:\/\/www\.(google|gstatic)\.com\/recaptcha\/$/.test(s)) || /vercel\.live/.test(csp)) fail(`La página no manda la CSP que bloquea scripts de terceros (como la Vercel Toolbar): «${csp}»`)
 await entrar(p, ADMIN.correo, ADMIN.contrasena)
 await p.waitForURL(/#\/admin$/)
-step('CSP «script-src \'self\'»: el navegador no carga scripts de otros dominios (la Vercel Toolbar se inyecta desde vercel.live)')
+step('CSP «script-src \'self\'» (más reCAPTCHA): el navegador no carga scripts de otros dominios (la Vercel Toolbar se inyecta desde vercel.live)')
 
 // 1. Estados vacíos (Aulas, Avisos) y Nuevo evento en Calendario
 await p.goto(`${BASE}#/admin/aulas`)
@@ -229,6 +231,7 @@ const f = await nuevaPagina({ width: 390, height: 844 })
 await f.goto(`${BASE}${ligaTutora}`)
 await f.getByLabel('Crea tu contraseña').fill('Familia-M12-ok')
 await f.getByLabel('Confirma tu contraseña').fill('Familia-M12-ok')
+await f.getByRole('checkbox', { name: /He leído y acepto/ }).check()
 await f.getByRole('button', { name: 'Crear contraseña y entrar' }).click()
 await f.waitForURL(/#\/familia$/)
 await f.goto(`${BASE}#/familia/pagos`)
