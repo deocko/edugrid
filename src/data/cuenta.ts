@@ -1,6 +1,6 @@
 import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
-import type { Branding } from './types'
+import type { Branding, PaymentReceipt } from './types'
 
 /**
  * Cliente de /api/cuenta: inicio de sesión real, alta de escuela e invitaciones.
@@ -57,6 +57,13 @@ export const cuentaApi = {
   invitaciones: (token: string) => pedir<{ demo: boolean; invitaciones: InvitacionAdmin[] }>('invitaciones', { token }),
   reenviar: (token: string, id: string) => pedir<{ demo: boolean; resultado: ResultadoInvitacion }>('reenviar', { cuerpo: { id }, token }),
   prueba: (token: string, accion: 'vencer' | 'reiniciar') => pedir<SesionPublica>('prueba', { cuerpo: { accion }, token }),
+  // Cobro a las familias (Mensaje 20). Sin token, la API atiende al Colegio Demo.
+  cobroRecibo: (token: string | undefined, pagoId: string) => pedir<PaymentReceipt>('cobro-recibo', { cuerpo: { pagoId }, token }),
+  cobroRecordatorios: (token: string | undefined, hoy: string) => pedir<{ hoy: string; creados: number }>('cobro-recordatorios', { cuerpo: { hoy }, token }),
+  subirComprobante: (token: string | undefined, a: { nombre: string; tipo: string; datos: string }) =>
+    pedir<{ id: string; nombre: string; tipo: string; tamano: number }>('cobro-adjunto', { cuerpo: a, token }),
+  verComprobante: (token: string | undefined, id: string) =>
+    pedir<{ id: string; nombre: string; tipo: string; tamano: number; datos: string }>('cobro-adjunto', { query: `?id=${encodeURIComponent(id)}`, token }),
 }
 
 export function leerSesionGuardada(): SesionPublica | null {

@@ -27,7 +27,8 @@ import {
   type Ligas,
   type Opciones,
 } from './cuentas.js'
-import type { SesionPublica } from '../../src/data/cuentaTipos.js'
+import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js'
+import { emitirRecibo, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -149,6 +150,22 @@ async function sesionDe(req: Request, db: Ejecutor, op: Opciones): Promise<Sesio
 }
 
 /**
+ * Quién usa el cobro: con sesión, su escuela, su rol y su ficha; sin sesión, la escuela demo
+ * (igual que /api/datos, la demo es pública y nunca manda correos de verdad).
+ */
+async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno): Promise<QuienCobra> {
+  if (tokenDe(req)) {
+    const s = await sesionDe(req, db, op)
+    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+    return { escuela: s.escuela.id, demo: false, rol: ROL_DE_PERFIL[s.perfil.tipo], personaId: s.perfil.referencia, usuarioId: s.usuario.id }
+  }
+  const escuela = escuelaDe(entorno.variables)
+  await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+  return { escuela, demo: true, rol: 'demo', personaId: 'demo', usuarioId: null }
+}
+
+/**
  * /api/datos — GET devuelve todo; POST guarda un cambio.
  * Con sesión, la escuela sale de la cuenta (nunca de lo que mande el navegador);
  * sin sesión, es la escuela demo (botón «Ver demo»).
@@ -225,6 +242,10 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   GET  invitacion      Datos de una invitación (?token=…).
  *   POST aceptar         Acepta la invitación con su contraseña y entra.
  *   POST prueba          (solo desarrollo y vista previa) Vence o reinicia la prueba de 30 días.
+ *   POST cobro-recibo    Emite (o devuelve) el recibo de un pago con folio único y lo manda por correo.
+ *   POST cobro-recordatorios  Crea los recordatorios automáticos de hoy (3 días antes) y los manda por correo.
+ *   POST cobro-adjunto   Guarda el comprobante de un depósito (foto o PDF, hasta 2 MB).
+ *   GET  cobro-adjunto   Entrega un comprobante (?id=…) a la escuela o a quien lo subió.
  */
 export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
@@ -244,6 +265,7 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
+    if (metodo === 'GET' && accion === 'cobro-adjunto') return responder(h, 200, await leerAdjunto(db, await quienCobra(req, db, op, entorno), url.searchParams.get('id')))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
     switch (accion) {
@@ -281,6 +303,12 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await cambiarSubdominio(db, await sesionDe(req, db, op), cuerpo.subdominio, op))
       case 'prueba':
         return responder(h, 200, await simularPrueba(db, await sesionDe(req, db, op), cuerpo.accion, op))
+      case 'cobro-recibo':
+        return responder(h, 200, await emitirRecibo(db, await quienCobra(req, db, op, entorno), cuerpo.pagoId, { correo, app: ligas.app, ahora: op.ahora() }))
+      case 'cobro-recordatorios':
+        return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, { correo, app: ligas.app, ahora: op.ahora() }))
+      case 'cobro-adjunto':
+        return responder(h, 201, await subirAdjunto(db, await quienCobra(req, db, op, entorno), cuerpo, op.ahora()))
       default:
         return responder(h, 404, { error: 'Acción desconocida.' })
     }

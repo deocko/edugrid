@@ -26,6 +26,8 @@ export class LocalStorageRepository implements EdugridRepository {
     if (!raw) return clone(seedData)
     const parsed = JSON.parse(raw) as Database
     if (!parsed.meta || parsed.meta.seedVersion !== seedData.meta.seedVersion) return clone(seedData)
+    // Tablas que se agregaron después de guardar esta copia (por ejemplo los recibos del Mensaje 20): vacías.
+    for (const t of Object.keys(seedData) as (keyof Database)[]) if (!(t in parsed)) (parsed as unknown as Record<string, unknown>)[t] = clone(seedData[t])
     return parsed
   }
 

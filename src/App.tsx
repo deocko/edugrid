@@ -29,7 +29,10 @@ import { ConnectPage } from './pages/connect/ConnectPage'
 import { ChildPage } from './pages/family/ChildPage'
 import { FamilyCalendar } from './pages/family/FamilyCalendar'
 import { FamilyHome } from './pages/family/FamilyHome'
-import { FamilyPayments } from './pages/family/FamilyPayments'
+import { FamilyPayments, StudentPayments } from './pages/family/FamilyPayments'
+import { ReceiptPage } from './pages/pay/ReceiptPage'
+import { CobroSettings } from './pages/admin/CobroSettings'
+import { RecordatoriosAutomaticos } from './lib/cobroCliente'
 import { Login } from './pages/Login'
 import { DemoLogin } from './pages/DemoLogin'
 import { RegistroEscuela } from './pages/cuenta/RegistroEscuela'
@@ -86,6 +89,7 @@ export function App() {
   return (
     <HashRouter>
       <BrandStyle />
+      {session && <RecordatoriosAutomaticos />}
       <Routes>
         <Route path="/" element={session ? <Navigate to={HOME_BY_ROLE[session.role]} replace /> : <Login />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
@@ -113,6 +117,7 @@ export function App() {
           <Route path="/admin/configuracion" element={<RequireRole roles={['admin']}><SchoolSettings /></RequireRole>} />
           <Route path="/admin/lugares-qr" element={<RequireRole roles={['admin']}><CheckinPlaces /></RequireRole>} />
           <Route path="/admin/datos-bancarios" element={<RequireRole roles={['admin']}><BankSettings /></RequireRole>} />
+          <Route path="/admin/cobro" element={<RequireRole roles={['admin']}><CobroSettings /></RequireRole>} />
           <Route path="/admin/permisos" element={<RequireRole roles={['admin']}><Permissions /></RequireRole>} />
           <Route path="/admin/bitacora" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
 
@@ -138,12 +143,14 @@ export function App() {
           <Route path="/alumno/tareas" element={<RequireRole roles={['alumno']}><StudentHomework /></RequireRole>} />
           <Route path="/alumno/qr" element={<RequireRole roles={['alumno']}><QrPage /></RequireRole>} />
           <Route path="/alumno/calificaciones" element={<RequireRole roles={['alumno']}><StudentGrades /></RequireRole>} />
+          <Route path="/alumno/pagos" element={<RequireRole roles={['alumno']}><StudentPayments /></RequireRole>} />
 
           <Route path="/avisos" element={<ConnectPage />} />
           <Route path="/notificaciones" element={<NotificationsPage />} />
 
           <Route path="/pagos" element={<RequireRole roles={['admin']}><PayPage /></RequireRole>} />
-          <Route path="/pagos/estado/:id" element={<RequireRole roles={['admin', 'familia']}><StatementPage /></RequireRole>} />
+          <Route path="/pagos/estado/:id" element={<RequireRole roles={['admin', 'familia', 'alumno']}><StatementPage /></RequireRole>} />
+          <Route path="/pagos/recibo/:id" element={<RequireRole roles={['admin', 'familia', 'alumno']}><ReceiptPage /></RequireRole>} />
           <Route path="/facturacion" element={<RequireRole roles={['admin']}><InvoicesPage /></RequireRole>} />
           <Route path="/facturacion/configuracion" element={<RequireRole roles={['admin']}><CfdiConfigPage /></RequireRole>} />
           <Route path="*" element={<Navigate to="/" replace />} />

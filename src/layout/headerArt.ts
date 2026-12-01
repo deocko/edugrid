@@ -20,6 +20,7 @@ const ART: [prefix: string, art: HeaderArt][] = [
   ['/admin/escuela', { icon: 'estructura', accent: 'docente', color: 'indigo' }],
   ['/admin/lugares-qr', { icon: 'qr', accent: 'aula', color: 'verde' }],
   ['/admin/datos-bancarios', { icon: 'banco', accent: 'pagos', color: 'ambar' }],
+  ['/admin/cobro', { icon: 'cartera', accent: 'pagos', color: 'ambar' }],
   ['/admin/configuracion', { icon: 'ajustes', accent: 'escudo', color: 'morado' }],
   ['/admin/ajustes', { icon: 'ajustes', accent: 'estructura', color: 'morado' }],
   ['/admin/permisos', { icon: 'escudo', accent: 'candado', color: 'gris' }],

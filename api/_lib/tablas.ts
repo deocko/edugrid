@@ -38,6 +38,8 @@ export const TABLAS = {
   chatMessages: 'chat_messages',
   notifications: 'notifications',
   cards: 'cards',
+  paymentReceipts: 'payment_receipts',
+  paymentReviews: 'payment_reviews',
 } as const satisfies Record<TableName, string>
 
 export const NOMBRES_TABLAS = Object.keys(TABLAS) as TableName[]

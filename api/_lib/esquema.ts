@@ -196,6 +196,43 @@ from num where num.school_id = e.school_id`,
   using (subdominio = current_setting('edugrid.subdominio', true))`,
     ],
   },
+  {
+    version: 6,
+    nombre: 'Cobro a las familias: recibos con folio único, depósitos por validar y comprobantes adjuntos',
+    sql: [
+      // Las dos tablas nuevas tienen la forma de todas las demás (en una base nueva ya las creó la migración 1).
+      ...['"payment_receipts"', '"payment_reviews"'].flatMap((t) => [
+        `create table if not exists ${t} (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+        ...rls(t),
+      ]),
+      // Un folio no se repite dentro de la escuela (la serie lleva el ciclo: R2627-00001).
+      `create unique index if not exists payment_receipts_folio on "payment_receipts" (school_id, (data->>'folio'))`,
+      // Comprobantes que suben las familias. Hoy el archivo (ya comprimido, ≤ 2 MB) va en «datos»;
+      // para pasarlo a R2/S3 basta con subirlo, poner almacen = 'r2' y su clave, y vaciar «datos».
+      `create table if not exists "adjuntos" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  usuario_id text,
+  persona_id text,
+  nombre text not null,
+  tipo text not null,
+  tamano integer not null check (tamano > 0 and tamano <= 2097152),
+  datos text,
+  almacen text not null default 'db' check (almacen in ('db', 'r2', 's3')),
+  clave text,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"adjuntos"'),
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

@@ -83,7 +83,8 @@ export const ADMIN_SETTINGS: SettingsItem[] = [
   { to: '/admin/escuela', label: 'Ciclos y grupos', icon: 'estructura', description: 'Ciclos, grados, grupos y materias', color: 'indigo' },
   { to: '/pagos', label: 'Pagos', icon: 'pagos', description: 'Cargos, cobros y adeudos', color: 'ambar' },
   { to: '/facturacion', label: 'Facturación', icon: 'factura', description: 'CFDI de demostración', color: 'rojo' },
-  { to: '/admin/datos-bancarios', label: 'Datos bancarios', icon: 'banco', description: 'CLABE para pagos por transferencia', color: 'ambar' },
+  { to: '/admin/cobro', label: 'Cobro', icon: 'cartera', description: 'Tarjeta, SPEI, OXXO, efectivo y depósito', color: 'verde' },
+  { to: '/admin/datos-bancarios', label: 'Datos bancarios', icon: 'banco', description: 'CLABE para SPEI y depósitos', color: 'ambar' },
   { to: '/admin/configuracion', label: 'Marca', icon: 'ajustes', description: 'Logo, colores, tarjetas y menú', color: 'azul' },
   { to: '/admin/lugares-qr', label: 'Entradas QR', icon: 'qr', description: 'Dónde se escanean entradas y salidas', color: 'verde' },
   { to: '/admin/permisos', label: 'Permisos', icon: 'escudo', description: 'Qué ve cada perfil', color: 'morado' },
@@ -112,6 +113,7 @@ export const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsItem[]> = {
   alumno: [
     { to: '/perfil', label: 'Perfil', icon: 'persona', description: 'Tu foto, correo y teléfono', color: 'morado' },
     { to: '/alumno/qr', label: 'Mi credencial', icon: 'qr', description: 'Tu código QR para entrar', color: 'azul' },
+    { to: '/alumno/pagos', label: 'Pagos', icon: 'pagos', description: 'Tus cargos y estado de cuenta', color: 'ambar' },
     { to: '/avisos', label: 'Avisos', icon: 'avisos', description: 'Lo que manda tu escuela', color: 'naranja' },
     { to: '/privacidad', label: 'Privacidad', icon: 'candado', description: 'Aviso de privacidad', color: 'turquesa' },
   ],
@@ -132,6 +134,8 @@ export const inHub = (role: Role, pathname: string) => {
 /** Módulo de EDUGRID al que pertenece cada vista (se muestra arriba del título). */
 const MODULES: [prefix: string, name: string][] = [
   ['/familia/pagos', 'EDUGRID Pay'],
+  ['/alumno/pagos', 'EDUGRID Pay'],
+  ['/admin/cobro', 'EDUGRID Pay'],
   ['/familia/tarjetas', 'EDUGRID Pay'],
   ['/pagos', 'EDUGRID Pay'],
   ['/facturacion', 'EDUGRID Pay'],
