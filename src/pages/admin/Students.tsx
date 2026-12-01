@@ -194,12 +194,13 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
       { action: 'Inscribió alumno', detail: `${studentName(student)} en ${groupLabel(db, student.groupId)}` },
     )
     // La familia nueva con correo recibe su invitación; el alumno (desde primaria) también, al correo de su tutor.
-    const correo = newGuardian?.email.trim().toLowerCase() ?? ''
-    const invitadas = newGuardian && correo
-      ? await invitar([
-          { tipo: 'familia', referencia: newGuardian.id, correo, nombre: `${newGuardian.firstName} ${newGuardian.lastName}` },
-          ...(isPreschool(levelOfGroup(db, student.groupId)) ? [] : [{ tipo: 'alumno' as const, referencia: student.id, correo, nombre: studentName(student) }]),
-        ])
+    // E1: con un tutor ya registrado, el hijo nuevo también recibe su perfil de Alumno (si la familia ya
+    // tiene cuenta, el servidor lo agrega directo a esa cuenta; si no, va en su invitación pendiente).
+    const tutor = newGuardian ?? db.guardians.find((g) => g.id === guardianId)
+    const correo = tutor?.email.trim().toLowerCase() ?? ''
+    const alumno = isPreschool(levelOfGroup(db, student.groupId)) ? [] : [{ tipo: 'alumno' as const, referencia: student.id, correo, nombre: studentName(student) }]
+    const invitadas = tutor && correo
+      ? await invitar(newGuardian ? [{ tipo: 'familia', referencia: newGuardian.id, correo, nombre: `${newGuardian.firstName} ${newGuardian.lastName}` }, ...alumno] : alumno)
       : []
     onDone(student, invitadas)
   }

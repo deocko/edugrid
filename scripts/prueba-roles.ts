@@ -302,3 +302,26 @@ entorno.ahora = ahoraReal
 okR('el cron respalda solo cuando llega la hora, agenda el siguiente y exige CRON_SECRET')
 
 log(`Respaldo y almacenamiento: ${pasosR} comprobaciones correctas.`)
+
+// E1: una familia con 2 hijos tiene un perfil de Alumno por cada hijo, con su nombre y grado
+r = await cuenta('invitar', { personas: [{ tipo: 'familia', referencia: mama.id, correo: mama.email, nombre: 'Rosa' }, { tipo: 'alumno', referencia: alumno.id, correo: mama.email, nombre: 'Iker' }] }, a.token)
+const ligaRosa = (r.body.resultados as ResultadoInvitacion[])[0]!.liga!
+r = await cuenta('aceptar', { token: decodeURIComponent(ligaRosa.split('/invitacion/')[1]!), contrasena: 'Familia-2026' })
+assert.equal(r.status, 200, JSON.stringify(r.body))
+let rosa = r.body as unknown as SesionPublica
+assert.deepEqual(rosa.perfiles.map((x) => x.tipo), ['familia', 'alumno'])
+const hermana: Student = { ...alumno, id: 'al-r2', firstName: 'Sofía', enrollmentId: 'M-2', qrCode: 'q2', groupId: db0.groups.at(-1)!.id }
+assert.equal((await datos(a.token, { op: 'insert', tabla: 'students', filas: [hermana] })).status, 200)
+r = await cuenta('invitar', { personas: [{ tipo: 'alumno', referencia: hermana.id, correo: mama.email, nombre: 'Sofía' }] }, a.token)
+assert.equal((r.body.resultados as ResultadoInvitacion[])[0]!.estado, 'ya-tiene-perfil', JSON.stringify(r.body))
+rosa = (await cuenta('sesion', undefined, rosa.token)).body as unknown as SesionPublica
+const alumnos = rosa.perfiles.filter((x) => x.tipo === 'alumno')
+assert.deepEqual(alumnos.map((x) => x.referencia).sort(), [alumno.id, hermana.id].sort())
+assert.ok(alumnos.every((x) => x.detalle && x.detalle.length > 0), JSON.stringify(alumnos))
+assert.ok(alumnos.some((x) => x.nombre.startsWith('Sofía')))
+r = await cuenta('perfil', { perfilId: alumnos.find((x) => x.referencia === hermana.id)!.id }, rosa.token)
+assert.equal((r.body as unknown as SesionPublica).perfil?.referencia, hermana.id)
+// Un correo que no es de un tutor de ese alumno no recibe el perfil directo (va por invitación normal).
+r = await cuenta('invitar', { personas: [{ tipo: 'alumno', referencia: hermana.id, correo: 'cecilia.control@example.com', nombre: 'Sofía' }] }, a.token)
+assert.notEqual((r.body.resultados as ResultadoInvitacion[])[0]!.estado, 'ya-tiene-perfil')
+log('✓ E1: una familia con 2 hijos tiene un perfil de Alumno por cada hijo (con nombre y grado) y entra como cada uno')

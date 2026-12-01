@@ -122,6 +122,12 @@ const NOMBRE_FICHA = `case p.tipo
   else (select concat_ws(' ', f.data->>'firstName', f.data->>'lastName') from "students" f where f.school_id = p.school_id and f.id = p.alumno_id)
 end`
 
+/** E1: grado y grupo del alumno, para distinguir a cada hijo al elegir perfil. */
+const DETALLE_FICHA = `case when p.tipo = 'alumno' then (select nullif(trim(concat_ws(' ', gr.data->>'name', g.data->>'name')), '') from "students" f
+  left join "groups" g on g.school_id = f.school_id and g.id = f.data->>'groupId'
+  left join "grades" gr on gr.school_id = g.school_id and gr.id = g.data->>'gradeId'
+  where f.school_id = p.school_id and f.id = p.alumno_id) end`
+
 const ORDEN_PERFIL = `array_position(array['administrador','docente','familia','alumno'], p.tipo), p.created_at`
 
 const aPerfil = (f: Record<string, unknown>): PerfilPublico => ({
@@ -129,6 +135,7 @@ const aPerfil = (f: Record<string, unknown>): PerfilPublico => ({
   tipo: f.tipo as TipoPerfil,
   referencia: String(f.personal_id ?? f.docente_id ?? f.tutor_id ?? f.alumno_id ?? ''),
   nombre: String(f.nombre_ficha ?? ''),
+  ...(f.detalle_ficha ? { detalle: String(f.detalle_ficha) } : {}),
 })
 
 /**
@@ -165,7 +172,7 @@ where s.school_id = $1 and s.token = $2 and s.cerrada_at is null and s.expira_at
       params: [escuela, h, op.ahora()],
     },
     {
-      text: `select p.*, ${NOMBRE_FICHA} as nombre_ficha from "perfiles" p
+      text: `select p.*, ${NOMBRE_FICHA} as nombre_ficha, ${DETALLE_FICHA} as detalle_ficha from "perfiles" p
 join "sesiones" s on s.school_id = p.school_id and s.usuario_id = p.usuario_id
 where s.school_id = $1 and s.token = $2 order by ${ORDEN_PERFIL}`,
       params: [escuela, h],
@@ -560,6 +567,29 @@ function mensajeInvitacion(escuelaNombre: string, correo: string, nombre: string
 }
 
 /**
+ * Si el correo es de una cuenta activa con perfil de familia de un tutor de ese alumno, le agrega el
+ * perfil de Alumno de ese hijo. Devuelve true si la cuenta ya puede entrar como ese alumno.
+ */
+async function agregarAlumnoAFamilia(db: Ejecutor, escuela: string, correo: string, alumnoId: string): Promise<boolean> {
+  const [filas] = await enEscuela(db, escuela, [
+    {
+      text: `select u.id from "usuarios" u
+join "perfiles" p on p.school_id = u.school_id and p.usuario_id = u.id and p.tipo = 'familia'
+join "students" s on s.school_id = u.school_id and s.id = $3
+where u.school_id = $1 and u.correo = $2 and u.estado = 'activo' and s.data->'guardianIds' ? p.tutor_id
+limit 1`,
+      params: [escuela, correo, alumnoId],
+    },
+  ])
+  const usuario = filas?.[0]?.id
+  if (!usuario) return false
+  await enEscuela(db, escuela, [
+    { text: `insert into "perfiles" (school_id, id, usuario_id, tipo, alumno_id) values ($1, $2, $3, 'alumno', $4) on conflict do nothing`, params: [escuela, nuevoId('pf'), String(usuario), alumnoId] },
+  ])
+  return true
+}
+
+/**
  * Crea las invitaciones de una escuela y manda los correos.
  * UNA invitación por correo en cada escuela: si el correo ya tiene una invitación
  * pendiente (como familia, alumno o docente), el perfil nuevo se agrega a esa misma
@@ -620,6 +650,13 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
     }
     if (yaTiene.has(`${p.correo}|${p.tipo}|${p.referencia}`)) {
       resultados.push({ ...p, estado: 'ya-tiene-perfil', motivo: 'Ese correo ya entra con este perfil.' })
+      continue
+    }
+    // E1: un hijo más de una familia que ya tiene cuenta: su perfil de Alumno se agrega directo a esa
+    // cuenta (es la misma persona que ya ve a ese hijo como familia), sin otra invitación.
+    if (p.tipo === 'alumno' && (await agregarAlumnoAFamilia(db, escuela, p.correo, p.referencia))) {
+      yaTiene.add(`${p.correo}|${p.tipo}|${p.referencia}`)
+      resultados.push({ ...p, estado: 'ya-tiene-perfil', motivo: 'Se agregó el perfil de alumno a la cuenta de la familia: ya puede entrar como alumno.' })
       continue
     }
     const perfil: PerfilInv = { tipo: p.tipo, ref: p.referencia }

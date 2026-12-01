@@ -14,6 +14,8 @@ export interface PerfilPublico {
   referencia: string
   /** Nombre de la ficha (por ejemplo, el nombre del alumno). */
   nombre: string
+  /** Alumno: su grado y grupo, para distinguir a cada hijo al elegir perfil. */
+  detalle?: string
 }
 
 /** Lo que la API entrega de una sesión iniciada. Nunca incluye contraseñas ni huellas. */
