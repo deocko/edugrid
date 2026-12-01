@@ -54,7 +54,7 @@ export const cuentaApi = {
   invitacion: (token: string) => pedir<InvitacionPublica>('invitacion', { query: `?token=${encodeURIComponent(token)}` }),
   aceptar: (token: string, contrasena: string) => pedir<SesionPublica>('aceptar', { cuerpo: { token, contrasena } }),
   invitar: (token: string, personas: PersonaInvitada[]) => pedir<{ demo: boolean; resultados: ResultadoInvitacion[] }>('invitar', { cuerpo: { personas }, token }),
-  invitaciones: (token: string) => pedir<{ demo: boolean; invitaciones: InvitacionAdmin[] }>('invitaciones', { token }),
+  invitaciones: (token: string) => pedir<{ demo: boolean; ligas?: boolean; invitaciones: InvitacionAdmin[] }>('invitaciones', { token }),
   reenviar: (token: string, id: string) => pedir<{ demo: boolean; resultado: ResultadoInvitacion }>('reenviar', { cuerpo: { id }, token }),
   prueba: (token: string, accion: 'vencer' | 'reiniciar') => pedir<SesionPublica>('prueba', { cuerpo: { accion }, token }),
   // Cobro a las familias (Mensaje 20). Sin token, la API atiende al Colegio Demo.

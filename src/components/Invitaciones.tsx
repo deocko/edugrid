@@ -24,12 +24,14 @@ function useInvitaciones() {
   const token = session.role === 'admin' ? cuenta?.token : undefined
   const [lista, setLista] = useState<InvitacionAdmin[] | null>(null)
   const [error, setError] = useState('')
+  const [ligas, setLigas] = useState(false)
   const leer = useCallback(() => {
     if (!token) return
     cuentaApi
       .invitaciones(token)
       .then((r) => {
         setLista(r.invitaciones)
+        setLigas(!!r.ligas)
         setError('')
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No se pudieron leer las invitaciones.'))
@@ -46,14 +48,14 @@ function useInvitaciones() {
       quitar()
     }
   }, [leer])
-  return { token, lista, error }
+  return { token, lista, error, ligas }
 }
 
 const MAXIMO = 50
 
 /** Lista de invitaciones de un módulo (Alumnos, Docentes o Familias) con su estado. Solo con cuenta real. */
 export function InvitacionesModulo({ tipo }: { tipo: TipoPerfil }) {
-  const { token, lista, error } = useInvitaciones()
+  const { token, lista, error, ligas } = useInvitaciones()
   const [todas, setTodas] = useState(false)
   const [reenviando, setReenviando] = useState('')
   const [reenvio, setReenvio] = useState<ResultadoInvitacion | null>(null)
@@ -123,7 +125,7 @@ export function InvitacionesModulo({ tipo }: { tipo: TipoPerfil }) {
                         <span className="text-xs text-muted">Ya entra con su cuenta</span>
                       ) : (
                         <Button variant="fantasma" icon="enviar" disabled={reenviando === i.id} onClick={() => void reenviar(i)} aria-label={`Reenviar la invitación de ${i.nombre}`}>
-                          {reenviando === i.id ? 'Enviando…' : 'Reenviar'}
+                          {reenviando === i.id ? 'Enviando…' : ligas ? 'Reenviar y ver liga' : 'Reenviar'}
                         </Button>
                       )}
                     </td>

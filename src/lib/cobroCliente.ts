@@ -7,7 +7,7 @@ import type { EdugridRepository } from '../data/repository'
 import type { Payment, PaymentReceipt } from '../data/types'
 import { useApp, useStore } from '../state/context'
 import { datosRecibo, MAX_COMPROBANTE, recordatoriosAutomaticos, siguienteFolioLocal, TIPOS_COMPROBANTE } from './cobro'
-import { nowISO, todayISO } from './format'
+import { ahoraReal, nowISO, todayISO } from './format'
 
 /** Recibo sin servidor: folio local y correo «demo» (no hay quién lo envíe). */
 async function reciboLocal(repo: EdugridRepository, pagoId: string): Promise<PaymentReceipt> {
@@ -16,12 +16,12 @@ async function reciboLocal(repo: EdugridRepository, pagoId: string): Promise<Pay
   if (ya) return ya
   const p = db.payments.find((x) => x.id === pagoId)
   if (!p) throw new Error('No se encontró el pago.')
-  const base = datosRecibo(db, p, p.registeredBy, nowISO())
+  const base = datosRecibo(db, p, p.registeredBy, ahoraReal())
   const para = base.guardianIds.map((id) => db.guardians.find((g) => g.id === id)?.email ?? '').filter((c) => c.includes('@'))
   const recibo: PaymentReceipt = {
     ...base,
     ...siguienteFolioLocal(db, base.cycleId),
-    email: para.length ? { estado: 'demo', para, at: nowISO(), motivo: 'Demo sin servidor: el correo queda registrado y no se envía.' } : { estado: 'sin-correo', para, at: nowISO() },
+    email: para.length ? { estado: 'demo', para, at: ahoraReal(), motivo: 'Demo sin servidor: el correo queda registrado y no se envía.' } : { estado: 'sin-correo', para, at: ahoraReal() },
   }
   await repo.insert('paymentReceipts', [recibo])
   return recibo

@@ -257,11 +257,14 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const op = opcionesDe(v, entorno)
     const db = entorno.ejecutor()
     const correo = entorno.correo ?? correoDe(v)
-    const ligas: Ligas = { app: urlApp(req, v), correo, mostrar: correo.demo && v.VERCEL_ENV !== 'production' }
+    // La liga de invitación se muestra en pantalla fuera de producción: con correo demo, y también en las
+    // vistas previas y en desarrollo aunque haya RESEND_API_KEY (el correo de prueba no llega a nadie).
+    // En producción nunca: ahí la liga solo viaja por correo.
+    const ligas: Ligas = { app: urlApp(req, v), correo, mostrar: v.VERCEL_ENV !== 'production' && (correo.demo || v.VERCEL_ENV === 'preview' || v.VERCEL_ENV === 'development') }
     const metodo = req.method
     const post = metodo === 'POST'
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, await sesionDe(req, db, op))
-    if (metodo === 'GET' && accion === 'invitaciones') return responder(h, 200, { demo: correo.demo, invitaciones: await listarInvitaciones(db, await sesionDe(req, db, op), op) })
+    if (metodo === 'GET' && accion === 'invitaciones') return responder(h, 200, { demo: correo.demo, ligas: ligas.mostrar, invitaciones: await listarInvitaciones(db, await sesionDe(req, db, op), op) })
     if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))

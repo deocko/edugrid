@@ -55,6 +55,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/alumno/tareas', label: 'Tareas', icon: 'tareas' },
     { to: '/alumno/calificaciones', label: 'Calificaciones', short: 'Boleta', icon: 'calificaciones' },
     { to: '/alumno/qr', label: 'Mi credencial QR', short: 'QR', icon: 'qr' },
+    { to: '/alumno/pagos', label: 'Pagos', icon: 'pagos' },
     { to: '/avisos', label: 'Avisos', icon: 'avisos' },
   ],
 }

@@ -8,7 +8,7 @@ import { BRAND_LABEL, formatExpiry, isExpired } from '../../lib/cards'
 import { bankOf, formatClabe } from '../../lib/banco'
 import { alumnoPuedePagar, formatoOxxo, METODO_COBRO_LABEL, metodosDisponibles } from '../../lib/cobro'
 import { formatoTamano, prepararComprobante, useCobro, type Comprobante } from '../../lib/cobroCliente'
-import { formatDate, formatMoney, nowISO, todayISO, uid } from '../../lib/format'
+import { ahoraReal, formatDate, formatMoney, hoyReal, todayISO, uid } from '../../lib/format'
 import { studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { pasarelaDeEscuela, type ResultadoCobro } from '../../cobro/pasarela'
@@ -157,7 +157,12 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
                       <div className="flex items-center gap-3">
                         <div className="text-right">
                           <p className="font-semibold text-heading">{formatMoney(c.balance)}</p>
-                          {enRevision.has(c.id) ? <Badge tone="info">En revisión</Badge> : <Badge tone={c.status === 'vencido' ? 'peligro' : c.status === 'parcial' ? 'aviso' : 'neutro'}>{c.status === 'vencido' ? 'Vencido' : c.status === 'parcial' ? 'Pago parcial' : 'Por vencer'}</Badge>}
+                          <span className="inline-flex flex-wrap justify-end gap-1">
+                            {enRevision.has(c.id) && <Badge tone="info">En revisión</Badge>}
+                            {c.paid > 0 && <Badge tone="aviso">Pago parcial</Badge>}
+                            {!enRevision.has(c.id) && c.status === 'vencido' && <Badge tone="peligro">Vencido</Badge>}
+                            {!enRevision.has(c.id) && c.paid === 0 && c.status !== 'vencido' && <Badge tone="neutro">Por vencer</Badge>}
+                          </span>
                         </div>
                         {/* «Pagar» siempre está para la familia: si falta algo, el diálogo explica qué. El alumno solo si la escuela lo permite. */}
                         {puedePagar && (
@@ -310,7 +315,7 @@ function useAplicarPago() {
   const { registrarPago } = useCobro()
   return async (charge: ChargeView, monto: number, r: ResultadoCobro, metodo: 'tarjeta' | 'spei' | 'oxxo', detalle: string): Promise<Resultado> => {
     const student = db.students.find((s) => s.id === charge.studentId)
-    const pago: Payment = { id: uid('pg'), chargeId: charge.id, studentId: charge.studentId, amount: monto, method: metodo, paidAt: todayISO(), reference: r.referencia, registeredBy: session.personId, invoiceId: null, channel: 'en-linea' }
+    const pago: Payment = { id: uid('pg'), chargeId: charge.id, studentId: charge.studentId, amount: monto, method: metodo, paidAt: hoyReal(), reference: r.referencia, registeredBy: session.personId, invoiceId: null, channel: 'en-linea' }
     let recibo: PaymentReceipt | null = null
     try {
       recibo = await registrarPago(pago, { action: `Pagó en línea (${METODO_COBRO_LABEL[metodo]})`, detail: `${student ? studentName(student) : ''} · ${charge.description} · ${formatMoney(monto)} · ${detalle} · orden ${r.id}` })
@@ -339,7 +344,7 @@ function PayWithCard({ charge, monto, error, onDone }: PanelProps) {
     setFallo('')
     const consecutivo = db.payments.filter((p) => p.reference.startsWith('DEMO-TAR-')).length + 1
     // A la pasarela solo viajan la marca y los últimos 4 (nunca el número completo ni el código de seguridad).
-    const r = await pasarelaDeEscuela().crearOrden({ monto, moneda: 'MXN', metodo: 'tarjeta', descripcion: charge.description, fecha: todayISO(), cliente: { nombre: session.name, correo: '' }, tarjeta: { marca: card.brand, ultimos4: card.last4, consecutivo } })
+    const r = await pasarelaDeEscuela().crearOrden({ monto, moneda: 'MXN', metodo: 'tarjeta', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, tarjeta: { marca: card.brand, ultimos4: card.last4, consecutivo } })
     if (r.estado !== 'pagado') {
       setBusy(false)
       return setFallo('El banco rechazó el cargo. Prueba con otra tarjeta u otra forma de pago.')
@@ -392,7 +397,7 @@ function PayBySpei({ charge, monto, error, onDone }: PanelProps) {
   useEffect(() => {
     let vivo = true
     void pasarelaDeEscuela()
-      .crearOrden({ monto: charge.balance, moneda: 'MXN', metodo: 'spei', descripcion: charge.description, fecha: todayISO(), cliente: { nombre: session.name, correo: '' }, clabeEscuela: bank.clabe })
+      .crearOrden({ monto: charge.balance, moneda: 'MXN', metodo: 'spei', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, clabeEscuela: bank.clabe })
       .then((r) => vivo && setOrden(r))
     return () => {
       vivo = false
@@ -432,7 +437,7 @@ function PayAtOxxo({ charge, monto, error, onDone }: PanelProps) {
   const generar = async () => {
     if (error) return
     setBusy(true)
-    setOrden(await pasarelaDeEscuela().crearOrden({ monto, moneda: 'MXN', metodo: 'oxxo', descripcion: charge.description, fecha: todayISO(), cliente: { nombre: session.name, correo: '' } }))
+    setOrden(await pasarelaDeEscuela().crearOrden({ monto, moneda: 'MXN', metodo: 'oxxo', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' } }))
     setBusy(false)
   }
   const confirmar = async () => {
@@ -500,7 +505,7 @@ function PayByDeposit({ charge, monto, error, onDone }: PanelProps) {
         operationFolio: folio.trim(),
         attachment: { id: adj.id, name: archivo!.nombre, mime: archivo!.tipo, size: archivo!.tamano, storage: adj.storage, ...(adj.dataUrl ? { dataUrl: adj.dataUrl } : {}) },
         status: 'en-revision',
-        submittedAt: nowISO(),
+        submittedAt: ahoraReal(),
       }
       await act((repo) => repo.insert('paymentReviews', [review]), { action: 'Envió comprobante de depósito', detail: `${charge.description} · ${formatMoney(monto)} · folio ${review.operationFolio}` })
       onDone({ tipo: 'revision', review })
@@ -521,11 +526,11 @@ function PayByDeposit({ charge, monto, error, onDone }: PanelProps) {
         Folio u operación del depósito
         <Input className="mt-1" value={folio} onChange={(e) => setFolio(e.target.value)} autoComplete="off" maxLength={40} />
       </label>
+      <p className="text-xs text-muted" data-aviso-jpg>Las fotos (JPG, PNG o WebP) se guardan como JPG comprimido para que pesen menos; los PDF se suben tal cual, hasta 2 MB.</p>
       <div className="flex flex-wrap items-center gap-3">
         <FilePickButton icon="subir" accept="image/*,application/pdf" onFile={(f) => void elegir(f)}>{archivo ? 'Cambiar comprobante' : 'Subir comprobante'}</FilePickButton>
         {archivo && <span className="text-sm text-muted" data-comprobante-listo>{archivo.nombre} · {formatoTamano(archivo.tamano)}</span>}
       </div>
-      <p className="text-xs text-muted">Foto (se reduce sola) o PDF de hasta 2 MB.</p>
       {aviso && <Notice tone="peligro">{aviso}</Notice>}
       <div className="flex justify-end">
         <Button icon="enviar" onClick={() => void enviar()} disabled={busy}>{busy ? 'Enviando…' : 'Enviar comprobante'}</Button>
