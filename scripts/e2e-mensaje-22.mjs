@@ -4,6 +4,9 @@
 // Con VERCEL_ENV=preview y una RESEND_API_KEY (falsa) se reproduce la vista previa de Vercel: la liga de
 // invitación TIENE que verse en pantalla (defecto D1 de la auditoría del #21).
 // Todo con una escuela de prueba nueva y correos @example.com. Los destinos de nube son demo.
+// Incluye las correcciones D8–D12 de la auditoría del #22 (meta sin CLABE para el personal, quitar el
+// rol corta la sesión y el reingreso, rol real en invitación y encabezado, respaldos de prueba con
+// Descargar/Restaurar y bitácora al momento).
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 const require = createRequire(import.meta.url)
@@ -43,8 +46,15 @@ const entrar = async (page, correo, contrasena) => {
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()
 }
-const aceptarInvitacion = async (page, liga, contrasena) => {
+const aceptarInvitacion = async (page, liga, contrasena, rolEsperado) => {
   await page.goto(`${BASE}#${liga.split('#')[1]}`)
+  if (rolEsperado) {
+    // D10: la invitación dice el rol real, no «perfil de administrador».
+    const rol = page.locator('[data-rol-invitacion]')
+    await rol.waitFor()
+    if ((await rol.innerText()) !== rolEsperado) fail(`La invitación dice «${await rol.innerText()}» y se esperaba «${rolEsperado}»`)
+    if (await page.getByText('perfil de administrador').count()) fail('La invitación dice «perfil de administrador»')
+  }
   await page.getByLabel('Crea tu contraseña').fill(contrasena)
   await page.getByLabel('Confirma tu contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Crear contraseña y entrar' }).click()
@@ -125,8 +135,12 @@ step('Personal invitado por correo con su rol; la liga se ve en pantalla con «C
 
 // Caja: entra, solo ve Pagos, registra efectivo y valida un depósito
 const caja = await nuevaPagina()
-await aceptarInvitacion(caja, ligaCaja, CAJA.contrasena)
+await aceptarInvitacion(caja, ligaCaja, CAJA.contrasena, 'Caja / Cobranza')
+await caja.screenshot({ path: `${SALIDA}/14-d10-invitacion-caja.png` })
 await caja.waitForURL(/#\/pagos$/)
+const rolEncabezado = async (p) => (await p.locator('[data-rol-encabezado]').innerText()).trim()
+if ((await rolEncabezado(caja)) !== 'Caja / Cobranza') fail(`D10: el encabezado de Caja dice «${await rolEncabezado(caja)}»`)
+if ((await caja.locator('[data-rol-lateral]').innerText()).trim() !== 'Caja / Cobranza') fail('D10: la barra lateral no dice Caja / Cobranza')
 const menu = async (p) => (await p.getByRole('navigation').first().getByRole('link').allInnerTexts()).map((t) => t.trim()).filter(Boolean)
 const menuCaja = await menu(caja)
 if (!menuCaja.includes('Pagos') || menuCaja.includes('Calificaciones') || menuCaja.includes('Bitácora') || menuCaja.includes('Alumnos')) fail(`Menú de Caja: ${menuCaja}`)
@@ -141,8 +155,13 @@ await caja.getByRole('tab', { name: 'Por validar (1)' }).waitFor()
 await caja.locator('[data-por-validar] li', { hasText: 'OP-2222' }).getByRole('button', { name: 'Aprobar' }).click()
 await caja.getByRole('status').getByText('Depósito aprobado', { exact: false }).waitFor()
 const folioDep = await caja.getByRole('status').getByRole('link').innerText()
+step('D10: la invitación de Caja dice «con el rol de Caja / Cobranza» y su encabezado muestra «Caja / Cobranza»')
 step(`Caja entra directo a Pagos (su menú no tiene Calificaciones, Alumnos ni Bitácora), registra efectivo (recibo ${folioEf}) y valida un depósito (recibo ${folioDep})`)
 
+// D12: el administrador ya tiene abierta la bitácora con el filtro «Denegados» antes del intento.
+await admin.goto(`${BASE}#/admin/bitacora`)
+await admin.getByRole('tab', { name: 'Denegados' }).click()
+const denegadosAntes = await admin.getByRole('cell', { name: /Acceso denegado/ }).count()
 for (const ruta of ['/admin/calificaciones', '/admin/configuracion', '/admin/respaldo', '/admin/permisos']) {
   await caja.goto(`${BASE}#${ruta}`)
   await caja.getByRole('heading', { name: 'No tienes acceso a esta información' }).waitFor()
@@ -154,16 +173,32 @@ await caja.screenshot({ path: `${SALIDA}/04-caja-sin-acceso-calificaciones.png`,
 const tokCaja = await caja.evaluate(() => JSON.parse(localStorage.getItem('edugrid.sesion') ?? '{}').token)
 const vistaCaja = (await api('datos', undefined, tokCaja)).body
 if (vistaCaja.gradeRecords.length !== 0) fail('El servidor le mandó calificaciones a Caja')
+// D8: el personal con rol no recibe la CLABE ni el beneficiario; el administrador sí.
+if ('bank' in vistaCaja.meta) fail(`D8: Caja recibe meta.bank: ${JSON.stringify(vistaCaja.meta.bank)}`)
+if (JSON.stringify(vistaCaja).includes('002180000123456789')) fail('D8: la CLABE viaja en la respuesta de Caja')
+if (vistaCaja.meta.cfdiConfig.rfcEmisor || vistaCaja.meta.cfdiConfig.razonSocial) fail('D8: Caja recibe el RFC o la razón social')
+if ((await api('datos', undefined, tok)).body.meta.bank?.clabe !== '002180000123456789') fail('D8: el administrador ya no recibe meta.bank')
+step('D8: GET /api/datos de Caja llega sin meta.bank (ni la CLABE en ningún lado) y sin RFC ni razón social; el administrador recibe meta completo')
 if ((await api('datos', { op: 'update', tabla: 'gradeRecords', id: 'gr-m22', cambios: { score: 10 } }, tokCaja)).status !== 403) fail('Caja pudo cambiar una calificación')
 const bit = (await api('datos', undefined, tok)).body.audit.filter((x) => x.kind === 'denegado')
 for (const ruta of ['/admin/calificaciones', '/admin/configuracion']) if (!bit.some((x) => x.detail.includes(ruta))) fail(`No quedó en la bitácora el intento a ${ruta}: ${JSON.stringify(bit.map((x) => x.detail))}`)
 if (!bit.some((x) => x.detail.includes('gradeRecords'))) fail('No quedó en la bitácora el intento de cambiar calificaciones por la API')
 step('Caja NO puede abrir /admin/calificaciones ni /admin/configuracion (ni respaldo ni roles) por URL directa; el servidor tampoco le da los datos; todo queda en la bitácora')
+// D12: la entrada aparece en la pantalla ya abierta sin recargar (la pantalla pide lo nuevo cada 10 s).
+const t12 = Date.now()
+await admin.waitForFunction((n) => [...document.querySelectorAll('td')].filter((td) => td.textContent?.includes('Acceso denegado')).length > n, denegadosAntes, { timeout: 15000 })
+  .catch(() => fail('D12: la bitácora abierta no mostró el acceso denegado en 15 s'))
+await admin.screenshot({ path: `${SALIDA}/15-d12-bitacora-denegados.png`, fullPage: true })
+step(`D12: la bitácora ya abierta (filtro «Denegados») muestra el acceso denegado sin recargar (${((Date.now() - t12) / 1000).toFixed(1)} s); al abrirla de nuevo aparece al instante`)
 
 // Control Escolar: ve calificaciones y boletas, no Pagos
 const control = await nuevaPagina()
-await aceptarInvitacion(control, ligaControl, CONTROL.contrasena)
+await aceptarInvitacion(control, ligaControl, CONTROL.contrasena, 'Control Escolar')
 await control.waitForURL(/#\/admin\/alumnos$/)
+if ((await rolEncabezado(control)) !== 'Control Escolar') fail(`D10: el encabezado de Control Escolar dice «${await rolEncabezado(control)}»`)
+const tokControl = await control.evaluate(() => JSON.parse(localStorage.getItem('edugrid.sesion') ?? '{}').token)
+const vistaControl = (await api('datos', undefined, tokControl)).body
+if ('bank' in vistaControl.meta || 'cobro' in vistaControl.meta) fail('D8: Control Escolar recibe bank o cobro en meta')
 const menuControl = await menu(control)
 if (menuControl.includes('Pagos') || !menuControl.includes('Calificaciones')) fail(`Menú de Control Escolar: ${menuControl}`)
 await control.goto(`${BASE}#/admin/calificaciones`)
@@ -176,16 +211,30 @@ await control.goto(`${BASE}#/pagos`)
 await control.getByRole('heading', { name: 'No tienes acceso a esta información' }).waitFor()
 step('Control Escolar ve alumnos, calificaciones y boletas, pero no Pagos (ni en el menú ni por URL)')
 
-// Quitar el rol quita el acceso de inmediato
+// D9: con la sesión de Caja abierta en Pagos, quitarle el rol corta el acceso en la siguiente consulta
+await caja.goto(`${BASE}#/pagos`)
+await caja.locator('main h1').first().waitFor()
+if (await caja.getByRole('heading', { name: 'No tienes acceso a esta información' }).count()) fail('Caja no ve Pagos antes de quitarle el rol')
+await admin.goto(`${BASE}#/admin/permisos`)
 await admin.locator(`[data-personal="${CAJA.nombre}"]`).getByRole('button', { name: `Quitar el acceso de ${CAJA.nombre}` }).click()
 await admin.getByRole('status').getByText('ya no tiene acceso', { exact: false }).waitFor()
-if ((await api('datos', undefined, tokCaja)).body.charges.length !== 0) fail('Caja sigue recibiendo cargos después de quitarle el rol')
-await caja.goto(`${BASE}#/pagos`)
-await caja.reload()
-await caja.getByRole('heading', { name: 'No tienes acceso a esta información' }).waitFor()
+const corte = await api('datos', undefined, tokCaja)
+if (corte.status !== 401) fail(`D9: después de quitarle el rol, /api/datos de Caja respondió ${corte.status}`)
+// Sin recargar: Caja cambia de pantalla dentro de la app y sale a iniciar sesión.
+await caja.evaluate(() => { location.hash = '#/perfil' })
+await caja.getByRole('button', { name: 'Entrar' }).waitFor({ timeout: 10000 }).catch(() => fail('D9: la sesión abierta de Caja siguió dentro de la escuela'))
+if (await caja.locator('[data-rol-encabezado]').count()) fail('D9: Caja sigue dentro de la app')
+if ((await caja.evaluate(() => localStorage.getItem('edugrid.sesion'))) !== null) fail('D9: la sesión de Caja sigue guardada')
+await caja.screenshot({ path: `${SALIDA}/16-d9-caja-sale.png` })
+// Con su contraseña ya no entra a la escuela.
+await entrar(caja, CAJA.correo, CAJA.contrasena)
+await caja.getByText('Ya no tienes acceso a esta escuela', { exact: false }).waitFor()
+if (!caja.url().endsWith('#/')) fail(`D9: Caja entró a ${caja.url()}`)
+await caja.screenshot({ path: `${SALIDA}/17-d9-caja-sin-acceso.png` })
 await admin.goto(`${BASE}#/admin/permisos`)
+await admin.locator(`[data-personal="${CAJA.nombre}"]`).waitFor()
 await admin.screenshot({ path: `${SALIDA}/06-roles-y-permisos.png`, fullPage: true })
-step('Al quitarle el acceso a Caja, la siguiente consulta ya no trae datos y su pantalla queda bloqueada')
+step('D9: al quitarle el rol con su sesión abierta en Pagos, la siguiente consulta responde 401, Caja sale sin recargar y con su contraseña ya no entra («Ya no tienes acceso a esta escuela»); su ficha sigue en la lista')
 
 // ═════════ (a) Respaldo y almacenamiento ═════════
 await admin.goto(`${BASE}#/admin/ajustes`)
@@ -212,6 +261,13 @@ await dlg.locator('[data-prueba-respaldo="ok"]').waitFor()
 await admin.screenshot({ path: `${SALIDA}/09-asistente-3-probar.png` })
 await dlg.getByRole('button', { name: 'Listo' }).click()
 await admin.locator('[data-destino-actual="gdrive"]').waitFor()
+// D11: la fila del respaldo de prueba tiene Descargar y Restaurar, y descarga el paquete completo.
+const filaPrueba = admin.locator('[data-respaldo-tipo="prueba"]').first()
+await filaPrueba.getByRole('button', { name: /^Restaurar/ }).waitFor()
+const [bajaPrueba] = await Promise.all([admin.waitForEvent('download'), filaPrueba.getByRole('button', { name: /^Descargar/ }).click()])
+const paquetePrueba = JSON.parse(await (await import('node:fs/promises')).readFile(await bajaPrueba.path(), 'utf8'))
+if (paquetePrueba.manifiesto?.escuela?.id !== reg.body.escuela.id || !paquetePrueba.datos?.students?.length) fail('D11: el respaldo de prueba no trae el paquete completo')
+step('D11: la fila del respaldo de prueba de Google Drive tiene Descargar y Restaurar; Descargar baja el paquete completo de la escuela')
 await admin.getByRole('button', { name: 'Respaldar ahora' }).click()
 await admin.getByRole('status').getByText('Respaldo guardado en Google Drive', { exact: false }).waitFor()
 step('Asistente: elegir Google Drive → conectar (solo el nombre de la cuenta) → respaldo de prueba que llega; el siguiente respaldo va a Google Drive')
@@ -283,9 +339,49 @@ if (!despues.audit.some((x) => x.action === 'Restauró un respaldo')) fail('La r
 await admin.locator('[data-respaldo-tipo="antes-de-restaurar"]').first().waitFor()
 step('Restaurar pide escribir RESTAURAR, reemplaza los datos, guarda antes un respaldo de lo actual y queda en la bitácora')
 
+// D11: restaurar desde la fila de prueba de la PC funciona igual
+await api('datos', { op: 'insert', tabla: 'students', filas: [{ ...mateo, id: 'st-m22-temporal2', firstName: 'Temporal2' }] }, tok)
+await admin.reload()
+const antesN = await admin.locator('[data-respaldo-tipo="antes-de-restaurar"]').count()
+const filaPruebaPc = admin.locator('[data-respaldo-tipo="prueba"]').first()
+if (!(await filaPruebaPc.innerText()).includes('PC')) fail('D11: la prueba más reciente no es la de la PC')
+await filaPruebaPc.getByRole('button', { name: /^Descargar/ }).waitFor()
+await filaPruebaPc.getByRole('button', { name: /^Restaurar/ }).click()
+dlg = admin.getByRole('dialog')
+if (await dlg.getByRole('button', { name: 'Reemplazar los datos actuales' }).isEnabled()) fail('D11: se puede restaurar la prueba sin escribir RESTAURAR')
+await dlg.getByLabel('Para confirmar, escribe RESTAURAR').fill('RESTAURAR')
+await dlg.getByRole('button', { name: 'Reemplazar los datos actuales' }).click()
+await admin.getByRole('status').getByText('Se restauró el respaldo', { exact: false }).waitFor()
+if ((await api('datos', undefined, tok)).body.students.some((x) => x.id === 'st-m22-temporal2')) fail('D11: restaurar la prueba no reemplazó los datos')
+await admin.waitForFunction((n) => document.querySelectorAll('[data-respaldo-tipo="antes-de-restaurar"]').length > n, antesN)
+await admin.screenshot({ path: `${SALIDA}/18-d11-historial-pruebas.png`, fullPage: true })
+step('D11: la fila de prueba de la PC tiene Descargar y Restaurar; restaurar pide RESTAURAR, reemplaza los datos y guarda antes el respaldo «Antes de restaurar»')
+
 // Respaldo solo del administrador (por URL y por la API)
 if ((await api('cuenta/respaldo', undefined, (await api('cuenta/iniciar', { correo: CONTROL.correo, contrasena: CONTROL.contrasena })).body.sesion?.token)).status !== 403) fail('Control Escolar pudo ver los respaldos')
 step('Respaldo y almacenamiento es solo del administrador (la API rechaza a Control Escolar)')
+
+// ═════════ D10: el encabezado de la familia y del alumno dice su rol ═════════
+const famEsc = await nuevaPagina()
+await entrar(famEsc, MAMA.correo, MAMA.contrasena)
+await famEsc.waitForURL(/#\/familia$/)
+if ((await rolEncabezado(famEsc)) !== 'Familia') fail(`D10: el encabezado de la familia dice «${await rolEncabezado(famEsc)}»`)
+await famEsc.close()
+const ALUMNO = { correo: `mateo.${sufijo}@example.com`, contrasena: 'Alumno-2026-ok' }
+r = await api('cuenta/invitar', { personas: [{ tipo: 'alumno', referencia: mateo.id, correo: ALUMNO.correo, nombre: 'Mateo' }] }, tok)
+const ligaAlumno = r.body.resultados?.[0]?.liga
+if (!ligaAlumno) fail(`No llegó la liga del alumno: ${JSON.stringify(r.body)}`)
+const alu = await nuevaPagina()
+await alu.goto(`${BASE}#${ligaAlumno.split('#')[1]}`)
+if ((await alu.locator('[data-rol-invitacion]').innerText()) !== 'alumno') fail('D10: la invitación del alumno no dice «alumno»')
+await alu.getByLabel('Crea tu contraseña').fill(ALUMNO.contrasena)
+await alu.getByLabel('Confirma tu contraseña').fill(ALUMNO.contrasena)
+await alu.getByRole('button', { name: 'Crear contraseña y entrar' }).click()
+await alu.waitForURL(/#\/alumno$/)
+if ((await rolEncabezado(alu)) !== 'Alumno') fail(`D10: el encabezado del alumno dice «${await rolEncabezado(alu)}»`)
+if ((await rolEncabezado(admin)) === 'Caja / Cobranza') fail('D10: el administrador aparece con un rol del personal')
+await alu.close()
+step('D10: el encabezado muestra «Familia» para la mamá y «Alumno» para Mateo (no «Dirección / Administración»)')
 
 // ═════════ Correcciones del #21 (D3, D4, D5, D6) ═════════
 const fam = await nuevaPagina({ width: 390, height: 844 })

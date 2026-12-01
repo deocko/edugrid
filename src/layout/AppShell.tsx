@@ -61,15 +61,18 @@ function NavCount({ n, active }: { n: number; active: boolean }) {
 export function AppShell() {
   const { session, db, logout, esDemo, cuenta, actualizarCuenta } = useApp()
   const location = useLocation()
-  // D9: con cuenta real, al cambiar de pantalla se revisa la sesión (a lo más cada 5 s). Si a la
+  // D9: con cuenta real, al cambiar de pantalla se revisa la sesión (una consulta a la vez). Si a la
   // persona le quitaron el rol, el servidor responde 401 y la app sale; si le cambiaron el rol,
   // el menú se actualiza sin recargar.
-  const revisada = useRef(0)
+  const revisando = useRef(false)
   const token = cuenta?.token
   useEffect(() => {
-    if (!token || Date.now() - revisada.current < 5000) return
-    revisada.current = Date.now()
-    cuentaApi.sesion(token).then(actualizarCuenta, () => undefined)
+    if (!token || revisando.current) return
+    revisando.current = true
+    cuentaApi
+      .sesion(token)
+      .then(actualizarCuenta, () => undefined)
+      .finally(() => (revisando.current = false))
   }, [location.pathname, token, actualizarCuenta])
   // Al cambiar de página (o al regresar con «atrás») se empieza siempre desde arriba;
   // los cambios de pestaña dentro de la misma página (?vista=…) conservan la posición.
