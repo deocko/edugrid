@@ -56,6 +56,11 @@ import {
   MessageSquare,
   UserRound,
   Wallet,
+  CloudUpload,
+  DatabaseBackup,
+  Laptop,
+  History,
+  UserCog,
 } from 'lucide-react'
 
 const ICONS = {
@@ -112,6 +117,11 @@ const ICONS = {
   persona: UserRound,
   cartera: Wallet,
   observacion: MessageSquare,
+  nube: CloudUpload,
+  respaldo: DatabaseBackup,
+  pc: Laptop,
+  historial: History,
+  rol: UserCog,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

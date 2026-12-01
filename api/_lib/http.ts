@@ -28,7 +28,11 @@ import {
   type Ligas,
   type Opciones,
 } from './cuentas.js'
-import type { SesionPublica } from '../../src/data/cuentaTipos.js'
+import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js'
+import { emitirRecibo, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
+import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
+import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
+import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, simularFalla, type QuienRespalda } from './respaldo.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -152,6 +156,73 @@ async function sesionDe(req: Request, db: Ejecutor, op: Opciones): Promise<Sesio
 }
 
 /**
+ * Quién usa el cobro: con sesión, su escuela, su rol y su ficha; sin sesión, la escuela demo
+ * (igual que /api/datos, la demo es pública y nunca manda correos de verdad).
+ */
+async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno, nivel: 'lectura' | 'total' = 'total'): Promise<QuienCobra> {
+  if (tokenDe(req)) {
+    const s = await sesionDe(req, db, op)
+    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+    // Personal con rol: el cobro es del área «Pagos» (consultar o, para cambiar, «Todo»).
+    const p = permisosDe(s)
+    if (p && !(nivel === 'lectura' ? puedeVer(p, 'pagos') : puedeEditar(p, 'pagos'))) {
+      await anotarDenegado(db, s, 'Intentó usar el cobro sin permiso de Pagos', op.ahora())
+      throw new ErrorCuenta(403, 'Tu rol no incluye Pagos.')
+    }
+    return { escuela: s.escuela.id, demo: false, rol: ROL_DE_PERFIL[s.perfil.tipo], personaId: s.perfil.referencia, usuarioId: s.usuario.id }
+  }
+  const escuela = escuelaDe(entorno.variables)
+  await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+  return { escuela, demo: true, rol: 'demo', personaId: 'demo', usuarioId: null }
+}
+
+/** Personal con rol: exige el área (consulta o «Todo»); si no, 403 y queda en la bitácora. */
+async function exigirArea(db: Ejecutor, s: SesionPublica, areas: AreaId[], nivel: 'lectura' | 'total', que: string, op: Opciones): Promise<void> {
+  if (s.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el personal de la escuela puede hacerlo.')
+  const p = permisosDe(s)
+  if (!p || areas.some((a) => (nivel === 'lectura' ? puedeVer(p, a) : puedeEditar(p, a)))) return
+  await anotarDenegado(db, s, `Intentó ${que}`, op.ahora())
+  throw new ErrorCuenta(403, 'Tu rol no incluye esta sección.')
+}
+
+/** Quién asigna roles: el administrador de la escuela; sin sesión, la demo pública (Colegio Demo). */
+async function quienAsigna(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno): Promise<QuienAsigna> {
+  if (tokenDe(req)) {
+    const s = await sesionDe(req, db, op)
+    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    await exigirAdministrador(db, s, 'asignar roles o dar de alta personal', op.ahora())
+    return { escuela: s.escuela.id, staffId: s.perfil?.referencia ?? null, nombre: s.perfil?.nombre || s.usuario.nombre }
+  }
+  const escuela = escuelaDe(entorno.variables)
+  await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+  return { escuela, staffId: null, nombre: 'Colegio Demo' }
+}
+
+/** Respaldo: solo el administrador de la escuela; sin sesión, la demo pública (Colegio Demo). */
+async function quienRespalda(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno): Promise<QuienRespalda> {
+  if (tokenDe(req)) {
+    const s = await sesionDe(req, db, op)
+    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    await exigirAdministrador(db, s, 'usar Respaldo y almacenamiento', op.ahora())
+    return { escuela: s.escuela.id, staffId: s.perfil?.referencia ?? null, nombre: s.perfil?.nombre || s.usuario.nombre }
+  }
+  const escuela = escuelaDe(entorno.variables)
+  await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+  return { escuela, staffId: null, nombre: 'Colegio Demo' }
+}
+
+/**
+ * El cron de Vercel manda «Authorization: Bearer <CRON_SECRET>». Con CRON_SECRET configurado se
+ * exige; sin él, la ruta solo funciona fuera de producción (para probarla en desarrollo y vista previa).
+ */
+function cronAutorizado(req: Request, v: Entorno['variables']): boolean {
+  const secreto = (v.CRON_SECRET ?? '').trim()
+  if (secreto) return tokenDe(req) === secreto
+  return v.VERCEL_ENV !== 'production'
+}
+
+/**
  * /api/datos — GET devuelve todo; POST guarda un cambio.
  * Con sesión, la escuela sale de la cuenta (nunca de lo que mande el navegador);
  * sin sesión, es la escuela demo (botón «Ver demo»).
@@ -184,6 +255,17 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       if (operacion?.op === 'reiniciar') return responder(h, 403, { error: 'Restablecer datos demo solo existe en el Colegio Demo.' })
       escuela = sesion.escuela.id
       demo = false
+      // Roles del personal: cada consulta y cada cambio se revisan aquí, no solo en el menú.
+      const permisos = permisosDe(sesion)
+      if (!operacion) {
+        const todo = await leerTodo(db, escuela)
+        return responder(h, 200, permisos ? filtrarDatos(todo, permisos) : todo)
+      }
+      const motivo = await revisarOperacion(db, sesion, operacion)
+      if (motivo) {
+        await anotarDenegado(db, sesion, motivo, (entorno.ahora ?? (() => new Date()))())
+        return responder(h, 403, { error: 'Tu rol no permite este cambio. El intento quedó en la bitácora.' })
+      }
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
     if (!operacion) return responder(h, 200, await leerTodo(db, escuela))
@@ -228,6 +310,16 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   GET  invitacion      Datos de una invitación (?token=…).
  *   POST aceptar         Acepta la invitación con su contraseña y entra.
  *   POST prueba          (solo desarrollo y vista previa) Vence o reinicia la prueba de 30 días.
+ *   POST cobro-recibo    Emite (o devuelve) el recibo de un pago con folio único y lo manda por correo.
+ *   POST cobro-recordatorios  Crea los recordatorios automáticos de hoy (3 días antes) y los manda por correo.
+ *   POST cobro-adjunto   Guarda el comprobante de un depósito (foto o PDF, hasta 2 MB).
+ *   GET  cobro-adjunto   Entrega un comprobante (?id=…) a la escuela o a quien lo subió.
+ *   POST rol-asignar     (administrador) Cambia el rol de una persona del personal (nunca el propio).
+ *   POST rol-personal    (administrador) Da de alta a una persona del personal con su rol.
+ *   GET  respaldo        (administrador) Destino, programación e historial de respaldos.
+ *   POST respaldo-destino / respaldo-probar / respaldo-ahora / respaldo-programacion / respaldo-restaurar
+ *   GET  respaldo-descargar  El paquete de un respaldo (?id=…; con ?pc=<código>, la PC vinculada lo marca descargado).
+ *   GET|POST respaldo-automatico  Cron de Vercel (CRON_SECRET): respalda las escuelas cuyo horario llegó.
  */
 async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown, req: Request, accion: string): Promise<void> {
   if (verificador.demo) return
@@ -248,14 +340,34 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const op = opcionesDe(v, entorno)
     const db = entorno.ejecutor()
     const correo = entorno.correo ?? correoDe(v)
-    const ligas: Ligas = { app: urlApp(req, v), correo, mostrar: correo.demo && v.VERCEL_ENV !== 'production' }
+    // La liga de invitación se muestra en pantalla fuera de producción: con correo demo, y también en las
+    // vistas previas y en desarrollo aunque haya RESEND_API_KEY (el correo de prueba no llega a nadie).
+    // En producción nunca: ahí la liga solo viaja por correo.
+    const ligas: Ligas = { app: urlApp(req, v), correo, mostrar: v.VERCEL_ENV !== 'production' && (correo.demo || v.VERCEL_ENV === 'preview' || v.VERCEL_ENV === 'development') }
     const metodo = req.method
     const post = metodo === 'POST'
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, await sesionDe(req, db, op))
-    if (metodo === 'GET' && accion === 'invitaciones') return responder(h, 200, { demo: correo.demo, invitaciones: await listarInvitaciones(db, await sesionDe(req, db, op), op) })
+    if (metodo === 'GET' && accion === 'invitaciones') {
+      const sesion = await sesionDe(req, db, op)
+      await exigirArea(db, sesion, ['alumnos', 'docentes'], 'lectura', 'ver las invitaciones', op)
+      return responder(h, 200, { demo: correo.demo, ligas: ligas.mostrar, invitaciones: await listarInvitaciones(db, sesion, op) })
+    }
     if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
+    if (metodo === 'GET' && accion === 'cobro-adjunto') return responder(h, 200, await leerAdjunto(db, await quienCobra(req, db, op, entorno, 'lectura'), url.searchParams.get('id')))
+    if (accion === 'respaldo-automatico' && (metodo === 'GET' || post)) {
+      if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
+      const c = post ? await leerCuerpo(req) : {}
+      return responder(h, 200, await respaldosAutomaticos(db, op.ahora(), c.forzar === true && v.VERCEL_ENV !== 'production'))
+    }
+    if (metodo === 'GET' && accion === 'respaldo') {
+      const q = await quienRespalda(req, db, op, entorno)
+      await pendienteDeEscuela(db, q, op.ahora())
+      return responder(h, 200, await estadoRespaldos(db, q.escuela, op.ahora()))
+    }
+    if (metodo === 'GET' && accion === 'respaldo-descargar')
+      return responder(h, 200, await descargar(db, await quienRespalda(req, db, op, entorno), url.searchParams.get('id'), url.searchParams.get('pc'), op.ahora()))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
@@ -282,19 +394,67 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       case 'invitar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
-        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados: await invitar(db, sesion, leerPersonas(cuerpo), ligas, op) })
+        const personas = leerPersonas(cuerpo)
+        // Personal: solo el administrador. Docentes: área Docentes. Familias y alumnos: Alumnos.
+        if (personas.some((p) => p.tipo === 'administrador')) await exigirAdministrador(db, sesion, 'invitar personal administrativo', op.ahora())
+        if (personas.some((p) => p.tipo === 'docente')) await exigirArea(db, sesion, ['docentes'], 'total', 'invitar docentes', op)
+        if (personas.some((p) => p.tipo === 'familia' || p.tipo === 'alumno')) await exigirArea(db, sesion, ['alumnos'], 'total', 'invitar familias o alumnos', op)
+        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados: await invitar(db, sesion, personas, ligas, op) })
       }
       case 'reenviar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
+        await exigirArea(db, sesion, ['alumnos', 'docentes'], 'total', 'reenviar invitaciones', op)
         return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultado: await reenviarInvitacion(db, sesion, cuerpo.id, ligas, op) })
       }
       case 'aceptar':
         return responder(h, 200, await aceptarInvitacion(db, cuerpo, op))
-      case 'subdominio':
-        return responder(h, 200, await cambiarSubdominio(db, await sesionDe(req, db, op), cuerpo.subdominio, op))
-      case 'prueba':
-        return responder(h, 200, await simularPrueba(db, await sesionDe(req, db, op), cuerpo.accion, op))
+      case 'subdominio': {
+        const sesion = await sesionDe(req, db, op)
+        await exigirAdministrador(db, sesion, 'cambiar la dirección de la escuela', op.ahora())
+        return responder(h, 200, await cambiarSubdominio(db, sesion, cuerpo.subdominio, op))
+      }
+      case 'prueba': {
+        const sesion = await sesionDe(req, db, op)
+        await exigirAdministrador(db, sesion, 'simular la prueba gratis', op.ahora())
+        return responder(h, 200, await simularPrueba(db, sesion, cuerpo.accion, op))
+      }
+      case 'respaldo-destino': {
+        const q = await quienRespalda(req, db, op, entorno)
+        return responder(h, 200, await cambiarDestino(db, q.escuela, cuerpo, op.ahora()))
+      }
+      case 'respaldo-probar':
+        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora()))
+      case 'respaldo-ahora':
+        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora()))
+      case 'respaldo-programacion': {
+        const q = await quienRespalda(req, db, op, entorno)
+        return responder(h, 200, await cambiarPrograma(db, q.escuela, cuerpo, op.ahora()))
+      }
+      case 'respaldo-simular-falla': {
+        // Solo para probar la caída al destino EDUGRID; los destinos de nube son demo en este mensaje.
+        if (v.VERCEL_ENV === 'production') return responder(h, 404, { error: 'Acción desconocida.' })
+        const q = await quienRespalda(req, db, op, entorno)
+        return responder(h, 200, await simularFalla(db, q.escuela, cuerpo.falla, op.ahora()))
+      }
+      case 'respaldo-restaurar':
+        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora()))
+      case 'rol-asignar':
+        return responder(h, 200, await asignarRol(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
+      case 'rol-personal':
+        return responder(h, 201, await agregarPersonal(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
+      case 'cobro-recibo':
+        return responder(h, 200, await emitirRecibo(db, await quienCobra(req, db, op, entorno), cuerpo.pagoId, { correo, app: ligas.app, ahora: op.ahora() }))
+      case 'cobro-recordatorios':
+        // Al abrir la app los pide cualquiera del personal; si su rol no cobra, no se crea nada.
+        if (tokenDe(req)) {
+          const s = await sesionDe(req, db, op)
+          const p = permisosDe(s)
+          if (p && !puedeEditar(p, 'pagos')) return responder(h, 200, { creados: 0, enviados: 0 })
+        }
+        return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, { correo, app: ligas.app, ahora: op.ahora() }))
+      case 'cobro-adjunto':
+        return responder(h, 201, await subirAdjunto(db, await quienCobra(req, db, op, entorno), cuerpo, op.ahora()))
       default:
         return responder(h, 404, { error: 'Acción desconocida.' })
     }

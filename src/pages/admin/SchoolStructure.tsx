@@ -7,6 +7,7 @@ import { formatDate, uid, plural } from '../../lib/format'
 import { LEVEL_LABEL, groupLabel, homeroomName, levelOfGroup, schoolLevels, subjectName, teacherName } from '../../lib/scope'
 import { SUBJECT_COLORS, suggestColor } from '../../lib/subjects'
 import { useApp } from '../../state/context'
+import { DateInput } from '../../components/DateInput'
 
 type View = 'grupos' | 'ciclos' | 'materias'
 
@@ -146,8 +147,8 @@ function CyclesView() {
       <Card title="Nuevo ciclo" className="h-fit">
         <form onSubmit={(e) => void add(e)} className="space-y-3">
           <Field label="Nombre">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-          <Field label="Inicio">{(id) => <Input id={id} type="date" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
-          <Field label="Fin">{(id) => <Input id={id} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>
+          <Field label="Inicio">{(id) => <DateInput id={id} value={start} onChange={(v) => setStart(v)} />}</Field>
+          <Field label="Fin">{(id) => <DateInput id={id} value={end} onChange={(v) => setEnd(v)} />}</Field>
           <Button type="submit" icon="mas" className="w-full">Crear ciclo</Button>
         </form>
       </Card>

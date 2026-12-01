@@ -27,18 +27,18 @@ export function BankSettings() {
     const bank: BankInfo = { banco: form.banco.trim(), clabe: clabeDigits(form.clabe), beneficiario: form.beneficiario.trim(), referencia: form.referencia.trim() }
     await act((repo) => repo.updateMeta({ bank }), { action: 'Actualizó datos bancarios', detail: `${bank.banco} · CLABE terminación ${bank.clabe.slice(-4)}` })
     setForm({ ...bank, clabe: formatClabe(bank.clabe) })
-    setOk('Datos guardados. Las familias ya ven la opción «Transferencia» al pagar.')
+    setOk('Datos guardados. Las familias ya ven SPEI y depósito con comprobante al pagar.')
   }
 
   const quitar = async () => {
-    await act((repo) => repo.updateMeta({ bank: { banco: '', clabe: '', beneficiario: '', referencia: '' } }), { action: 'Quitó datos bancarios', detail: 'Las familias ya no ven la transferencia' })
+    await act((repo) => repo.updateMeta({ bank: { banco: '', clabe: '', beneficiario: '', referencia: '' } }), { action: 'Quitó datos bancarios', detail: 'Las familias ya no ven SPEI ni depósito' })
     setForm({ banco: '', clabe: '', beneficiario: '', referencia: '' })
-    setOk('Datos bancarios quitados. La transferencia ya no se ofrece a las familias.')
+    setOk('Datos bancarios quitados. SPEI y el depósito ya no se ofrecen a las familias.')
   }
 
   return (
     <>
-      <PageHeader title="Datos bancarios" subtitle="La cuenta donde las familias pueden pagar por transferencia." />
+      <PageHeader title="Datos bancarios" subtitle="La cuenta de la escuela donde las familias pagan por SPEI o depósito. El dinero va directo a la escuela." />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card title="Cuenta para transferencias" className="h-fit lg:col-span-3">
           <form onSubmit={(e) => void save(e)} className="space-y-3" noValidate data-form-banco>
@@ -61,10 +61,10 @@ export function BankSettings() {
         <Card title="Qué ven las familias" className="h-fit lg:col-span-2">
           {activos ? (
             <p className="text-sm">
-              Al tocar «Pagar» eligen <strong>Tarjeta</strong> o <strong>Transferencia</strong>. Con transferencia ven el banco, la CLABE <span className="font-mono whitespace-nowrap" data-clabe-formato>{formatClabe(db.meta.bank!.clabe)}</span>, el beneficiario y la referencia, con botón para copiar. Cuando llegue el depósito, regístralo en Pagos → Registrar pago (forma de pago: Transferencia).
+              Al tocar «Pagar» pueden elegir <strong>SPEI</strong> (con referencia única y monto exacto) o <strong>Depósito</strong> con comprobante. Ven el banco, la CLABE <span className="font-mono whitespace-nowrap" data-clabe-formato>{formatClabe(db.meta.bank!.clabe)}</span> y el beneficiario, con botón para copiar. Los depósitos llegan a Pagos → Por validar. Las formas de pago se eligen en <a className="font-semibold text-link underline" href="#/admin/cobro">Cobro</a>.
             </p>
           ) : (
-            <p className="text-sm">Mientras no guardes estos datos, a las familias solo se les ofrece pagar con tarjeta o en la escuela; la transferencia no aparece.</p>
+            <p className="text-sm">Mientras no guardes estos datos, a las familias no se les ofrece SPEI ni depósito con comprobante: solo tarjeta, OXXO o pago en la escuela.</p>
           )}
         </Card>
       </div>

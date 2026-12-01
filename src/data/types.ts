@@ -240,7 +240,11 @@ export interface Charge {
   createdAt: string
 }
 
-export type PaymentMethod = 'efectivo' | 'transferencia' | 'tarjeta'
+/** tarjeta = terminal de la escuela o tarjeta en línea (Conekta); spei y oxxo = cobro en línea (Conekta, Mensaje 20). */
+export type PaymentMethod = 'efectivo' | 'transferencia' | 'tarjeta' | 'spei' | 'oxxo'
+
+/** Por dónde llegó el pago: lo registró la escuela, lo pagó la familia en la app, o es un depósito con comprobante validado. */
+export type PaymentChannel = 'ventanilla' | 'en-linea' | 'deposito'
 
 export interface Payment {
   id: string
@@ -252,6 +256,71 @@ export interface Payment {
   reference: string
   registeredBy: string
   invoiceId: string | null
+  channel?: PaymentChannel
+  /** Los pagos se cancelan, nunca se borran ni se editan: el saldo vuelve al cargo y su recibo queda cancelado. */
+  cancelledAt?: string
+  cancelledBy?: string
+  cancelReason?: string
+}
+
+/** Estado del correo de un recibo o recordatorio. «demo»: el servidor no tiene correo real (queda registrado sin enviarse). */
+export interface EmailStatus {
+  estado: 'pendiente' | 'enviado' | 'demo' | 'sin-correo' | 'error'
+  para: string[]
+  at?: string
+  motivo?: string
+}
+
+/**
+ * Recibo de pago (no es la factura). Uno por pago, con folio consecutivo por escuela y ciclo
+ * (lo asigna el servidor; un índice único evita folios repetidos).
+ */
+export interface PaymentReceipt {
+  id: string
+  folio: string
+  cycleId: string
+  seq: number
+  paymentId: string
+  chargeId: string
+  studentId: string
+  /** Responsables del alumno: el recibo sale a su nombre aunque pague el alumno. */
+  guardianIds: string[]
+  amount: number
+  method: PaymentMethod
+  channel: PaymentChannel
+  reference: string
+  paidAt: string
+  issuedAt: string
+  /** Quién registró o validó el pago (nombre). */
+  issuedBy: string
+  status: 'vigente' | 'cancelado'
+  cancelledAt?: string
+  cancelledBy?: string
+  email?: EmailStatus
+}
+
+/** Comprobante de un depósito o transferencia que sube la familia y valida la escuela. */
+export interface PaymentReview {
+  id: string
+  chargeId: string
+  studentId: string
+  /** Persona que lo subió (tutor o alumno) y su rol. */
+  submittedBy: string
+  submittedRole: 'familia' | 'alumno'
+  amount: number
+  /** Folio o clave de rastreo de la operación bancaria. */
+  operationFolio: string
+  /**
+   * Archivo del comprobante. Se guarda aparte (tabla «adjuntos» del servidor) y aquí solo va su referencia,
+   * lista para migrar a R2/S3. Sin servidor (copia local de la demo) la imagen va en `dataUrl`.
+   */
+  attachment: { id: string; name: string; mime: string; size: number; storage: 'db' | 'local'; dataUrl?: string }
+  status: 'en-revision' | 'aprobado' | 'rechazado'
+  reason?: string
+  submittedAt: string
+  reviewedAt?: string
+  reviewedBy?: string
+  paymentId?: string
 }
 
 export type CardBrand = 'visa' | 'mastercard' | 'amex'
@@ -281,6 +350,10 @@ export interface Reminder {
   amount: number
   createdAt: string
   createdBy: string
+  /** Recordatorio automático antes del vencimiento (uno por cargo). */
+  chargeId?: string
+  auto?: boolean
+  email?: EmailStatus
 }
 
 export interface Invoice {
@@ -410,6 +483,17 @@ export interface Meta {
   appearance?: Appearance
   /** Datos bancarios para que las familias paguen por transferencia. Sin ellos, la transferencia no se ofrece. */
   bank?: BankInfo
+  /** Cómo cobra la escuela a las familias (Configuración → Cobro). Sin configurar se usan los valores por omisión. */
+  cobro?: CobroConfig
+}
+
+/** Métodos con que la familia puede pagar en la app o en la escuela. */
+export type MetodoCobro = 'tarjeta' | 'spei' | 'oxxo' | 'efectivo' | 'deposito'
+
+export interface CobroConfig {
+  metodos: Record<MetodoCobro, boolean>
+  /** Los alumnos de secundaria y preparatoria pueden pagar sus propios cargos. */
+  alumnosPagan: boolean
 }
 
 /** Cuenta de la escuela para recibir transferencias (SPEI). */
@@ -426,6 +510,30 @@ export interface BankInfo {
 export interface Appearance {
   cards: 'seccion' | 'blanco' | SubjectColor
   menu: 'tarjetas' | 'blanco' | SubjectColor
+}
+
+/** Rol del personal creado por la escuela (Mensaje 22). Los permisos son por área de la matriz. */
+export interface StaffRole {
+  id: string
+  nombre: string
+  /** Plantilla de la que salió: caja, control, direccion, recepcion o personalizado. */
+  plantilla: string
+  permisos: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>>
+  createdAt: string
+  updatedAt?: string
+}
+
+/**
+ * Rol de una persona del personal (id = id de su ficha en «staff»). Sin asignación, la persona es
+ * administrador (así siguen las escuelas que solo tienen al administrador). roleId «admin» =
+ * administrador; «» = sin acceso; otro = un StaffRole de la escuela.
+ */
+export interface RoleAssignment {
+  id: string
+  staffId: string
+  roleId: string
+  at: string
+  by: string
 }
 
 /** Tablas que maneja el repositorio. Cada una es una lista de filas con `id`. */
@@ -461,6 +569,10 @@ export interface Tables {
   chatMessages: ChatMessage
   notifications: AppNotification
   cards: PaymentCard
+  paymentReceipts: PaymentReceipt
+  paymentReviews: PaymentReview
+  staffRoles: StaffRole
+  roleAssignments: RoleAssignment
 }
 
 export type TableName = keyof Tables
@@ -471,4 +583,8 @@ export interface Session {
   role: Role
   personId: string
   name: string
+  /** Personal con rol (Mensaje 22): permisos por área. Sin este campo, el perfil completo. */
+  permisos?: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>>
+  /** Nombre del rol del personal, para mostrarlo. */
+  rolNombre?: string
 }

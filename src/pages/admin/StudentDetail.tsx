@@ -13,6 +13,7 @@ import { StudentPhoto } from '../../components/StudentPhoto'
 import { QrCode } from '../../components/QrCode'
 import { formatQrCode, newQrCode, qrPayload } from '../../lib/qr'
 import { useApp } from '../../state/context'
+import { DateInput } from '../../components/DateInput'
 
 export function StudentDetail() {
   const { id = '' } = useParams()
@@ -147,7 +148,7 @@ function EditStudent({ student, onDone }: { student: Student; onDone: () => void
     <form onSubmit={(e) => void submit(e)} className="grid gap-3 sm:grid-cols-2" noValidate>
       <Field label="Nombre(s)">{(id) => <Input id={id} value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />}</Field>
       <Field label="Apellidos">{(id) => <Input id={id} value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />}</Field>
-      <Field label="Fecha de nacimiento">{(id) => <Input id={id} type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />}</Field>
+      <Field label="Fecha de nacimiento">{(id) => <DateInput id={id} value={form.birthDate} onChange={(v) => setForm({ ...form, birthDate: v })} />}</Field>
       <Field label="CURP">{(id) => <Input id={id} value={form.curp} maxLength={18} onChange={(e) => setForm({ ...form, curp: e.target.value.toUpperCase() })} />}</Field>
       <div className="sm:col-span-2">
         <Field label="Grupo" hint="Al cambiar de grupo, el historial de asistencia y calificaciones se conserva.">

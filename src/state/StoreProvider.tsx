@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiRepository, apiUrl } from '../data/apiAdapter'
-import { cuentaApi, ErrorApi, guardarSesion, leerSesionGuardada } from '../data/cuenta'
+import { cuentaApi, ErrorApi, guardarSesion, leerSesionGuardada, SESION_TERMINADA } from '../data/cuenta'
 import { ROL_DE_PERFIL, type SesionPublica } from '../data/cuentaTipos'
 import { LocalStorageRepository } from '../data/localAdapter'
 import type { EdugridRepository } from '../data/repository'
@@ -40,7 +40,15 @@ const readTheme = (): ThemeChoice => {
 
 /** La sesión de la app (rol + ficha) que corresponde al perfil elegido de una cuenta real. */
 const sesionDeCuenta = (c: SesionPublica | null): Session | null =>
-  c?.perfil ? { role: ROL_DE_PERFIL[c.perfil.tipo], personId: c.perfil.referencia, name: c.perfil.nombre || c.usuario.nombre } : null
+  c?.perfil
+    ? {
+        role: ROL_DE_PERFIL[c.perfil.tipo],
+        personId: c.perfil.referencia,
+        name: c.perfil.nombre || c.usuario.nombre,
+        // Personal con rol (Mensaje 22): el menú y las rutas se limitan a sus áreas.
+        ...(c.rol ? { permisos: c.rol.permisos, rolNombre: c.rol.nombre } : {}),
+      }
+    : null
 
 export function StoreProvider({ children, repository }: { children: ReactNode; repository?: EdugridRepository }) {
   /** Cuenta real (correo y contraseña). Si no hay, la app es el Colegio Demo. */
@@ -75,6 +83,12 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     setCuenta(null)
     setDb(null)
   }, [])
+
+  // D9: cualquier consulta de cuenta que responda 401 (por ejemplo, le quitaron el rol) cierra la sesión aquí.
+  useEffect(() => {
+    window.addEventListener(SESION_TERMINADA, salirLocal)
+    return () => window.removeEventListener(SESION_TERMINADA, salirLocal)
+  }, [salirLocal])
 
   const actualizarCuenta = useCallback((c: SesionPublica) => {
     guardarSesion(c)

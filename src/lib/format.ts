@@ -28,9 +28,16 @@ export const usarFechaReal = (real: boolean) => {
 }
 
 const p2 = (n: number) => String(n).padStart(2, '0')
-const hoyReal = () => {
+/** Fecha real de hoy (también en la demo). Los cobros en línea y sus recibos usan siempre la real. */
+export const hoyReal = () => {
   const d = new Date()
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
+}
+
+/** Fecha y hora reales (aunque la demo viva en su día simulado). */
+export const ahoraReal = () => {
+  const d = new Date()
+  return `${hoyReal()}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`
 }
 
 export const todayISO = () => (fechaReal ? hoyReal() : DEMO_TODAY)

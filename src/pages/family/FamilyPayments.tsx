@@ -1,55 +1,145 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
-import { Badge, Button, Card, EmptyState, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
-import type { Payment } from '../../data/types'
+import type { MetodoCobro, Payment, PaymentReceipt, PaymentReview, Student } from '../../data/types'
 import { BRAND_LABEL, formatExpiry, isExpired } from '../../lib/cards'
 import { bankOf, formatClabe } from '../../lib/banco'
-import { nowISO, todayISO, uid } from '../../lib/format'
-import { formatDate, formatMoney } from '../../lib/format'
+import { alumnoPuedePagar, formatoOxxo, METODO_COBRO_LABEL, metodosDisponibles } from '../../lib/cobro'
+import { formatoTamano, prepararComprobante, useCobro, type Comprobante } from '../../lib/cobroCliente'
+import { ahoraReal, formatDate, formatMoney, hoyReal, todayISO, uid } from '../../lib/format'
 import { studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
+import { pasarelaDeEscuela, type ResultadoCobro } from '../../cobro/pasarela'
 import { useApp } from '../../state/context'
+import { useDatosAlDia } from '../../state/useAlDia'
 
+/** Nombre corto de cada forma de pago en las pestañas del diálogo. */
+const PESTANA: Record<MetodoCobro, string> = { tarjeta: 'Tarjeta', spei: 'SPEI', oxxo: 'OXXO', deposito: 'Depósito', efectivo: 'En la escuela' }
+
+/** «tarjeta, SPEI, OXXO o en la escuela» para el subtítulo. */
+function listaMetodos(metodos: MetodoCobro[]): string {
+  const t: Record<MetodoCobro, string> = { tarjeta: 'con tu tarjeta', spei: 'por SPEI', oxxo: 'en OXXO', deposito: 'con depósito y comprobante', efectivo: 'en la escuela' }
+  const partes = metodos.map((m) => t[m])
+  return partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} o ${partes.at(-1)}`
+}
+
+type Resultado = { tipo: 'pago'; pago: Payment; recibo: PaymentReceipt | null } | { tipo: 'revision'; review: PaymentReview }
+
+/** Pagos de la familia (/familia/pagos). */
 export function FamilyPayments() {
   const { db, session } = useApp()
-  const kids = visibleStudents(db, session)
-  const [paying, setPaying] = useState<ChargeView | null>(null)
-  const [paid, setPaid] = useState<Payment | null>(null)
+  return <PagosPanel kids={visibleStudents(db, session)} esAlumno={false} puedePagar={db.students.length > 0} key={session.personId} />
+}
+
+/** Pagos del alumno (/alumno/pagos): sus propios cargos; paga solo si la escuela lo permite (secundaria y prepa). */
+export function StudentPayments() {
+  const { db, session } = useApp()
+  const yo = db.students.find((s) => s.id === session.personId)
+  return <PagosPanel kids={yo ? [yo] : []} esAlumno puedePagar={alumnoPuedePagar(db, yo)} key={session.personId} />
+}
+
+function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno: boolean; puedePagar: boolean }) {
+  const { db, session } = useApp()
+  // E3: con la vista abierta (y con el diálogo de pago abierto) se vuelven a pedir los datos al abrir, cada 10 s
+  // y al regresar a la pestaña: un depósito aprobado o rechazado, o un cambio en las formas de pago, se ve sin recargar.
+  useDatosAlDia()
+  const [paying, setPaying] = useState<{ charge: ChargeView; metodo?: MetodoCobro } | null>(null)
+  const [hecho, setHecho] = useState<Resultado | null>(null)
+  const metodos = metodosDisponibles(db.meta)
   const hasCards = db.cards.some((c) => c.guardianId === session.personId)
-  // La transferencia solo se ofrece si la escuela configuró sus datos bancarios.
-  const bank = bankOf(db.meta)
-  const canPay = hasCards || !!bank
-  const reminders = db.reminders.filter((r) => r.guardianId === session.personId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const ids = new Set(kids.map((k) => k.id))
+  const reminders = esAlumno ? [] : db.reminders.filter((r) => r.guardianId === session.personId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  // Depósitos enviados: el último de cada cargo (si lo rechazaron y se volvió a subir, solo cuenta el nuevo).
+  const revisiones = useMemo(() => {
+    const ultimas = new Map<string, PaymentReview>()
+    for (const r of [...db.paymentReviews].filter((x) => ids.has(x.studentId)).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))) ultimas.set(r.chargeId, r)
+    return [...ultimas.values()].filter((r) => r.status !== 'aprobado').sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db.paymentReviews, kids])
+  const enRevision = new Set(revisiones.filter((r) => r.status === 'en-revision').map((r) => r.chargeId))
+  const recibos = db.paymentReceipts.filter((r) => ids.has(r.studentId)).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
+  const subtitulo = esAlumno
+    ? puedePagar
+      ? `Tus cargos. Puedes pagar ${listaMetodos(metodos.filter((m) => m !== 'tarjeta'))}.`
+      : 'Tus cargos y tu estado de cuenta. Los pagos los hace tu familia.'
+    : metodos.length
+      ? `Consulta lo que falta y paga ${listaMetodos(metodos)}.`
+      : 'Consulta lo que falta. Para pagar, acude a la escuela.'
+
+  const charge = (c: ChargeView, metodo?: MetodoCobro) => {
+    setHecho(null)
+    setPaying({ charge: c, metodo })
+  }
+
   return (
     <>
-      <PageHeader title="Pagos" subtitle={bank ? 'Consulta lo que falta y paga con tu tarjeta, por transferencia o en la escuela.' : 'Consulta lo que falta y paga con tu tarjeta o en la escuela.'} />
-      {paid && (
-        <div className="mb-4" role="status">
+      <PageHeader title="Pagos" subtitle={subtitulo} />
+      {hecho?.tipo === 'pago' && (
+        <div className="mb-4" role="status" data-pago-hecho>
           <Notice tone="exito" icon="check">
-            Pago aplicado: {formatMoney(paid.amount)} con referencia {paid.reference}. Ya aparece en el estado de cuenta.
+            Pago aplicado: {formatMoney(hecho.pago.amount)} con referencia {hecho.pago.reference}.{' '}
+            {hecho.recibo ? (
+              <>
+                Tu recibo <Link className="font-semibold text-link underline" to={`/pagos/recibo/${hecho.recibo.id}`}>{hecho.recibo.folio}</Link> ya está en «Recibos»{hecho.recibo.email?.estado === 'enviado' ? ' y te llegó por correo' : ''}.
+              </>
+            ) : (
+              'Ya aparece en el estado de cuenta.'
+            )}
           </Notice>
         </div>
       )}
-      {!hasCards && (
+      {hecho?.tipo === 'revision' && (
+        <div className="mb-4" role="status" data-deposito-enviado>
+          <Notice tone="info" icon="check">Comprobante enviado: la escuela lo revisará. Mientras tanto el pago aparece «En revisión».</Notice>
+        </div>
+      )}
+      {!esAlumno && metodos.includes('tarjeta') && !hasCards && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint rounded-2xl border p-4 shadow-sm">
-          <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso{bank ? ', o paga por transferencia con los datos de la escuela' : ''}.</p>
+          <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso.</p>
           <LinkButton to="/familia/tarjetas" icon="tarjeta">Agregar tarjeta</LinkButton>
         </div>
       )}
       {reminders.length > 0 && (
         <Card title="Recordatorios de la escuela" className="mb-4">
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line" data-recordatorios>
             {reminders.map((r) => (
               <li key={r.id} className="py-2 text-sm">
                 <p className="text-heading">{r.message}</p>
-                <p className="text-xs text-muted">{formatDate(r.createdAt)}</p>
+                <p className="text-xs text-muted">{formatDate(r.createdAt)}{r.auto ? ' · Automático' : ''}{r.email?.estado === 'enviado' ? ' · Enviado por correo' : ''}</p>
               </li>
             ))}
           </ul>
         </Card>
       )}
-      {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnos vinculados">Pide a la escuela que vincule a tus hijos con tu cuenta para ver sus pagos.</EmptyState>}
+      {revisiones.length > 0 && (
+        <Card title="Depósitos enviados" className="mb-4">
+          <ul className="divide-y divide-line" data-revisiones>
+            {revisiones.map((r) => {
+              const c = studentCharges(db, r.studentId).find((x) => x.id === r.chargeId)
+              return (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-revision={r.status}>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-heading">{c?.description ?? 'Cargo'} · {formatMoney(r.amount)}</p>
+                    <p className="text-xs text-muted">Folio {r.operationFolio} · enviado {formatDate(r.submittedAt)}</p>
+                    {r.status === 'rechazado' && <p className="mt-1 text-danger" data-motivo-rechazo>Motivo: {r.reason}</p>}
+                  </div>
+                  {r.status === 'en-revision' ? (
+                    <Badge tone="aviso">En revisión</Badge>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Badge tone="peligro">Rechazado</Badge>
+                      {c && c.balance > 0 && puedePagar && <Button variant="secundario" icon="subir" onClick={() => charge(c, 'deposito')}>Volver a subir</Button>}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
+      {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnos vinculados">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
       <div className="grid gap-4 lg:grid-cols-2">
         {kids.map((k) => {
           const bal = studentBalance(db, k.id)
@@ -63,79 +153,121 @@ export function FamilyPayments() {
               ) : (
                 <ul className="mt-3 divide-y divide-line">
                   {pending.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                    <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm" data-cargo={c.id}>
                       <div className="min-w-0">
                         <p className="font-semibold text-heading">{c.description}</p>
-                        <p className="text-xs text-muted">Vence {formatDate(c.dueDate)}</p>
+                        <p className="text-xs text-muted">Vence {formatDate(c.dueDate)}{c.paid > 0 ? ` · pagado ${formatMoney(c.paid)} de ${formatMoney(c.amount)}` : ''}</p>
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="text-right">
                           <p className="font-semibold text-heading">{formatMoney(c.balance)}</p>
-                          <Badge tone={c.status === 'vencido' ? 'peligro' : c.status === 'parcial' ? 'aviso' : 'neutro'}>{c.status === 'vencido' ? 'Vencido' : c.status === 'parcial' ? 'Pago parcial' : 'Por vencer'}</Badge>
+                          <span className="inline-flex flex-wrap justify-end gap-1">
+                            {enRevision.has(c.id) && <Badge tone="info">En revisión</Badge>}
+                            {c.paid > 0 && <Badge tone="aviso">Pago parcial</Badge>}
+                            {!enRevision.has(c.id) && c.status === 'vencido' && <Badge tone="peligro">Vencido</Badge>}
+                            {!enRevision.has(c.id) && c.paid === 0 && c.status !== 'vencido' && <Badge tone="neutro">Por vencer</Badge>}
+                          </span>
                         </div>
-                        {/* «Pagar» siempre está: si falta tarjeta y la escuela no tiene datos bancarios, el diálogo explica qué falta. */}
-                        <Button icon="pagos" onClick={() => { setPaid(null); setPaying(c) }} aria-label={`Pagar ${c.description} de ${k.firstName}${bank || !canPay ? '' : ' con tarjeta'}`}>
-                          Pagar
-                        </Button>
+                        {/* «Pagar» siempre está para la familia: si falta algo, el diálogo explica qué. El alumno solo si la escuela lo permite. */}
+                        {puedePagar && (
+                          <Button icon="pagos" onClick={() => charge(c)} aria-label={`Pagar ${c.description} de ${k.firstName}`}>
+                            Pagar
+                          </Button>
+                        )}
                       </div>
                     </li>
                   ))}
                 </ul>
               )}
-              <LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="mt-4" icon="factura">Estado de cuenta y facturas</LinkButton>
+              <LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="mt-4" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton>
             </Card>
           )
         })}
       </div>
-      <Modal open={!!paying} onClose={() => setPaying(null)} title={bank || !canPay ? 'Pagar' : 'Pagar con tarjeta'}>
-        {paying && <PayDialog charge={paying} onDone={(p) => { setPaying(null); setPaid(p) }} />}
+      <Card title="Recibos" className="mt-4">
+        {recibos.length === 0 ? (
+          <p className="text-sm text-muted">Aquí aparece el recibo de cada pago, en cuanto se registra.</p>
+        ) : (
+          <ul className="divide-y divide-line" data-recibos>
+            {recibos.map((r) => {
+              const s = db.students.find((x) => x.id === r.studentId)
+              const c = db.charges.find((x) => x.id === r.chargeId)
+              return (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-recibo={r.folio}>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-heading">{r.folio} · {formatMoney(r.amount)}</p>
+                    <p className="text-xs text-muted">{formatDate(r.paidAt)} · {s ? s.firstName : ''} · {c?.description ?? ''}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {r.status === 'cancelado' ? <Badge tone="peligro">Cancelado</Badge> : <Badge tone="exito">Vigente</Badge>}
+                    <LinkButton to={`/pagos/recibo/${r.id}`} variant="secundario" icon="factura">Ver recibo</LinkButton>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Card>
+      <Modal open={!!paying} onClose={() => setPaying(null)} title="Pagar">
+        {paying && <PayDialog charge={paying.charge} inicial={paying.metodo} esAlumno={esAlumno} onDone={(r) => { setPaying(null); setHecho(r) }} />}
       </Modal>
     </>
   )
 }
 
-/** Diálogo de pago: tarjeta y, si la escuela tiene datos bancarios, transferencia. */
-function PayDialog({ charge, onDone }: { charge: ChargeView; onDone: (p: Payment) => void }) {
-  const { db, session, repo } = useApp()
-  const bank = bankOf(db.meta)
-  const hasCards = db.cards.some((c) => c.guardianId === session.personId)
-  const [method, setMethod] = useState<'tarjeta' | 'transferencia'>(hasCards || !bank ? 'tarjeta' : 'transferencia')
-  const [habiaBanco] = useState(!!bank)
-  // Con el diálogo abierto se vuelven a pedir los datos de la escuela (al abrir, cada 10 s y al regresar a
-  // la pestaña): si la dirección cambia o quita sus datos bancarios, el diálogo no muestra datos viejos.
-  useEffect(() => {
-    const actualizar = () => void repo.actualizar?.().catch(() => undefined)
-    actualizar()
-    const cada = window.setInterval(actualizar, 10_000)
-    const alVolver = () => document.visibilityState === 'visible' && actualizar()
-    document.addEventListener('visibilitychange', alVolver)
-    window.addEventListener('focus', actualizar)
-    return () => {
-      window.clearInterval(cada)
-      document.removeEventListener('visibilitychange', alVolver)
-      window.removeEventListener('focus', actualizar)
-    }
-  }, [repo])
-  if (!bank)
-    return (
-      <div className="space-y-4">
-        {habiaBanco && (
-          <div data-banco-retirado>
-            <Notice tone="aviso">La escuela quitó sus datos bancarios: la transferencia ya no está disponible. Paga con tarjeta o en la escuela.</Notice>
-          </div>
-        )}
-        <PayWithCard charge={charge} onDone={onDone} />
-      </div>
-    )
+/** Diálogo de pago con las formas de pago que la escuela tiene activas. */
+function PayDialog({ charge, inicial, esAlumno, onDone }: { charge: ChargeView; inicial?: MetodoCobro; esAlumno: boolean; onDone: (r: Resultado) => void }) {
+  const { db } = useApp()
+  const metodos = metodosDisponibles(db.meta)
+  const [metodo, setMetodo] = useState<MetodoCobro | null>(inicial && metodos.includes(inicial) ? inicial : (metodos[0] ?? null))
+  const [habiaBanco] = useState(!!bankOf(db.meta))
+  const banco = bankOf(db.meta)
+  const [montoTxt, setMontoTxt] = useState(charge.balance.toFixed(2))
+  const activo = metodo && metodos.includes(metodo) ? metodo : (metodos[0] ?? null)
+  const monto = Math.round(Number(montoTxt.replace(/[^\d.]/g, '')) * 100) / 100
+  const montoError = !(monto > 0) ? 'Escribe el monto a pagar.' : monto > charge.balance ? `El monto no puede ser mayor que el saldo (${formatMoney(charge.balance)}).` : ''
+  const student = db.students.find((s) => s.id === charge.studentId)
   return (
     <div className="space-y-4">
-      <Tabs label="Forma de pago" value={method} onChange={setMethod} options={[{ value: 'tarjeta', label: 'Tarjeta' }, { value: 'transferencia', label: 'Transferencia' }]} />
-      {method === 'tarjeta' ? <PayWithCard charge={charge} onDone={onDone} /> : <PayByTransfer charge={charge} />}
+      {habiaBanco && !banco && (
+        <div data-banco-retirado>
+          <Notice tone="aviso">La escuela quitó sus datos bancarios: SPEI y el depósito ya no están disponibles.{metodos.length ? ` Puedes pagar ${listaMetodos(metodos)}.` : ''}</Notice>
+        </div>
+      )}
+      <div className="rounded-2xl bg-surface-2 p-4">
+        <p className="text-sm text-muted">{student ? studentName(student) : ''}</p>
+        <p className="font-semibold text-heading">{charge.description}</p>
+        <p className="mt-1 text-2xl font-extrabold tabular-nums text-heading">{formatMoney(charge.balance)}</p>
+        {charge.paid > 0 && <p className="text-xs text-muted">Ya pagado: {formatMoney(charge.paid)} de {formatMoney(charge.amount)}</p>}
+      </div>
+      {!activo ? (
+        <Notice tone="aviso">La escuela no tiene formas de pago en línea activas. Pregunta en la escuela cómo pagar.</Notice>
+      ) : (
+        <>
+          {metodos.length > 1 && <Tabs label="Forma de pago" value={activo} onChange={setMetodo} options={metodos.map((m) => ({ value: m, label: PESTANA[m] }))} />}
+          {activo !== 'efectivo' && (
+            <label className="block text-sm font-semibold text-heading">
+              Monto a pagar
+              <Input className="mt-1 tabular-nums" inputMode="decimal" value={montoTxt} onChange={(e) => setMontoTxt(e.target.value)} aria-describedby="monto-ayuda" data-monto />
+              <span id="monto-ayuda" className="mt-1 block text-xs font-normal text-muted">{montoError || 'Puedes pagar una parte; el resto queda como saldo.'}</span>
+            </label>
+          )}
+          {activo === 'tarjeta' && (esAlumno ? <Notice tone="info">Las tarjetas guardadas son de tu familia. Paga por SPEI, OXXO o depósito, o pide a tu familia que pague desde su cuenta.</Notice> : <PayWithCard charge={charge} monto={monto} error={montoError} onDone={onDone} />)}
+          {activo === 'spei' && banco && <PayBySpei charge={charge} monto={monto} error={montoError} onDone={onDone} />}
+          {activo === 'oxxo' && <PayAtOxxo charge={charge} monto={monto} error={montoError} onDone={onDone} />}
+          {activo === 'deposito' && banco && <PayByDeposit charge={charge} monto={monto} error={montoError} onDone={onDone} />}
+          {activo === 'efectivo' && (
+            <div data-pago-efectivo>
+              <Notice tone="info" icon="pagos">Paga en la caja de la escuela. En cuanto lo registren, tu recibo aparece aquí en «Recibos» y te llega por correo.</Notice>
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }
 
-function CopyRow({ label, value, shown, mono }: { label: string; value: string; shown?: string; mono?: boolean }) {
+export function CopyRow({ label, value, shown, mono }: { label: string; value: string; shown?: string; mono?: boolean }) {
   const [copied, setCopied] = useState<'si' | 'no' | ''>('')
   const copy = async () => {
     try {
@@ -159,54 +291,58 @@ function CopyRow({ label, value, shown, mono }: { label: string; value: string; 
   )
 }
 
-function PayByTransfer({ charge }: { charge: ChargeView }) {
-  const { db } = useApp()
-  const bank = bankOf(db.meta)!
-  const student = db.students.find((s) => s.id === charge.studentId)
-  return (
-    <div className="space-y-3" data-pago-transferencia>
-      <div className="rounded-2xl bg-surface-2 p-4">
-        <p className="text-sm text-muted">{student ? studentName(student) : ''}</p>
-        <p className="font-semibold text-heading">{charge.description}</p>
-        <p className="mt-1 text-2xl font-extrabold tabular-nums text-heading">{formatMoney(charge.balance)}</p>
-      </div>
-      <p className="flex items-center gap-2 text-sm font-semibold text-heading"><Icon name="banco" size={18} /> Transfiere a la cuenta de la escuela</p>
-      <dl className="divide-y divide-line rounded-xl border border-line px-3">
-        <CopyRow label="Banco" value={bank.banco} />
-        <CopyRow label="CLABE" value={bank.clabe} shown={formatClabe(bank.clabe)} mono />
-        <CopyRow label="Beneficiario" value={bank.beneficiario} />
-        <CopyRow label="Monto" value={charge.balance.toFixed(2)} shown={formatMoney(charge.balance)} />
-        {bank.referencia && <CopyRow label="Referencia" value={bank.referencia} />}
-        {student?.enrollmentId && <CopyRow label="Matrícula del alumno" value={student.enrollmentId} />}
-      </dl>
-      <p className="text-xs text-muted">Escribe la referencia y la matrícula en el concepto de la transferencia. Cuando la escuela reciba tu transferencia la registrará y aparecerá en tu estado de cuenta. Conserva tu comprobante.</p>
-    </div>
-  )
+interface PanelProps {
+  charge: ChargeView
+  monto: number
+  error: string
+  onDone: (r: Resultado) => void
 }
 
-function PayWithCard({ charge, onDone }: { charge: ChargeView; onDone: (p: Payment) => void }) {
-  const { db, session, act } = useApp()
+/** Pago en línea (tarjeta, SPEI u OXXO) ya confirmado: se registra el pago y sale su recibo. */
+function useAplicarPago() {
+  const { db, session } = useApp()
+  const { registrarPago } = useCobro()
+  return async (charge: ChargeView, monto: number, r: ResultadoCobro, metodo: 'tarjeta' | 'spei' | 'oxxo', detalle: string): Promise<Resultado> => {
+    const student = db.students.find((s) => s.id === charge.studentId)
+    const pago: Payment = { id: uid('pg'), chargeId: charge.id, studentId: charge.studentId, amount: monto, method: metodo, paidAt: hoyReal(), reference: r.referencia, registeredBy: session.personId, invoiceId: null, channel: 'en-linea' }
+    let recibo: PaymentReceipt | null = null
+    try {
+      recibo = await registrarPago(pago, { action: `Pagó en línea (${METODO_COBRO_LABEL[metodo]})`, detail: `${student ? studentName(student) : ''} · ${charge.description} · ${formatMoney(monto)} · ${detalle} · orden ${r.id}` })
+    } catch {
+      // El pago quedó registrado; si el recibo falla se puede volver a pedir desde el estado de cuenta.
+    }
+    return { tipo: 'pago', pago, recibo }
+  }
+}
+
+function DemoAviso() {
+  return <p className="text-xs text-muted">Pago de demostración (Conekta en modo demo): no se hace ningún cargo real. El dinero de las colegiaturas va a la cuenta de la escuela.</p>
+}
+
+function PayWithCard({ charge, monto, error, onDone }: PanelProps) {
+  const { db, session } = useApp()
+  const aplicar = useAplicarPago()
   const cards = db.cards.filter((c) => c.guardianId === session.personId && !isExpired(c.expMonth, c.expYear, todayISO()))
   const [cardId, setCardId] = useState(cards.find((c) => c.isDefault)?.id ?? cards[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
+  const [fallo, setFallo] = useState('')
   const card = cards.find((c) => c.id === cardId)
-  const student = db.students.find((s) => s.id === charge.studentId)
   const pay = async () => {
-    if (!card) return
+    if (!card || error) return
     setBusy(true)
-    const n = db.payments.filter((p) => p.reference.startsWith('DEMO-TAR-')).length + 1
-    const p: Payment = { id: uid('pg'), chargeId: charge.id, studentId: charge.studentId, amount: charge.balance, method: 'tarjeta', paidAt: nowISO().slice(0, 10), reference: `DEMO-TAR-${String(n).padStart(4, '0')}`, registeredBy: session.personId, invoiceId: null }
-    await act((repo) => repo.insert('payments', [p]), { action: 'Pagó con tarjeta', detail: `${student ? studentName(student) : ''} · ${charge.description} · ${formatMoney(p.amount)} · ${BRAND_LABEL[card.brand]} ${card.last4}` })
-    onDone(p)
+    setFallo('')
+    const consecutivo = db.payments.filter((p) => p.reference.startsWith('DEMO-TAR-')).length + 1
+    // A la pasarela solo viajan la marca y los últimos 4 (nunca el número completo ni el código de seguridad).
+    const r = await pasarelaDeEscuela().crearOrden({ monto, moneda: 'MXN', metodo: 'tarjeta', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, tarjeta: { marca: card.brand, ultimos4: card.last4, consecutivo } })
+    if (r.estado !== 'pagado') {
+      setBusy(false)
+      return setFallo('El banco rechazó el cargo. Prueba con otra tarjeta u otra forma de pago.')
+    }
+    onDone(await aplicar(charge, monto, r, 'tarjeta', `${BRAND_LABEL[card.brand]} ${card.last4}`))
   }
   if (cards.length === 0)
     return (
       <div className="space-y-4" data-pagar-falta>
-        <div className="rounded-2xl bg-surface-2 p-4">
-          <p className="text-sm text-muted">{student ? studentName(student) : ''}</p>
-          <p className="font-semibold text-heading">{charge.description}</p>
-          <p className="mt-1 text-2xl font-extrabold tabular-nums text-heading">{formatMoney(charge.balance)}</p>
-        </div>
         <Notice tone="aviso">
           {db.cards.some((c) => c.guardianId === session.personId) ? 'Tus tarjetas guardadas están vencidas. ' : 'Todavía no tienes una tarjeta guardada. '}
           Agrega una tarjeta en Mis tarjetas o paga en la escuela.
@@ -217,12 +353,7 @@ function PayWithCard({ charge, onDone }: { charge: ChargeView; onDone: (p: Payme
       </div>
     )
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl bg-surface-2 p-4">
-        <p className="text-sm text-muted">{student ? studentName(student) : ''}</p>
-        <p className="font-semibold text-heading">{charge.description}</p>
-        <p className="mt-1 text-2xl font-extrabold tabular-nums text-heading">{formatMoney(charge.balance)}</p>
-      </div>
+    <div className="space-y-4" data-pago-tarjeta>
       {cards.length > 1 && (
         <label className="block text-sm font-semibold text-heading">
           Tarjeta
@@ -236,9 +367,162 @@ function PayWithCard({ charge, onDone }: { charge: ChargeView; onDone: (p: Payme
           <VirtualCard brand={card.brand} last4={card.last4} holder={card.holder} expiry={formatExpiry(card.expMonth, card.expYear)} flipped={false} schoolName={db.meta.school.shortName} />
         </div>
       )}
-      <p className="text-xs text-muted">Pago de demostración: no se hace ningún cargo real. En producción el cobro lo procesa una pasarela certificada.</p>
+      {fallo && <Notice tone="peligro">{fallo}</Notice>}
+      <DemoAviso />
       <div className="flex justify-end">
-        <Button icon="candado" onClick={() => void pay()} disabled={busy || !card}>{busy ? 'Procesando…' : `Pagar ${formatMoney(charge.balance)}`}</Button>
+        <Button icon="candado" onClick={() => void pay()} disabled={busy || !card || !!error}>{busy ? 'Procesando…' : `Pagar ${formatMoney(monto || 0)}`}</Button>
+      </div>
+    </div>
+  )
+}
+
+function PayBySpei({ charge, monto, error, onDone }: PanelProps) {
+  const { db, session } = useApp()
+  const aplicar = useAplicarPago()
+  const bank = bankOf(db.meta)!
+  const student = db.students.find((s) => s.id === charge.studentId)
+  const [orden, setOrden] = useState<ResultadoCobro | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    void pasarelaDeEscuela()
+      .crearOrden({ monto: charge.balance, moneda: 'MXN', metodo: 'spei', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, clabeEscuela: bank.clabe })
+      .then((r) => vivo && setOrden(r))
+    return () => {
+      vivo = false
+    }
+  }, [charge.id, charge.balance, charge.description, session.name, bank.clabe])
+  const confirmar = async () => {
+    if (!orden || error) return
+    setBusy(true)
+    onDone(await aplicar(charge, monto, await pasarelaDeEscuela().simularConfirmacion(orden), 'spei', `SPEI a CLABE terminación ${bank.clabe.slice(-4)}`))
+  }
+  return (
+    <div className="space-y-3" data-pago-transferencia data-pago-spei>
+      <p className="flex items-center gap-2 text-sm font-semibold text-heading"><Icon name="banco" size={18} /> Transfiere por SPEI a la cuenta de la escuela</p>
+      <dl className="divide-y divide-line rounded-xl border border-line px-3">
+        <CopyRow label="Banco" value={bank.banco} />
+        <CopyRow label="CLABE" value={bank.clabe} shown={formatClabe(bank.clabe)} mono />
+        <CopyRow label="Beneficiario" value={bank.beneficiario} />
+        <CopyRow label="Monto exacto" value={(monto || 0).toFixed(2)} shown={formatMoney(monto || 0)} />
+        {orden && <CopyRow label="Referencia" value={orden.referencia} mono />}
+        {bank.referencia && <CopyRow label="Concepto" value={bank.referencia} />}
+        {student?.enrollmentId && <CopyRow label="Matrícula del alumno" value={student.enrollmentId} />}
+      </dl>
+      <p className="text-xs text-muted">Escribe la referencia en el concepto de la transferencia y manda el monto exacto. En producción, Conekta avisa cuando llega la transferencia y el pago se aplica solo, con su recibo.</p>
+      <DemoAviso />
+      <div className="flex justify-end">
+        <Button variant="secundario" icon="check" onClick={() => void confirmar()} disabled={busy || !orden || !!error}>{busy ? 'Aplicando…' : 'Simular pago recibido (DEMO)'}</Button>
+      </div>
+    </div>
+  )
+}
+
+function PayAtOxxo({ charge, monto, error, onDone }: PanelProps) {
+  const { session } = useApp()
+  const aplicar = useAplicarPago()
+  const [orden, setOrden] = useState<ResultadoCobro | null>(null)
+  const [busy, setBusy] = useState(false)
+  const generar = async () => {
+    if (error) return
+    setBusy(true)
+    setOrden(await pasarelaDeEscuela().crearOrden({ monto, moneda: 'MXN', metodo: 'oxxo', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' } }))
+    setBusy(false)
+  }
+  const confirmar = async () => {
+    if (!orden) return
+    setBusy(true)
+    onDone(await aplicar(charge, monto, await pasarelaDeEscuela().simularConfirmacion(orden), 'oxxo', `OXXO ${orden.codigoOxxo ?? ''}`))
+  }
+  if (!orden)
+    return (
+      <div className="space-y-3" data-pago-oxxo>
+        <p className="text-sm">Genera una referencia y paga {formatMoney(monto || 0)} en efectivo en cualquier OXXO. OXXO puede cobrar una comisión.</p>
+        <DemoAviso />
+        <div className="flex justify-end">
+          <Button icon="pagos" onClick={() => void generar()} disabled={busy || !!error}>{busy ? 'Generando…' : 'Generar referencia OXXO'}</Button>
+        </div>
+      </div>
+    )
+  return (
+    <div className="space-y-3" data-pago-oxxo>
+      <dl className="divide-y divide-line rounded-xl border border-line px-3">
+        <CopyRow label="Referencia OXXO" value={orden.codigoOxxo ?? ''} shown={formatoOxxo(orden.codigoOxxo ?? '')} mono />
+        <CopyRow label="Monto" value={(monto || 0).toFixed(2)} shown={formatMoney(monto || 0)} />
+      </dl>
+      <p className="text-xs text-muted">Muestra esta referencia en la caja de OXXO. En producción, Conekta avisa cuando pagas y el pago se aplica solo, con su recibo.</p>
+      <DemoAviso />
+      <div className="flex justify-end">
+        <Button variant="secundario" icon="check" onClick={() => void confirmar()} disabled={busy}>{busy ? 'Aplicando…' : 'Simular pago en OXXO (DEMO)'}</Button>
+      </div>
+    </div>
+  )
+}
+
+function PayByDeposit({ charge, monto, error, onDone }: PanelProps) {
+  const { db, session, act } = useApp()
+  const { subirComprobante } = useCobro()
+  const bank = bankOf(db.meta)!
+  const [folio, setFolio] = useState('')
+  const [archivo, setArchivo] = useState<Comprobante | null>(null)
+  const [aviso, setAviso] = useState('')
+  const [busy, setBusy] = useState(false)
+  const elegir = async (f: File) => {
+    setAviso('')
+    setArchivo(null)
+    try {
+      setArchivo(await prepararComprobante(f))
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : 'No se pudo leer el archivo.')
+    }
+  }
+  const enviar = async () => {
+    const faltan = [!folio.trim() && 'el folio de la operación', !archivo && 'la foto o PDF del comprobante'].filter(Boolean)
+    if (error) return setAviso(error)
+    if (faltan.length) return setAviso(`Falta ${faltan.join(' y ')}.`)
+    setBusy(true)
+    setAviso('')
+    try {
+      const adj = await subirComprobante(archivo!)
+      const review: PaymentReview = {
+        id: uid('dep'),
+        chargeId: charge.id,
+        studentId: charge.studentId,
+        submittedBy: session.personId,
+        submittedRole: session.role === 'alumno' ? 'alumno' : 'familia',
+        amount: monto,
+        operationFolio: folio.trim(),
+        attachment: { id: adj.id, name: archivo!.nombre, mime: archivo!.tipo, size: archivo!.tamano, storage: adj.storage, ...(adj.dataUrl ? { dataUrl: adj.dataUrl } : {}) },
+        status: 'en-revision',
+        submittedAt: ahoraReal(),
+      }
+      await act((repo) => repo.insert('paymentReviews', [review]), { action: 'Envió comprobante de depósito', detail: `${charge.description} · ${formatMoney(monto)} · folio ${review.operationFolio}` })
+      onDone({ tipo: 'revision', review })
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : 'No se pudo enviar el comprobante.')
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="space-y-3" data-pago-deposito>
+      <p className="text-sm">Deposita o transfiere a la cuenta de la escuela y sube tu comprobante. La escuela lo valida y te llega el recibo.</p>
+      <dl className="divide-y divide-line rounded-xl border border-line px-3">
+        <CopyRow label="Banco" value={bank.banco} />
+        <CopyRow label="CLABE" value={bank.clabe} shown={formatClabe(bank.clabe)} mono />
+        <CopyRow label="Beneficiario" value={bank.beneficiario} />
+      </dl>
+      <label className="block text-sm font-semibold text-heading">
+        Folio u operación del depósito
+        <Input className="mt-1" value={folio} onChange={(e) => setFolio(e.target.value)} autoComplete="off" maxLength={40} />
+      </label>
+      <p className="text-xs text-muted" data-aviso-jpg>Las fotos (JPG, PNG o WebP) se guardan como JPG comprimido para que pesen menos; los PDF se suben tal cual, hasta 2 MB.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <FilePickButton icon="subir" accept="image/*,application/pdf" onFile={(f) => void elegir(f)}>{archivo ? 'Cambiar comprobante' : 'Subir comprobante'}</FilePickButton>
+        {archivo && <span className="text-sm text-muted" data-comprobante-listo>{archivo.nombre} · {formatoTamano(archivo.tamano)}</span>}
+      </div>
+      {aviso && <Notice tone="peligro">{aviso}</Notice>}
+      <div className="flex justify-end">
+        <Button icon="enviar" onClick={() => void enviar()} disabled={busy}>{busy ? 'Enviando…' : 'Enviar comprobante'}</Button>
       </div>
     </div>
   )

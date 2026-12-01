@@ -68,9 +68,11 @@ export function Invitacion() {
     )
   if (!inv) return <LoadingState label={I.abriendo} />
 
-  const perfil = t.perfiles.nombre[inv.tipo].toLowerCase()
+  // D10: el personal con rol ve su rol real (Caja / Cobranza, Control Escolar…), no «administrador».
+  const perfil = inv.rol ?? t.perfiles.nombre[inv.tipo].toLowerCase()
+  const esRol = !!inv.rol
   return (
-    <AuthLayout title={I.teInvitan(inv.escuela)} subtitle={<>{I.holaAntes}<strong className="text-white">{inv.nombre}</strong>{I.holaMedio}<strong className="text-white">{perfil}</strong>{I.holaDespues}</>}>
+    <AuthLayout title={I.teInvitan(inv.escuela)} subtitle={<>{I.holaAntes}<strong className="text-white">{inv.nombre}</strong>{I.holaMedio(esRol)}<strong className="text-white" data-rol-invitacion>{perfil}</strong>{I.holaDespues}</>}>
       {inv.estado !== 'vigente' ? (
         <div className="grid gap-3">
           <Notice tone="aviso">{inv.estado === 'usada' ? I.usada : I.vencida}</Notice>
@@ -83,7 +85,7 @@ export function Invitacion() {
           </p>
           {inv.cuentaActiva ? (
             <>
-              <Notice tone="info">{I.yaTienes(inv.escuela, perfil)}</Notice>
+              <Notice tone="info">{I.yaTienes(inv.escuela, perfil, esRol)}</Notice>
               <Field label={I.tuContrasena}>{(id) => <PasswordInput id={id} value={contrasena} onChange={setContrasena} autoComplete="current-password" show={ver} onToggle={() => setVer(!ver)} />}</Field>
             </>
           ) : (

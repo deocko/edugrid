@@ -14,6 +14,7 @@ import { BotonExportar } from '../../components/BotonExportar'
 import { InvitacionesModulo } from '../../components/Invitaciones'
 import type { ResultadoInvitacion } from '../../data/cuentaTipos'
 import { isPreschool } from '../../lib/scope'
+import { DateInput } from '../../components/DateInput'
 
 const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
 
@@ -194,12 +195,13 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
       { action: 'Inscribió alumno', detail: `${studentName(student)} en ${groupLabel(db, student.groupId)}` },
     )
     // La familia nueva con correo recibe su invitación; el alumno (desde primaria) también, al correo de su tutor.
-    const correo = newGuardian?.email.trim().toLowerCase() ?? ''
-    const invitadas = newGuardian && correo
-      ? await invitar([
-          { tipo: 'familia', referencia: newGuardian.id, correo, nombre: `${newGuardian.firstName} ${newGuardian.lastName}` },
-          ...(isPreschool(levelOfGroup(db, student.groupId)) ? [] : [{ tipo: 'alumno' as const, referencia: student.id, correo, nombre: studentName(student) }]),
-        ])
+    // E1: con un tutor ya registrado, el hijo nuevo también recibe su perfil de Alumno (si la familia ya
+    // tiene cuenta, el servidor lo agrega directo a esa cuenta; si no, va en su invitación pendiente).
+    const tutor = newGuardian ?? db.guardians.find((g) => g.id === guardianId)
+    const correo = tutor?.email.trim().toLowerCase() ?? ''
+    const alumno = isPreschool(levelOfGroup(db, student.groupId)) ? [] : [{ tipo: 'alumno' as const, referencia: student.id, correo, nombre: studentName(student) }]
+    const invitadas = tutor && correo
+      ? await invitar(newGuardian ? [{ tipo: 'familia', referencia: newGuardian.id, correo, nombre: `${newGuardian.firstName} ${newGuardian.lastName}` }, ...alumno] : alumno)
       : []
     onDone(student, invitadas)
   }
@@ -210,7 +212,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
         <legend className="mb-2 text-sm font-bold text-heading">Datos del alumno</legend>
         <Field label="Nombre(s)">{(id) => <Input id={id} value={form.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="off" />}</Field>
         <Field label="Apellidos">{(id) => <Input id={id} value={form.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="off" />}</Field>
-        <Field label="Fecha de nacimiento">{(id) => <Input id={id} type="date" value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} />}</Field>
+        <Field label="Fecha de nacimiento">{(id) => <DateInput id={id} value={form.birthDate} onChange={(v) => set('birthDate', v)} />}</Field>
         <Field label="CURP (opcional)" hint="Puedes capturarla después">{(id) => <Input id={id} value={form.curp} maxLength={18} onChange={(e) => set('curp', e.target.value.toUpperCase())} />}</Field>
         <div className="sm:col-span-2">
           <Field label="Grupo">

@@ -21,6 +21,7 @@ export const TODAS_LAS_TABLAS: TableName[] = [
   'staff', 'cycles', 'periods', 'grades', 'groups', 'subjects', 'teachers', 'assignments', 'schedule', 'guardians', 'students',
   'attendance', 'gradeRecords', 'closures', 'homework', 'announcements', 'receipts', 'events', 'concepts', 'charges', 'payments',
   'reminders', 'invoices', 'audit', 'rooms', 'checkins', 'studentUpdates', 'chatThreads', 'chatMessages', 'notifications', 'cards',
+  'paymentReceipts', 'paymentReviews', 'staffRoles', 'roleAssignments',
 ]
 
 /**
