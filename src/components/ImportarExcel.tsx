@@ -1,3 +1,4 @@
+import { BotonCopiar } from './BotonCopiar'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { NOMBRE_PERFIL, type ResultadoInvitacion } from '../data/cuentaTipos'
@@ -53,7 +54,7 @@ export function ListaInvitaciones({ resultados }: { resultados: ResultadoInvitac
   return (
     <div className="grid min-w-0 gap-2" data-invitaciones>
       <p className="text-sm font-bold text-heading">Invitaciones por correo</p>
-      {conLiga && <Notice tone="aviso">Modo demo: los correos no se envían. Abre cada liga para crear la contraseña de esa persona.</Notice>}
+      {conLiga && <Notice tone="aviso">Fuera de producción la liga se muestra aquí: ábrela o cópiala para crear la contraseña de esa persona. En producción solo llega por correo.</Notice>}
       <ul className="grid min-w-0 gap-2">
         {resultados.map((r) => (
           // Correos y ligas largas: una sola línea con «…» y completos al pasar el cursor (title); nunca desbordan la tarjeta.
@@ -68,7 +69,10 @@ export function ListaInvitaciones({ resultados }: { resultados: ResultadoInvitac
             </span>
             {r.motivo && r.estado !== 'no-enviada' && <span className="mt-1 block min-w-0 text-xs text-muted"><TextoConCorreos texto={r.motivo} /></span>}
             {r.liga && (
-              <Recortado as="a" href={`#${r.liga.split('#')[1] ?? ''}`} texto={r.liga} className="mt-1 block min-w-0 text-xs font-semibold text-link underline" data-liga-invitacion={r.correo} />
+              <span className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+                <Recortado as="a" href={`#${r.liga.split('#')[1] ?? ''}`} texto={r.liga} className="block min-w-0 flex-1 text-xs font-semibold text-link underline" data-liga-invitacion={r.correo} />
+                <BotonCopiar valor={r.liga} etiqueta="Copiar liga" nombre={`la liga de ${r.nombre || r.correo}`} />
+              </span>
             )}
           </li>
         ))}

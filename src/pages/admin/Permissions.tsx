@@ -1,6 +1,9 @@
 import { Card, Notice, PageHeader, Table, TD, TH } from '../../components/ui'
 import type { Role } from '../../data/types'
 import { ACCESS_LABEL, PERMISSION_MATRIX, ROLE_LABEL, type Access } from '../../lib/permissions'
+import { AREA_INFO, AREAS, limpiarPermisos, nivelDe } from '../../lib/roles'
+import { useApp } from '../../state/context'
+import { NivelChip, RolesPersonal } from './RolesPersonal'
 
 const ROLES: Role[] = ['admin', 'docente', 'familia', 'alumno']
 const TONE: Record<Access, string> = {
@@ -12,10 +15,17 @@ const TONE: Record<Access, string> = {
   ninguno: 'bg-surface-2 text-muted',
 }
 
+/** Configuración → Roles y permisos: los 4 perfiles fijos (matriz base) y los roles del personal de la escuela. */
 export function Permissions() {
+  const { db } = useApp()
+  const roles = db.staffRoles
   return (
     <>
-      <PageHeader title="Permisos por perfil" subtitle="Quién puede ver qué dentro de EDUGRID." />
+      <PageHeader title="Roles y permisos" subtitle="Quién puede ver qué dentro de EDUGRID: los 4 perfiles fijos y los roles de tu personal." />
+      <div className="mb-6">
+        <RolesPersonal />
+      </div>
+      <h2 className="mb-2 text-lg font-bold text-heading">Permisos por perfil</h2>
       <div className="mb-4">
         <Notice tone="info" icon="escudo">
           Nunca se muestran datos de un menor a quien no le corresponde. Cada consulta se filtra según el perfil y los intentos de acceso no permitidos quedan en la bitácora.
@@ -64,6 +74,38 @@ export function Permissions() {
           </tbody>
         </Table>
       </Card>
+      {roles.length > 0 && (
+        <>
+          <h2 className="mt-6 mb-2 text-lg font-bold text-heading">Roles del personal</h2>
+          <Card>
+            <Table caption="Permisos de los roles del personal">
+              <thead>
+                <tr>
+                  <th className={TH}>Área</th>
+                  {roles.map((r) => (
+                    <th key={r.id} className={`${TH} text-center`}>{r.nombre}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {AREAS.map((a) => (
+                  <tr key={a}>
+                    <td className={TD}>
+                      <p className="font-semibold text-heading">{AREA_INFO[a].nombre}</p>
+                      <p className="text-xs text-muted">{AREA_INFO[a].descripcion}</p>
+                    </td>
+                    {roles.map((r) => (
+                      <td key={r.id} className={`${TD} text-center`}>
+                        <NivelChip n={nivelDe(limpiarPermisos(r.permisos), a)} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
+        </>
+      )}
     </>
   )
 }

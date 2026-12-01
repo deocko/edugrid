@@ -10,6 +10,7 @@ import { formatDate, formatMoney, todayISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
 import { canSeeStudent, groupLabel, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { useDatosAlDia } from '../../state/useAlDia'
 import { SubjectTag } from '../../components/Subject'
 import { subjectStripe } from '../../lib/subjects'
 
@@ -19,6 +20,8 @@ const VIEWS: View[] = ['dia', 'calificaciones', 'asistencia', 'tareas', 'horario
 export function ChildPage() {
   const { id = '' } = useParams()
   const { db, session, log } = useApp()
+  // E3: el saldo «Por pagar» y lo demás de la ficha se ven al día sin recargar.
+  useDatosAlDia()
   const [params] = useSearchParams()
   const [view, setView] = useState<View>(VIEWS.includes(params.get('vista') as View) ? (params.get('vista') as View) : 'calificaciones')
   const student = db.students.find((s) => s.id === id)

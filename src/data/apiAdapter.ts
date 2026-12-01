@@ -45,7 +45,9 @@ export class ApiRepository implements EdugridRepository {
   private enviando = 0
   /** Sube con cada cambio local: si cambió mientras se pedían datos, esos datos ya son viejos. */
   private version = 0
-  private revalidando = false
+  /** Lectura por detrás en curso y si hay que repetirla al terminar. */
+  private enCurso: Promise<void> | null = null
+  private otraVez = false
   private readonly oyentes = new Set<(e: EventoRepositorio) => void>()
 
   /** Token de la sesión real. Sin token, la API atiende al Colegio Demo. */
@@ -135,10 +137,30 @@ export class ApiRepository implements EdugridRepository {
     return this.revalidar()
   }
 
-  /** Pide los datos al servidor por detrás y avisa si cambiaron. */
-  private async revalidar(): Promise<void> {
-    if (this.revalidando || this.ocupada() || !this.cache) return
-    this.revalidando = true
+  /**
+   * Pide los datos al servidor por detrás y avisa si cambiaron. Si ya hay una lectura en curso,
+   * se repite al terminar (E3): esa lectura pudo salir antes del cambio que se quiere ver.
+   */
+  private revalidar(): Promise<void> {
+    if (this.enCurso) {
+      this.otraVez = true
+      return this.enCurso
+    }
+    this.enCurso = (async () => {
+      try {
+        do {
+          this.otraVez = false
+          await this.leerDeNuevo()
+        } while (this.otraVez)
+      } finally {
+        this.enCurso = null
+      }
+    })()
+    return this.enCurso
+  }
+
+  private async leerDeNuevo(): Promise<void> {
+    if (this.ocupada() || !this.cache) return
     const version = this.version
     try {
       const db = await this.pedir<Database>()
@@ -148,8 +170,6 @@ export class ApiRepository implements EdugridRepository {
       this.emitir({ tipo: 'datos' })
     } catch {
       // Sin red: se sigue con la copia local y se reintenta en la siguiente lectura.
-    } finally {
-      this.revalidando = false
     }
   }
 

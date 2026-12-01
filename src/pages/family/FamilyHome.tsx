@@ -7,11 +7,14 @@ import { formatDate, formatMoney, nowISO, todayISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
 import { LEVEL_LABEL, averageFor, formatAverage, groupLabel, isPreschool, levelOfGroup, userKey, visibleAnnouncements, visibleEvents, visibleStudents } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { useDatosAlDia } from '../../state/useAlDia'
 import { checkinsOfDay } from '../../lib/presence'
 import type { Database } from '../../data/types'
 
 export function FamilyHome() {
   const { db, session, act } = useApp()
+  // E3: saldos y avisos al día sin recargar (por ejemplo, después de que la escuela aprueba un depósito).
+  useDatosAlDia()
   const kids = visibleStudents(db, session)
   // Cada hijo es un expediente contraído; al tocarlo se abre con lo de hoy y sus datos.
   const [open, setOpen] = useState<Set<string>>(() => new Set())

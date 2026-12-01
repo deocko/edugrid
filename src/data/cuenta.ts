@@ -1,6 +1,7 @@
 import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
-import type { Branding } from './types'
+import type { Branding, PaymentReceipt, RoleAssignment, StaffMember } from './types'
+import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
  * Cliente de /api/cuenta: inicio de sesión real, alta de escuela e invitaciones.
@@ -8,6 +9,8 @@ import type { Branding } from './types'
  * aquí solo queda el token de la sesión.
  */
 const CLAVE = 'edugrid.sesion'
+/** Evento del navegador cuando el servidor dice que la sesión ya no vale (401). */
+export const SESION_TERMINADA = 'edugrid:sesion-terminada'
 
 export class ErrorApi extends Error {
   readonly estado: number
@@ -33,6 +36,8 @@ async function pedir<T>(accion: string, o: { cuerpo?: unknown; token?: string; q
     throw new ErrorApi(0, 'Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
   }
   const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null
+  // Sesión que ya no vale (cerrada, vencida o sin acceso a la escuela): la app sale en ese momento.
+  if (res.status === 401 && o.token && typeof window !== 'undefined') window.dispatchEvent(new Event(SESION_TERMINADA))
   if (!res.ok) throw new ErrorApi(res.status, cuerpo?.error ?? `El servidor respondió con error ${res.status}.`, (cuerpo ?? {}) as Record<string, unknown>)
   return cuerpo as T
 }
@@ -54,9 +59,31 @@ export const cuentaApi = {
   invitacion: (token: string) => pedir<InvitacionPublica>('invitacion', { query: `?token=${encodeURIComponent(token)}` }),
   aceptar: (token: string, contrasena: string) => pedir<SesionPublica>('aceptar', { cuerpo: { token, contrasena } }),
   invitar: (token: string, personas: PersonaInvitada[]) => pedir<{ demo: boolean; resultados: ResultadoInvitacion[] }>('invitar', { cuerpo: { personas }, token }),
-  invitaciones: (token: string) => pedir<{ demo: boolean; invitaciones: InvitacionAdmin[] }>('invitaciones', { token }),
+  invitaciones: (token: string) => pedir<{ demo: boolean; ligas?: boolean; invitaciones: InvitacionAdmin[] }>('invitaciones', { token }),
   reenviar: (token: string, id: string) => pedir<{ demo: boolean; resultado: ResultadoInvitacion }>('reenviar', { cuerpo: { id }, token }),
   prueba: (token: string, accion: 'vencer' | 'reiniciar') => pedir<SesionPublica>('prueba', { cuerpo: { accion }, token }),
+  // Cobro a las familias (Mensaje 20). Sin token, la API atiende al Colegio Demo.
+  cobroRecibo: (token: string | undefined, pagoId: string) => pedir<PaymentReceipt>('cobro-recibo', { cuerpo: { pagoId }, token }),
+  cobroRecordatorios: (token: string | undefined, hoy: string) => pedir<{ hoy: string; creados: number }>('cobro-recordatorios', { cuerpo: { hoy }, token }),
+  subirComprobante: (token: string | undefined, a: { nombre: string; tipo: string; datos: string }) =>
+    pedir<{ id: string; nombre: string; tipo: string; tamano: number }>('cobro-adjunto', { cuerpo: a, token }),
+  verComprobante: (token: string | undefined, id: string) =>
+    pedir<{ id: string; nombre: string; tipo: string; tamano: number; datos: string }>('cobro-adjunto', { query: `?id=${encodeURIComponent(id)}`, token }),
+  // Roles del personal (Mensaje 22). Solo el administrador; sin token, el Colegio Demo.
+  rolAsignar: (token: string | undefined, staffId: string, roleId: string) => pedir<RoleAssignment>('rol-asignar', { cuerpo: { staffId, roleId }, token }),
+  rolPersonal: (token: string | undefined, p: { nombre: string; correo: string; puesto: string; roleId: string }) =>
+    pedir<{ staff: StaffMember; asignacion: RoleAssignment }>('rol-personal', { cuerpo: p, token }),
+  // Respaldo y almacenamiento (Mensaje 22). Solo el administrador; sin token, el Colegio Demo.
+  respaldo: (token: string | undefined) => pedir<EstadoRespaldos>('respaldo', { token }),
+  respaldoDestino: (token: string | undefined, d: { destino: DestinoId; cuenta?: string; pcNombre?: string }) =>
+    pedir<{ config: RespaldoConfig; codigoPc?: string }>('respaldo-destino', { cuerpo: d, token }),
+  respaldoProbar: (token: string | undefined) => pedir<{ ok: boolean; registro: RegistroRespaldo; config: RespaldoConfig }>('respaldo-probar', { cuerpo: {}, token }),
+  respaldoAhora: (token: string | undefined) => pedir<RegistroRespaldo>('respaldo-ahora', { cuerpo: {}, token }),
+  respaldoPrograma: (token: string | undefined, p: ProgramaRespaldo) => pedir<EstadoRespaldos>('respaldo-programacion', { cuerpo: p, token }),
+  respaldoFalla: (token: string | undefined, falla: boolean) => pedir<RespaldoConfig>('respaldo-simular-falla', { cuerpo: { falla }, token }),
+  respaldoRestaurar: (token: string | undefined, id: string, confirmacion: string) => pedir<{ ok: true }>('respaldo-restaurar', { cuerpo: { id, confirmacion }, token }),
+  respaldoDescargar: (token: string | undefined, id: string, pc?: string) =>
+    pedir<{ manifiesto: Manifiesto }>('respaldo-descargar', { query: `?id=${encodeURIComponent(id)}${pc ? `&pc=${encodeURIComponent(pc)}` : ''}`, token }),
 }
 
 export function leerSesionGuardada(): SesionPublica | null {

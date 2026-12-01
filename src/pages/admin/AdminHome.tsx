@@ -99,7 +99,7 @@ export function AdminHome() {
             </li>
             <li className="flex items-center justify-between gap-2">
               <span>Pagos sin factura</span>
-              <Badge tone="info">{db.payments.filter((p) => !p.invoiceId).length}</Badge>
+              <Badge tone="info">{db.payments.filter((p) => !p.invoiceId && !p.cancelledAt).length}</Badge>
             </li>
           </ul>
           <div className="mt-4 flex flex-wrap gap-2">

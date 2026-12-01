@@ -52,9 +52,11 @@ export function Invitacion() {
     )
   if (!inv) return <LoadingState label="Abriendo tu invitación…" />
 
-  const perfil = NOMBRE_PERFIL[inv.tipo].toLowerCase()
+  // D10: el personal con rol ve su rol real (Caja / Cobranza, Control Escolar…), no «administrador».
+  const perfil = inv.rol ?? NOMBRE_PERFIL[inv.tipo].toLowerCase()
+  const comoQue = inv.rol ? 'el rol de' : 'el perfil de'
   return (
-    <AuthLayout title={`Te invitan a ${inv.escuela}`} subtitle={<>Hola, <strong className="text-white">{inv.nombre}</strong>. La escuela te dio de alta con el perfil de <strong className="text-white">{perfil}</strong>.</>}>
+    <AuthLayout title={`Te invitan a ${inv.escuela}`} subtitle={<>Hola, <strong className="text-white">{inv.nombre}</strong>. La escuela te dio de alta con {comoQue} <strong className="text-white" data-rol-invitacion>{perfil}</strong>.</>}>
       {inv.estado !== 'vigente' ? (
         <div className="grid gap-3">
           <Notice tone="aviso">{inv.estado === 'usada' ? 'Esta invitación ya se usó. Entra con tu correo y contraseña.' : 'Esta invitación ya venció. Pide a la escuela que te la envíe de nuevo.'}</Notice>
@@ -67,7 +69,7 @@ export function Invitacion() {
           </p>
           {inv.cuentaActiva ? (
             <>
-              <Notice tone="info">Ya tienes cuenta en {inv.escuela} con este correo. Escribe tu contraseña y el perfil de {perfil} se agrega a tu cuenta.</Notice>
+              <Notice tone="info">Ya tienes cuenta en {inv.escuela} con este correo. Escribe tu contraseña y {comoQue} {perfil} se agrega a tu cuenta.</Notice>
               <Field label="Tu contraseña">{(id) => <PasswordInput id={id} value={contrasena} onChange={setContrasena} autoComplete="current-password" show={ver} onToggle={() => setVer(!ver)} />}</Field>
             </>
           ) : (

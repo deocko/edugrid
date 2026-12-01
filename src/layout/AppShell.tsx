@@ -1,12 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { cuentaApi } from '../data/cuenta'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Avatar, DemoBadge } from '../components/ui'
 import { ThemeSwitch } from '../components/ThemeSwitch'
-import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
-import { hubFor, inHub, moduleForPath, NAV } from './nav'
+import { hubFor, inHub, moduleForPath, navFor } from './nav'
 import { Logo } from '../brand/Logo'
 import { ByEdugrid, SchoolLogo } from '../brand/SchoolBrand'
 import { brandingOf } from '../lib/branding'
@@ -59,20 +59,33 @@ function NavCount({ n, active }: { n: number; active: boolean }) {
 }
 
 export function AppShell() {
-  const { session, db, logout, esDemo } = useApp()
+  const { session, db, logout, esDemo, cuenta, actualizarCuenta } = useApp()
   const location = useLocation()
+  // D9: con cuenta real, al cambiar de pantalla se revisa la sesión (una consulta a la vez). Si a la
+  // persona le quitaron el rol, el servidor responde 401 y la app sale; si le cambiaron el rol,
+  // el menú se actualiza sin recargar.
+  const revisando = useRef(false)
+  const token = cuenta?.token
+  useEffect(() => {
+    if (!token || revisando.current) return
+    revisando.current = true
+    cuentaApi
+      .sesion(token)
+      .then(actualizarCuenta, () => undefined)
+      .finally(() => (revisando.current = false))
+  }, [location.pathname, token, actualizarCuenta])
   // Al cambiar de página (o al regresar con «atrás») se empieza siempre desde arriba;
   // los cambios de pestaña dentro de la misma página (?vista=…) conservan la posición.
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [location.pathname])
-  const items = NAV[session.role]
+  const items = navFor(session)
   const moduleName = moduleForPath(location.pathname)
   const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session))).length
   const notes = db.notifications.filter((n) => n.userKey === userKey(session) && !n.readAt).length
   const primary = items.slice(0, 4)
   const rest = items.slice(4)
-  const hub = hubFor(session.role)
+  const hub = hubFor(session)
   const barLabels = [...primary.map((it) => it.short ?? it.label), ...(rest.length ? [hub.label] : [])]
   const me = profileOf(db, session)
   const onProfile = location.pathname === '/perfil'
@@ -127,7 +140,7 @@ export function AppShell() {
             <Avatar name={me.name} src={me.avatar} size={42} />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block text-sm font-semibold break-words">{me.name}</span>
-              <span className={`block text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`}>{me.roleLabel}</span>
+              <span className={`block text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`} data-rol-lateral>{me.roleLabel}</span>
               <span className={`mt-0.5 block text-xs font-semibold ${onProfile ? 'text-nav-active' : 'text-nav-ink underline'}`}>Editar mi perfil</span>
             </span>
             <Icon name="ajustes" size={18} className={onProfile ? '' : 'text-nav-ink group-hover:text-white'} />
@@ -165,7 +178,7 @@ export function AppShell() {
                 <Avatar name={me.name} src={me.avatar} size={34} />
                 <span className="max-w-[12rem] leading-tight">
                   <span className="block truncate text-sm font-semibold text-heading">{me.name}</span>
-                  <span className="block truncate text-xs text-muted">{ROLE_LABEL[session.role]}</span>
+                  <span className="block truncate text-xs text-muted" data-rol-encabezado>{me.roleLabel}</span>
                 </span>
               </Link>
               <button type="button" onClick={logout} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-heading hover:bg-surface-2" aria-label={esDemo ? 'Salir de la cuenta demo' : 'Cerrar sesión'}>
@@ -220,11 +233,11 @@ export function AppShell() {
             </li>
           ))}
           {rest.length > 0 && (() => {
-            const active = inHub(session.role, location.pathname)
+            const active = inHub(session, location.pathname)
             return (
               <li className="flex justify-center">
                 <Link to={hub.to} aria-current={active ? 'page' : undefined} className={pillClass(active)}>
-                  <Icon name={session.role === 'admin' ? 'ajustes' : 'menu'} size={22} />
+                  <Icon name={hub.label === 'Configuración' ? 'ajustes' : 'menu'} size={22} />
                   {active ? <ActiveLabel label={hub.label} all={barLabels} /> : <span className="sr-only">{hub.label}</span>}
                   {session.role !== 'admin' && unread > 0 && hub.items.some((i) => i.to === '/avisos') && <NavCount n={unread} active={active} />}
                 </Link>

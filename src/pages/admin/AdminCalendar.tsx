@@ -6,6 +6,7 @@ import { LEVEL_LABEL, audienceLabel, eventDetail, groupLabel, levelOfGroup, scho
 import { subjectClass } from '../../lib/subjects'
 import { useApp } from '../../state/context'
 import { WeekAgenda } from '../../components/WeekAgenda'
+import { DateInput } from '../../components/DateInput'
 
 type Kind = 'evento' | 'periodo' | 'tarea'
 interface Item {
@@ -125,7 +126,7 @@ function EventForm({ onDone }: { onDone: (e: SchoolEvent) => void }) {
     <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate data-form-evento>
       <Field label="Título">{(id) => <Input id={id} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Fecha">{(id) => <Input id={id} type="date" min={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+        <Field label="Fecha">{(id) => <DateInput id={id} min={todayISO()} value={date} onChange={(v) => setDate(v)} />}</Field>
         <Field label="Hora (opcional)" hint="Sin hora: todo el día.">{(id) => <Input id={id} type="time" value={time} onChange={(e) => setTime(e.target.value)} />}</Field>
         <Field label="Para">
           {(id) => (

@@ -11,7 +11,7 @@ import { useApp } from '../../state/context'
  */
 export function SettingsHub() {
   const { db, session } = useApp()
-  const hub = hubFor(session.role)
+  const hub = hubFor(session)
   const unread = session.role === 'admin' ? 0 : visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session))).length
   return (
     <>
