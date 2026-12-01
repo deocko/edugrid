@@ -63,7 +63,8 @@ export async function cargarSemilla(db: Ejecutor, escuela: string, semilla: Data
   const consultas: Consulta[] = [
     // Al borrar la escuela se borran en cascada sus filas de todas las tablas (y de ninguna otra escuela).
     { text: 'delete from "escuelas" where school_id = $1', params: [escuela] },
-    { text: 'insert into "escuelas" (school_id, data) values ($1, $2::jsonb)', params: [escuela, json(semilla.meta)] },
+    // La escuela demo conserva su subdominio «demo» (el mismo que su school_id).
+    { text: 'insert into "escuelas" (school_id, data, subdominio) values ($1, $2::jsonb, $1)', params: [escuela, json(semilla.meta)] },
   ]
   for (const t of NOMBRES_TABLAS) {
     const filas = semilla[t] as unknown[]

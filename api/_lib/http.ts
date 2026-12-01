@@ -7,8 +7,10 @@ import { correoDe, type AdaptadorCorreo } from './correo.js'
 import {
   aceptarInvitacion,
   cambiarPerfil,
+  cambiarSubdominio,
   cerrarSesion,
   ErrorCuenta,
+  escuelaPorSubdominio,
   iniciarSesion,
   invitar,
   leerPersonas,
@@ -19,6 +21,7 @@ import {
   reenviarInvitacion,
   registrarEscuela,
   restablecer,
+  revisarSubdominio,
   simularPrueba,
   verInvitacion,
   type Ligas,
@@ -101,7 +104,7 @@ function encabezados(req: Request, variables: Entorno['variables']): Headers {
 const responder = (h: Headers, estado: number, cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status: estado, headers: h })
 
 function fallo(h: Headers, e: unknown): Response {
-  if (e instanceof ErrorCuenta) return responder(h, e.estado, { error: e.message })
+  if (e instanceof ErrorCuenta) return responder(h, e.estado, { error: e.message, ...(e.extra ?? {}) })
   if (e instanceof Invalida) return responder(h, 400, { error: e.message })
   if (e instanceof NoEncontrado) return responder(h, 404, { error: e.message })
   // edugrid_exigir: un registro del lote no existe; Postgres ya deshizo todo el lote.
@@ -238,6 +241,8 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const post = metodo === 'POST'
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, await sesionDe(req, db, op))
     if (metodo === 'GET' && accion === 'invitaciones') return responder(h, 200, { demo: correo.demo, invitaciones: await listarInvitaciones(db, await sesionDe(req, db, op), op) })
+    if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
+    if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
@@ -272,6 +277,8 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       }
       case 'aceptar':
         return responder(h, 200, await aceptarInvitacion(db, cuerpo, op))
+      case 'subdominio':
+        return responder(h, 200, await cambiarSubdominio(db, await sesionDe(req, db, op), cuerpo.subdominio, op))
       case 'prueba':
         return responder(h, 200, await simularPrueba(db, await sesionDe(req, db, op), cuerpo.accion, op))
       default:
