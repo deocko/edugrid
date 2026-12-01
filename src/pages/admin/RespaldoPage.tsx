@@ -214,7 +214,7 @@ export function RespaldoPage() {
                         <Button variant="secundario" icon="descargar" onClick={() => void descargar(r)} aria-label={`Descargar el respaldo del ${formatDateTime(r.at)}`}>Descargar</Button>
                         <Button variant="peligro" icon="historial" onClick={() => setRestaurar(r)} aria-label={`Restaurar el respaldo del ${formatDateTime(r.at)}`}>Restaurar</Button>
                       </div>
-                    ) : r.tipo === 'prueba' ? null : (
+                    ) : (
                       <span className="text-xs text-muted">Depurado (se conservan los últimos {estado.conservar})</span>
                     )}
                   </td>

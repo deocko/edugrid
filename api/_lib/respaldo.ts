@@ -68,7 +68,7 @@ export interface AlmacenRespaldo {
   readonly nombre: string
   readonly demo: boolean
   /** Guarda el paquete. Lanza DestinoNoDisponible si el destino no responde. */
-  guardar(db: Ejecutor, escuela: string, registro: RegistroRespaldo, paquete: PaqueteRespaldo | { prueba: true; manifiesto: Manifiesto }): Promise<RegistroRespaldo>
+  guardar(db: Ejecutor, escuela: string, registro: RegistroRespaldo, paquete: PaqueteRespaldo): Promise<RegistroRespaldo>
   /** Respaldos de la escuela en ese destino, del más nuevo al más viejo. */
   listar(db: Ejecutor, escuela: string): Promise<RegistroRespaldo[]>
   /** El paquete de un respaldo (null si ya se depuró). */
@@ -90,19 +90,19 @@ export class AlmacenEdugrid implements AlmacenRespaldo {
     void _d
     await enEscuela(db, escuela, [
       { text: `insert into "respaldos" (school_id, id, data, paquete, created_at) values ($1, $2, $3::jsonb, $4::jsonb, $5)`, params: [escuela, registro.id, JSON.stringify(data), JSON.stringify(paquete), registro.at] },
-      // Depura: solo los últimos CONSERVAR respaldos completos guardan su paquete (las pruebas, un día).
+      // Depura: solo los últimos CONSERVAR respaldos (también los de prueba, que son completos) guardan su paquete.
       {
         text: `update "respaldos" set paquete = null where school_id = $1 and paquete is not null and id not in (
-  select id from "respaldos" where school_id = $1 and paquete is not null and data->>'tipo' <> 'prueba' order by created_at desc limit ${CONSERVAR}
-) and (data->>'tipo' <> 'prueba' or created_at < $2::timestamptz - interval '1 day')`,
-        params: [escuela, registro.at],
+  select id from "respaldos" where school_id = $1 and paquete is not null order by created_at desc limit ${CONSERVAR}
+)`,
+        params: [escuela],
       },
     ])
-    return { ...registro, disponible: registro.tipo !== 'prueba' }
+    return { ...registro, disponible: true }
   }
   async listar(db: Ejecutor, escuela: string): Promise<RegistroRespaldo[]> {
     const [filas] = await enEscuela(db, escuela, [
-      { text: `select data, (paquete is not null and data->>'tipo' <> 'prueba') as disponible from "respaldos" where school_id = $1 order by created_at desc limit 60`, params: [escuela] },
+      { text: `select data, coalesce(paquete ? 'datos', false) as disponible from "respaldos" where school_id = $1 order by created_at desc limit 60`, params: [escuela] },
     ])
     return (filas ?? []).map(aRegistro)
   }
@@ -271,24 +271,26 @@ export async function respaldar(db: Ejecutor, q: QuienRespalda, tipo: RegistroRe
   return r
 }
 
-/** Paso 3 del asistente: un respaldo pequeño (solo el manifiesto) para confirmar que llega al destino. */
+/**
+ * Paso 3 del asistente: un respaldo de prueba para confirmar que llega al destino. Es un paquete
+ * completo (D11 de la auditoría): en el historial se descarga y se restaura igual que uno manual.
+ */
 export async function probarDestino(db: Ejecutor, q: QuienRespalda, ahora: Date): Promise<{ ok: boolean; registro: RegistroRespaldo; config: RespaldoConfig }> {
   const config = await leerConfig(db, q.escuela)
-  const { manifiesto } = await armarPaquete(db, q.escuela, ahora)
-  const prueba = { prueba: true as const, manifiesto }
-  const base: RegistroRespaldo = { id: nuevoId(), at: ahora.toISOString(), tipo: 'prueba', destino: config.destino, cuenta: config.cuenta, tamano: Buffer.byteLength(JSON.stringify(prueba)), estado: 'ok', disponible: false, por: q.nombre }
+  const prueba = await armarPaquete(db, q.escuela, ahora)
+  const base: RegistroRespaldo = { id: nuevoId(), at: ahora.toISOString(), tipo: 'prueba', destino: config.destino, cuenta: config.cuenta, tamano: Buffer.byteLength(JSON.stringify(prueba)), estado: 'ok', disponible: true, por: q.nombre }
   try {
     const registro = await almacenDe(config).guardar(db, q.escuela, base, prueba)
     const leido = await almacenDe(config).leer(db, q.escuela, registro.id)
     if (leido.registro.id !== registro.id) throw new DestinoNoDisponible('El respaldo de prueba no se pudo leer de vuelta.')
     const n = { ...config, probadoAt: ahora.toISOString() }
     await guardarConfig(db, q.escuela, n, ahora)
-    return { ok: true, registro: { ...registro, disponible: false }, config: publica(n) }
+    return { ok: true, registro, config: publica(n) }
   } catch (e) {
     if (!(e instanceof DestinoNoDisponible)) throw e
     const registro = { ...base, estado: 'fallo' as EstadoRespaldo, motivo: e.message }
     await new AlmacenEdugrid().guardar(db, q.escuela, registro, prueba)
-    return { ok: false, registro: { ...registro, disponible: false }, config: publica(config) }
+    return { ok: false, registro: { ...registro, disponible: true }, config: publica(config) }
   }
 }
 

@@ -210,7 +210,14 @@ r = await cuenta('respaldo-destino', { destino: 'gdrive', cuenta: 'respaldos@exa
 assert.equal(r.status, 200, JSON.stringify(r.body))
 r = await cuenta('respaldo-probar', {}, a.token)
 assert.equal(r.body.ok, true, JSON.stringify(r.body))
-okR('se conecta Google Drive (demo) guardando solo el nombre de la cuenta y el respaldo de prueba llega')
+// D11: el respaldo de prueba es completo: se descarga y se restaura igual que uno manual.
+const pruebaDrive = r.body.registro as import('../src/lib/respaldo').RegistroRespaldo
+assert.equal(pruebaDrive.disponible, true)
+assert.equal(((await cuenta('respaldo', undefined, a.token)).body as unknown as import('../src/lib/respaldo').EstadoRespaldos).historial.find((x) => x.id === pruebaDrive.id)?.disponible, true)
+const paquetePrueba = (await cuenta('respaldo-descargar', undefined, a.token, `?id=${pruebaDrive.id}`)).body as { manifiesto: { escuela: { id: string } }; datos: Database }
+assert.equal(paquetePrueba.manifiesto.escuela.id, a.escuela.id)
+assert.equal(paquetePrueba.datos.students.length, 1)
+okR('se conecta Google Drive (demo) guardando solo el nombre de la cuenta; el respaldo de prueba llega y se puede descargar')
 
 // Respaldo manual: paquete con manifiesto y SOLO datos de la escuela A
 r = await cuenta('respaldo-ahora', {}, a.token)
@@ -248,7 +255,14 @@ assert.equal(tras.students.length, 1)
 assert.ok(tras.audit.some((x) => x.action === 'Restauró un respaldo'))
 assert.equal(((await cuenta('sesion', undefined, a.token)).body as unknown as SesionPublica).rol, null, 'quien restaura sigue siendo administrador')
 assert.equal((await cuenta('respaldo-restaurar', { id: resp1.id, confirmacion: 'RESTAURAR' }, b.token)).status, 404)
-okR('restaurar pide confirmación, reemplaza los datos, guarda antes un respaldo de lo actual y queda en la bitácora')
+// D11: también se restaura desde el respaldo de prueba.
+await datos(a.token, { op: 'insert', tabla: 'students', filas: [{ ...alumno, id: 'al-otro', firstName: 'Otro' }] })
+assert.equal((await cuenta('respaldo-restaurar', { id: pruebaDrive.id }, a.token)).status, 400)
+r = await cuenta('respaldo-restaurar', { id: pruebaDrive.id, confirmacion: 'RESTAURAR' }, a.token)
+assert.equal(r.status, 200, JSON.stringify(r.body))
+assert.equal((r.body.antes as { tipo: string }).tipo, 'antes-de-restaurar')
+assert.equal((await datos(a.token)).body.students.length, 1)
+okR('restaurar (de un respaldo manual o de prueba) pide confirmación, reemplaza los datos, guarda antes un respaldo de lo actual y queda en la bitácora')
 
 // PC de la escuela: código de vinculación; al descargarlo desde esa PC queda la fecha
 r = await cuenta('respaldo-destino', { destino: 'pc', pcNombre: 'PC-DIRECCION' }, a.token)
