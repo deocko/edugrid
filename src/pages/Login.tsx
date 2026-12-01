@@ -113,7 +113,7 @@ export function Login() {
     )
 
   return (
-    <AuthLayout title="Inicia sesión" subtitle="Dirección, docentes, familias y alumnos en un solo lugar.">
+    <AuthLayout title="Inicia sesión" subtitle="Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.">
       {servidor ? (
         <form onSubmit={(e) => void enviar(e)} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" noValidate>
           <Field label="Correo electrónico">{(id) => <Input id={id} type="email" inputMode="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} />}</Field>

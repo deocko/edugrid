@@ -22,7 +22,7 @@ const logout = async () => { await page.getByRole('button', { name: 'Salir de la
 await go('/')
 await page.evaluate(() => localStorage.clear())
 await go('/demo')
-await page.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await page.getByRole('button', { name: 'Ingresar como administrador.' }).click()
 await page.waitForURL(/#\/admin$/)
 step('Admin entró a su panel')
 
@@ -45,7 +45,7 @@ await logout()
 
 // 2. Docente titular pasa lista y califica
 await page.getByLabel('Cuenta demo').nth(1).selectOption('t14')
-await page.getByRole('button', { name: 'Entrar como Docente' }).click()
+await page.getByRole('button', { name: 'Ingresar como docente.' }).click()
 await page.waitForURL(/#\/docente$/)
 await go('/docente/asistencia?grupo=gr-primaria-4A')
 await page.getByRole('radiogroup', { name: 'Asistencia de Ana Prueba Ejemplo' }).getByRole('radio', { name: 'Retardo' }).click()
@@ -64,7 +64,7 @@ step('Docente no puede ver alumnos de otros grupos')
 await logout()
 
 // 3. Admin: cargo, pago, estado de cuenta y CFDI
-await page.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await page.getByRole('button', { name: 'Ingresar como administrador.' }).click()
 await page.waitForURL(/#\/admin$/)
 await go(`/pagos?registrar=cargo&alumno=${studentId}`)
 await page.getByLabel('Vence el').fill('2026-12-15')
@@ -104,7 +104,7 @@ step('La bitácora registró todo el ciclo')
 await logout()
 
 // 4. Familia: solo ve a sus hijos
-await page.getByRole('button', { name: 'Entrar como Familia' }).click()
+await page.getByRole('button', { name: 'Ingresar como familia.' }).click()
 await page.waitForURL(/#\/familia$/)
 const body = await page.textContent('main')
 if (body.includes('Ana Prueba')) throw new Error('Un papá ve a una alumna que no es su hija')
@@ -120,7 +120,7 @@ step('Familia descargó la boleta en PDF con marca DEMO')
 await logout()
 
 // 5. Admin: baja de alumno; ya no aparece en el pase de lista
-await page.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await page.getByRole('button', { name: 'Ingresar como administrador.' }).click()
 await page.waitForURL(/#\/admin$/)
 await go(`/alumnos/${studentId}`)
 await page.getByRole('button', { name: 'Dar de baja' }).click()

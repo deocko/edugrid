@@ -23,10 +23,10 @@ interface RoleCard {
 const LOGIN_COLORS: Record<Role, string> = { admin: 'subj-indigo', docente: 'subj-verde', familia: 'subj-rosa', alumno: 'subj-azul' }
 
 const CARDS: RoleCard[] = [
-  { role: 'admin', name: 'Administrador', title: 'Entrar como Administrador', description: 'Dirección y administración: alumnos, pagos, avisos y facturación.', icon: 'escudo' },
-  { role: 'docente', name: 'Docente', title: 'Entrar como Docente', description: 'Pasa lista, captura calificaciones y deja tareas a tus grupos.', icon: 'docente' },
-  { role: 'familia', name: 'Familia', title: 'Entrar como Familia', description: 'Consulta calificaciones, asistencia y pagos de tus hijos.', icon: 'hijo' },
-  { role: 'alumno', name: 'Alumno', title: 'Entrar como Alumno', description: 'Revisa tu horario, tus tareas y tus calificaciones.', icon: 'libro' },
+  { role: 'admin', name: 'Administrador', title: 'Ingresar como administrador.', description: 'Gestión institucional y control escolar: alumnos, docentes, grupos, inscripciones, pagos, reportes y configuración de la plataforma.', icon: 'escudo' },
+  { role: 'docente', name: 'Docente', title: 'Ingresar como docente.', description: 'Gestión académica de tus grupos: pase de lista, captura de calificaciones, asignación de tareas y seguimiento de cada estudiante.', icon: 'docente' },
+  { role: 'familia', name: 'Familia', title: 'Ingresar como familia.', description: 'Seguimiento escolar de tus hijos: calificaciones, asistencia, pagos y comunicación con la escuela.', icon: 'hijo' },
+  { role: 'alumno', name: 'Alumno', title: 'Ingresar como alumno.', description: 'Consulta académica personal: horario de clases, tareas asignadas y calificaciones por materia.', icon: 'libro' },
 ]
 
 /** «Ver demo»: entra al Colegio Demo EDUGRID como cualquier persona, sin contraseña. Todo es DEMO. */
@@ -89,19 +89,29 @@ export function DemoLogin() {
           <Link to="/" className="w-fit text-sm font-semibold text-cyan underline">← Iniciar sesión con tu cuenta</Link>
           <span className="flex flex-wrap items-center gap-4"><SchoolLogo height={48} onDark /><ByEdugrid onDark /></span>
           <div>
-            <p className="text-sm font-semibold tracking-wide text-cyan uppercase">{branded ? 'Portal escolar' : 'Administra tu Escuela'}</p>
-            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : 'Una escuela. Todos conectados.'}</h1>
-            <p className="mt-2 max-w-2xl text-[#dbe3ee]">
-              Dirección, docentes, familias y alumnos en un solo lugar. Elige cómo quieres entrar a la demo del <strong className="text-white">{db.meta.school.name}</strong>.
-            </p>
+            <p className="text-sm font-semibold tracking-wide text-cyan uppercase">{branded ? 'Portal escolar' : 'Plataforma integral de control escolar'}</p>
+            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : 'Toda tu escuela. En una sola plataforma.'}</h1>
+            {branded ? (
+              <p className="mt-2 max-w-2xl text-[#dbe3ee]">
+                Dirección, docentes, familias y alumnos en un solo lugar. Elige cómo quieres entrar a la demo del <strong className="text-white">{db.meta.school.name}</strong>.
+              </p>
+            ) : (
+              <div data-identidad className="mt-2 max-w-2xl space-y-2 text-[#dbe3ee]">
+                <p>Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.</p>
+                <p>
+                  Dirección, administración, docentes, estudiantes y familias conectados en un mismo entorno. Gestiona alumnos, grupos, calificaciones, asistencia, pagos, comunicación y seguimiento académico desde un solo lugar. Elige cómo quieres entrar a la demo del <strong className="text-white">{db.meta.school.name}</strong>.
+                </p>
+                <p className="font-semibold text-white">EDUGRID: La gestión escolar, en un solo lugar.</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       <main className="mx-auto max-w-5xl px-4 py-6">
         <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning-bg px-4 py-3 text-sm text-warning">
-          <DemoBadge />
-          <span>Esta es una demostración: no se piden contraseñas y todos los datos son ficticios.</span>
+          <DemoBadge label="ENTORNO DEMO" />
+          <span>Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y usuarios ficticios. No se requieren contraseñas.</span>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">

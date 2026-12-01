@@ -18,7 +18,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
       <main id="contenido" className={`mx-auto ${wide ? 'max-w-3xl' : 'max-w-lg'} px-4 py-6`}>
         {children}
         <p className="mt-8 text-center text-xs text-muted">
-          <Link to="/privacidad" className="font-semibold text-link underline">Aviso de privacidad</Link> · EDUGRID · Una escuela. Todos conectados.
+          <Link to="/privacidad" className="font-semibold text-link underline">Aviso de privacidad</Link> · EDUGRID: La gestión escolar, en un solo lugar.
         </p>
       </main>
     </div>
