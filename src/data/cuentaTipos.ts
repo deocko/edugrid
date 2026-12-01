@@ -29,6 +29,11 @@ export interface SesionPublica {
   puedeSimularPrueba: boolean
   /** Contacto para contratar cuando termina la prueba (correo o liga). */
   contacto: string
+  /**
+   * Personal con rol (Mensaje 22): nombre y permisos por área. null = administrador de la escuela
+   * (o perfiles docente, familia y alumno, que siguen la matriz base).
+   */
+  rol?: { id: string; nombre: string; permisos: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>> } | null
 }
 
 export interface DatosRegistro {

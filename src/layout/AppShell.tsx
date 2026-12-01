@@ -6,7 +6,7 @@ import { ThemeSwitch } from '../components/ThemeSwitch'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
-import { hubFor, inHub, moduleForPath, NAV } from './nav'
+import { hubFor, inHub, moduleForPath, navFor } from './nav'
 import { Logo } from '../brand/Logo'
 import { ByEdugrid, SchoolLogo } from '../brand/SchoolBrand'
 import { brandingOf } from '../lib/branding'
@@ -66,13 +66,13 @@ export function AppShell() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [location.pathname])
-  const items = NAV[session.role]
+  const items = navFor(session)
   const moduleName = moduleForPath(location.pathname)
   const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session))).length
   const notes = db.notifications.filter((n) => n.userKey === userKey(session) && !n.readAt).length
   const primary = items.slice(0, 4)
   const rest = items.slice(4)
-  const hub = hubFor(session.role)
+  const hub = hubFor(session)
   const barLabels = [...primary.map((it) => it.short ?? it.label), ...(rest.length ? [hub.label] : [])]
   const me = profileOf(db, session)
   const onProfile = location.pathname === '/perfil'
@@ -220,7 +220,7 @@ export function AppShell() {
             </li>
           ))}
           {rest.length > 0 && (() => {
-            const active = inHub(session.role, location.pathname)
+            const active = inHub(session, location.pathname)
             return (
               <li className="flex justify-center">
                 <Link to={hub.to} aria-current={active ? 'page' : undefined} className={pillClass(active)}>

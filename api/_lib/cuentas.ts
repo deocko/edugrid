@@ -19,6 +19,7 @@ import {
 import type { Branding, Level } from '../../src/data/types'
 import { DEFAULT_BRANDING, isHex } from '../../src/lib/branding.js'
 import { errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio, slug, variantes } from '../../src/data/subdominio.js'
+import { limpiarPermisos, ROL_ADMIN, ROL_SIN_ACCESO } from '../../src/lib/roles.js'
 
 /** Error con mensaje para la persona y su código HTTP. */
 export class ErrorCuenta extends Error {
@@ -138,7 +139,7 @@ export async function leerSesion(db: Ejecutor, token: string, op: Opciones): Pro
   if (!escuela) return null
   await asegurarEsquema(db)
   const h = huella(token)
-  const [s, perfiles, esc] = await enEscuela(db, escuela, [
+  const [s, perfiles, esc, rolFila] = await enEscuela(db, escuela, [
     {
       text: `select s.id, s.perfil_id, s.expira_at, u.id as usuario_id, u.nombre, u.correo from "sesiones" s
 join "usuarios" u on u.school_id = s.school_id and u.id = s.usuario_id
@@ -152,6 +153,16 @@ where s.school_id = $1 and s.token = $2 order by ${ORDEN_PERFIL}`,
       params: [escuela, h],
     },
     { text: `select nombre, trial_ends_at, subdominio from "escuelas" where school_id = $1`, params: [escuela] },
+    // Rol del personal (Mensaje 22) del perfil elegido: su ficha, su asignación y el rol asignado.
+    {
+      text: `select p.personal_id, (f.id is not null) as hay_ficha, a.data->>'roleId' as role_id, r.data as rol from "sesiones" s
+join "perfiles" p on p.school_id = s.school_id and p.id = s.perfil_id and p.tipo = 'administrador'
+left join "staff" f on f.school_id = p.school_id and f.id = p.personal_id
+left join "role_assignments" a on a.school_id = p.school_id and a.id = p.personal_id
+left join "staff_roles" r on r.school_id = p.school_id and r.id = a.data->>'roleId'
+where s.school_id = $1 and s.token = $2`,
+      params: [escuela, h],
+    },
   ])
   const fila = s?.[0]
   const e = esc?.[0]
@@ -175,7 +186,22 @@ where s.school_id = $1 and s.token = $2 order by ${ORDEN_PERFIL}`,
     },
     puedeSimularPrueba: op.puedeSimularPrueba,
     contacto: op.contacto,
+    rol: rolDelPersonal(rolFila?.[0]),
   }
+}
+
+/**
+ * Rol del personal. Sin asignación (o «admin»): administrador, null. Si la ficha ya no existe, el
+ * rol se borró o se quitó el acceso, la persona no entra a nada (nunca se abre de más).
+ */
+function rolDelPersonal(f: Record<string, unknown> | undefined): SesionPublica['rol'] {
+  if (!f) return null
+  if (!f.hay_ficha) return { id: ROL_SIN_ACCESO, nombre: 'Sin acceso', permisos: {} }
+  const id = f.role_id === null || f.role_id === undefined ? ROL_ADMIN : String(f.role_id)
+  if (id === ROL_ADMIN) return null
+  const rol = (typeof f.rol === 'string' ? JSON.parse(f.rol) : f.rol) as { nombre?: string; permisos?: unknown } | null
+  if (!rol || id === ROL_SIN_ACCESO) return { id: ROL_SIN_ACCESO, nombre: 'Sin acceso', permisos: {} }
+  return { id, nombre: String(rol.nombre ?? 'Rol'), permisos: limpiarPermisos(rol.permisos) }
 }
 
 /** Consulta que abre una sesión nueva; devuelve el token para entregarlo una sola vez. */

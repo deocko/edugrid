@@ -512,6 +512,30 @@ export interface Appearance {
   menu: 'tarjetas' | 'blanco' | SubjectColor
 }
 
+/** Rol del personal creado por la escuela (Mensaje 22). Los permisos son por área de la matriz. */
+export interface StaffRole {
+  id: string
+  nombre: string
+  /** Plantilla de la que salió: caja, control, direccion, recepcion o personalizado. */
+  plantilla: string
+  permisos: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>>
+  createdAt: string
+  updatedAt?: string
+}
+
+/**
+ * Rol de una persona del personal (id = id de su ficha en «staff»). Sin asignación, la persona es
+ * administrador (así siguen las escuelas que solo tienen al administrador). roleId «admin» =
+ * administrador; «» = sin acceso; otro = un StaffRole de la escuela.
+ */
+export interface RoleAssignment {
+  id: string
+  staffId: string
+  roleId: string
+  at: string
+  by: string
+}
+
 /** Tablas que maneja el repositorio. Cada una es una lista de filas con `id`. */
 export interface Tables {
   staff: StaffMember
@@ -547,6 +571,8 @@ export interface Tables {
   cards: PaymentCard
   paymentReceipts: PaymentReceipt
   paymentReviews: PaymentReview
+  staffRoles: StaffRole
+  roleAssignments: RoleAssignment
 }
 
 export type TableName = keyof Tables
@@ -557,4 +583,8 @@ export interface Session {
   role: Role
   personId: string
   name: string
+  /** Personal con rol (Mensaje 22): permisos por área. Sin este campo, el perfil completo. */
+  permisos?: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>>
+  /** Nombre del rol del personal, para mostrarlo. */
+  rolNombre?: string
 }

@@ -2,7 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { RequireRole } from './components/guards'
 import { Button, ErrorState, LoadingState } from './components/ui'
 import { AppShell } from './layout/AppShell'
-import { HOME_BY_ROLE } from './lib/permissions'
+import { homeFor } from './layout/nav'
 import { AdminHome } from './pages/admin/AdminHome'
 import { AuditLog } from './pages/admin/AuditLog'
 import { Permissions } from './pages/admin/Permissions'
@@ -91,7 +91,7 @@ export function App() {
       <BrandStyle />
       {session && <RecordatoriosAutomaticos />}
       <Routes>
-        <Route path="/" element={session ? <Navigate to={HOME_BY_ROLE[session.role]} replace /> : <Login />} />
+        <Route path="/" element={session ? <Navigate to={homeFor(session)} replace /> : <Login />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
         <Route path="/invitacion/:token" element={<Invitacion />} />
         <Route path="/restablecer/:token" element={<Restablecer />} />

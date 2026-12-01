@@ -1,6 +1,6 @@
 import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
-import type { Branding, PaymentReceipt } from './types'
+import type { Branding, PaymentReceipt, RoleAssignment, StaffMember } from './types'
 
 /**
  * Cliente de /api/cuenta: inicio de sesión real, alta de escuela e invitaciones.
@@ -64,6 +64,10 @@ export const cuentaApi = {
     pedir<{ id: string; nombre: string; tipo: string; tamano: number }>('cobro-adjunto', { cuerpo: a, token }),
   verComprobante: (token: string | undefined, id: string) =>
     pedir<{ id: string; nombre: string; tipo: string; tamano: number; datos: string }>('cobro-adjunto', { query: `?id=${encodeURIComponent(id)}`, token }),
+  // Roles del personal (Mensaje 22). Solo el administrador; sin token, el Colegio Demo.
+  rolAsignar: (token: string | undefined, staffId: string, roleId: string) => pedir<RoleAssignment>('rol-asignar', { cuerpo: { staffId, roleId }, token }),
+  rolPersonal: (token: string | undefined, p: { nombre: string; correo: string; puesto: string; roleId: string }) =>
+    pedir<{ staff: StaffMember; asignacion: RoleAssignment }>('rol-personal', { cuerpo: p, token }),
 }
 
 export function leerSesionGuardada(): SesionPublica | null {

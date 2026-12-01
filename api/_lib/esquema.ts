@@ -233,6 +233,24 @@ from num where num.school_id = e.school_id`,
       ...rls('"adjuntos"'),
     ],
   },
+  {
+    version: 7,
+    nombre: 'Roles del personal por escuela (staff_roles) y rol de cada persona (role_assignments)',
+    sql: [
+      // Misma forma que todas las tablas de datos (en una base nueva ya las creó la migración 1).
+      ...['"staff_roles"', '"role_assignments"'].flatMap((t) => [
+        `create table if not exists ${t} (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+        ...rls(t),
+      ]),
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

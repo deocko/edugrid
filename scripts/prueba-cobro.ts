@@ -167,9 +167,10 @@ ok(`en el Colegio Demo el recibo ${(r.body as unknown as PaymentReceipt).folio} 
 
 // 8. Salud: 6/6 migraciones
 const salud = (await (await manejarSalud(new Request(`${BASE}/salud`), entorno)).json()) as { migracion: number; migracionEsperada: number }
-assert.equal(MIGRACIONES.at(-1)?.version, 6)
-assert.equal(salud.migracion, 6)
-assert.equal(salud.migracionEsperada, 6)
+// La 6 es la del cobro; los mensajes siguientes agregan más (todas aplicadas).
+assert.ok((MIGRACIONES.at(-1)?.version ?? 0) >= 6)
+assert.equal(salud.migracion, MIGRACIONES.at(-1)?.version)
+assert.equal(salud.migracionEsperada, MIGRACIONES.at(-1)?.version)
 ok('/api/salud reporta la migración 6 de 6')
 
 log(`\nCobro (Mensaje 20): ${pasos} pruebas correctas.`)

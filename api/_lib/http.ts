@@ -29,6 +29,8 @@ import {
 } from './cuentas.js'
 import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js'
 import { emitirRecibo, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
+import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
+import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -153,16 +155,44 @@ async function sesionDe(req: Request, db: Ejecutor, op: Opciones): Promise<Sesio
  * Quién usa el cobro: con sesión, su escuela, su rol y su ficha; sin sesión, la escuela demo
  * (igual que /api/datos, la demo es pública y nunca manda correos de verdad).
  */
-async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno): Promise<QuienCobra> {
+async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno, nivel: 'lectura' | 'total' = 'total'): Promise<QuienCobra> {
   if (tokenDe(req)) {
     const s = await sesionDe(req, db, op)
     if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
     if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+    // Personal con rol: el cobro es del área «Pagos» (consultar o, para cambiar, «Todo»).
+    const p = permisosDe(s)
+    if (p && !(nivel === 'lectura' ? puedeVer(p, 'pagos') : puedeEditar(p, 'pagos'))) {
+      await anotarDenegado(db, s, 'Intentó usar el cobro sin permiso de Pagos', op.ahora())
+      throw new ErrorCuenta(403, 'Tu rol no incluye Pagos.')
+    }
     return { escuela: s.escuela.id, demo: false, rol: ROL_DE_PERFIL[s.perfil.tipo], personaId: s.perfil.referencia, usuarioId: s.usuario.id }
   }
   const escuela = escuelaDe(entorno.variables)
   await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
   return { escuela, demo: true, rol: 'demo', personaId: 'demo', usuarioId: null }
+}
+
+/** Personal con rol: exige el área (consulta o «Todo»); si no, 403 y queda en la bitácora. */
+async function exigirArea(db: Ejecutor, s: SesionPublica, areas: AreaId[], nivel: 'lectura' | 'total', que: string, op: Opciones): Promise<void> {
+  if (s.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el personal de la escuela puede hacerlo.')
+  const p = permisosDe(s)
+  if (!p || areas.some((a) => (nivel === 'lectura' ? puedeVer(p, a) : puedeEditar(p, a)))) return
+  await anotarDenegado(db, s, `Intentó ${que}`, op.ahora())
+  throw new ErrorCuenta(403, 'Tu rol no incluye esta sección.')
+}
+
+/** Quién asigna roles: el administrador de la escuela; sin sesión, la demo pública (Colegio Demo). */
+async function quienAsigna(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno): Promise<QuienAsigna> {
+  if (tokenDe(req)) {
+    const s = await sesionDe(req, db, op)
+    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    await exigirAdministrador(db, s, 'asignar roles o dar de alta personal', op.ahora())
+    return { escuela: s.escuela.id, staffId: s.perfil?.referencia ?? null, nombre: s.perfil?.nombre || s.usuario.nombre }
+  }
+  const escuela = escuelaDe(entorno.variables)
+  await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+  return { escuela, staffId: null, nombre: 'Colegio Demo' }
 }
 
 /**
@@ -198,6 +228,17 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       if (operacion?.op === 'reiniciar') return responder(h, 403, { error: 'Restablecer datos demo solo existe en el Colegio Demo.' })
       escuela = sesion.escuela.id
       demo = false
+      // Roles del personal: cada consulta y cada cambio se revisan aquí, no solo en el menú.
+      const permisos = permisosDe(sesion)
+      if (!operacion) {
+        const todo = await leerTodo(db, escuela)
+        return responder(h, 200, permisos ? filtrarDatos(todo, permisos) : todo)
+      }
+      const motivo = await revisarOperacion(db, sesion, operacion)
+      if (motivo) {
+        await anotarDenegado(db, sesion, motivo, (entorno.ahora ?? (() => new Date()))())
+        return responder(h, 403, { error: 'Tu rol no permite este cambio. El intento quedó en la bitácora.' })
+      }
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
     if (!operacion) return responder(h, 200, await leerTodo(db, escuela))
@@ -246,6 +287,8 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST cobro-recordatorios  Crea los recordatorios automáticos de hoy (3 días antes) y los manda por correo.
  *   POST cobro-adjunto   Guarda el comprobante de un depósito (foto o PDF, hasta 2 MB).
  *   GET  cobro-adjunto   Entrega un comprobante (?id=…) a la escuela o a quien lo subió.
+ *   POST rol-asignar     (administrador) Cambia el rol de una persona del personal (nunca el propio).
+ *   POST rol-personal    (administrador) Da de alta a una persona del personal con su rol.
  */
 export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
@@ -264,11 +307,15 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const metodo = req.method
     const post = metodo === 'POST'
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, await sesionDe(req, db, op))
-    if (metodo === 'GET' && accion === 'invitaciones') return responder(h, 200, { demo: correo.demo, ligas: ligas.mostrar, invitaciones: await listarInvitaciones(db, await sesionDe(req, db, op), op) })
+    if (metodo === 'GET' && accion === 'invitaciones') {
+      const sesion = await sesionDe(req, db, op)
+      await exigirArea(db, sesion, ['alumnos', 'docentes'], 'lectura', 'ver las invitaciones', op)
+      return responder(h, 200, { demo: correo.demo, ligas: ligas.mostrar, invitaciones: await listarInvitaciones(db, sesion, op) })
+    }
     if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
-    if (metodo === 'GET' && accion === 'cobro-adjunto') return responder(h, 200, await leerAdjunto(db, await quienCobra(req, db, op, entorno), url.searchParams.get('id')))
+    if (metodo === 'GET' && accion === 'cobro-adjunto') return responder(h, 200, await leerAdjunto(db, await quienCobra(req, db, op, entorno, 'lectura'), url.searchParams.get('id')))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
     switch (accion) {
@@ -293,22 +340,44 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       case 'invitar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
-        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados: await invitar(db, sesion, leerPersonas(cuerpo), ligas, op) })
+        const personas = leerPersonas(cuerpo)
+        // Personal: solo el administrador. Docentes: área Docentes. Familias y alumnos: Alumnos.
+        if (personas.some((p) => p.tipo === 'administrador')) await exigirAdministrador(db, sesion, 'invitar personal administrativo', op.ahora())
+        if (personas.some((p) => p.tipo === 'docente')) await exigirArea(db, sesion, ['docentes'], 'total', 'invitar docentes', op)
+        if (personas.some((p) => p.tipo === 'familia' || p.tipo === 'alumno')) await exigirArea(db, sesion, ['alumnos'], 'total', 'invitar familias o alumnos', op)
+        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados: await invitar(db, sesion, personas, ligas, op) })
       }
       case 'reenviar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
+        await exigirArea(db, sesion, ['alumnos', 'docentes'], 'total', 'reenviar invitaciones', op)
         return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultado: await reenviarInvitacion(db, sesion, cuerpo.id, ligas, op) })
       }
       case 'aceptar':
         return responder(h, 200, await aceptarInvitacion(db, cuerpo, op))
-      case 'subdominio':
-        return responder(h, 200, await cambiarSubdominio(db, await sesionDe(req, db, op), cuerpo.subdominio, op))
-      case 'prueba':
-        return responder(h, 200, await simularPrueba(db, await sesionDe(req, db, op), cuerpo.accion, op))
+      case 'subdominio': {
+        const sesion = await sesionDe(req, db, op)
+        await exigirAdministrador(db, sesion, 'cambiar la dirección de la escuela', op.ahora())
+        return responder(h, 200, await cambiarSubdominio(db, sesion, cuerpo.subdominio, op))
+      }
+      case 'prueba': {
+        const sesion = await sesionDe(req, db, op)
+        await exigirAdministrador(db, sesion, 'simular la prueba gratis', op.ahora())
+        return responder(h, 200, await simularPrueba(db, sesion, cuerpo.accion, op))
+      }
+      case 'rol-asignar':
+        return responder(h, 200, await asignarRol(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
+      case 'rol-personal':
+        return responder(h, 201, await agregarPersonal(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
       case 'cobro-recibo':
         return responder(h, 200, await emitirRecibo(db, await quienCobra(req, db, op, entorno), cuerpo.pagoId, { correo, app: ligas.app, ahora: op.ahora() }))
       case 'cobro-recordatorios':
+        // Al abrir la app los pide cualquiera del personal; si su rol no cobra, no se crea nada.
+        if (tokenDe(req)) {
+          const s = await sesionDe(req, db, op)
+          const p = permisosDe(s)
+          if (p && !puedeEditar(p, 'pagos')) return responder(h, 200, { creados: 0, enviados: 0 })
+        }
         return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, { correo, app: ligas.app, ahora: op.ahora() }))
       case 'cobro-adjunto':
         return responder(h, 201, await subirAdjunto(db, await quienCobra(req, db, op, entorno), cuerpo, op.ahora()))
