@@ -1,17 +1,20 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Link, useLocation } from 'react-router'
+import { artFor } from '../layout/headerArt'
+import { HeaderArt } from './HeaderArt'
 import { Icon, type IconName } from './Icon'
+import { useStore } from '../state/context'
 
 type Variant = 'primario' | 'secundario' | 'fantasma' | 'peligro'
 
 const VARIANT: Record<Variant, string> = {
   primario: 'bg-primary text-on-primary hover:bg-primary-hover border border-transparent',
-  secundario: 'bg-surface text-heading border border-line hover:bg-surface-2',
-  fantasma: 'bg-transparent text-link border border-transparent hover:bg-surface-2',
+  secundario: 'bg-surface text-link border border-link/40 hover:bg-info-bg hover:border-link',
+  fantasma: 'bg-transparent text-link border border-transparent hover:bg-info-bg',
   peligro: 'bg-danger-bg text-danger border border-danger/40 hover:brightness-95',
 }
 
-const BASE = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60'
+const BASE = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100'
 
 export function Button({ variant = 'primario', icon, children, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; icon?: IconName }) {
   return (
@@ -19,6 +22,32 @@ export function Button({ variant = 'primario', icon, children, className = '', .
       {icon && <Icon name={icon} size={18} />}
       {children}
     </button>
+  )
+}
+
+/**
+ * Botón para elegir un archivo. Es una etiqueta que envuelve al campo de archivo: el toque llega
+ * directo al campo (sin `click()` desde código), que es lo que piden los navegadores de celular y
+ * las vistas incrustadas para abrir la galería o la cámara.
+ */
+export function FilePickButton({ variant = 'secundario', icon, children, accept, capture, disabled, onFile, className = '' }: { variant?: Variant; icon?: IconName; children: ReactNode; accept: string; capture?: 'user' | 'environment'; disabled?: boolean; onFile: (file: File) => void; className?: string }) {
+  return (
+    <label className={`${BASE} ${VARIANT[variant]} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${disabled ? 'pointer-events-none opacity-60' : ''} ${className}`}>
+      {icon && <Icon name={icon} size={18} />}
+      {children}
+      <input
+        type="file"
+        accept={accept}
+        capture={capture}
+        disabled={disabled}
+        className="sr-only"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) onFile(f)
+        }}
+      />
+    </label>
   )
 }
 
@@ -33,7 +62,7 @@ export function LinkButton({ to, variant = 'primario', icon, children, className
 
 export function Card({ children, className = '', title, action, as: As = 'section' }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode; as?: 'section' | 'div' | 'article' }) {
   return (
-    <As className={`min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5 ${className}`}>
+    <As className={`card-tint min-w-0 rounded-2xl border p-4 shadow-sm sm:p-6 ${className}`}>
       {(title || action) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="text-base font-bold text-heading">{title}</h2>}
@@ -46,13 +75,17 @@ export function Card({ children, className = '', title, action, as: As = 'sectio
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  const { pathname } = useLocation()
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-extrabold tracking-tight text-heading sm:text-3xl">{title}</h1>
-        {subtitle && <p className="mt-1 text-muted">{subtitle}</p>}
+    <header className="relative isolate mb-6 rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 py-6 text-white shadow-md sm:px-8 sm:py-8">
+      <HeaderArt art={artFor(pathname)} />
+      <div className="relative min-w-0 sm:max-w-[calc(100%-15rem)]">
+        <div className="max-w-[calc(100%-4.5rem)] sm:max-w-none">
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h1>
+          {subtitle && <p className="mt-1 text-white/85">{subtitle}</p>}
+        </div>
+        {actions && <div className="mt-4 flex flex-wrap gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
   )
 }
@@ -71,7 +104,13 @@ export function Badge({ tone = 'neutro', children }: { tone?: Tone; children: Re
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${TONE[tone]}`}>{children}</span>
 }
 
-export function DemoBadge({ label = 'DEMO' }: { label?: string }) {
+/**
+ * Marca DEMO. Con `soloDemo` se muestra únicamente en el Colegio Demo (en una escuela
+ * real no hay datos de ejemplo). Sin él se muestra siempre (por ejemplo, el CFDI sigue en demo).
+ */
+export function DemoBadge({ label = 'DEMO', soloDemo = false }: { label?: string; soloDemo?: boolean }) {
+  const { esDemo } = useStore()
+  if (soloDemo && !esDemo) return null
   return (
     <span className="inline-flex items-center rounded-md border border-warning/50 bg-warning-bg px-2 py-0.5 text-xs font-bold tracking-wide text-warning" title="Datos de ejemplo, sin validez real">
       {label}
@@ -118,27 +157,83 @@ export function ErrorState({ title = 'Algo salió mal', children, action }: { ti
 export function Notice({ tone = 'info', icon = 'alerta', children }: { tone?: Tone; icon?: IconName; children: ReactNode }) {
   return (
     <div className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${TONE[tone]}`}>
-      <Icon name={icon} size={18} className="mt-0.5" />
-      <div className="min-w-0">{children}</div>
+      <Icon name={icon} size={18} className="mt-0.5 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
 }
 
-export function Stat({ label, value, hint, icon, tone = 'neutro' }: { label: string; value: ReactNode; hint?: ReactNode; icon?: IconName; tone?: Tone }) {
-  return (
-    <div className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-muted">{label}</p>
+const TONE_TEXT: Record<Tone, string> = { neutro: 'text-link', exito: 'text-success', aviso: 'text-warning', peligro: 'text-danger', info: 'text-link' }
+
+/**
+ * Indicador del tablero. Es interactivo: con `to` lleva a la información que resume; con `details`
+ * abre el listado en una ventana. `progress` (0 a 1) dibuja una barra cuando el dato es «parte de».
+ */
+export function Stat({
+  label,
+  value,
+  hint,
+  icon,
+  tone = 'neutro',
+  to,
+  action,
+  progress,
+  details,
+}: {
+  label: string
+  value: ReactNode
+  hint?: ReactNode
+  icon?: IconName
+  tone?: Tone
+  to?: string
+  action?: string
+  progress?: number
+  details?: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const pct = progress === undefined ? null : Math.round(Math.min(1, Math.max(0, progress)) * 100)
+  const interactive = !!(to || details)
+  const body = (
+    <>
+      <div className="flex min-h-10 items-start justify-between gap-2">
+        <span className="text-sm leading-5 font-medium text-muted">{label}</span>
         {icon && (
-          <span className={`rounded-lg p-1.5 ${TONE[tone]}`}>
+          <span className={`rounded-xl p-2 ${TONE[tone]}`}>
             <Icon name={icon} size={18} />
           </span>
         )}
       </div>
-      <p className="mt-2 text-2xl font-extrabold text-heading">{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
-    </div>
+      <span className="mt-2 block text-base font-bold tabular-nums break-words text-heading min-[360px]:text-lg min-[400px]:text-xl sm:text-2xl">{value}</span>
+      {pct !== null && (
+        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${label}: ${pct}%`}>
+          <span className={`block h-full rounded-full bg-current ${TONE_TEXT[tone]}`} style={{ width: `${pct}%` }} />
+        </span>
+      )}
+      {(hint || interactive) && <span className={`block flex-1 ${interactive ? 'min-h-3' : 'min-h-1'}`} aria-hidden="true" />}
+      {(hint || interactive) && (
+        <span className={`flex flex-wrap items-end justify-between gap-x-2 gap-y-1 text-xs ${interactive ? 'border-t border-line pt-2' : ''}`}>
+          {hint ? <span className="text-muted">{hint}</span> : <span />}
+          {interactive && (
+            <span className={`inline-flex items-center gap-0.5 font-semibold ${TONE_TEXT[tone]}`}>
+              {action ?? (details ? 'Ver lista' : 'Ver')}
+              <Icon name="derecha" size={14} className="transition group-hover:translate-x-0.5" />
+            </span>
+          )}
+        </span>
+      )}
+    </>
   )
+  const box = 'card-tint group flex h-full min-w-0 flex-col rounded-2xl border p-4 text-left shadow-sm sm:p-5'
+  const hover = 'no-underline transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-visible:border-primary'
+  if (to) return <Link to={to} className={`${box} ${hover}`}>{body}</Link>
+  if (details)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)} className={`${box} ${hover} w-full cursor-pointer`} aria-haspopup="dialog">{body}</button>
+        <Modal open={open} onClose={() => setOpen(false)} title={label}>{details}</Modal>
+      </>
+    )
+  return <div className={box}>{body}</div>
 }
 
 const FIELD = 'block w-full min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted focus:border-primary'
@@ -227,12 +322,13 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
           <Icon name="cerrar" />
         </button>
       </div>
-      <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{open && children}</div>
+      <div className="max-h-[75vh] min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">{open && children}</div>
     </dialog>
   )
 }
 
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 40, src }: { name: string; size?: number; src?: string | null }) {
+  if (src) return <img src={src} alt="" width={size} height={size} style={{ width: size, height: size }} className="shrink-0 rounded-full object-cover ring-2 ring-cyan/60" />
   const initials = name
     .split(' ')
     .filter(Boolean)
@@ -240,8 +336,73 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
     .map((p) => p[0]?.toUpperCase())
     .join('')
   return (
-    <span aria-hidden="true" style={{ width: size, height: size }} className="inline-flex shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-white ring-2 ring-cyan/60">
+    <span aria-hidden="true" style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.34)) }} className="inline-flex shrink-0 items-center justify-center rounded-full bg-navy font-bold text-white ring-2 ring-cyan/60">
       {initials}
     </span>
+  )
+}
+
+/**
+ * Interruptor de encendido/apagado (sí/no, activar/desactivar).
+ * Para una sola opción binaria que surte efecto al momento. Para aceptar términos o
+ * elegir varios elementos de una lista se siguen usando casillas.
+ */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  description,
+  disabled,
+  icons,
+  hideLabel,
+  className = '',
+}: {
+  checked: boolean
+  onChange: (next: boolean) => void
+  label: ReactNode
+  description?: ReactNode
+  disabled?: boolean
+  icons?: { off: IconName; on: IconName }
+  hideLabel?: boolean
+  className?: string
+}) {
+  const id = useId()
+  return (
+    <div className={`flex min-h-11 items-center gap-3 ${className}`}>
+      <button
+        type="button"
+        role="switch"
+        id={id}
+        aria-checked={checked}
+        aria-label={hideLabel && typeof label === 'string' ? label : undefined}
+        aria-describedby={description ? `${id}-d` : undefined}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`group relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
+          checked ? 'border-primary bg-primary' : 'border-muted bg-surface-2'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`inline-flex items-center justify-center rounded-full shadow-sm transition-all duration-200 motion-reduce:transition-none ${
+            checked ? 'size-5 translate-x-[1.375rem] bg-white text-primary' : `translate-x-1 ${icons ? 'size-5 bg-muted text-surface' : 'size-4 bg-muted'}`
+          }`}
+        >
+          {icons && <Icon name={checked ? icons.on : icons.off} size={13} />}
+        </span>
+      </button>
+      {!hideLabel && (
+        <span className="min-w-0">
+          <label htmlFor={id} className="block cursor-pointer text-sm font-medium text-ink">
+            {label}
+          </label>
+          {description && (
+            <span id={`${id}-d`} className="block text-xs text-muted">
+              {description}
+            </span>
+          )}
+        </span>
+      )}
+    </div>
   )
 }

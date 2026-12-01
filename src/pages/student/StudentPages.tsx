@@ -1,12 +1,15 @@
 import { Link } from 'react-router'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { ScheduleView } from '../../components/ScheduleView'
-import { GradesTable } from '../../components/StudentRecords'
+import { AttendanceList, GradesTable } from '../../components/StudentRecords'
+import { StatList } from '../../components/StatList'
 import { Card, EmptyState, PageHeader, Stat } from '../../components/ui'
-import { attendanceSummary } from '../../lib/attendance'
-import { DAYS, formatDate, todayISO } from '../../lib/format'
-import { averageFor, groupLabel, levelOfGroup, subjectName, visibleAnnouncements } from '../../lib/scope'
+import { ATT_LABEL, attendanceSummary } from '../../lib/attendance'
+import { DAYS, demoDate, formatDate, todayISO } from '../../lib/format'
+import { averageFor, formatAverage, groupLabel, levelOfGroup, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { SubjectTag } from '../../components/Subject'
+import { subjectCard, subjectStripe } from '../../lib/subjects'
 
 /** El alumno solo ve lo suyo: la sesión apunta a su propio registro. */
 function useMe() {
@@ -23,14 +26,16 @@ function HomeworkList({ limit }: { limit?: number }) {
   if (!me) return null
   const today = todayISO()
   const list = db.homework.filter((h) => h.groupId === me.groupId && h.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, limit)
-  if (list.length === 0) return <EmptyState icon="tareas" title="¡No tienes tareas pendientes!" />
+  if (list.length === 0) return <EmptyState icon="tareas" title="¡No tienes tareas pendientes!">Cuando tus docentes dejen una tarea, aparecerá aquí con su fecha de entrega.</EmptyState>
   return (
     <ul className={simple ? 'space-y-3' : 'divide-y divide-line'}>
       {list.map((h) => (
-        <li key={h.id} className={simple ? 'rounded-2xl border-l-8 border-cyan bg-surface-2 p-4' : 'py-3'}>
-          <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{h.title}</p>
-          <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}>{subjectName(db, h.subjectId)} · entregar el {formatDate(h.dueDate)}</p>
-          {!simple && h.description && <p className="mt-1 text-sm">{h.description}</p>}
+        <li key={h.id} className={simple ? `rounded-2xl p-4 ${subjectCard(db, h.subjectId)} border-l-8` : 'py-3'}>
+          <div className={simple ? '' : subjectStripe(db, h.subjectId)}>
+            <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{h.title}</p>
+            <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}><SubjectTag db={db} id={h.subjectId} /> · entregar el {formatDate(h.dueDate)}</p>
+            {!simple && h.description && <p className="mt-1 text-sm">{h.description}</p>}
+          </div>
         </li>
       ))}
     </ul>
@@ -39,8 +44,8 @@ function HomeworkList({ limit }: { limit?: number }) {
 
 export function StudentHome() {
   const { db, session, me, simple } = useMe()
-  if (!me) return <EmptyState icon="alerta" title="No encontramos tu información" />
-  const wd = new Date().getDay()
+  if (!me) return <EmptyState icon="alerta" title="No encontramos tu información">Pide a la dirección de tu escuela que revise tu inscripción.</EmptyState>
+  const wd = demoDate().getDay()
   const day = wd >= 1 && wd <= 5 ? wd : 1
   const classes = db.schedule.filter((s) => s.groupId === me.groupId && s.day === day).sort((a, b) => a.start.localeCompare(b.start))
   const news = visibleAnnouncements(db, session).slice(0, 3)
@@ -52,26 +57,28 @@ export function StudentHome() {
       <PageHeader title={simple ? `¡Hola, ${me.firstName}!` : `Hola, ${me.firstName}`} subtitle={groupLabel(db, me.groupId)} />
       {!simple && (
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <Stat label="Promedio 1er trimestre" value={avg?.toFixed(1) ?? '—'} icon="calificaciones" tone="info" />
-          <Stat label="Asistencia" value={`${att.rate}%`} icon="asistencia" tone="exito" />
-          <Stat label="Faltas" value={att.falta} icon="alerta" tone="aviso" />
+          <Stat label="Promedio 1er trimestre" value={formatAverage(avg)} icon="calificaciones" tone="info" progress={avg === null ? undefined : avg / 10} to="/alumno/calificaciones" action="Ver boleta" />
+          <Stat label="Asistencia" value={`${att.rate}%`} hint={`${att.list.length} días registrados`} icon="asistencia" tone="exito" progress={att.rate / 100} details={<AttendanceList db={db} studentId={me.id} limit={30} />} />
+          <Stat label="Faltas" value={att.falta} hint={att.retardo ? `y ${att.retardo} ${att.retardo === 1 ? 'retardo' : 'retardos'}` : undefined} icon="alerta" tone="aviso" action="Ver fechas" details={<StatList rows={att.list.filter((a) => a.status !== 'presente').map((a) => ({ key: a.id, label: formatDate(a.date), value: ATT_LABEL[a.status] }))} empty="No tienes faltas ni retardos. ¡Muy bien!" />} />
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={`Tus clases del ${DAYS[day]?.toLowerCase()}`}>
+          {classes.length === 0 && <EmptyState icon="horario" title={`Aún no hay clases registradas para el ${DAYS[day]?.toLowerCase()}`}>Cuando la escuela cargue tu horario, aquí verás tus clases del día.</EmptyState>}
           <ul className={simple ? 'space-y-2' : 'divide-y divide-line'}>
             {classes.map((c) => (
-              <li key={c.id} className={simple ? 'flex items-center gap-3 rounded-xl bg-surface-2 p-3' : 'flex items-center justify-between gap-2 py-2'}>
-                <span className={`font-semibold text-heading ${simple ? 'text-lg' : ''}`}>{subjectName(db, c.subjectId)}</span>
+              <li key={c.id} className={simple ? `flex items-center gap-3 rounded-xl p-3 ${subjectCard(db, c.subjectId)}` : 'flex items-center justify-between gap-2 py-2'}>
+                <SubjectTag db={db} id={c.subjectId} className={`font-semibold text-heading ${simple ? 'text-lg' : ''}`} />
                 <span className="ml-auto text-sm text-muted">{c.start}</span>
               </li>
             ))}
           </ul>
         </Card>
-        <Card title="Tareas por entregar" action={<Link to="/alumno/tareas" className="text-sm font-semibold text-link underline">Ver todas</Link>}>
+        <Card title="Tareas por entregar" action={<Link to="/alumno/tareas" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todas</Link>}>
           <HomeworkList limit={simple ? 3 : 5} />
         </Card>
-        <Card title="Avisos" className="lg:col-span-2" action={<Link to="/avisos" className="text-sm font-semibold text-link underline">Ver todos</Link>}>
+        <Card title="Avisos" className="lg:col-span-2" action={<Link to="/avisos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
+          {news.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay avisos de la escuela.</p>}
           <ul className="divide-y divide-line">
             {news.map((a) => (
               <li key={a.id} className="py-2">

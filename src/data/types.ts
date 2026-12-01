@@ -12,13 +12,18 @@ export interface School {
   address: string
   phone: string
   email: string
-  demo: true
+  /** true solo en el Colegio Demo EDUGRID; las escuelas que se dan de alta solas llevan false. */
+  demo: boolean
 }
 
 export interface StaffMember {
   id: string
   name: string
   position: string
+  email?: string
+  phone?: string
+  /** Foto de perfil que la persona elige para su cuenta (JPEG reducido, data URL). */
+  profilePhoto?: string | null
 }
 
 export interface Cycle {
@@ -53,10 +58,14 @@ export interface Group {
   room: string
 }
 
+export type SubjectColor = 'azul' | 'rojo' | 'verde' | 'naranja' | 'morado' | 'turquesa' | 'rosa' | 'ambar' | 'indigo' | 'gris'
+
 export interface Subject {
   id: string
   name: string
   level: Level
+  /** Color con el que se reconoce la materia en todas las pantallas y en la boleta. */
+  color: SubjectColor
 }
 
 export interface TeachingAssignment {
@@ -84,6 +93,10 @@ export interface Teacher {
   phone: string
   specialty: string
   active: boolean
+  /** Materias que imparte (las elige la dirección en su ficha). Sus grupos quedan en «assignments». */
+  subjectIds?: string[]
+  /** Foto de perfil que la persona elige para su cuenta (JPEG reducido, data URL). */
+  profilePhoto?: string | null
 }
 
 export interface Guardian {
@@ -98,6 +111,8 @@ export interface Guardian {
   taxZip: string
   taxRegime: string
   consentAt: string | null
+  /** Foto de perfil que la persona elige para su cuenta (JPEG reducido, data URL). */
+  profilePhoto?: string | null
 }
 
 export interface Student {
@@ -113,6 +128,14 @@ export interface Student {
   createdAt: string
   withdrawnAt?: string
   withdrawReason?: string
+  /** Código opaco de su credencial QR (no contiene datos personales). */
+  qrCode: string
+  /** Foto del alumno (JPEG reducido, data URL). La sube la dirección. */
+  photo?: string | null
+  /** Foto de perfil que elige el propio alumno. No reemplaza la foto institucional. */
+  profilePhoto?: string | null
+  /** Correo personal opcional del alumno (secundaria y preparatoria). */
+  email?: string
 }
 
 export type AttendanceStatus = 'presente' | 'retardo' | 'falta' | 'justificada'
@@ -124,6 +147,8 @@ export interface AttendanceRecord {
   date: string
   status: AttendanceStatus
   recordedBy: string
+  /** «qr» cuando la marcó la entrada con QR; la docente puede corregirla en el pase de lista. */
+  source?: 'qr' | 'docente'
 }
 
 export interface GradeRecord {
@@ -187,6 +212,8 @@ export interface SchoolEvent {
   title: string
   date: string
   endDate?: string
+  /** Hora de inicio (HH:MM). Sin hora: evento de todo el día. */
+  time?: string
   description: string
   audience: Audience
 }
@@ -225,6 +252,25 @@ export interface Payment {
   reference: string
   registeredBy: string
   invoiceId: string | null
+}
+
+export type CardBrand = 'visa' | 'mastercard' | 'amex'
+
+/**
+ * Tarjeta guardada por una familia. Nunca se guarda el número completo ni el código de seguridad:
+ * solo la marca, los últimos 4 dígitos y el vencimiento. El cobro real irá por un procesador que tokenice.
+ */
+export interface PaymentCard {
+  id: string
+  guardianId: string
+  brand: CardBrand
+  last4: string
+  holder: string
+  expMonth: number
+  expYear: number
+  isDefault: boolean
+  createdAt: string
+  demo: true
 }
 
 export interface Reminder {
@@ -277,10 +323,109 @@ export interface AuditEntry {
   kind: 'acceso' | 'cambio' | 'denegado'
 }
 
+export interface Room {
+  id: string
+  name: string
+  kind: 'salon' | 'laboratorio' | 'computo' | 'deportivo' | 'otro'
+  capacity: number
+  floor: string
+  notes: string
+}
+
+/** Entrada o salida registrada al escanear la credencial QR. */
+export interface CheckIn {
+  id: string
+  studentId: string
+  date: string
+  type: 'entrada' | 'salida'
+  at: string
+  scannedBy: string
+  scannedByName: string
+  place: string
+}
+
+export type UpdateCategory = 'llego' | 'comio' | 'participo' | 'logro' | 'necesita' | 'salud' | 'otro'
+
+/** Novedad del día que la docente envía a la familia (con foto opcional). */
+export interface StudentUpdate {
+  id: string
+  studentId: string
+  teacherId: string
+  teacherName: string
+  at: string
+  category: UpdateCategory
+  text: string
+  /** Foto comprimida (data URL JPEG). Solo la ven la familia del alumno, sus docentes y la dirección. */
+  photo: string | null
+}
+
+export interface ChatThread {
+  id: string
+  teacherId: string
+  guardianId: string
+  studentId: string
+  createdAt: string
+}
+
+export interface ChatMessage {
+  id: string
+  threadId: string
+  fromKey: string
+  fromName: string
+  text: string
+  at: string
+  readAt: string | null
+}
+
+export interface AppNotification {
+  id: string
+  userKey: string
+  kind: 'entrada' | 'salida' | 'estatus' | 'chat' | 'aviso'
+  title: string
+  body: string
+  link: string
+  studentId?: string
+  at: string
+  readAt: string | null
+}
+
+export interface Branding {
+  /** Logo de la escuela en PNG (data URL). Sin logo se muestra el de EDUGRID. */
+  logo: string | null
+  /** Color principal (botones, enlaces, menú). */
+  primary: string
+  /** Color de acento (detalles). */
+  accent: string
+}
+
 export interface Meta {
   seedVersion: number
   school: School
   cfdiConfig: CfdiConfig
+  /** Marca de la escuela. Si falta, se usa la de EDUGRID. */
+  branding?: Branding
+  /** Catálogo de lugares donde se escanean entradas y salidas. */
+  checkinPlaces?: string[]
+  /** Colores de tarjetas y del menú de abajo. Si falta, se usan los de cada sección. */
+  appearance?: Appearance
+  /** Datos bancarios para que las familias paguen por transferencia. Sin ellos, la transferencia no se ofrece. */
+  bank?: BankInfo
+}
+
+/** Cuenta de la escuela para recibir transferencias (SPEI). */
+export interface BankInfo {
+  banco: string
+  /** CLABE interbancaria de 18 dígitos. */
+  clabe: string
+  beneficiario: string
+  /** Qué escribir como referencia o concepto de la transferencia (por ejemplo, la matrícula del alumno). */
+  referencia: string
+}
+
+/** Fondo pastel de tarjetas y menú: el de cada sección, uno fijo de la paleta o blanco. */
+export interface Appearance {
+  cards: 'seccion' | 'blanco' | SubjectColor
+  menu: 'tarjetas' | 'blanco' | SubjectColor
 }
 
 /** Tablas que maneja el repositorio. Cada una es una lista de filas con `id`. */
@@ -309,6 +454,13 @@ export interface Tables {
   reminders: Reminder
   invoices: Invoice
   audit: AuditEntry
+  rooms: Room
+  checkins: CheckIn
+  studentUpdates: StudentUpdate
+  chatThreads: ChatThread
+  chatMessages: ChatMessage
+  notifications: AppNotification
+  cards: PaymentCard
 }
 
 export type TableName = keyof Tables

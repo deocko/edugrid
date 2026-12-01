@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { AccessDenied } from '../../components/guards'
 import { InvoiceActions } from '../../components/InvoiceActions'
 import { Badge, Button, Card, DemoBadge, EmptyState, LinkButton, PageHeader, type Tone } from '../../components/ui'
@@ -44,13 +44,13 @@ export function StatementPage() {
         }
       />
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-sm text-muted">Total de cargos</p><p className="text-2xl font-extrabold text-heading">{formatMoney(bal.total)}</p></div>
-        <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-sm text-muted">Pagado</p><p className="text-2xl font-extrabold text-success">{formatMoney(bal.paid)}</p></div>
-        <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-sm text-muted">Saldo pendiente</p><p className={`text-2xl font-extrabold ${bal.overdue ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance)}</p>{bal.overdue > 0 && <p className="text-sm text-danger">{formatMoney(bal.overdue)} vencido</p>}</div>
+        <div className="card-tint rounded-2xl border p-4 shadow-sm"><p className="text-sm text-muted">Total de cargos</p><p className="text-2xl font-extrabold text-heading">{formatMoney(bal.total)}</p></div>
+        <div className="card-tint rounded-2xl border p-4 shadow-sm"><p className="text-sm text-muted">Pagado</p><p className="text-2xl font-extrabold text-success">{formatMoney(bal.paid)}</p></div>
+        <div className="card-tint rounded-2xl border p-4 shadow-sm"><p className="text-sm text-muted">Saldo pendiente</p><p className={`text-2xl font-extrabold ${bal.overdue ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance)}</p>{bal.overdue > 0 && <p className="text-sm text-danger">{formatMoney(bal.overdue)} vencido</p>}</div>
       </div>
       <Card title="Movimientos">
         {charges.length === 0 ? (
-          <EmptyState icon="pagos" title="Sin cargos registrados" />
+          <EmptyState icon="pagos" title="Sin cargos registrados">Aquí aparecen las colegiaturas, inscripciones y otros cargos en cuanto la escuela los genera.</EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {charges.map((c) => (
@@ -76,11 +76,11 @@ export function StatementPage() {
                           </span>
                           {inv ? (
                             <span className="flex flex-wrap items-center gap-2">
-                              <Badge tone={inv.status === 'vigente' ? 'info' : 'peligro'}>Factura {inv.serie}{inv.folio}{inv.status === 'cancelada' ? ' cancelada' : ''}</Badge>
+                              <Badge tone={inv.status === 'vigente' ? 'info' : 'peligro'}>Factura {inv.serie}-{inv.folio}{inv.status === 'cancelada' ? ' cancelada' : ''}</Badge>
                               <InvoiceActions invoice={inv} />
                             </span>
                           ) : isAdmin ? (
-                            <Link to={`/facturacion?pago=${p.id}`} className="font-semibold text-link underline">Facturar este pago</Link>
+                            <LinkButton to={`/facturacion?pago=${p.id}`} variant="fantasma" icon="factura">Facturar este pago</LinkButton>
                           ) : (
                             <span className="text-xs text-muted">Sin factura. Solicítala en la escuela.</span>
                           )}
@@ -95,7 +95,7 @@ export function StatementPage() {
         )}
       </Card>
       <p className="mt-4 text-sm no-print">
-        <Link to={isAdmin ? '/pagos' : '/familia/pagos'} className="font-semibold text-link underline">Volver a pagos</Link>
+        <LinkButton to={isAdmin ? '/pagos' : '/familia/pagos'} variant="fantasma" icon="izquierda">Volver a pagos</LinkButton>
       </p>
     </>
   )

@@ -12,24 +12,46 @@ EDUGRID es una plataforma web de gestión escolar para escuelas privadas en Méx
 | --- | --- | --- |
 | **EDUGRID Admin** | Dirección y administración | Indicadores, inscripción de alumnos con consentimiento del tutor, edición y baja de alumnos y docentes, asignación de docente por materia y grupo, boleta en PDF, ciclos, trimestres, grados, grupos y materias, matriz de permisos y bitácora. |
 | **Academy** | Docentes | Pase de lista por grupo, captura de calificaciones por grupo y materia con cierre de periodo, tareas y horario. |
-| **Family** | Papás y mamás | Calificaciones (con boleta en PDF), asistencia, tareas, horario, pagos, estado de cuenta, avisos y calendario de **sus hijos únicamente**. |
+| **Family** | Familias | Calificaciones (con boleta en PDF), asistencia, tareas, horario, pagos, estado de cuenta, avisos y calendario de **sus hijos únicamente**. |
 | **Student** | Alumnos | Horario, tareas, calificaciones y avisos. En primaria la vista es más sencilla. |
 | **Connect** | Todos | Avisos institucionales (escuela, nivel o grupo) y mensajes de grupo con acuse de lectura. |
 | **Pay** | Administración y familias | Conceptos (inscripción, colegiatura, otros), cargos por alumno, colegiatura masiva del mes, registro de pagos (efectivo, transferencia, tarjeta; solo registro), adeudos, estado de cuenta y recordatorios. |
 | **CFDI** | Administración | Facturas CFDI 4.0 en **modo demo** (XML + PDF con marca DEMO), cancelación con motivo, configuración del emisor y adaptador PAC listo para conectar un PAC real. |
 
+## Comunicación escuela-familia
+
+- **Credencial QR:** cada alumno tiene una credencial QR (Familia → QR, o Alumno → Mi credencial QR). El QR solo lleva un código opaco, sin nombre ni datos personales. La dirección puede generar una credencial nueva si se pierde.
+- **Entradas y salidas:** la dirección (Admin → Entradas y salidas) o la docente (Escanear QR, solo sus grupos) escanean con la cámara o escriben el código. La primera lectura del día es la entrada y la siguiente, la salida. Una segunda lectura en menos de un minuto no se duplica.
+- **Avisos al momento:** cada entrada y salida llega a la familia como notificación (campana), queda en «Día a día» del alumno y en el calendario.
+- **Novedades con foto:** la docente envía a la familia cómo va su hija o hijo (llegó bien, comió bien, logro del día…) con foto opcional. La foto se reduce en el navegador y solo la ven su familia, sus docentes y la dirección.
+- **Chat:** conversaciones privadas entre cada docente y las familias de sus grupos, con acuse «Visto».
+- **Admin:** Familias (alta de mamá, papá o tutor con uno o varios hijos), Aulas (cupo y grupo que la ocupa) y Clases (materias, docentes y horario sin empalmes). Avisos sigue en Connect.
+
+> En esta demo las notificaciones aparecen dentro de la app. Las notificaciones push al celular necesitan un servidor (por ejemplo Supabase) y se conectarán con el adaptador de datos real.
+
+## Inicio de sesión y alta de escuelas
+
+- **Iniciar sesión** (pantalla de inicio): correo y contraseña. La contraseña solo viaja a la API y se guarda como hash; «Olvidé mi contraseña» manda una liga que vence en 1 hora.
+- **Registrar mi escuela** (`#/registro-escuela`): 4 pasos (Escuela, Administrador, Cargar datos desde Excel —opcional—, Resumen). La escuela queda con **30 días de prueba**; al vencer se muestra «Tu prueba terminó».
+- **Excel** en Alumnos, Docentes y Familias: «Descargar plantilla» e «Importar Excel» con vista previa y errores por fila antes de confirmar. Las columnas están en `src/lib/importar.ts` (las usan la plantilla y el importador).
+- **Invitaciones**: cada persona dada de alta con correo recibe una liga para crear su contraseña. Una cuenta por correo y **una invitación por correo**: si el correo ya tiene una invitación pendiente (como familia o como alumno), el perfil nuevo se agrega a esa misma invitación. Alumnos, Docentes y Familias muestran su lista de invitaciones con estado **Pendiente / Aceptada / Expirada** y un botón «Reenviar» (liga nueva, 7 días más).
+- **Correo**: con `RESEND_API_KEY` se envía de verdad por Resend (remitente `EDUGRID_CORREO_REMITENTE`; si falta, el de prueba de Resend, que solo entrega al dueño de la cuenta). Sin la llave, modo demo: no se envía nada, se registra en el log del servidor (sin ligas) y las invitaciones muestran su liga en pantalla fuera de producción. **Recuperar contraseña nunca muestra la liga**: siempre responde «Si el correo existe, recibirás una liga para restablecer tu contraseña»; la liga sirve una vez y vence en 1 hora.
+- **Exportar** en Alumnos, Docentes, Familias, Calificaciones y Pagos (adeudos): baja un .xlsx con las columnas y los filtros de la lista.
+- **Niveles**: tablero, filtros y Ciclos y grupos muestran solo los niveles que atiende la escuela. Al importar alumnos, la vista previa avisa qué grupos se van a crear antes de confirmar.
+- Todo esto necesita el servidor (Vercel o `npm run servidor`); en GitHub Pages solo existe la demo.
+
 ## Cuentas demo
 
-No hay contraseñas. En la pantalla de inicio elige **Entrar como Administrador / Docente / Papá / Alumno** y, si quieres, la cuenta:
+No hay contraseñas. En la pantalla de inicio toca **Ver demo** y elige **Entrar como Administrador / Docente / Familia / Alumno** y, si quieres, la cuenta:
 
 | Perfil | Cuenta sugerida | Qué ve |
 | --- | --- | --- |
 | Administrador | Mtra. Patricia Ruiz (Dirección general) | Todo |
-| Docente | Titular de 4° de primaria A | Solo sus grupos |
-| Papá / Mamá | Laura Ortega Salinas (2 hijos: 4° de primaria y 2° de secundaria) | Solo sus hijos |
+| Docente | Carmen Escobedo Salinas · 4° de primaria A (titular) | Solo sus grupos |
+| Familia | Laura Ortega Salinas (2 hijos: Regina en 4° de primaria A y Mateo en 2° de primaria A) | Solo sus hijos |
 | Alumno | Alumno de 4° de primaria (vista sencilla) o de secundaria/prepa | Solo lo suyo |
 
-El botón **Restablecer datos demo** (en la pantalla de inicio) vuelve a cargar los datos de ejemplo.
+El botón **Restablecer datos demo** (en «Ver demo») pide confirmación y vuelve a cargar los datos de ejemplo. La demo simula que hoy es **martes 24 de noviembre de 2026**.
 
 ## Cómo correrlo en tu computadora
 
@@ -47,19 +69,26 @@ npm run build      # revisa tipos y genera dist/
 npx tsc --noEmit   # revisión de tipos
 npm run lint       # lint sin advertencias
 npm run preview    # sirve dist/ en http://localhost:4173/edugrid/
-node scripts/generate-seed.mjs   # regenera los datos demo (src/data/seed.json)
+npm run seed       # regenera los datos demo (src/data/seed.json) con la factura CFDI-DEMO-1
 ```
 
 QA visual (requiere Playwright instalado):
 
 ```bash
 npm run build && npx vite preview --port 4173 &
-node scripts/qa.mjs   # 390/768/1024/1440 px, claro y oscuro, contraste AA, permisos
+node scripts/qa.mjs            # 390/768/1024/1440 px, claro y oscuro, contraste AA, tablas, redacción, permisos
+node scripts/consistencia.mjs  # mismos datos en todas las vistas (Mateo, asistencia, horario, tareas, avisos...)
+node scripts/e2e.mjs           # flujo completo: inscripción → pago → factura demo
+node scripts/e2e-comunicacion.mjs  # QR con cámara simulada, novedades con foto, chat, familias, aulas y clases (requiere ffmpeg)
+node scripts/e2e-fotos-colores.mjs # foto del alumno y colores de materias en todas las pantallas (requiere ffmpeg)
+node scripts/e2e-marca.mjs         # marca de cada escuela: logo, colores, «by EDUGRID», PDF y lugares de entrada
+node scripts/e2e-tarjeta.mjs       # tarjeta virtual de la familia: solo tarjetas de prueba, se gira, pago de un cargo
+QA_MARCA=montesol node scripts/qa.mjs  # QA completo con la marca de una escuela de ejemplo aplicada
 ```
 
 ## Despliegue en GitHub Pages
 
-El flujo `.github/workflows/deploy.yml` revisa tipos, lint y build en cada PR, y publica en GitHub Pages al hacer merge a `main`. En el repositorio activa **Settings → Pages → Source: GitHub Actions**. La app se publica en `https://<usuario>.github.io/edugrid/`.
+El flujo `.github/workflows/deploy.yml` revisa tipos, lint, la prueba de la API y el build en cada PR, y publica en GitHub Pages al hacer merge a `main`. En el repositorio activa **Settings → Pages → Source: GitHub Actions**. La app se publica en `https://<usuario>.github.io/edugrid/`.
 
 ## Tecnología
 
@@ -68,9 +97,48 @@ El flujo `.github/workflows/deploy.yml` revisa tipos, lint y build en cada PR, y
 - **Sin CDNs en tiempo de ejecución**: ni Google Fonts ni librerías externas; todo va dentro de la app (fuente del sistema, íconos SVG propios, jsPDF empaquetado). Funciona igual en WiFi y en datos móviles.
 - Mobile-first: navegación inferior en celular y tableta, barra lateral en escritorio. Modo claro, oscuro o según el dispositivo.
 
-## Datos y conexión futura con Supabase
+## Datos: en el navegador o en la base de datos (Neon)
 
-La interfaz solo habla con el contrato `EdugridRepository` (`src/data/repository.ts`). Hoy lo implementa `LocalStorageRepository` (guarda en el navegador y arranca con `src/data/seed.json`). Para conectar Supabase se escribe otro adaptador con los mismos métodos (`snapshot`, `list`, `insert`, `update`, `upsert`, `remove`, `updateMeta`, `reset`) y se pasa a `<StoreProvider repository={...}>`, sin tocar las pantallas.
+La interfaz solo habla con el contrato `EdugridRepository` (`src/data/repository.ts`). Hay dos adaptadores y la app elige sola:
+
+| Dónde corre | Adaptador | Dónde quedan los datos |
+| --- | --- | --- |
+| GitHub Pages / `npm run dev` | `LocalStorageRepository` | En el navegador de cada persona (demo) |
+| Vercel, o el servidor Node (`npm run servidor`) | `ApiRepository` (`src/data/apiAdapter.ts`) | En Postgres (Neon), por la API `/api` |
+
+La pantalla de inicio dice cuál se está usando («Datos: …»).
+
+**API** (`api/`): dos rutas, `/api/datos` (GET trae todo; POST guarda un cambio) y `/api/salud` (revisa la conexión). La lógica está en `api/_lib/` y es Node estándar (`Request` → `Response`): los archivos `api/datos.ts` y `api/salud.ts` son solo la envoltura para Vercel, y `servidor/index.ts` la sirve igual en un VPS (Coolify, Dokploy) sin reescribir nada.
+
+**Base de datos**: al primer uso la API crea las tablas (migraciones en `api/_lib/esquema.ts`, registradas en `edugrid_migraciones`) y, si la escuela no tiene datos, carga la semilla DEMO. Hay una tabla por cada tipo de `src/data/types.ts` (`students`, `payments`, `grade_records`…) con `school_id`, `id`, `data` (jsonb) y `actualizado`, más la tabla `escuelas` con la configuración de cada una.
+
+**Aislamiento por escuela**: todas las tablas llevan `school_id` desde el inicio. Cada consulta filtra por la escuela y, además, Postgres lo hace cumplir con Row Level Security (`force row level security`, rol `edugrid_app`): sin escuela fijada no se ve nada y una escuela no puede leer ni escribir filas de otra. `/api/salud` dice qué protección está activa. Por ahora la escuela sale de `EDUGRID_ESCUELA` (por omisión `demo`); con el inicio de sesión real saldrá de la cuenta de la persona.
+
+Variables del servidor (solo en el hosting, nunca en el código):
+
+| Variable | Para qué |
+| --- | --- |
+| `DATABASE_URL` | Cadena de conexión de Neon (obligatoria) |
+| `EDUGRID_ESCUELA` | Escuela que atiende este servidor (opcional, `demo`) |
+| `EDUGRID_SEMILLA_DEMO=no` | No cargar los datos de ejemplo en una base vacía |
+| `EDUGRID_PERMITIR_REINICIO=no` | Apagar «Restablecer datos demo» |
+| `EDUGRID_ORIGENES` | Dominios extra que pueden llamar a la API (por ejemplo `https://deocko.github.io`) |
+
+Pruebas sin Neon ni internet (Postgres en memoria con PGlite):
+
+```bash
+npm run prueba:api                         # API, migraciones, aislamiento entre escuelas y RLS
+npm run build:servidor && npm run servidor # app + API en http://localhost:3000
+node scripts/e2e-base-datos.mjs            # con el servidor anterior: la app guarda y lee de la base
+# Inicio de sesión (Mensaje 10) y correcciones del Mensaje 11, con un buzón local en archivo para leer los correos:
+EDUGRID_SIMULAR_PRUEBA=si EDUGRID_BUZON=qa-output/buzon.jsonl npm run servidor
+EDUGRID_BUZON=qa-output/buzon.jsonl node scripts/e2e-login.mjs
+node scripts/e2e-mensaje-11.mjs              # capturas en qa-output/m11/
+```
+
+Las fotos se guardan por ahora dentro de los datos; más adelante irán a un almacenamiento de archivos (R2/S3).
+
+Guía para publicar en Vercel paso a paso: [docs/GUIA-VERCEL-NEON.md](docs/GUIA-VERCEL-NEON.md).
 
 ## Permisos y datos de menores
 

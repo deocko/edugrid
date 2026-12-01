@@ -1,50 +1,59 @@
 import { Link } from 'react-router'
 import { Badge, Card, EmptyState, LinkButton, PageHeader, Stat } from '../../components/ui'
-import { DAYS, formatDate, todayISO } from '../../lib/format'
-import { groupLabel, subjectName, teacherGroupIds, visibleAnnouncements } from '../../lib/scope'
+import { DAYS, demoDate, formatDate, todayISO } from '../../lib/format'
+import { groupLabel, studentName, subjectName, teacherGroupIds, teacherName, visibleAnnouncements } from '../../lib/scope'
+import { StatList } from '../../components/StatList'
 import { useApp } from '../../state/context'
+import { SubjectTag } from '../../components/Subject'
+import { subjectStripe } from '../../lib/subjects'
 
 export function TeacherHome() {
   const { db, session } = useApp()
   const groupIds = teacherGroupIds(db, session.personId)
   const groups = db.groups.filter((g) => groupIds.has(g.id))
-  const wd = new Date().getDay()
+  const wd = demoDate().getDay()
   const day = wd >= 1 && wd <= 5 ? wd : 1
-  const classes = db.schedule.filter((s) => s.teacherId === session.personId && s.day === day).sort((a, b) => a.start.localeCompare(b.start))
+  // Las clases del día de sus grupos como titular (todas, las imparta ella o no) y las que imparte en otros grupos.
+  const homeroom = new Set(db.groups.filter((g) => g.homeroomTeacherId === session.personId).map((g) => g.id))
+  const classes = db.schedule.filter((s) => s.day === day && (s.teacherId === session.personId || homeroom.has(s.groupId))).sort((a, b) => a.start.localeCompare(b.start) || a.groupId.localeCompare(b.groupId))
+  const mine = classes.filter((c) => c.teacherId === session.personId).length
   const today = todayISO()
   const homework = db.homework.filter((h) => h.teacherId === session.personId && h.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-  const takenToday = groups.filter((g) => db.attendance.some((a) => a.groupId === g.id && a.date === today)).length
+  // Un grupo tiene lista cuando todos sus alumnos activos tienen asistencia de hoy (por QR o por la docente).
+  const takenToday = groups.filter((g) => { const ids = db.students.filter((s) => s.groupId === g.id && s.status === 'activo').map((s) => s.id); return ids.length > 0 && ids.every((id) => db.attendance.some((a) => a.studentId === id && a.date === today)) }).length
   const openGrades = db.assignments.filter((a) => a.teacherId === session.personId && !db.closures.some((c) => c.groupId === a.groupId && c.subjectId === a.subjectId && c.periodId === 'p2')).length
   const news = visibleAnnouncements(db, session).slice(0, 3)
+  const myStudents = db.students.filter((s) => groupIds.has(s.groupId) && s.status === 'activo').sort((a, b) => a.groupId.localeCompare(b.groupId) || a.lastName.localeCompare(b.lastName))
 
   return (
     <>
-      <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Esto es lo que tienes para hoy." actions={<LinkButton to="/docente/asistencia" icon="asistencia">Pasar lista</LinkButton>} />
+      <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Esto es lo que tienes para hoy." actions={<><LinkButton to="/docente/entradas" icon="qr">Escanear QR</LinkButton><LinkButton to="/docente/novedades" variant="secundario" icon="camara">Enviar novedad</LinkButton></>} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Mis grupos" value={groups.length} icon="alumnos" tone="info" />
-        <Stat label="Alumnos" value={db.students.filter((s) => groupIds.has(s.groupId) && s.status === 'activo').length} icon="hijo" tone="info" />
-        <Stat label="Listas de hoy" value={`${takenToday}/${groups.length}`} hint="Grupos con asistencia" icon="asistencia" tone="exito" />
-        <Stat label="Calificaciones abiertas" value={openGrades} hint="2º trimestre" icon="calificaciones" tone="aviso" />
+        <Stat label="Mis grupos" value={groups.length} hint="Grupos asignados" icon="alumnos" tone="info" action="Ver grupos" details={<StatList rows={groups.map((g) => ({ key: g.id, label: groupLabel(db, g), value: `${g.homeroomTeacherId === session.personId ? 'Titular · ' : ''}${db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length} alumnos`, to: `/docente/asistencia?grupo=${g.id}` }))} />} />
+        <Stat label="Alumnos" value={myStudents.length} hint="Alumnos activos" icon="hijo" tone="info" action="Ver alumnos" details={<StatList rows={myStudents.map((s) => ({ key: s.id, label: studentName(s), value: groupLabel(db, s.groupId), to: `/alumnos/${s.id}` }))} />} />
+        <Stat label="Listas de hoy" value={`${takenToday}/${groups.length}`} hint={takenToday === groups.length ? 'Asistencia completa' : 'Grupos con asistencia'} icon="asistencia" tone="exito" progress={groups.length ? takenToday / groups.length : 0} to="/docente/asistencia" action="Pasar lista" />
+        <Stat label="Calificaciones abiertas" value={openGrades} hint="2º trimestre · por capturar" icon="calificaciones" tone="aviso" to="/docente/calificaciones" action="Capturar" />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Card title={`Clases del ${DAYS[day]?.toLowerCase()}`} className="lg:col-span-2">
+        <Card title={`Clases del ${DAYS[day]?.toLowerCase()}`} action={classes.length > 0 && <span className="text-sm text-muted">{mine} de {classes.length} las impartes tú</span>} className="lg:col-span-2">
           {classes.length === 0 ? (
-            <EmptyState icon="horario" title="No tienes clases este día" />
+            <EmptyState icon="horario" title={`Aún no hay clases registradas para el ${DAYS[day]?.toLowerCase()}`}>Cuando la dirección cargue el horario de tus grupos, aquí verás las clases del día.</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
               {classes.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div>
+                  <div className={subjectStripe(db, c.subjectId)}>
                     <p className="font-semibold text-heading">{subjectName(db, c.subjectId)}</p>
-                    <p className="text-sm text-muted">{c.start} – {c.end} · {groupLabel(db, c.groupId)}</p>
+                    <p className="text-sm text-muted">{c.start} – {c.end} · {groupLabel(db, c.groupId)}{c.teacherId === session.personId ? ' · La impartes tú' : ` · La imparte ${teacherName(db, c.teacherId)}`}</p>
                   </div>
-                  <Link to={`/docente/asistencia?grupo=${c.groupId}`} className="text-sm font-semibold text-link underline">Pasar lista</Link>
+                  <LinkButton to={`/docente/asistencia?grupo=${c.groupId}`} variant="secundario" icon="asistencia">Pasar lista</LinkButton>
                 </li>
               ))}
             </ul>
           )}
         </Card>
         <Card title="Mis grupos">
+          {groups.length === 0 && <p className="text-sm text-muted">Aún no tienes grupos asignados. La dirección te los asigna en Ciclos y grupos.</p>}
           <ul className="space-y-2">
             {groups.map((g) => (
               <li key={g.id} className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
@@ -56,19 +65,22 @@ export function TeacherHome() {
         </Card>
         <Card title="Tareas por entregar" className="lg:col-span-2">
           {homework.length === 0 ? (
-            <EmptyState icon="tareas" title="No hay tareas pendientes" action={<LinkButton to="/docente/tareas" variant="secundario">Dejar una tarea</LinkButton>} />
+            <EmptyState icon="tareas" title="No hay tareas pendientes" action={<LinkButton to="/docente/tareas" variant="secundario">Dejar una tarea</LinkButton>}>Las tareas que dejes a tus grupos aparecerán aquí hasta su fecha de entrega.</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
               {homework.slice(0, 5).map((h) => (
                 <li key={h.id} className="py-2.5">
-                  <p className="font-semibold text-heading">{h.title}</p>
-                  <p className="text-sm text-muted">{groupLabel(db, h.groupId)} · {subjectName(db, h.subjectId)} · entrega {formatDate(h.dueDate)}</p>
+                  <div className={subjectStripe(db, h.subjectId)}>
+                    <p className="font-semibold text-heading">{h.title}</p>
+                    <p className="text-sm text-muted">{groupLabel(db, h.groupId)} · <SubjectTag db={db} id={h.subjectId} /> · entrega {formatDate(h.dueDate)}</p>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </Card>
-        <Card title="Avisos recientes" action={<Link to="/avisos" className="text-sm font-semibold text-link underline">Ver todos</Link>}>
+        <Card title="Avisos recientes" action={<Link to="/avisos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
+          {news.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay avisos de la escuela.</p>}
           <ul className="divide-y divide-line">
             {news.map((a) => (
               <li key={a.id} className="py-2">

@@ -1,11 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { BotonExportar } from '../../components/BotonExportar'
 import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, PageHeader, Select, Stat, Table, Tabs, TD, TH } from '../../components/ui'
 import type { Charge, ConceptKind, Level, Payment, PaymentConcept, PaymentMethod, Reminder } from '../../data/types'
-import { formatDate, formatMoney, nowISO, todayISO, uid } from '../../lib/format'
-import { METHOD_LABEL, chargeView, studentCharges } from '../../lib/finance'
-import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, studentName } from '../../lib/scope'
+import { demoDate, formatDate, formatMoney, nowISO, todayISO, uid, plural } from '../../lib/format'
+import { METHOD_LABEL, chargeView, monthCollection, studentCharges } from '../../lib/finance'
+import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { StatList } from '../../components/StatList'
+
+/** Siguiente referencia REF-DEMO consecutiva, para que todos los pagos tengan una. */
+const nextReference = (refs: string[]) => {
+  const nums = refs.map((r) => /^REF-DEMO-(\d+)$/.exec(r)?.[1]).filter((n): n is string => !!n).map(Number)
+  return `REF-DEMO-${nums.length ? Math.max(...nums) + 1 : 1000}`
+}
 
 type View = 'adeudos' | 'pago' | 'cargos' | 'conceptos'
 
@@ -41,8 +49,7 @@ function Debts() {
     return [...by.entries()].map(([studentId, overdue]) => ({ student: db.students.find((s) => s.id === studentId)!, overdue })).filter((r) => r.student).sort((a, b) => b.overdue - a.overdue)
   }, [db, today])
   const total = rows.reduce((s, r) => s + r.overdue, 0)
-  const month = today.slice(0, 7)
-  const monthPaid = db.payments.filter((p) => p.paidAt.startsWith(month)).reduce((s, p) => s + p.amount, 0)
+  const { collected: monthPaid, expected: monthExpected, payments: monthPayments } = monthCollection(db, today)
   const remindedToday = (studentId: string) => db.reminders.some((r) => r.studentId === studentId && r.createdAt.startsWith(today))
 
   const remind = async (list: typeof rows) => {
@@ -50,18 +57,33 @@ function Debts() {
       r.student.guardianIds.map((gid) => ({ id: uid('rc'), studentId: r.student.id, guardianId: gid, amount: r.overdue, createdAt: nowISO(), createdBy: session.personId, message: `Te recordamos que ${r.student.firstName} tiene un saldo vencido de ${formatMoney(r.overdue)}. Si ya pagaste, por favor ignora este mensaje.` })),
     )
     if (reminders.length === 0) return
-    await act((repo) => repo.insert('reminders', reminders), { action: 'Envió recordatorios de pago', detail: `${new Set(reminders.map((r) => r.studentId)).size} alumnos` })
+    await act((repo) => repo.insert('reminders', reminders), { action: 'Envió recordatorios de pago', detail: plural(new Set(reminders.map((r) => r.studentId)).size, 'alumno', 'alumnos') })
   }
 
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" />
-        <Stat label="Alumnos con atraso" value={rows.length} icon="alumnos" tone="aviso" />
-        <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} icon="pagos" tone="exito" />
-        <Stat label="Recordatorios enviados" value={db.reminders.length} icon="campana" tone="info" />
+        <Stat label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" action="Ver por alumno" details={<StatList rows={[...rows].sort((a, b) => b.overdue - a.overdue).map((r) => ({ key: r.student.id, label: studentName(r.student), value: formatMoney(r.overdue), to: `/pagos/estado/${r.student.id}` }))} empty="No hay adeudos vencidos." />} />
+        <Stat label="Alumnos con atraso" value={rows.length} hint={`de ${plural(db.students.filter((s) => s.status === 'activo').length, 'alumno', 'alumnos')}`} icon="alumnos" tone="aviso" progress={rows.length / Math.max(1, db.students.filter((s) => s.status === 'activo').length)} details={<StatList rows={rows.map((r) => ({ key: r.student.id, label: studentName(r.student), value: groupLabel(db, r.student.groupId), to: `/pagos/estado/${r.student.id}` }))} empty="Todas las familias están al corriente." />} />
+        <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`de ${formatMoney(monthExpected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={monthPayments.map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: `/pagos/estado/${p.studentId}` }))} empty="Aún no hay pagos este mes." />} />
+        <Stat label="Recordatorios enviados" value={db.reminders.length} icon="campana" tone="info" details={<StatList rows={[...db.reminders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50).map((r) => ({ key: r.id, label: studentName(db.students.find((s) => s.id === r.studentId)), value: `${formatMoney(r.amount)} · ${formatDate(r.createdAt)}`, to: `/pagos/estado/${r.studentId}` }))} empty="Aún no se han enviado recordatorios." />} />
       </div>
-      <Card title="Alumnos con saldo vencido" action={rows.length > 0 && <Button variant="secundario" icon="campana" onClick={() => void remind(rows)}>Recordar a todos</Button>}>
+      <Card
+        title="Alumnos con saldo vencido"
+        action={
+          <span className="inline-flex flex-wrap items-center gap-2">
+              <BotonExportar
+                datos={() => ({
+                  archivo: 'pagos-adeudos-vencidos',
+                  hoja: 'Adeudos vencidos',
+                  columnas: ['Alumno', 'Grupo', 'Vencido', 'Recordatorio'],
+                  filas: rows.map((r) => [studentName(r.student), groupLabel(db, r.student.groupId), r.overdue, remindedToday(r.student.id) ? 'Recordado hoy' : 'Sin recordar hoy']),
+                })}
+              />
+              {rows.length > 0 && <Button variant="secundario" icon="campana" onClick={() => void remind(rows)}>Recordar a todos</Button>}
+            </span>
+        }
+      >
         {rows.length === 0 ? (
           <EmptyState icon="check" title="No hay adeudos vencidos">Todas las familias están al corriente.</EmptyState>
         ) : (
@@ -77,7 +99,7 @@ function Debts() {
               {rows.map((r) => (
                 <tr key={r.student.id}>
                   <td className={TD}>
-                    <Link to={`/pagos/estado/${r.student.id}`} className="font-semibold text-link underline">{studentName(r.student)}</Link>
+                    <Link to={`/pagos/estado/${r.student.id}`} className="font-semibold text-link no-underline hover:underline">{studentName(r.student)}</Link>
                     <p className="text-xs text-muted">{groupLabel(db, r.student.groupId)}</p>
                   </td>
                   <td className={`${TD} text-right font-bold whitespace-nowrap text-danger`}>{formatMoney(r.overdue)}</td>
@@ -99,7 +121,7 @@ function StudentSelect({ value, onChange, id }: { value: string; onChange: (v: s
   return (
     <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Elige un alumno</option>
-      {LEVELS.map((l) => (
+      {schoolLevels(db).map((l) => (
         <optgroup key={l} label={LEVEL_LABEL[l]}>
           {db.students.filter((s) => s.status === 'activo' && levelOfGroup(db, s.groupId) === l).sort((a, b) => a.lastName.localeCompare(b.lastName)).map((s) => (
             <option key={s.id} value={s.id}>{s.lastName}, {s.firstName} · {groupLabel(db, s.groupId)}</option>
@@ -131,7 +153,7 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
     const value = amount === '' ? charge.balance : Number(amount)
     if (!(value > 0)) return setError('Escribe un monto mayor a cero.')
     if (value > charge.balance + 0.001) return setError(`El monto no puede ser mayor al saldo del cargo (${formatMoney(charge.balance)}).`)
-    const p: Payment = { id: uid('pg'), chargeId: charge.id, studentId, amount: Math.round(value * 100) / 100, method, paidAt: date, reference: reference.trim(), registeredBy: session.personId, invoiceId: null }
+    const p: Payment = { id: uid('pg'), chargeId: charge.id, studentId, amount: Math.round(value * 100) / 100, method, paidAt: date, reference: reference.trim() || nextReference(db.payments.map((x) => x.reference)), registeredBy: session.personId, invoiceId: null }
     await act((repo) => repo.insert('payments', [p]), { action: 'Registró pago', detail: `${studentName(db.students.find((s) => s.id === studentId))} · ${charge.description} · ${formatMoney(p.amount)} · ${METHOD_LABEL[method]}` })
     setDone(p)
     setAmount('')
@@ -176,14 +198,14 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
               )}
             </Field>
             <Field label="Fecha de pago">{(id) => <Input id={id} type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
-            <Field label="Referencia (opcional)">{(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Folio o número de operación" />}</Field>
+            <Field label="Referencia (opcional)">{(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Si la dejas vacía se asigna REF-DEMO" />}</Field>
           </div>
           {error && <Notice tone="peligro">{error}</Notice>}
           {done && (
             <Notice tone="exito" icon="check">
               Pago de {formatMoney(done.amount)} registrado.{' '}
               <Link to={`/pagos/estado/${done.studentId}`} className="font-semibold underline">Ver estado de cuenta</Link> ·{' '}
-              <Link to={`/facturacion?pago=${done.id}`} className="font-semibold underline">Facturar (CFDI demo)</Link>
+              <Link to={`/facturacion?pago=${done.id}`} className="font-semibold underline">Facturar (factura electrónica demo)</Link>
             </Notice>
           )}
           <div className="flex justify-end">
@@ -196,7 +218,7 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
           {recent.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-2 py-2 text-sm">
               <div className="min-w-0">
-                <Link to={`/pagos/estado/${p.studentId}`} className="font-semibold text-link underline">{studentName(db.students.find((s) => s.id === p.studentId))}</Link>
+                <Link to={`/pagos/estado/${p.studentId}`} className="font-semibold text-link no-underline hover:underline">{studentName(db.students.find((s) => s.id === p.studentId))}</Link>
                 <p className="text-xs text-muted">{formatDate(p.paidAt)} · {METHOD_LABEL[p.method]}</p>
               </div>
               <span className="font-semibold whitespace-nowrap text-heading">{formatMoney(p.amount)}</span>
@@ -218,7 +240,9 @@ function Charges({ initialStudent }: { initialStudent: string }) {
   const [amount, setAmount] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [msg, setMsg] = useState<{ tone: 'exito' | 'peligro'; text: string } | null>(null)
-  const nextMonth = new Date()
+  const [sinConcepto, setSinConcepto] = useState(false)
+  const [, setParams] = useSearchParams()
+  const nextMonth = demoDate()
   nextMonth.setMonth(nextMonth.getMonth() + 1)
   const bulkMonth = MONTHS[nextMonth.getMonth()] ?? ''
   const bulkYear = nextMonth.getFullYear()
@@ -243,14 +267,16 @@ function Charges({ initialStudent }: { initialStudent: string }) {
   }
 
   const bulk = async () => {
-    const col = db.concepts.find((c) => c.kind === 'colegiatura')
-    if (!col) return
+    const col = db.concepts.find((c) => c.kind === 'colegiatura' && c.active)
+    setSinConcepto(false)
+    // Sin concepto de colegiatura no hay tarifa con qué generar: se avisa y se lleva a crearlo (nunca en silencio).
+    if (!col) return setSinConcepto(true)
     const rows: Charge[] = db.students
       .filter((s) => s.status === 'activo' && !db.charges.some((c) => c.studentId === s.id && c.description.toLowerCase() === bulkDesc.toLowerCase()))
       .map((s) => ({ id: uid('cg'), studentId: s.id, conceptId: col.id, description: bulkDesc, amount: col.amounts[levelOfGroup(db, s.groupId) ?? 'primaria'], dueDate: bulkDue, createdAt: nowISO() }))
     if (rows.length === 0) return setMsg({ tone: 'exito', text: `Todos los alumnos ya tienen la ${bulkDesc.toLowerCase()}.` })
-    await act((repo) => repo.insert('charges', rows), { action: 'Generó colegiaturas', detail: `${bulkDesc} · ${rows.length} alumnos` })
-    setMsg({ tone: 'exito', text: `Se generó la ${bulkDesc.toLowerCase()} para ${rows.length} alumnos.` })
+    await act((repo) => repo.insert('charges', rows), { action: 'Generó colegiaturas', detail: `${bulkDesc} · ${plural(rows.length, 'alumno', 'alumnos')}` })
+    setMsg({ tone: 'exito', text: `Se generó la ${bulkDesc.toLowerCase()} para ${plural(rows.length, 'alumno', 'alumnos')}.` })
   }
 
   const recent = [...db.charges].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8)
@@ -280,8 +306,17 @@ function Charges({ initialStudent }: { initialStudent: string }) {
         <Card title="Colegiatura del mes">
           <p className="text-sm">Genera la <strong>{bulkDesc.toLowerCase()}</strong> para todos los alumnos activos con la tarifa de su nivel. Vence el {formatDate(bulkDue)}.</p>
           <Button className="mt-3 w-full" variant="secundario" icon="mas" onClick={() => void bulk()}>Generar para todos</Button>
+          {sinConcepto && (
+            <div className="mt-3" role="alert" data-sin-concepto>
+              <Notice tone="aviso">
+                Primero crea un concepto/tarifa para generar los cargos: un concepto de tipo «Colegiatura» con su monto.
+                <span className="mt-2 block"><Button icon="mas" onClick={() => setParams({ vista: 'conceptos', nuevo: 'colegiatura' })}>Crear concepto de colegiatura</Button></span>
+              </Notice>
+            </div>
+          )}
         </Card>
         <Card title="Cargos recientes">
+          {recent.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay cargos. Genera uno con «Nuevo cargo» o la colegiatura del mes.</p>}
           <ul className="divide-y divide-line">
             {recent.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
@@ -303,30 +338,48 @@ const KIND_LABEL: Record<ConceptKind, string> = { inscripcion: 'Inscripción', c
 
 function Concepts() {
   const { db, act } = useApp()
-  const [name, setName] = useState('')
-  const [kind, setKind] = useState<ConceptKind>('otro')
+  const [params, setParams] = useSearchParams()
+  const paraColegiatura = params.get('nuevo') === 'colegiatura'
+  const [name, setName] = useState(paraColegiatura ? 'Colegiatura mensual' : '')
+  const [kind, setKind] = useState<ConceptKind>(paraColegiatura ? 'colegiatura' : 'otro')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
+  const [creado, setCreado] = useState<PaymentConcept | null>(null)
+  const [guardando, setGuardando] = useState(false)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (guardando) return
     const value = Number(amount)
+    // Un segundo clic justo después de crear el concepto (formulario ya vacío) no es un error: no se avisa nada.
+    if (creado && !name.trim() && !amount) return
+    setCreado(null)
     if (!name.trim() || !(value > 0)) return setError('Escribe el nombre y un monto mayor a cero.')
     const amounts = Object.fromEntries(LEVELS.map((l) => [l, value])) as Record<Level, number>
     const c: PaymentConcept = { id: uid('cp'), name: name.trim(), kind, amounts, satProductCode: '86121500', satUnitCode: 'E48', active: true }
-    await act((repo) => repo.insert('concepts', [c]), { action: 'Creó concepto de cobro', detail: `${c.name} · ${formatMoney(value)}` })
+    setGuardando(true)
+    try {
+      await act((repo) => repo.insert('concepts', [c]), { action: 'Creó concepto de cobro', detail: `${c.name} · ${formatMoney(value)}` })
+    } finally {
+      setGuardando(false)
+    }
     setName('')
     setAmount('')
     setError('')
+    setCreado(c)
+    if (paraColegiatura) setParams({ vista: 'conceptos' }, { replace: true })
   }
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card title="Conceptos de cobro" className="lg:col-span-2">
+        {db.concepts.length === 0 ? (
+          <EmptyState icon="pagos" title="Aún no hay conceptos de cobro">Crea uno con «Nuevo concepto» (por ejemplo, la colegiatura mensual con su monto) para poder generar cargos.</EmptyState>
+        ) : (
         <Table caption="Conceptos y tarifas por nivel">
           <thead>
             <tr>
               <th className={TH}>Concepto</th>
-              {LEVELS.map((l) => <th key={l} className={`${TH} hidden text-right md:table-cell`}>{LEVEL_LABEL[l]}</th>)}
-              <th className={`${TH} text-right md:hidden`}>Desde</th>
+              {schoolLevels(db).map((l) => <th key={l} className={`${TH} hidden text-right xl:table-cell`}>{LEVEL_LABEL[l]}</th>)}
+              <th className={`${TH} text-right xl:hidden`}>Desde</th>
             </tr>
           </thead>
           <tbody>
@@ -336,12 +389,13 @@ function Concepts() {
                   <p className="font-semibold text-heading">{c.name}</p>
                   <p className="text-xs text-muted">{KIND_LABEL[c.kind]} · Clave SAT {c.satProductCode}</p>
                 </td>
-                {LEVELS.map((l) => <td key={l} className={`${TD} hidden text-right whitespace-nowrap md:table-cell`}>{formatMoney(c.amounts[l])}</td>)}
-                <td className={`${TD} text-right whitespace-nowrap md:hidden`}>{formatMoney(Math.min(...Object.values(c.amounts)))}</td>
+                {schoolLevels(db).map((l) => <td key={l} className={`${TD} hidden text-right whitespace-nowrap xl:table-cell`}>{formatMoney(c.amounts[l])}</td>)}
+                <td className={`${TD} text-right whitespace-nowrap xl:hidden`}>{formatMoney(Math.min(...Object.values(c.amounts)))}</td>
               </tr>
             ))}
           </tbody>
         </Table>
+        )}
       </Card>
       <Card title="Nuevo concepto" className="h-fit">
         <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
@@ -356,8 +410,16 @@ function Concepts() {
             )}
           </Field>
           <Field label="Monto (igual para todos los niveles)">{(id) => <Input id={id} type="number" min={0} step={0.01} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+          {creado && (
+            <div role="status" data-concepto-creado>
+              <Notice tone="exito" icon="check">
+                Concepto «{creado.name}» creado. Ya aparece en la lista.{' '}
+                {creado.kind === 'colegiatura' && <button type="button" className="font-semibold underline" onClick={() => setParams({ vista: 'cargos' })}>Generar los cargos</button>}
+              </Notice>
+            </div>
+          )}
           {error && <Notice tone="peligro">{error}</Notice>}
-          <Button type="submit" icon="mas" className="w-full">Agregar concepto</Button>
+          <Button type="submit" icon="mas" className="w-full" disabled={guardando}>{guardando ? 'Guardando…' : 'Agregar concepto'}</Button>
         </form>
       </Card>
     </div>

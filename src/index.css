@@ -10,11 +10,11 @@
 :root {
   --c-bg: #f3f6fa;
   --c-surface: #ffffff;
-  --c-surface-2: #eaf0f7;
+  --c-surface-2: #eef2f7;
   --c-ink: #243247;
   --c-heading: #101d32;
   --c-muted: #4b5b72;
-  --c-line: #d3dce8;
+  --c-line: #e1e7ef;
   --c-primary: #1769d2;
   --c-primary-hover: #1258b3;
   --c-on-primary: #ffffff;
@@ -22,7 +22,7 @@
   --c-accent: #35c5d9;
   --c-nav: #101d32;
   --c-nav-ink: #e6ecf4;
-  --c-nav-active: #35c5d9;
+  --c-nav-active: #ffffff;
   --c-success: #0f7a4f;
   --c-success-bg: #e3f5ec;
   --c-warning: #8a5300;
@@ -30,7 +30,7 @@
   --c-danger: #b3261e;
   --c-danger-bg: #fbe6e4;
   --c-info: #1258b3;
-  --c-info-bg: #e3eefb;
+  --c-info-bg: #eaf2fd;
   --c-focus: #1769d2;
   color-scheme: light;
 }
@@ -42,7 +42,7 @@
   --c-ink: #e3e9f2;
   --c-heading: #ffffff;
   --c-muted: #a9b7ca;
-  --c-line: #2b3d5c;
+  --c-line: #22344f;
   --c-primary: #1769d2;
   --c-primary-hover: #2a7be6;
   --c-on-primary: #ffffff;
@@ -50,7 +50,7 @@
   --c-accent: #35c5d9;
   --c-nav: #0d1829;
   --c-nav-ink: #dbe3ee;
-  --c-nav-active: #35c5d9;
+  --c-nav-active: #ffffff;
   --c-success: #5fd39c;
   --c-success-bg: #0f3326;
   --c-warning: #f3be62;
@@ -64,9 +64,9 @@
 }
 
 @theme inline {
-  --color-navy: #101d32;
+  --color-navy: var(--c-brand-navy, #101d32);
   --color-electric: #1769d2;
-  --color-cyan: #35c5d9;
+  --color-cyan: var(--c-brand-accent, #35c5d9);
   --color-cloud: #f3f6fa;
   --color-brand-text: #243247;
 
@@ -133,5 +133,32 @@ body {
 @media print {
   .no-print {
     display: none !important;
+  }
+}
+
+/*
+  Colores de materias. Cada materia tiene uno, igual en todas las pantallas y en la boleta.
+  --s: franja y punto (contraste ≥3:1 con la superficie) · --s-ink: texto sobre el fondo tenue (≥4.5:1).
+*/
+.subj-azul { --s: #1769d2; --s-ink: #0f4f9e; --s-dk: #6aa8f0; --s-ink-dk: #b9d6fa; }
+.subj-rojo { --s: #d1343a; --s-ink: #9b1c22; --s-dk: #f07a7e; --s-ink-dk: #fbc6c8; }
+.subj-verde { --s: #1f8f52; --s-ink: #146b3c; --s-dk: #5fcf8f; --s-ink-dk: #bdeccf; }
+.subj-naranja { --s: #d4690f; --s-ink: #8f4405; --s-dk: #f5a35e; --s-ink-dk: #fcd9b8; }
+.subj-morado { --s: #7a4fd0; --s-ink: #5a33a8; --s-dk: #b096f0; --s-ink-dk: #ddd1fa; }
+.subj-turquesa { --s: #0e8fa0; --s-ink: #0a6470; --s-dk: #4fc9d9; --s-ink-dk: #bdeef4; }
+.subj-rosa { --s: #c93a82; --s-ink: #951c5d; --s-dk: #ef86bb; --s-ink-dk: #f9cde3; }
+.subj-ambar { --s: #b98400; --s-ink: #6f4e00; --s-dk: #e8bd45; --s-ink-dk: #f7e3a8; }
+.subj-indigo { --s: #3f51b5; --s-ink: #2c3a8c; --s-dk: #8d9bea; --s-ink-dk: #d3d9f8; }
+.subj-gris { --s: #64748b; --s-ink: #3f4b5c; --s-dk: #a3b0c2; --s-ink-dk: #dbe2eb; }
+.dark [class*='subj-'], .dark[class*='subj-'] { --s: var(--s-dk); --s-ink: var(--s-ink-dk); }
+[class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 10%, var(--c-surface)); }
+.dark [class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 20%, var(--c-surface)); }
+
+/* Tarjetas de la app: fondo pastel del color de la sección (o del color propio de la tarjeta).
+   Va en la capa de componentes para que las utilidades (bordes de aviso, etc.) la puedan ajustar. */
+@layer components {
+  .card-tint {
+    background-color: var(--s-bg, var(--c-surface));
+    border-color: color-mix(in srgb, var(--s, var(--c-line)) 22%, var(--c-line));
   }
 }

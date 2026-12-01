@@ -1,11 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Table, TD, TH } from '../../components/ui'
+import { Avatar, Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Table, Switch, TD, TH } from '../../components/ui'
 import type { Guardian, Level, Student } from '../../data/types'
-import { formatMoney, nowISO, uid } from '../../lib/format'
+import { formatMoney, nowISO, uid, plural } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
-import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, studentName } from '../../lib/scope'
+import { LEVEL_LABEL, groupLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
+import { newQrCode } from '../../lib/qr'
 import { useApp } from '../../state/context'
+import { GuardianPicker } from '../../components/GuardianPicker'
+import { ImportarExcel, ListaInvitaciones } from '../../components/ImportarExcel'
+import { useInvitar } from '../../lib/invitar'
+import { BotonExportar } from '../../components/BotonExportar'
+import { InvitacionesModulo } from '../../components/Invitaciones'
+import type { ResultadoInvitacion } from '../../data/cuentaTipos'
+import { isPreschool } from '../../lib/scope'
 
 const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
 
@@ -17,6 +25,7 @@ export function Students() {
   const [groupId, setGroupId] = useState('')
   const [showWithdrawn, setShowWithdrawn] = useState(false)
   const [created, setCreated] = useState<Student | null>(null)
+  const [invitadas, setInvitadas] = useState<ResultadoInvitacion[]>([])
   const open = params.get('alta') === '1'
 
   const list = useMemo(() => {
@@ -33,11 +42,28 @@ export function Students() {
     <>
       <PageHeader
         title="Alumnos"
-        subtitle={`${db.students.filter((s) => s.status === 'activo').length} alumnos inscritos en el ciclo actual`}
+        subtitle={`${plural(db.students.filter((s) => s.status === 'activo').length, 'alumno inscrito', 'alumnos inscritos')} en el ciclo actual`}
         actions={
-          <Button icon="mas" onClick={() => setParams({ alta: '1' })}>
-            Inscribir alumno
-          </Button>
+          <>
+            <Button icon="mas" onClick={() => setParams({ alta: '1' })}>
+              Inscribir alumno
+            </Button>
+            <ImportarExcel tipo="alumnos" />
+            <BotonExportar
+              datos={() => ({
+                archivo: showWithdrawn ? 'alumnos-dados-de-baja' : 'alumnos',
+                hoja: 'Alumnos',
+                columnas: ['Alumno', 'Matrícula', 'Grupo', 'Consentimiento', 'Saldo'],
+                filas: list.map((s) => [
+                  studentName(s),
+                  s.enrollmentId,
+                  groupLabel(db, s.groupId),
+                  s.guardianIds.every((gid) => db.guardians.find((g) => g.id === gid)?.consentAt) ? 'Firmado' : 'Pendiente',
+                  studentBalance(db, s.id).balance,
+                ]),
+              })}
+            />
+          </>
         }
       />
       {created && (
@@ -52,6 +78,7 @@ export function Students() {
               Generar cargo
             </Link>
           </Notice>
+          {invitadas.length > 0 && <div className="mt-3"><ListaInvitaciones resultados={invitadas} /></div>}
         </div>
       )}
       <Card>
@@ -61,7 +88,7 @@ export function Students() {
             {(id) => (
               <Select id={id} value={level} onChange={(e) => { setLevel(e.target.value as Level | ''); setGroupId('') }}>
                 <option value="">Todos los niveles</option>
-                {LEVELS.map((l) => (
+                {schoolLevels(db).map((l) => (
                   <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
                 ))}
               </Select>
@@ -78,12 +105,9 @@ export function Students() {
             )}
           </Field>
         </div>
-        <label className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={showWithdrawn} onChange={(e) => setShowWithdrawn(e.target.checked)} className="size-5 accent-[var(--c-primary)]" />
-          Ver alumnos dados de baja ({db.students.filter((s) => s.status === 'baja').length})
-        </label>
+        <Switch className="mb-3" checked={showWithdrawn} onChange={setShowWithdrawn} label={`Mostrar alumnos dados de baja (${db.students.filter((s) => s.status === 'baja').length})`} />
         {list.length === 0 ? (
-          <EmptyState icon="buscar" title={showWithdrawn ? 'No hay alumnos dados de baja' : 'No encontramos alumnos'}>{showWithdrawn ? 'Cuando des de baja a un alumno, aparecerá aquí.' : 'Prueba con otro nombre o quita los filtros.'}</EmptyState>
+          <EmptyState icon="buscar" title={showWithdrawn ? 'No hay alumnos dados de baja' : db.students.some((s) => s.status === 'activo') ? 'No encontramos alumnos' : 'Aún no hay alumnos inscritos'}>{showWithdrawn ? 'Cuando des de baja a un alumno, aparecerá aquí.' : db.students.some((s) => s.status === 'activo') ? 'Prueba con otro nombre o quita los filtros.' : 'Inscribe a tu primer alumno o impórtalos desde Excel.'}</EmptyState>
         ) : (
           <Table caption="Lista de alumnos">
             <thead>
@@ -101,10 +125,15 @@ export function Students() {
                 return (
                   <tr key={s.id}>
                     <td className={TD}>
-                      <Link to={`/alumnos/${s.id}`} className="font-semibold text-link underline">
-                        {studentName(s)}
-                      </Link>
-                      <p className="text-xs text-muted">{s.enrollmentId}</p>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={studentName(s)} src={s.photo} size={36} />
+                        <div className="min-w-0">
+                          <Link to={`/alumnos/${s.id}`} className="font-semibold text-link no-underline hover:underline">
+                            {studentName(s)}
+                          </Link>
+                          <p className="text-xs text-muted">{s.enrollmentId}</p>
+                        </div>
+                      </div>
                     </td>
                     <td className={TD}>{groupLabel(db, s.groupId)}</td>
                     <td className={`${TD} hidden md:table-cell`}>{consent ? <Badge tone="exito">Firmado</Badge> : <Badge tone="aviso">Pendiente</Badge>}</td>
@@ -116,10 +145,12 @@ export function Students() {
           </Table>
         )}
       </Card>
+      <InvitacionesModulo tipo="alumno" />
       <Modal open={open} onClose={() => setParams({})} title="Inscribir alumno">
         <EnrollForm
-          onDone={(s) => {
+          onDone={(s, r) => {
             setCreated(s)
+            setInvitadas(r)
             setParams({})
           }}
         />
@@ -128,8 +159,9 @@ export function Students() {
   )
 }
 
-function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
-  const { db, act } = useApp()
+function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvitacion[]) => void }) {
+  const { db, act, esDemo } = useApp()
+  const invitar = useInvitar()
   const [form, setForm] = useState({ firstName: '', lastName: '', birthDate: '', curp: '', groupId: '', guardianMode: 'nuevo' as 'nuevo' | 'existente', guardianId: '', gFirst: '', gLast: '', gRelation: 'Madre' as Guardian['relation'], gEmail: '', gPhone: '', consent: false })
   const [error, setError] = useState('')
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }))
@@ -152,7 +184,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
         : null
     if (newGuardian) guardianId = newGuardian.id
     const seq = db.students.length + 1
-    const student: Student = { id: uid('al'), firstName: form.firstName.trim(), lastName: form.lastName.trim(), birthDate: form.birthDate, curp: curp || 'PENDIENTE', groupId: form.groupId, guardianIds: [guardianId], enrollmentId: `DEMO-${String(seq).padStart(4, '0')}`, status: 'activo', createdAt: now }
+    const student: Student = { id: uid('al'), firstName: form.firstName.trim(), lastName: form.lastName.trim(), birthDate: form.birthDate, curp: curp || 'PENDIENTE', groupId: form.groupId, guardianIds: [guardianId], enrollmentId: `${esDemo ? 'DEMO' : 'MAT'}-${String(seq).padStart(4, '0')}`, status: 'activo', createdAt: now, qrCode: newQrCode(db.students.map((x) => x.qrCode)) }
     await act(
       async (repo) => {
         if (newGuardian) await repo.insert('guardians', [newGuardian])
@@ -161,7 +193,15 @@ function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
       },
       { action: 'Inscribió alumno', detail: `${studentName(student)} en ${groupLabel(db, student.groupId)}` },
     )
-    onDone(student)
+    // La familia nueva con correo recibe su invitación; el alumno (desde primaria) también, al correo de su tutor.
+    const correo = newGuardian?.email.trim().toLowerCase() ?? ''
+    const invitadas = newGuardian && correo
+      ? await invitar([
+          { tipo: 'familia', referencia: newGuardian.id, correo, nombre: `${newGuardian.firstName} ${newGuardian.lastName}` },
+          ...(isPreschool(levelOfGroup(db, student.groupId)) ? [] : [{ tipo: 'alumno' as const, referencia: student.id, correo, nombre: studentName(student) }]),
+        ])
+      : []
+    onDone(student, invitadas)
   }
 
   return (
@@ -177,7 +217,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
             {(id) => (
               <Select id={id} value={form.groupId} onChange={(e) => set('groupId', e.target.value)}>
                 <option value="">Elige un grupo</option>
-                {LEVELS.map((l) => (
+                {schoolLevels(db).filter((l) => db.groups.some((g) => levelOfGroup(db, g.id) === l)).map((l) => (
                   <optgroup key={l} label={LEVEL_LABEL[l]}>
                     {db.groups.filter((g) => levelOfGroup(db, g.id) === l).map((g) => (
                       <option key={g.id} value={g.id}>{groupLabel(db, g)}</option>
@@ -187,6 +227,12 @@ function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
               </Select>
             )}
           </Field>
+          {db.groups.length === 0 && (
+            <p className="mt-2 text-sm text-warning" role="status">
+              Tu escuela todavía no tiene grupos. Créalos en{' '}
+              <Link to="/admin/escuela" className="font-semibold text-link underline">Ciclos y grupos</Link> o importa tus alumnos desde Excel (la vista previa te avisa antes de crear un grupo).
+            </p>
+          )}
         </div>
       </fieldset>
 
@@ -201,16 +247,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
           </label>
         </div>
         {form.guardianMode === 'existente' ? (
-          <Field label="Tutor registrado">
-            {(id) => (
-              <Select id={id} value={form.guardianId} onChange={(e) => set('guardianId', e.target.value)}>
-                <option value="">Elige</option>
-                {[...db.guardians].sort((a, b) => a.lastName.localeCompare(b.lastName)).map((g) => (
-                  <option key={g.id} value={g.id}>{g.lastName}, {g.firstName}</option>
-                ))}
-              </Select>
-            )}
-          </Field>
+          <GuardianPicker db={db} value={form.guardianId} onChange={(id) => set('guardianId', id)} />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Nombre(s)">{(id) => <Input id={id} value={form.gFirst} onChange={(e) => set('gFirst', e.target.value)} />}</Field>

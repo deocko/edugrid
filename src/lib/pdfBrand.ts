@@ -1,5 +1,6 @@
 // Elementos de marca compartidos por los PDF de EDUGRID (facturas y boletas).
 import type { jsPDF } from 'jspdf'
+import { LOGO_CYAN, LOGO_CYAN_D, LOGO_GRAY, LOGO_GRAY_D, LOGO_NAVY, LOGO_NAVY_D, LOGO_VIEWBOX } from '../brand/logoPaths'
 
 export const NAVY: [number, number, number] = [16, 29, 50]
 export const CYAN: [number, number, number] = [53, 197, 217]
@@ -14,35 +15,85 @@ export function drawDemoWatermark(doc: jsPDF) {
   doc.text('DEMO', W / 2, H / 2 + 20, { align: 'center', angle: 35 })
 }
 
-/** Banda marino con el logotipo sobre placa blanca (colores originales del manual). */
-export function drawBrandHeader(doc: jsPDF) {
+type PathOp = { op: 'm' | 'l' | 'c' | 'h'; c: number[] }
+
+/** Convierte los trazos del logotipo (solo M, L, C y Z absolutos) en operaciones de jsPDF. */
+function toOps(d: string, scale: number, dx: number, dy: number): PathOp[] {
+  const ops: PathOp[] = []
+  const re = /([MLCZ])([^MLCZ]*)/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(d))) {
+    const n = (m[2] ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number)
+    const pts = n.map((v, i) => (i % 2 === 0 ? dx + v * scale : dy + v * scale))
+    if (m[1] === 'M') ops.push({ op: 'm', c: pts })
+    else if (m[1] === 'L') ops.push({ op: 'l', c: pts })
+    else if (m[1] === 'C') ops.push({ op: 'c', c: pts })
+    else ops.push({ op: 'h', c: [] })
+  }
+  return ops
+}
+
+/** Logotipo oficial, en vector. tone «invertida» para fondos oscuros. */
+export function drawLogo(doc: jsPDF, x: number, y: number, width: number, tone: 'color' | 'invertida' = 'color') {
+  const scale = width / LOGO_VIEWBOX.w
+  const ink: [number, number, number] = tone === 'invertida' ? [255, 255, 255] : hex(LOGO_NAVY)
+  doc.setFillColor(...ink)
+  doc.path(toOps(LOGO_NAVY_D, scale, x, y))
+  doc.fillEvenOdd()
+  doc.setFillColor(...hex(LOGO_GRAY))
+  doc.path(toOps(LOGO_GRAY_D, scale, x, y))
+  doc.fillEvenOdd()
+  doc.setFillColor(...hex(LOGO_CYAN))
+  doc.path(toOps(LOGO_CYAN_D, scale, x, y))
+  doc.fillEvenOdd()
+}
+
+function hex(h: string): [number, number, number] {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+}
+
+/** Marca que llevan los PDF: la de la escuela si cargó logo; si no, la de EDUGRID. */
+export interface PdfBrand {
+  logo: string | null
+  primary: string
+  accent: string
+}
+
+const rgb = (hex: string): [number, number, number] => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+/**
+ * Banda superior. Con logo de escuela: banda del color de la escuela, su logo sobre placa blanca y «by EDUGRID».
+ * Sin logo: banda marino con el logotipo oficial invertido (como indica el manual para fondos oscuros).
+ */
+export function drawBrandHeader(doc: jsPDF, brand?: PdfBrand, navHex?: string) {
   const W = doc.internal.pageSize.getWidth()
+  if (brand?.logo && navHex) {
+    doc.setFillColor(...rgb(navHex))
+    doc.rect(0, 0, W, 30, 'F')
+    doc.setFillColor(...rgb(brand.accent))
+    doc.rect(0, 30, W, 1.5, 'F')
+    const props = doc.getImageProperties(brand.logo)
+    const h = 16
+    const w = Math.min(60, (props.width / props.height) * h)
+    const hh = (w / ((props.width / props.height) * h)) * h
+    doc.setFillColor(255, 255, 255)
+    doc.roundedRect(8, 4, w + 6, 20, 2, 2, 'F')
+    doc.addImage(brand.logo, 'PNG', 11, 4 + (20 - hh) / 2, w, hh)
+    doc.setTextColor(255, 255, 255)
+    doc.setFontSize(7)
+    doc.setFont('helvetica', 'normal')
+    doc.text('by', 8, 28.2)
+    drawLogo(doc, 11.5, 25.6, 17, 'invertida')
+    return
+  }
   doc.setFillColor(...NAVY)
   doc.rect(0, 0, W, 30, 'F')
   doc.setFillColor(...CYAN)
   doc.rect(0, 30, W, 1.5, 'F')
-  doc.setFillColor(255, 255, 255)
-  doc.roundedRect(10, 5, 62, 14, 2, 2, 'F')
-  const iso = (px: number, py: number) => [14 + px * 0.16, 6.6 + py * 0.16] as const
-  doc.setLineCap('round')
-  doc.setLineJoin('round')
-  doc.setDrawColor(...NAVY)
-  doc.setLineWidth(1.05)
-  const hex: [number, number][] = [[44, 7.6], [32, 1], [5.7, 16], [5.7, 48], [32, 63], [58.3, 48], [58.3, 26]]
-  for (let k = 0; k < hex.length - 1; k++) {
-    const [ax, ay] = iso(...hex[k]!)
-    const [bx, by] = iso(...hex[k + 1]!)
-    doc.line(ax, ay, bx, by)
-  }
-  doc.setDrawColor(...CYAN)
-  doc.setLineWidth(1.45)
-  doc.line(...iso(18, 44), ...iso(46, 16))
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(18)
-  doc.setTextColor(...NAVY)
-  doc.text('EDU', 28, 15.3)
-  doc.setTextColor(...CYAN)
-  doc.text('GRID', 28 + doc.getTextWidth('EDU'), 15.3)
+  drawLogo(doc, 10, 6, 52, 'invertida')
   doc.setTextColor(255, 255, 255)
   doc.setFontSize(9)
   doc.setFont('helvetica', 'normal')

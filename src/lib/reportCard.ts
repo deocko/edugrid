@@ -1,8 +1,10 @@
 // Boleta de calificaciones en PDF (DEMO, sin validez oficial ante la SEP).
 import type { Database } from '../data/types'
-import { formatDate } from './format'
+import { formatDate, todayISO } from './format'
 import { CYAN, NAVY, TEXT, drawBrandHeader, drawDemoWatermark } from './pdfBrand'
-import { averageFor, formatScore, groupLabel, isPreschool, levelOfGroup, studentName, subjectName, teacherName } from './scope'
+import { subjectHex } from './subjects'
+import { brandTokens, brandingOf } from './branding'
+import { averageFor, formatAverage, formatScore, groupLabel, homeroomName, isPreschool, levelOfGroup, studentName, subjectName } from './scope'
 import { attendanceSummary } from './attendance'
 
 export async function buildReportCardPdf(db: Database, studentId: string): Promise<Blob> {
@@ -19,7 +21,8 @@ export async function buildReportCardPdf(db: Database, studentId: string): Promi
   const subjects = db.assignments.filter((a) => a.groupId === student.groupId)
 
   drawDemoWatermark(doc)
-  drawBrandHeader(doc)
+  const brand = brandingOf(db.meta)
+  drawBrandHeader(doc, brand, brandTokens(brand).nav)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
   doc.text('BOLETA DE CALIFICACIONES', W - 14, 13, { align: 'right' })
@@ -41,7 +44,7 @@ export async function buildReportCardPdf(db: Database, studentId: string): Promi
   doc.setFontSize(9)
   doc.setTextColor(...TEXT)
   doc.text(`${groupLabel(db, student.groupId)} · Matrícula ${student.enrollmentId} · CURP ${student.curp}`, 14, 62)
-  doc.text(`Titular: ${group ? teacherName(db, group.homeroomTeacherId) : '—'}`, 14, 67)
+  doc.text(`Titular: ${homeroomName(db, group)}`, 14, 67)
 
   // Tabla
   let y = 76
@@ -60,8 +63,12 @@ export async function buildReportCardPdf(db: Database, studentId: string): Promi
       doc.setFillColor(243, 246, 250)
       doc.rect(14, y, W - 28, 8, 'F')
     }
+    const hex = subjectHex(db, a.subjectId)
+    doc.setFillColor(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16))
+    doc.rect(14, y, 1.6, 8, 'F')
+    doc.circle(18.2, y + 4, 1.3, 'F')
     doc.setTextColor(...TEXT)
-    doc.text(subjectName(db, a.subjectId), 16, y + 5.3)
+    doc.text(subjectName(db, a.subjectId), 21, y + 5.3)
     periods.forEach((p, i) => {
       const r = db.gradeRecords.find((g) => g.studentId === student.id && g.subjectId === a.subjectId && g.periodId === p.id)
       const closed = db.closures.some((c) => c.groupId === student.groupId && c.subjectId === a.subjectId && c.periodId === p.id)
@@ -80,7 +87,7 @@ export async function buildReportCardPdf(db: Database, studentId: string): Promi
     doc.text('Promedio', 16, y)
     periods.forEach((p, i) => {
       const avg = averageFor(db, student.id, p.id)
-      doc.text(avg === null ? '—' : avg.toFixed(1), 84 + colW * i + colW / 2, y, { align: 'center' })
+      doc.text(formatAverage(avg), 84 + colW * i + colW / 2, y, { align: 'center' })
     })
     y += 8
   }
@@ -102,6 +109,6 @@ export async function buildReportCardPdf(db: Database, studentId: string): Promi
   doc.text('Dirección', 55, sy + 5, { align: 'center' })
   doc.text('Madre, padre o tutor', W - 55, sy + 5, { align: 'center' })
   doc.setFontSize(7)
-  doc.text(`Generado el ${formatDate(new Date().toISOString())} por EDUGRID · ${db.meta.school.name} (escuela ficticia, datos DEMO).`, 14, H - 12)
+  doc.text(`Generado el ${formatDate(todayISO())} por EDUGRID · ${db.meta.school.name} (escuela ficticia, datos DEMO).`, 14, H - 12)
   return doc.output('blob')
 }

@@ -48,3 +48,15 @@ export const STATUS_LABEL: Record<ChargeStatus, string> = {
 }
 
 export const METHOD_LABEL = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' } as const
+
+/**
+ * Cobro del mes: la MISMA cuenta en el Tablero y en Pagos. Cobrado = pagos recibidos en el mes
+ * (sin importar de qué cargo); esperado = cargos que vencen en el mes.
+ */
+export const monthCollection = (db: Database, today = todayISO()) => {
+  const month = today.slice(0, 7)
+  const payments = db.payments.filter((p) => p.paidAt.startsWith(month)).sort((a, b) => b.paidAt.localeCompare(a.paidAt))
+  const collected = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100
+  const expected = Math.round(db.charges.filter((c) => c.dueDate.startsWith(month)).reduce((s, c) => s + c.amount, 0) * 100) / 100
+  return { month, payments, collected, expected }
+}
