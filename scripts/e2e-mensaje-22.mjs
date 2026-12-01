@@ -7,6 +7,8 @@
 // Incluye las correcciones D8–D12 de la auditoría del #22 (meta sin CLABE para el personal, quitar el
 // rol corta la sesión y el reingreso, rol real en invitación y encabezado, respaldos de prueba con
 // Descargar/Restaurar y bitácora al momento).
+// Y las correcciones E2–E4: menú del personal sin «Configuración», vistas que se ponen al día sin recargar
+// (depósitos e invitaciones) y fechas tecleadas como dd/mm/aaaa en un navegador en inglés.
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 const require = createRequire(import.meta.url)
@@ -35,7 +37,7 @@ const api = async (ruta, cuerpo, token) => {
 const browser = await chromium.launch(process.env.QA_PROXY ? { proxy: { server: process.env.QA_PROXY } } : {})
 const errors = []
 const nuevaPagina = async (viewport = { width: 1280, height: 900 }) => {
-  const ctx = await browser.newContext({ viewport, acceptDownloads: true, deviceScaleFactor: 2 })
+  const ctx = await browser.newContext({ viewport, acceptDownloads: true, deviceScaleFactor: 2, locale: 'en-US' })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   return page
@@ -416,6 +418,26 @@ if ((await rolEncabezado(admin)) === 'Caja / Cobranza') fail('D10: el administra
 t0 = Date.now()
 await filaInv.and(admin.locator('[data-estado="aceptada"]')).waitFor({ timeout: 25_000 })
 step(`E3: la tabla de invitaciones cambia de «Pendiente» a «Aceptada» sin recargar (${((Date.now() - t0) / 1000).toFixed(1)} s)`)
+// E4: en un navegador en inglés se teclea la fecha como dd/mm/aaaa (sin «06/dd/yyyy») y se guarda bien.
+await api('datos', { op: 'insert', tabla: 'concepts', filas: [{ id: 'k-e4', name: 'Taller (prueba)', kind: 'otro', amounts: { maternal: 150, kinder: 150, primaria: 150, secundaria: 150, preparatoria: 150 }, satProductCode: '86121500', satUnitCode: 'E48', active: true }] }, tok)
+await admin.goto(`${BASE}#/pagos?registrar=cargo&alumno=${mateo.id}`)
+const vence = admin.getByLabel('Vence el')
+await vence.click()
+await vence.pressSequentially('31022027')
+await admin.locator('[data-error-fecha]').getByText('Esa fecha no existe').waitFor()
+await vence.fill('')
+await vence.pressSequentially('15012027')
+if ((await vence.inputValue()) !== '15/01/2027') fail(`E4: el campo quedó como «${await vence.inputValue()}»`)
+await admin.getByLabel('Concepto').selectOption('k-e4')
+await admin.getByLabel('Monto').fill('150')
+await admin.getByLabel('Descripción').fill('Cargo E4 (prueba)')
+await admin.screenshot({ path: `${SALIDA}/19-e4-fecha-tecleada.png` })
+await admin.getByRole('button', { name: 'Generar cargo' }).click()
+await admin.getByText('Cargo de $150.00 generado.').waitFor()
+await admin.waitForTimeout(500)
+const cargoE4 = (await api('datos', undefined, tok)).body.charges.find((c) => c.description === 'Cargo E4 (prueba)')
+if (cargoE4?.dueDate !== '2027-01-15') fail(`E4: el cargo se guardó con vencimiento ${cargoE4?.dueDate}`)
+step('E4: teclear 15012027 en «Vence el» (navegador en inglés) muestra 15/01/2027 y el cargo se guarda con vencimiento 2027-01-15; una fecha que no existe avisa')
 await alu.close()
 step('D10: el encabezado muestra «Familia» para la mamá y «Alumno» para Mateo (no «Dirección / Administración»)')
 

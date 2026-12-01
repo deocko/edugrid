@@ -11,6 +11,7 @@ import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, schoolLevels, studentNam
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 import { StatList } from '../../components/StatList'
+import { DateInput } from '../../components/DateInput'
 
 /** Siguiente referencia REF-DEMO consecutiva, para que todos los pagos tengan una. */
 const nextReference = (refs: string[]) => {
@@ -404,7 +405,7 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
                 </Select>
               )}
             </Field>
-            <Field label="Fecha de pago">{(id) => <Input id={id} type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+            <Field label="Fecha de pago">{(id) => <DateInput id={id} max={todayISO()} value={date} onChange={(v) => setDate(v)} />}</Field>
             <Field label="Referencia (opcional)">{(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Si la dejas vacía se asigna REF-DEMO" />}</Field>
           </div>
           {error && <Notice tone="peligro">{error}</Notice>}
@@ -506,7 +507,7 @@ function Charges({ initialStudent }: { initialStudent: string }) {
             </Field>
             <Field label="Monto" hint={suggested ? `Tarifa del nivel: ${formatMoney(suggested)}` : 'Elige un alumno para ver la tarifa'}>{(id) => <Input id={id} type="number" min={0} step={0.01} placeholder={suggested ? String(suggested) : '0.00'} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
             <Field label="Descripción">{(id) => <Input id={id} placeholder={concept?.name} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
-            <Field label="Vence el">{(id) => <Input id={id} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />}</Field>
+            <Field label="Vence el">{(id) => <DateInput id={id} value={dueDate} onChange={(v) => setDueDate(v)} />}</Field>
           </div>
           {msg && <Notice tone={msg.tone} icon={msg.tone === 'exito' ? 'check' : 'alerta'}>{msg.text}</Notice>}
           <div className="flex justify-end"><Button type="submit" icon="mas">Generar cargo</Button></div>
