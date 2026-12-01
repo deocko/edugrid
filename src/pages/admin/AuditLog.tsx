@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Badge, Card, EmptyState, PageHeader, Table, Tabs, TD, TH, type Tone } from '../../components/ui'
 import type { AuditEntry } from '../../data/types'
 import { formatDateTime } from '../../lib/format'
 import { ROLE_LABEL } from '../../lib/permissions'
 import { useApp } from '../../state/context'
+import { useDatosAlDia } from '../../state/useAlDia'
 
 const KIND: Record<AuditEntry['kind'], { label: string; tone: Tone }> = {
   acceso: { label: 'Acceso', tone: 'info' },
@@ -12,21 +13,10 @@ const KIND: Record<AuditEntry['kind'], { label: string; tone: Tone }> = {
 }
 
 export function AuditLog() {
-  const { db, repo } = useApp()
-  // D12: la bitácora se escribe al momento en el servidor; esta pantalla pide lo nuevo al abrirse,
+  const { db } = useApp()
+  // D12/E3: la bitácora se escribe al momento en el servidor; esta pantalla pide lo nuevo al abrirse,
   // cada 10 s mientras está abierta y al volver a la pestaña, así un acceso denegado aparece sin recargar.
-  useEffect(() => {
-    if (!repo.actualizar) return
-    const traer = () => void repo.actualizar?.().catch(() => undefined)
-    traer()
-    const cada = setInterval(traer, 10_000)
-    const alVolver = () => document.visibilityState === 'visible' && traer()
-    document.addEventListener('visibilitychange', alVolver)
-    return () => {
-      clearInterval(cada)
-      document.removeEventListener('visibilitychange', alVolver)
-    }
-  }, [repo])
+  useDatosAlDia()
   const [kind, setKind] = useState<'todos' | AuditEntry['kind']>('todos')
   const list = [...db.audit].filter((a) => kind === 'todos' || a.kind === kind).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200)
   return (

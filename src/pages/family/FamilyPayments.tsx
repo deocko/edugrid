@@ -13,6 +13,7 @@ import { studentBalance, studentCharges, type ChargeView } from '../../lib/finan
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { pasarelaDeEscuela, type ResultadoCobro } from '../../cobro/pasarela'
 import { useApp } from '../../state/context'
+import { useDatosAlDia } from '../../state/useAlDia'
 
 /** Nombre corto de cada forma de pago en las pestañas del diálogo. */
 const PESTANA: Record<MetodoCobro, string> = { tarjeta: 'Tarjeta', spei: 'SPEI', oxxo: 'OXXO', deposito: 'Depósito', efectivo: 'En la escuela' }
@@ -41,6 +42,9 @@ export function StudentPayments() {
 
 function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno: boolean; puedePagar: boolean }) {
   const { db, session } = useApp()
+  // E3: con la vista abierta (y con el diálogo de pago abierto) se vuelven a pedir los datos al abrir, cada 10 s
+  // y al regresar a la pestaña: un depósito aprobado o rechazado, o un cambio en las formas de pago, se ve sin recargar.
+  useDatosAlDia()
   const [paying, setPaying] = useState<{ charge: ChargeView; metodo?: MetodoCobro } | null>(null)
   const [hecho, setHecho] = useState<Resultado | null>(null)
   const metodos = metodosDisponibles(db.meta)
@@ -213,27 +217,12 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
 
 /** Diálogo de pago con las formas de pago que la escuela tiene activas. */
 function PayDialog({ charge, inicial, esAlumno, onDone }: { charge: ChargeView; inicial?: MetodoCobro; esAlumno: boolean; onDone: (r: Resultado) => void }) {
-  const { db, repo } = useApp()
+  const { db } = useApp()
   const metodos = metodosDisponibles(db.meta)
   const [metodo, setMetodo] = useState<MetodoCobro | null>(inicial && metodos.includes(inicial) ? inicial : (metodos[0] ?? null))
   const [habiaBanco] = useState(!!bankOf(db.meta))
   const banco = bankOf(db.meta)
   const [montoTxt, setMontoTxt] = useState(charge.balance.toFixed(2))
-  // Con el diálogo abierto se vuelven a pedir los datos de la escuela (al abrir, cada 10 s y al regresar a
-  // la pestaña): si la dirección cambia sus formas de pago o quita sus datos bancarios, no se ven datos viejos.
-  useEffect(() => {
-    const actualizar = () => void repo.actualizar?.().catch(() => undefined)
-    actualizar()
-    const cada = window.setInterval(actualizar, 10_000)
-    const alVolver = () => document.visibilityState === 'visible' && actualizar()
-    document.addEventListener('visibilitychange', alVolver)
-    window.addEventListener('focus', actualizar)
-    return () => {
-      window.clearInterval(cada)
-      document.removeEventListener('visibilitychange', alVolver)
-      window.removeEventListener('focus', actualizar)
-    }
-  }, [repo])
   const activo = metodo && metodos.includes(metodo) ? metodo : (metodos[0] ?? null)
   const monto = Math.round(Number(montoTxt.replace(/[^\d.]/g, '')) * 100) / 100
   const montoError = !(monto > 0) ? 'Escribe el monto a pagar.' : monto > charge.balance ? `El monto no puede ser mayor que el saldo (${formatMoney(charge.balance)}).` : ''

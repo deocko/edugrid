@@ -5,6 +5,7 @@ import { NOMBRE_PERFIL, type InvitacionAdmin, type ResultadoInvitacion, type Tip
 import { alCambiarInvitaciones, avisarInvitaciones } from '../lib/invitar'
 import { formatDate, plural } from '../lib/format'
 import { useApp } from '../state/context'
+import { useAlDia } from '../state/useAlDia'
 import { ListaInvitaciones } from './ImportarExcel'
 import { Badge, Button, Card, Notice, Table, TD, TH } from './ui'
 
@@ -17,7 +18,7 @@ const ESTADO: Record<InvitacionAdmin['estado'], { texto: string; tono: 'aviso' |
 /**
  * Invitaciones de la escuela leídas de la API. Se vuelven a leer al enviar o reenviar
  * una invitación y al regresar a la pestaña (así se ve «Aceptada» cuando la persona
- * crea su contraseña en otro dispositivo).
+ * crea su contraseña en otro dispositivo) y cada 10 s mientras la lista está abierta.
  */
 function useInvitaciones() {
   const { cuenta, session } = useApp()
@@ -36,18 +37,9 @@ function useInvitaciones() {
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No se pudieron leer las invitaciones.'))
   }, [token])
-  useEffect(() => {
-    leer()
-    const alVolver = () => document.visibilityState === 'visible' && leer()
-    document.addEventListener('visibilitychange', alVolver)
-    window.addEventListener('focus', leer)
-    const quitar = alCambiarInvitaciones(leer)
-    return () => {
-      document.removeEventListener('visibilitychange', alVolver)
-      window.removeEventListener('focus', leer)
-      quitar()
-    }
-  }, [leer])
+  // E3: también cada 10 s con la lista abierta, así «Pendiente» cambia a «Aceptada» sin recargar.
+  useAlDia(leer)
+  useEffect(() => alCambiarInvitaciones(leer), [leer])
   return { token, lista, error, ligas }
 }
 

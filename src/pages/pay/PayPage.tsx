@@ -9,6 +9,7 @@ import { demoDate, formatDate, formatMoney, nowISO, todayISO, uid, plural } from
 import { METHOD_LABEL, chargeView, monthCollection, studentCharges } from '../../lib/finance'
 import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { useDatosAlDia } from '../../state/useAlDia'
 import { StatList } from '../../components/StatList'
 
 /** Siguiente referencia REF-DEMO consecutiva, para que todos los pagos tengan una. */
@@ -25,6 +26,8 @@ export function PayPage() {
   const view: View = reg === 'cargo' ? 'cargos' : reg ? 'pago' : ((params.get('vista') as View | null) ?? 'adeudos')
   const preStudent = params.get('alumno') ?? ''
   const { db } = useApp()
+  // E3: los comprobantes que suben las familias y los pagos que registra otra persona llegan sin recargar.
+  useDatosAlDia()
   const porValidar = db.paymentReviews.filter((r) => r.status === 'en-revision').length
   return (
     <>
@@ -166,9 +169,7 @@ function Debts() {
 
 /** Depósitos con comprobante que subieron las familias: la escuela los aprueba (pago + recibo) o los rechaza con motivo. */
 function PorValidar() {
-  const { db, repo } = useApp()
-  // Al abrir la bandeja se traen los comprobantes que acaban de llegar (sin esperar a que caduque la copia local).
-  useEffect(() => void repo.actualizar?.().catch(() => undefined), [repo])
+  const { db } = useApp()
   const [viendo, setViendo] = useState<PaymentReview | null>(null)
   const [rechazando, setRechazando] = useState<PaymentReview | null>(null)
   const [hecho, setHecho] = useState<{ tipo: 'aprobado'; recibo: PaymentReceipt | null; monto: number } | { tipo: 'rechazado' } | null>(null)
