@@ -279,6 +279,22 @@ from num where num.school_id = e.school_id`,
       ...rls('"respaldos"'),
     ],
   },
+  {
+    version: 9,
+    nombre: 'Carreras del nivel Universidad (cada una con sus semestres)',
+    sql: [
+      // Misma forma que todas las tablas de datos (en una base nueva ya la creó la migración 1).
+      `create table if not exists "carreras" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"carreras"'),
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

@@ -482,12 +482,18 @@ function Charges({ initialStudent }: { initialStudent: string }) {
     setSinConcepto(false)
     // Sin concepto de colegiatura no hay tarifa con qué generar: se avisa y se lleva a crearlo (nunca en silencio).
     if (!col) return setSinConcepto(true)
-    const rows: Charge[] = db.students
-      .filter((s) => s.status === 'activo' && !db.charges.some((c) => c.studentId === s.id && c.description.toLowerCase() === bulkDesc.toLowerCase()))
-      .map((s) => ({ id: uid('cg'), studentId: s.id, conceptId: col.id, description: bulkDesc, amount: col.amounts[levelOfGroup(db, s.groupId) ?? 'primaria'], dueDate: bulkDue, createdAt: nowISO() }))
-    if (rows.length === 0) return setMsg({ tone: 'exito', text: `Todos los alumnos ya tienen la ${bulkDesc.toLowerCase()}.` })
+    // Cada alumno con la tarifa de SU nivel (universidad incluida). Un nivel sin tarifa no genera cargos en cero: se avisa.
+    const pendientes = db.students.filter((s) => s.status === 'activo' && !db.charges.some((c) => c.studentId === s.id && c.description.toLowerCase() === bulkDesc.toLowerCase()))
+    const tarifa = (s: (typeof pendientes)[number]) => { const l = levelOfGroup(db, s.groupId); return l ? col.amounts[l] : undefined }
+    const sinTarifa = pendientes.filter((s) => !(Number(tarifa(s)) > 0))
+    const rows: Charge[] = pendientes
+      .filter((s) => Number(tarifa(s)) > 0)
+      .map((s) => ({ id: uid('cg'), studentId: s.id, conceptId: col.id, description: bulkDesc, amount: tarifa(s)!, dueDate: bulkDue, createdAt: nowISO() }))
+    const nivelesSin = [...new Set(sinTarifa.map((s) => levelOfGroup(db, s.groupId)).filter((l): l is Level => !!l))].map((l) => LEVEL_LABEL[l]).join(', ')
+    const avisoSin = sinTarifa.length ? ` ${plural(sinTarifa.length, 'alumno quedó', 'alumnos quedaron')} sin cargo porque «${col.name}» no tiene tarifa para ${nivelesSin || 'su nivel'}: ajústala en Conceptos.` : ''
+    if (rows.length === 0) return setMsg({ tone: sinTarifa.length ? 'peligro' : 'exito', text: sinTarifa.length ? avisoSin.trim() : `Todos los alumnos ya tienen la ${bulkDesc.toLowerCase()}.` })
     await act((repo) => repo.insert('charges', rows), { action: 'Generó colegiaturas', detail: `${bulkDesc} · ${plural(rows.length, 'alumno', 'alumnos')}` })
-    setMsg({ tone: 'exito', text: `Se generó la ${bulkDesc.toLowerCase()} para ${plural(rows.length, 'alumno', 'alumnos')}.` })
+    setMsg({ tone: 'exito', text: `Se generó la ${bulkDesc.toLowerCase()} para ${plural(rows.length, 'alumno', 'alumnos')}.${avisoSin}` })
   }
 
   const recent = [...db.charges].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8)
@@ -505,7 +511,7 @@ function Charges({ initialStudent }: { initialStudent: string }) {
                 </Select>
               )}
             </Field>
-            <Field label="Monto" hint={suggested ? `Tarifa del nivel: ${formatMoney(suggested)}` : 'Elige un alumno para ver la tarifa'}>{(id) => <Input id={id} type="number" min={0} step={0.01} placeholder={suggested ? String(suggested) : '0.00'} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+            <Field label="Monto" hint={suggested ? `Tarifa del nivel: ${formatMoney(suggested)}` : concept && level ? `«${concept.name}» no tiene tarifa para ${LEVEL_LABEL[level]}: escribe el monto o ajústala en Conceptos` : 'Elige un alumno para ver la tarifa'}>{(id) => <Input id={id} type="number" min={0} step={0.01} placeholder={suggested ? String(suggested) : '0.00'} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
             <Field label="Descripción">{(id) => <Input id={id} placeholder={concept?.name} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
             <Field label="Vence el">{(id) => <DateInput id={id} value={dueDate} onChange={(v) => setDueDate(v)} />}</Field>
           </div>
@@ -557,6 +563,8 @@ function Concepts() {
   const [error, setError] = useState('')
   const [creado, setCreado] = useState<PaymentConcept | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [tarifas, setTarifas] = useState<{ concepto: PaymentConcept; nivel?: Level } | null>(null)
+  const niveles = schoolLevels(db)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (guardando) return
@@ -599,9 +607,17 @@ function Concepts() {
                 <td className={TD}>
                   <p className="font-semibold text-heading">{c.name}</p>
                   <p className="text-xs text-muted">{KIND_LABEL[c.kind]} · Clave SAT {c.satProductCode}</p>
+                  <button type="button" className="mt-1 min-h-11 text-sm font-semibold text-link underline xl:min-h-0" onClick={() => setTarifas({ concepto: c })} data-editar-tarifas={c.id}>Editar tarifas por nivel</button>
                 </td>
-                {schoolLevels(db).map((l) => <td key={l} className={`${TD} hidden text-right whitespace-nowrap xl:table-cell`}>{formatMoney(c.amounts[l])}</td>)}
-                <td className={`${TD} text-right whitespace-nowrap xl:hidden`}>{formatMoney(Math.min(...Object.values(c.amounts)))}</td>
+                {niveles.map((l) => (
+                  <td key={l} className={`${TD} hidden text-right whitespace-nowrap xl:table-cell`}>
+                    {/* Cada celda se edita: abre las tarifas del concepto con ese nivel listo para cambiar. */}
+                    <button type="button" className="rounded-lg px-2 py-1 font-semibold text-heading underline decoration-dotted underline-offset-4 hover:bg-surface-2" onClick={() => setTarifas({ concepto: c, nivel: l })} aria-label={`Cambiar tarifa de ${LEVEL_LABEL[l]}: ${c.name}`} data-tarifa={`${c.id}:${l}`}>
+                      {c.amounts[l] ? formatMoney(c.amounts[l]) : 'Sin tarifa'}
+                    </button>
+                  </td>
+                ))}
+                <td className={`${TD} text-right whitespace-nowrap xl:hidden`}>{(() => { const m = niveles.map((l) => c.amounts[l]).filter((v) => v > 0); return m.length ? formatMoney(Math.min(...m)) : 'Sin tarifa' })()}</td>
               </tr>
             ))}
           </tbody>
@@ -631,8 +647,50 @@ function Concepts() {
           )}
           {error && <Notice tone="peligro">{error}</Notice>}
           <Button type="submit" icon="mas" className="w-full" disabled={guardando}>{guardando ? 'Guardando…' : 'Agregar concepto'}</Button>
+          <p className="text-xs text-muted">Después ajusta el monto de cada nivel con «Editar tarifas por nivel».</p>
         </form>
       </Card>
+      <Modal open={!!tarifas} onClose={() => setTarifas(null)} title={tarifas ? `Tarifas · ${tarifas.concepto.name}` : ''}>
+        {tarifas && <TarifasForm concepto={db.concepts.find((c) => c.id === tarifas.concepto.id) ?? tarifas.concepto} enfocar={tarifas.nivel} onDone={() => setTarifas(null)} />}
+      </Modal>
     </div>
+  )
+}
+
+/** Monto de un concepto por nivel (Mensaje 26): la colegiatura y los demás cargos usan la tarifa del nivel del alumno. */
+function TarifasForm({ concepto, enfocar, onDone }: { concepto: PaymentConcept; enfocar?: Level; onDone: () => void }) {
+  const { db, act } = useApp()
+  const niveles = schoolLevels(db)
+  const [valores, setValores] = useState<Record<string, string>>(Object.fromEntries(niveles.map((l) => [l, concepto.amounts[l] ? String(concepto.amounts[l]) : ''])))
+  const [error, setError] = useState('')
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault()
+    const malos = niveles.filter((l) => !(Number(valores[l]) > 0))
+    if (malos.length) return setError(`Escribe un monto mayor a cero para ${malos.map((l) => LEVEL_LABEL[l]).join(', ')}.`)
+    const amounts = { ...concepto.amounts, ...Object.fromEntries(niveles.map((l) => [l, Math.round(Number(valores[l]) * 100) / 100])) } as Record<Level, number>
+    const cambios = niveles.filter((l) => amounts[l] !== concepto.amounts[l])
+    if (!cambios.length) return onDone()
+    await act((repo) => repo.update('concepts', concepto.id, { amounts }), {
+      action: 'Cambió tarifas de un concepto',
+      detail: `${concepto.name} · ${cambios.map((l) => `${LEVEL_LABEL[l]}: ${concepto.amounts[l] ? formatMoney(concepto.amounts[l]) : 'sin tarifa'} → ${formatMoney(amounts[l])}`).join(', ')}`,
+    })
+    onDone()
+  }
+  return (
+    <form onSubmit={(e) => void guardar(e)} className="space-y-3" noValidate data-tarifas-form>
+      <p className="text-sm text-muted">Monto de «{concepto.name}» para cada nivel. Los cargos ya generados no cambian; los nuevos usan esta tarifa.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {niveles.map((l) => (
+          <Field key={l} label={LEVEL_LABEL[l]}>
+            {(id) => <Input id={id} type="number" min={0} step={0.01} inputMode="decimal" autoFocus={l === enfocar} value={valores[l] ?? ''} onChange={(e) => setValores({ ...valores, [l]: e.target.value })} data-nivel={l} />}
+          </Field>
+        ))}
+      </div>
+      {error && <Notice tone="peligro">{error}</Notice>}
+      <div className="flex justify-end gap-2">
+        <Button variant="secundario" onClick={onDone}>Cancelar</Button>
+        <Button type="submit" icon="check">Guardar tarifas</Button>
+      </div>
+    </form>
   )
 }

@@ -1,7 +1,8 @@
 import type { EdugridRepository } from '../data/repository'
 import type { PersonaInvitada } from '../data/cuentaTipos'
 import { GRADOS_POR_NIVEL } from '../data/escuelaNueva'
-import type { Database, Group, Guardian, Level, SchoolGrade, Student, Subject, Teacher, TeachingAssignment } from '../data/types'
+import { carreraPorTexto, carrerasDe, gradosUniversidadSinCarrera } from './carreras'
+import type { Carrera, Database, Group, Guardian, Level, SchoolGrade, Student, Subject, Teacher, TeachingAssignment } from '../data/types'
 import { nowISO, uid } from './format'
 import { EMAIL_RE } from './profile'
 import { newQrCode } from './qr'
@@ -33,8 +34,9 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Ramírez López (DEMO)', 'Ramírez López (DEMO)'] },
     { clave: 'fechaNacimiento', titulo: 'Fecha de nacimiento', obligatoria: true, ayuda: 'AAAA-MM-DD o DD/MM/AAAA.', ejemplo: ['2017-03-14', '2019-09-02'] },
     { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kinder, Primaria, Secundaria, Preparatoria o Universidad (también se entiende «Licenciatura»).', ejemplo: ['Primaria', 'Primaria'] },
-    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kinder, secundaria y preparatoria, 1 a 10 en universidad (semestres), 1 en maternal.', ejemplo: ['3', '1'] },
+    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kinder, secundaria y preparatoria, 1 a 10 en universidad (semestres), 1 en maternal. Con carrera, hasta su duración.', ejemplo: ['3', '1'] },
     { clave: 'grupo', titulo: 'Grupo', obligatoria: true, ayuda: 'Letra del grupo, por ejemplo A. Si no existe, se crea.', ejemplo: ['A', 'B'] },
+    { clave: 'carrera', titulo: 'Carrera', obligatoria: false, ayuda: 'Solo universidad: nombre o clave de la carrera (por ejemplo ISC), como aparece en Ciclos y grupos → Carreras. Déjala vacía en los demás niveles.', ejemplo: ['', ''] },
     { clave: 'curp', titulo: 'CURP', obligatoria: false, ayuda: '18 caracteres. Se puede capturar después.', ejemplo: ['', ''] },
     { clave: 'correo', titulo: 'Correo del alumno', obligatoria: false, ayuda: 'Si el alumno tiene correo propio, ahí le llega su invitación. Si no, le llega a su tutor.', ejemplo: ['', ''] },
     { clave: 'tutorNombre', titulo: 'Nombre del tutor', obligatoria: false, ayuda: 'Madre, padre o tutor. Hermanos con el mismo correo de tutor quedan con la misma familia.', ejemplo: ['EJEMPLO Laura', 'EJEMPLO Laura'] },
@@ -174,6 +176,8 @@ export interface FilaRevisada {
   aviso?: string
   /** Alumnos: grupo que la importación va a crear porque no existe (por ejemplo «2° de primaria B»). */
   grupoNuevo?: string
+  /** Alumnos de universidad: carrera de la columna Carrera (Mensaje 26). */
+  carreraId?: string
   /** Familias: id de la familia que ya tiene este correo (se reutiliza en lugar de duplicarla). */
   familiaExistente?: string
   /** Docentes: qué pasa con la columna Materia de esta fila (se asigna, no coincide, viene vacía…). */
@@ -208,6 +212,9 @@ const fechaISO = (t: string): string | null => {
   return `${y}-${p2(mo)}-${p2(d)}`
 }
 const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
+/** Grado de ese nivel y número; en universidad, el de la carrera (o el semestre general si no tiene). */
+const gradoDe = (db: Database, nivel: Level, orden: number, carreraId?: string, extra: SchoolGrade[] = []) =>
+  [...db.grades, ...extra].find((g) => g.level === nivel && g.order === orden && (g.carreraId ?? '') === (carreraId ?? ''))
 const levelDeGrupo = (db: Database, g: Group): Level | undefined => db.grades.find((x) => x.id === g.gradeId)?.level
 const ALIAS_NIVEL: Partial<Record<Level, string[]>> = { preparatoria: ['prepa', 'bachillerato'], universidad: ['licenciatura'] }
 const nivelDe = (t: string): Level | null => NIVELES.find((n) => normal(n) === normal(t) || (ALIAS_NIVEL[n] ?? []).includes(normal(t))) ?? null
@@ -391,15 +398,34 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
       const nivel = datos.nivel ? nivelDe(datos.nivel) : null
       if (datos.nivel && !nivel) e.push(`El nivel «${datos.nivel}» no existe (Maternal, Kinder, Primaria, Secundaria, Preparatoria o Universidad).`)
       else if (nivel && !niveles.includes(nivel)) e.push(`La escuela no tiene el nivel ${LEVEL_LABEL[nivel]} (atiende: ${niveles.map((l) => LEVEL_LABEL[l]).join(', ') || 'ninguno'}).`)
+      // Carrera (solo universidad): por nombre o clave; desactivada o inexistente = la fila no se importa.
+      const textoCarrera = (datos.carrera ?? '').trim()
+      let carrera: Carrera | undefined
+      let sinCarrera = false
+      const activas = carrerasDe(db).filter((c) => c.activa)
+      const lista = activas.map((c) => (c.clave ? `${c.clave} = ${c.nombre}` : c.nombre)).join(', ')
+      if (textoCarrera && nivel && nivel !== 'universidad') e.push(`La columna «Carrera» solo aplica a Universidad: déjala vacía en ${LEVEL_LABEL[nivel]}.`)
+      else if (textoCarrera && nivel === 'universidad') {
+        carrera = carreraPorTexto(db, textoCarrera)
+        if (!carrera) e.push(`La carrera «${textoCarrera}» no existe en la escuela. ${lista ? `Escribe el nombre o la clave de una de estas: ${lista}.` : 'Créala primero en Ciclos y grupos → Carreras.'}`)
+        else if (!carrera.activa) {
+          e.push(`La carrera ${carrera.nombre} está desactivada. Actívala en Ciclos y grupos → Carreras para inscribir en ella.`)
+          carrera = undefined
+        } else fila.carreraId = carrera.id
+      } else if (nivel === 'universidad' && activas.length) {
+        if (gradosUniversidadSinCarrera(db).length === 0) e.push(`Escribe la carrera en la columna «Carrera» (${lista}).`)
+        else sinCarrera = true
+      }
+      const maxGrado = carrera ? carrera.duracionSemestres : nivel ? GRADOS_POR_NIVEL[nivel].length : 0
       const grado = Number(datos.grado)
-      if (nivel && datos.grado && (!Number.isInteger(grado) || grado < 1 || grado > GRADOS_POR_NIVEL[nivel].length))
-        e.push(`El grado «${datos.grado}» no existe en ${nivel} (de 1 a ${GRADOS_POR_NIVEL[nivel].length}).`)
+      if (nivel && datos.grado && (!Number.isInteger(grado) || grado < 1 || grado > maxGrado))
+        e.push(carrera ? `El semestre «${datos.grado}» no existe en ${carrera.nombre} (de 1 a ${maxGrado}).` : `El grado «${datos.grado}» no existe en ${nivel} (de 1 a ${maxGrado}).`)
       if (datos.grupo && !/^[A-Za-z0-9]{1,3}$/.test(datos.grupo)) e.push('El grupo debe ser una letra o número corto, por ejemplo A.')
-      else if (nivel && datos.grupo && Number.isInteger(grado) && grado >= 1 && grado <= GRADOS_POR_NIVEL[nivel].length) {
+      else if (nivel && datos.grupo && Number.isInteger(grado) && grado >= 1 && grado <= maxGrado && (!textoCarrera || !!carrera)) {
         const letra = datos.grupo.toUpperCase()
-        const gradoDb = db.grades.find((g) => g.level === nivel && g.order === grado)
+        const gradoDb = gradoDe(db, nivel, grado, carrera?.id)
         const existe = !!gradoDb && db.groups.some((g) => g.gradeId === gradoDb.id && g.name.toUpperCase() === letra && (!ciclo || g.cycleId === ciclo.id))
-        if (!existe) fila.grupoNuevo = `${gradoDb?.name ?? GRADOS_POR_NIVEL[nivel][grado - 1]} ${letra}`
+        if (!existe) fila.grupoNuevo = `${carrera ? `${carrera.nombre} · ` : ''}${gradoDb?.name ?? GRADOS_POR_NIVEL[nivel][grado - 1]} ${letra}`
       }
       if (datos.curp && !CURP_RE.test(datos.curp.toUpperCase())) e.push('La CURP no tiene el formato correcto (18 caracteres).')
       const conTutor = !!(datos.tutorNombre || datos.tutorApellidos || datos.tutorCorreo)
@@ -407,7 +433,7 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
       if (datos.tutorParentesco && !parentescoDe(datos.tutorParentesco)) e.push('El parentesco debe ser Madre, Padre, Tutor o Tutora.')
       const tc = correoDe(datos.tutorCorreo ?? '')
       if (tc && !EMAIL_RE.test(tc)) e.push(`El correo del tutor «${datos.tutorCorreo}» no tiene un formato válido.`)
-      const avisos = [fila.grupoNuevo ? `Se creará el grupo ${fila.grupoNuevo}.` : '', !correo && !tc ? 'Sin correo: invítalo después.' : ''].filter(Boolean)
+      const avisos = [sinCarrera ? 'Sin carrera: queda en los semestres generales de universidad.' : '', fila.grupoNuevo ? `Se creará el grupo ${fila.grupoNuevo}.` : '', !correo && !tc ? 'Sin correo: invítalo después.' : ''].filter(Boolean)
       if (avisos.length) fila.aviso = avisos.join(' ')
     } else {
       if (tipo === 'familias' && datos.parentesco && !parentescoDe(datos.parentesco)) e.push('El parentesco debe ser Madre, Padre, Tutor o Tutora.')
@@ -526,9 +552,12 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
   for (const f of validas) {
     const nivel = nivelDe(f.datos.nivel!)!
     const orden = Number(f.datos.grado)
-    let grado: SchoolGrade | undefined = [...db.grades, ...grados].find((g) => g.level === nivel && g.order === orden)
+    const carreraId = nivel === 'universidad' ? f.carreraId : undefined
+    let grado: SchoolGrade | undefined = gradoDe(db, nivel, orden, carreraId, grados)
     if (!grado) {
-      grado = { id: `g-${nivel}-${orden}`, level: nivel, name: GRADOS_POR_NIVEL[nivel][orden - 1]!, order: orden }
+      grado = carreraId
+        ? { id: `g-${carreraId}-${orden}`, level: nivel, name: GRADOS_POR_NIVEL[nivel][orden - 1]!, order: orden, carreraId }
+        : { id: `g-${nivel}-${orden}`, level: nivel, name: GRADOS_POR_NIVEL[nivel][orden - 1]!, order: orden }
       grados.push(grado)
     }
     const letra = f.datos.grupo!.toUpperCase()

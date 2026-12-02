@@ -1,7 +1,7 @@
 // Reglas de visibilidad de datos por rol. Toda pantalla que muestre datos de
 // alumnos debe pasar por estas funciones: así nunca se muestran datos de un
 // menor a quien no le corresponde.
-import type { Announcement, Database, Group, Guardian, Level, SchoolEvent, Session, Student } from '../data/types'
+import type { Announcement, Carrera, Database, Group, Guardian, Level, SchoolEvent, Session, Student } from '../data/types'
 
 export const gradeOfGroup = (db: Database, groupId: string) => {
   const group = db.groups.find((g) => g.id === groupId)
@@ -10,11 +10,19 @@ export const gradeOfGroup = (db: Database, groupId: string) => {
 
 export const levelOfGroup = (db: Database, groupId: string): Level | undefined => gradeOfGroup(db, groupId)?.level
 
+/** Carrera del grupo (solo universidad con carrera). */
+export const carreraOfGroup = (db: Database, groupId: string): Carrera | undefined => {
+  const id = gradeOfGroup(db, groupId)?.carreraId
+  return id ? (db.carreras ?? []).find((c) => c.id === id) : undefined
+}
+
+/** «3° de primaria A»; en universidad con carrera: «Ingeniería en Sistemas Computacionales · 3° semestre A». */
 export const groupLabel = (db: Database, group: Group | string | undefined) => {
   const g = typeof group === 'string' ? db.groups.find((x) => x.id === group) : group
   if (!g) return 'Sin grupo'
   const grade = db.grades.find((x) => x.id === g.gradeId)
-  return `${grade?.name ?? ''} ${g.name}`.trim()
+  const carrera = grade?.carreraId ? (db.carreras ?? []).find((c) => c.id === grade.carreraId) : undefined
+  return `${carrera ? `${carrera.nombre} · ` : ''}${grade?.name ?? ''} ${g.name}`.trim()
 }
 
 export const studentName = (s: Student | undefined) => (s ? `${s.firstName} ${s.lastName}` : 'Alumno')

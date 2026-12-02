@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
+import { MIGRACIONES } from '../api/_lib/esquema'
 import type { Database, Guardian, Payment, StaffRole, Student } from '../src/data/types'
 import type { ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos'
 import { PLANTILLAS } from '../src/lib/roles'
@@ -228,12 +229,12 @@ assert.equal(resp1.estado, 'ok')
 const paquete = (await cuenta('respaldo-descargar', undefined, a.token, `?id=${resp1.id}`)).body as { manifiesto: import('../src/lib/respaldo').Manifiesto; datos: Database }
 assert.equal(paquete.manifiesto.formato, 'edugrid-respaldo')
 assert.equal(paquete.manifiesto.escuela.id, a.escuela.id)
-assert.equal(paquete.manifiesto.migracion, 8)
+assert.equal(paquete.manifiesto.migracion, MIGRACIONES.at(-1)!.version)
 assert.equal(paquete.datos.students.length, 1)
 assert.ok(!JSON.stringify(paquete).includes('Instituto Otro DEMO'), 'el paquete no lleva nada de otra escuela')
 assert.ok(!JSON.stringify(paquete).includes('Roles-2026-ok') && !JSON.stringify(paquete).includes('scrypt'), 'ni contraseñas')
 assert.equal((await cuenta('respaldo-descargar', undefined, b.token, `?id=${resp1.id}`)).status, 404, 'la escuela B no ve el respaldo de A')
-okR('el respaldo manual es un solo archivo con manifiesto (escuela, fecha, formato, migración 8) y solo datos de su escuela')
+okR('el respaldo manual es un solo archivo con manifiesto (escuela, fecha, formato, migración vigente) y solo datos de su escuela')
 
 // Si el destino falla, se guarda en EDUGRID y el historial dice por qué
 await cuenta('respaldo-simular-falla', { falla: true }, a.token)

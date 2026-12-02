@@ -47,6 +47,23 @@ export interface SchoolGrade {
   level: Level
   name: string
   order: number
+  /** Solo grados de universidad: la carrera a la que pertenece este semestre. Sin carrera: semestre general. */
+  carreraId?: string
+}
+
+/**
+ * Carrera del nivel Universidad (Mensaje 26). Cada una tiene sus propios grados (semestres) con
+ * `SchoolGrade.carreraId`. Las materias siguen siendo por nivel: no hay plan de estudios por carrera.
+ */
+export interface Carrera {
+  id: string
+  nombre: string
+  /** Clave corta opcional, por ejemplo ISC. La importación acepta la clave o el nombre. */
+  clave?: string
+  /** De 1 a 10 semestres. */
+  duracionSemestres: number
+  /** Desactivada: no aparece al inscribir ni al importar (sus grupos y alumnos siguen ahí). */
+  activa: boolean
 }
 
 export interface Group {
@@ -573,6 +590,7 @@ export interface Tables {
   paymentReviews: PaymentReview
   staffRoles: StaffRole
   roleAssignments: RoleAssignment
+  carreras: Carrera
 }
 
 export type TableName = keyof Tables
