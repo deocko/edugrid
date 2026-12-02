@@ -3,6 +3,7 @@ import { cuentaApi } from '../data/cuenta'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Avatar, DemoBadge } from '../components/ui'
+import { InstalarApp } from '../components/InstalarApp'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
@@ -215,6 +216,9 @@ export function AppShell() {
           </span>
         </footer>
       </div>
+
+      {/* Mensaje 25: burbuja para instalar la app (solo móvil, después de entrar) */}
+      <InstalarApp />
 
       {/* Navegación inferior (móvil y tableta): barra flotante de íconos; la sección activa se muestra como botón con su nombre */}
       <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label="Navegación principal">
