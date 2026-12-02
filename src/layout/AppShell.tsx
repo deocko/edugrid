@@ -187,7 +187,8 @@ export function AppShell() {
             <span className="hidden lg:inline">
               <DemoBadge label={tx.modoDemo} soloDemo />
             </span>
-            <span className="lg:hidden">
+            {/* Mensaje 27: con el interruptor de idioma no cabe en celulares angostos; ahí la franja de arriba ya dice DEMO. */}
+            <span className="hidden min-[400px]:inline lg:hidden">
               <DemoBadge soloDemo />
             </span>
             <div className="ml-auto flex items-center gap-1">
