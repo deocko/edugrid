@@ -15,6 +15,7 @@ import { InvitacionesModulo } from '../../components/Invitaciones'
 import type { ResultadoInvitacion } from '../../data/cuentaTipos'
 import { isPreschool } from '../../lib/scope'
 import { DateInput } from '../../components/DateInput'
+import { carrerasDe, gradosDeCarrera, gradosUniversidadSinCarrera } from '../../lib/carreras'
 
 const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
 
@@ -166,6 +167,24 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
   const [form, setForm] = useState({ firstName: '', lastName: '', birthDate: '', curp: '', groupId: '', guardianMode: 'nuevo' as 'nuevo' | 'existente', guardianId: '', gFirst: '', gLast: '', gRelation: 'Madre' as Guardian['relation'], gEmail: '', gPhone: '', consent: false })
   const [error, setError] = useState('')
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }))
+  // Universidad (Mensaje 26): primero la carrera, luego el semestre y el grupo. «» = semestres generales (sin carrera).
+  const [uni, setUni] = useState<{ on: boolean; carreraId: string; gradeId: string }>({ on: false, carreraId: '', gradeId: '' })
+  const ciclo = db.cycles.find((c) => c.active)
+  const gruposDe = (gradeId: string) => db.groups.filter((g) => g.gradeId === gradeId && (!ciclo || g.cycleId === ciclo.id))
+  const carrerasActivas = carrerasDe(db).filter((c) => c.activa && gradosDeCarrera(db, c.id).some((g) => gruposDe(g.id).length))
+  const generales = gradosUniversidadSinCarrera(db).filter((g) => gruposDe(g.id).length)
+  const hayUniversidad = carrerasActivas.length > 0 || generales.length > 0
+  const semestres = uni.on ? (uni.carreraId ? gradosDeCarrera(db, uni.carreraId) : generales).filter((g) => gruposDe(g.id).length) : []
+  const elegirGrupo = (v: string) => {
+    if (v === '__universidad') {
+      const carreraId = carrerasActivas[0]?.id ?? ''
+      setUni({ on: true, carreraId, gradeId: '' })
+      set('groupId', '')
+    } else {
+      setUni({ on: false, carreraId: '', gradeId: '' })
+      set('groupId', v)
+    }
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -217,18 +236,51 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
         <div className="sm:col-span-2">
           <Field label="Grupo">
             {(id) => (
-              <Select id={id} value={form.groupId} onChange={(e) => set('groupId', e.target.value)}>
+              <Select id={id} value={uni.on ? '__universidad' : form.groupId} onChange={(e) => elegirGrupo(e.target.value)}>
                 <option value="">Elige un grupo</option>
-                {schoolLevels(db).filter((l) => db.groups.some((g) => levelOfGroup(db, g.id) === l)).map((l) => (
+                {schoolLevels(db).filter((l) => l !== 'universidad' && db.groups.some((g) => levelOfGroup(db, g.id) === l)).map((l) => (
                   <optgroup key={l} label={LEVEL_LABEL[l]}>
                     {db.groups.filter((g) => levelOfGroup(db, g.id) === l).map((g) => (
                       <option key={g.id} value={g.id}>{groupLabel(db, g)}</option>
                     ))}
                   </optgroup>
                 ))}
+                {hayUniversidad && (
+                  <optgroup label={LEVEL_LABEL.universidad}>
+                    <option value="__universidad">Universidad: elegir carrera, semestre y grupo</option>
+                  </optgroup>
+                )}
               </Select>
             )}
           </Field>
+          {uni.on && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-3" data-inscribir-universidad>
+              <Field label="Carrera">
+                {(id) => (
+                  <Select id={id} value={uni.carreraId} onChange={(e) => { setUni({ on: true, carreraId: e.target.value, gradeId: '' }); set('groupId', '') }}>
+                    {carrerasActivas.map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.clave ? ` (${c.clave})` : ''}</option>)}
+                    {generales.length > 0 && <option value="">Sin carrera (semestres generales)</option>}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Semestre">
+                {(id) => (
+                  <Select id={id} value={uni.gradeId} onChange={(e) => { const gradeId = e.target.value; setUni({ ...uni, gradeId }); set('groupId', gruposDe(gradeId).length === 1 ? gruposDe(gradeId)[0]!.id : '') }}>
+                    <option value="">Elige el semestre</option>
+                    {semestres.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Grupo">
+                {(id) => (
+                  <Select id={id} value={form.groupId} onChange={(e) => set('groupId', e.target.value)} disabled={!uni.gradeId}>
+                    <option value="">{uni.gradeId ? 'Elige el grupo' : 'Primero el semestre'}</option>
+                    {uni.gradeId && gruposDe(uni.gradeId).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          )}
           {db.groups.length === 0 && (
             <p className="mt-2 text-sm text-warning" role="status">
               Tu escuela todavía no tiene grupos. Créalos en{' '}

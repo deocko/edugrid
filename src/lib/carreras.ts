@@ -56,3 +56,11 @@ export function validarCarrera(db: Database, c: { nombre: string; clave: string;
   if (clave && carrerasDe(db).some((x) => (x.clave && normal(x.clave) === normal(clave)) || normal(x.nombre) === normal(clave))) return 'Ya existe una carrera con esa clave.'
   return ''
 }
+
+/** ¿El grupo es de una carrera desactivada? (no se ofrece al inscribir). */
+export const grupoDeCarreraInactiva = (db: Database, groupId: string): boolean => {
+  const g = db.groups.find((x) => x.id === groupId)
+  const grado = g ? db.grades.find((x) => x.id === g.gradeId) : undefined
+  const c = grado?.carreraId ? carrerasDe(db).find((x) => x.id === grado.carreraId) : undefined
+  return !!c && !c.activa
+}
