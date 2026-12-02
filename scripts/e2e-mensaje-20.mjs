@@ -126,7 +126,7 @@ if (!mailRecibo) fail('No quedó registrado el correo del recibo')
 if (!mailRecibo.texto.includes('no es una factura (CFDI)')) fail('El correo del recibo no aclara que no es CFDI')
 await fam.locator(`[data-recibo="${folioTarjeta}"]`).getByRole('link', { name: 'Ver recibo' }).click()
 const det = fam.locator(`[data-recibo-detalle="${folioTarjeta}"]`)
-await det.getByText('Tarjeta · En línea').waitFor()
+await det.getByText('Tarjeta en línea', { exact: true }).waitFor() // Mensaje 29: nunca se confunde con «Tarjeta en terminal (…)»
 await det.getByText('DEMO-TAR-0001').waitFor()
 await det.getByText('Lucía Cobro Prueba').first().waitFor()
 await fam.locator('[data-recibo-correo="demo"]').waitFor()

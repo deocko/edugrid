@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useLocation } from 'react-router'
 import { brandCss, brandingOf, brandTokens } from '../lib/branding'
 import { useStore } from '../state/context'
 import type { Meta } from '../data/types'
@@ -9,7 +10,9 @@ const useMeta = (): Meta | null => useStore().db?.meta ?? null
 /** Aplica los colores de la escuela a toda la app (y al color de la barra del navegador). */
 export function BrandStyle() {
   const meta = useMeta()
-  const b = brandingOf(meta ?? {})
+  // La administración de la plataforma (Mensaje 29) no es de ninguna escuela: siempre con la paleta de EDUGRID.
+  const plataforma = useLocation().pathname.startsWith('/plataforma')
+  const b = brandingOf(plataforma ? {} : (meta ?? {}))
   const css = brandCss(b)
   const shortName = meta?.school.shortName ?? ''
   const logo = !!b.logo

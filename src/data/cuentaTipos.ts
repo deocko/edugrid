@@ -36,6 +36,8 @@ export interface SesionPublica {
    * (o perfiles docente, familia y alumno, que siguen la matriz base).
    */
   rol?: { id: string; nombre: string; permisos: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>> } | null
+  /** Mensaje 29: la cuenta administra la plataforma EDUGRID (EDUGRID_ADMINS_PLATAFORMA en el servidor). */
+  plataforma?: boolean
 }
 
 export interface DatosRegistro {

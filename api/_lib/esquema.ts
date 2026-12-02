@@ -295,6 +295,39 @@ from num where num.school_id = e.school_id`,
       ...rls('"carreras"'),
     ],
   },
+  // La 10 la usa el Mensaje 28 (push_subscriptions): esta va con el siguiente número libre.
+  {
+    version: 11,
+    nombre: 'Tarjeta en terminal física y llaves de Conekta (de cada escuela y de EDUGRID), cifradas',
+    sql: [
+      // Proveedor de la terminal (Clip, Mercado Pago Point, otra) como columna opcional que sale sola del
+      // pago guardado: no cambia cómo se escribe nada y un proveedor nuevo es solo otro valor de texto.
+      `alter table "payments" add column if not exists terminal_proveedor text generated always as (data->>'terminalProveedor') stored`,
+      // Cuenta Conekta de cada escuela para las colegiaturas. La llave privada va CIFRADA (AES-256-GCM con
+      // EDUGRID_CLAVE_CIFRADO); «data» solo lleva estado, modo, llave pública y últimos 4 de la privada.
+      `create table if not exists "conekta_escuela" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  data jsonb not null,
+  llave_privada text not null,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"conekta_escuela"'),
+      // Cuenta Conekta de EDUGRID (suscripción de las escuelas). No es de ninguna escuela: una sola fila
+      // y RLS que solo la deja ver con «edugrid.plataforma» (lo fija la API para el administrador de la plataforma).
+      `create table if not exists "conekta_plataforma" (
+  id text primary key check (id = 'edugrid'),
+  data jsonb not null,
+  llave_privada text not null,
+  actualizado timestamptz not null default now()
+)`,
+      `alter table "conekta_plataforma" enable row level security`,
+      `alter table "conekta_plataforma" force row level security`,
+      `drop policy if exists solo_plataforma on "conekta_plataforma"`,
+      `create policy solo_plataforma on "conekta_plataforma"
+  using (current_setting('edugrid.plataforma', true) = 'si')
+  with check (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

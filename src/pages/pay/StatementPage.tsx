@@ -4,10 +4,10 @@ import { AccessDenied } from '../../components/guards'
 import { InvoiceActions } from '../../components/InvoiceActions'
 import { Badge, Button, Card, DemoBadge, EmptyState, LinkButton, Modal, Notice, PageHeader, Textarea, type Tone } from '../../components/ui'
 import type { Payment } from '../../data/types'
-import { nombreDe, reciboDePago } from '../../lib/cobro'
+import { formaDePago, nombreDe, reciboDePago } from '../../lib/cobro'
 import { useCobro } from '../../lib/cobroCliente'
 import { formatDate, formatMoney, nowISO } from '../../lib/format'
-import { METHOD_LABEL, STATUS_LABEL, studentBalance, studentCharges, type ChargeStatus } from '../../lib/finance'
+import { STATUS_LABEL, studentBalance, studentCharges, type ChargeStatus } from '../../lib/finance'
 import { canSeeStudent, groupLabel, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
@@ -74,7 +74,7 @@ export function StatementPage() {
                     {c.cancelled.map((p) => (
                       <li key={p.id} className="flex flex-col gap-1 rounded-xl border border-dashed border-line px-3 py-2 text-sm md:flex-row md:items-center md:justify-between" data-pago-cancelado={p.id}>
                         <span className="text-muted">
-                          <span className="line-through">Pago {formatDate(p.paidAt)} · {METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ''} · {formatMoney(p.amount)}</span>
+                          <span className="line-through">Pago {formatDate(p.paidAt)} · {formaDePago(p)}{p.reference ? ` · ${p.method === 'tarjeta' && p.channel !== 'en-linea' ? 'Folio ' : ''}${p.reference}` : ''} · {formatMoney(p.amount)}</span>
                           <span className="block text-xs">Cancelado {p.cancelledAt ? formatDate(p.cancelledAt) : ''}{p.cancelledBy ? ` por ${nombreDe(db, p.cancelledBy)}` : ''}{p.cancelReason ? ` · ${p.cancelReason}` : ''}</span>
                         </span>
                         <span className="flex flex-wrap items-center gap-2">
@@ -88,7 +88,7 @@ export function StatementPage() {
                       return (
                         <li key={p.id} className="flex flex-col gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm md:flex-row md:items-center md:justify-between" data-pago={p.id}>
                           <span>
-                            Pago {formatDate(p.paidAt)} · {METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ''} · <strong className="text-heading">{formatMoney(p.amount)}</strong>
+                            Pago {formatDate(p.paidAt)} · {formaDePago(p)}{p.reference ? ` · ${p.method === 'tarjeta' && p.channel !== 'en-linea' ? 'Folio ' : ''}${p.reference}` : ''} · <strong className="text-heading">{formatMoney(p.amount)}</strong>
                             <span className="mt-1 flex flex-wrap items-center gap-2"><ReciboAcciones pagoId={p.id} />{isAdmin && <Button variant="fantasma" icon="borrar" onClick={() => setCancelar(p)} aria-label={`Cancelar pago ${p.reference}`}>Cancelar pago</Button>}</span>
                           </span>
                           {inv ? (

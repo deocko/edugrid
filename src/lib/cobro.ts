@@ -1,6 +1,6 @@
 // Cobro a las familias (Mensaje 20): qué métodos ofrece la escuela, referencias, recibos y recordatorios.
 // Lo usan la app y la API (api/_lib/cobro.ts), así que aquí no hay nada del navegador.
-import type { CobroConfig, Database, Meta, MetodoCobro, Payment, PaymentChannel, PaymentReceipt, Reminder, Session, Student } from '../data/types'
+import type { CobroConfig, Database, Meta, MetodoCobro, Payment, PaymentChannel, PaymentMethod, PaymentReceipt, Reminder, Session, Student, TerminalProveedor } from '../data/types'
 import { chargeView } from './finance.js'
 import { levelOfGroup } from './scope.js'
 
@@ -28,11 +28,45 @@ export const cobroDe = (meta: Partial<Meta>): CobroConfig => ({
 /** ¿Qué hace falta para ofrecer cada método? SPEI y depósito, los datos bancarios de la escuela. */
 export const requiereBanco = (m: MetodoCobro) => m === 'spei' || m === 'deposito'
 
+/** Mensaje 29: ¿la escuela ya conectó su cuenta Conekta (llaves guardadas y probadas en el servidor)? */
+export const conektaConectada = (meta: Partial<Meta>) => meta.conekta?.estado === 'conectada'
+
 /** Métodos que ve la familia (o el alumno): los activos y que la escuela puede recibir. */
 export function metodosDisponibles(meta: Partial<Meta>): MetodoCobro[] {
   const cfg = cobroDe(meta)
   const banco = !!meta.bank?.clabe
-  return METODOS_COBRO.filter((m) => cfg.metodos[m] && (!requiereBanco(m) || banco))
+  // Con Conekta conectada, SPEI usa la CLABE que da Conekta para cada orden (no hace falta la de Datos bancarios).
+  const speiConekta = conektaConectada(meta)
+  return METODOS_COBRO.filter((m) => cfg.metodos[m] && (!requiereBanco(m) || banco || (m === 'spei' && speiConekta)))
+}
+
+/**
+ * Terminales físicas (Mensaje 29). La terminal es de cada escuela, con su cuenta y su banco: el dinero
+ * nunca pasa por EDUGRID. Para agregar un proveedor basta con agregarlo aquí (en la base es texto).
+ */
+export const TERMINALES: { id: TerminalProveedor; nombre: string }[] = [
+  { id: 'clip', nombre: 'Clip' },
+  { id: 'mercado-pago', nombre: 'Mercado Pago Point' },
+  { id: 'otra', nombre: 'Otra' },
+]
+export const esTerminal = (v: unknown): v is TerminalProveedor => typeof v === 'string' && TERMINALES.some((t) => t.id === v)
+/** Nombre corto que va entre paréntesis: «Clip», «Mercado Pago», «Otra». */
+const TERMINAL_CORTO: Record<TerminalProveedor, string> = { clip: 'Clip', 'mercado-pago': 'Mercado Pago', otra: 'Otra' }
+export const MENSAJE_FALTA_FOLIO = 'Escribe el folio de autorización del voucher de la terminal'
+
+const METODO_CORTO: Record<PaymentMethod, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', spei: 'SPEI', oxxo: 'OXXO' }
+
+/**
+ * Forma de pago como se muestra en recibos, historial y listas. La tarjeta nunca se confunde:
+ * «Tarjeta en terminal (Clip)» si se cobró en la terminal de la escuela, «Tarjeta en línea» si se pagó con Conekta.
+ */
+export function formaDePago(p: { method: PaymentMethod; channel?: PaymentChannel; terminalProveedor?: TerminalProveedor | string | null }): string {
+  if (p.method !== 'tarjeta') return METODO_CORTO[p.method] ?? p.method
+  if (p.channel === 'en-linea') return 'Tarjeta en línea'
+  const t = p.terminalProveedor
+  if (t) return `Tarjeta en terminal (${esTerminal(t) ? TERMINAL_CORTO[t] : t})`
+  // Pagos con tarjeta registrados en ventanilla antes del Mensaje 29 (sin proveedor): fueron en la terminal.
+  return 'Tarjeta en terminal'
 }
 
 /** Niveles cuyos alumnos pueden pagar sus cargos cuando la escuela lo permite. */
@@ -105,6 +139,7 @@ export function datosRecibo(db: Database, p: Payment, emitidoPor: string, ahora:
     amount: p.amount,
     method: p.method,
     channel: p.channel ?? 'ventanilla',
+    ...(p.terminalProveedor ? { terminalProveedor: p.terminalProveedor } : {}),
     reference: p.reference,
     paidAt: p.paidAt,
     issuedAt: ahora,

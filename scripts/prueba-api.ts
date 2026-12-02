@@ -63,21 +63,22 @@ ok('la base vacía se prepara sola y devuelve la semilla DEMO idéntica (mismo o
 
 const tablas = await ejecutor.consulta(`select count(*)::int as n from information_schema.tables where table_schema = 'public'`)
 // 36 tablas de datos (Mensaje 20: +recibos y +depósitos por validar; Mensaje 22: +roles y +rol de cada persona; Mensaje 26: +carreras), escuelas + control, 5 de cuentas, «adjuntos» y las 2 de respaldo (Mensaje 22).
-assert.equal(tablas[0]?.n, 36 + 2 + 5 + 1 + 2)
+// Mensaje 29: + conekta_escuela y conekta_plataforma.
+assert.equal(tablas[0]?.n, 36 + 2 + 5 + 1 + 2 + 2)
 const sinSchool = await ejecutor.consulta(
-  `select table_name from information_schema.tables t where table_schema = 'public' and table_name <> 'edugrid_migraciones'
+  `select table_name from information_schema.tables t where table_schema = 'public' and table_name not in ('edugrid_migraciones', 'conekta_plataforma')
    and not exists (select 1 from information_schema.columns c where c.table_name = t.table_name and c.column_name = 'school_id')`,
 )
 assert.deepEqual(sinSchool, [])
 const conRls = await ejecutor.consulta(`select count(*)::int as n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relrowsecurity and relforcerowsecurity`)
-assert.equal(conRls[0]?.n, 36 + 1 + 5 + 1 + 2)
-ok("se crearon 36 tablas de datos + escuelas + 5 de cuentas + adjuntos + 2 de respaldo + control de migraciones; todas con school_id y RLS forzado")
+assert.equal(conRls[0]?.n, 36 + 1 + 5 + 1 + 2 + 2)
+ok("se crearon 36 tablas de datos + escuelas + 5 de cuentas + adjuntos + 2 de respaldo + 2 de Conekta + control de migraciones; todas con RLS forzado y school_id (salvo la cuenta Conekta de EDUGRID, que no es de ninguna escuela)")
 
 // 2. Salud.
 const salud = (await (await fetch(`${BASE}/salud`)).json()) as { ok: boolean; registros: Record<string, number>; migracion: number }
 assert.equal(salud.ok, true)
 assert.equal(salud.registros.students, semilla.students.length)
-assert.equal(salud.migracion, MIGRACIONES.length)
+assert.equal(salud.migracion, MIGRACIONES.at(-1)!.version)
 assert.match(String((salud as { aislamiento?: string }).aislamiento), /Row Level Security/)
 ok(`/api/salud responde: ${salud.registros.students} alumnos, migración ${salud.migracion}`)
 

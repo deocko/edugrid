@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BotonExportar } from '../../components/BotonExportar'
 import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Stat, Table, Tabs, Textarea, TD, TH } from '../../components/ui'
-import type { Charge, ConceptKind, Level, Payment, PaymentConcept, PaymentMethod, PaymentReceipt, PaymentReview, Reminder } from '../../data/types'
+import type { Charge, ConceptKind, Level, Payment, PaymentConcept, PaymentChannel, PaymentMethod, PaymentReceipt, PaymentReview, Reminder, TerminalProveedor } from '../../data/types'
 import { formatoTamano, useCobro } from '../../lib/cobroCliente'
-import { nombreDe } from '../../lib/cobro'
+import { conektaConectada, formaDePago, MENSAJE_FALTA_FOLIO, nombreDe, TERMINALES } from '../../lib/cobro'
 import { demoDate, formatDate, formatMoney, nowISO, todayISO, uid, plural } from '../../lib/format'
-import { METHOD_LABEL, chargeView, monthCollection, studentCharges } from '../../lib/finance'
+import { chargeView, monthCollection, studentCharges } from '../../lib/finance'
 import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
@@ -34,7 +34,7 @@ export function PayPage() {
     <>
       <PageHeader
         title="Pagos y cuotas"
-        subtitle={<>Cargos, cobros y adeudos. Las familias pagan en la app (tarjeta, SPEI y OXXO, hoy en modo demo), en la escuela o con depósito y comprobante; cada pago genera su recibo. <Link to="/admin/cobro" className="font-semibold text-link underline">Formas de cobro</Link></>}
+        subtitle={<>Cargos, cobros y adeudos. Las familias pagan en la app (tarjeta, SPEI y OXXO{conektaConectada(db.meta) ? ' con la cuenta Conekta de la escuela' : ', hoy en modo demo'}), en la escuela o con depósito y comprobante; cada pago genera su recibo. <Link to="/admin/cobro" className="font-semibold text-link underline">Formas de cobro</Link></>}
       />
       <Tabs
         label="Secciones de pagos"
@@ -122,7 +122,7 @@ function Debts() {
                     <p className="text-xs text-muted">{groupLabel(db, r.student.groupId)}</p>
                   </td>
                   <td className={`${TD} text-right font-bold whitespace-nowrap text-danger`}>{formatMoney(r.overdue)}</td>
-                  <td className={`${TD} text-sm whitespace-nowrap`}>{(() => { const u = ultimoPago(r.student.id); return u ? `${METHOD_LABEL[u.method]} · ${formatDate(u.paidAt)}` : 'Sin pagos' })()}</td>
+                  <td className={`${TD} text-sm whitespace-nowrap`}>{(() => { const u = ultimoPago(r.student.id); return u ? `${formaDePago(u)} · ${formatDate(u.paidAt)}` : 'Sin pagos' })()}</td>
                   <td className={`${TD} text-right`}>
                     {remindedToday(r.student.id) ? <Badge tone="exito">Recordado hoy</Badge> : <Button variant="fantasma" icon="campana" onClick={() => void remind([r])}>Recordar</Button>}
                   </td>
@@ -156,7 +156,7 @@ function Debts() {
                     <td className={TD}>{c.description}<p className="text-xs text-muted">Vence {formatDate(c.dueDate)}</p></td>
                     <td className={`${TD} text-right whitespace-nowrap`}>{formatMoney(c.paid)} de {formatMoney(c.amount)}</td>
                     <td className={`${TD} text-right font-bold whitespace-nowrap ${c.status === 'vencido' ? 'text-danger' : 'text-heading'}`}>{formatMoney(c.balance)}</td>
-                    <td className={`${TD} text-sm whitespace-nowrap`}>{u ? `${METHOD_LABEL[u.method]} · ${formatDate(u.paidAt)}` : ''}</td>
+                    <td className={`${TD} text-sm whitespace-nowrap`}>{u ? `${formaDePago(u)} · ${formatDate(u.paidAt)}` : ''}</td>
                   </tr>
                 )
               })}
@@ -338,8 +338,14 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
   const charge = pending.find((c) => c.id === chargeId) ?? pending[0]
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('transferencia')
+  // Mensaje 29: la tarjeta se cobra en la terminal física de la escuela o en línea (Conekta).
+  const [canalTarjeta, setCanalTarjeta] = useState<'terminal' | 'en-linea'>('terminal')
+  const [terminal, setTerminal] = useState<TerminalProveedor>('clip')
   const [date, setDate] = useState(todayISO())
   const [reference, setReference] = useState('')
+  const enTerminal = method === 'tarjeta' && canalTarjeta === 'terminal'
+  const channel: PaymentChannel = method === 'tarjeta' && canalTarjeta === 'en-linea' ? 'en-linea' : 'ventanilla'
+  const terminalProveedor = enTerminal ? terminal : undefined
   const [error, setError] = useState('')
   const [done, setDone] = useState<{ pago: Payment; recibo: PaymentReceipt | null } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -352,12 +358,26 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
     const value = amount === '' ? charge.balance : Number(amount)
     if (!(value > 0)) return setError('Escribe un monto mayor a cero.')
     if (value > charge.balance + 0.001) return setError(`El monto no puede ser mayor al saldo del cargo (${formatMoney(charge.balance)}).`)
-    const p: Payment = { id: uid('pg'), chargeId: charge.id, studentId, amount: Math.round(value * 100) / 100, method, paidAt: date, reference: reference.trim() || nextReference(db.payments.map((x) => x.reference)), registeredBy: session.personId, invoiceId: null, channel: 'ventanilla' }
+    // Tarjeta en terminal: el folio de autorización del voucher es obligatorio (es la prueba del cobro).
+    if (enTerminal && !reference.trim()) return setError(MENSAJE_FALTA_FOLIO)
+    const p: Payment = {
+      id: uid('pg'),
+      chargeId: charge.id,
+      studentId,
+      amount: Math.round(value * 100) / 100,
+      method,
+      paidAt: date,
+      reference: reference.trim() || nextReference(db.payments.map((x) => x.reference)),
+      registeredBy: session.personId,
+      invoiceId: null,
+      channel,
+      ...(terminalProveedor ? { terminalProveedor } : {}),
+    }
     setBusy(true)
     // Cada pago genera su recibo (folio único) y se manda por correo al responsable.
     let recibo: PaymentReceipt | null = null
     try {
-      recibo = await registrarPago(p, { action: 'Registró pago', detail: `${studentName(db.students.find((s) => s.id === studentId))} · ${charge.description} · ${formatMoney(p.amount)} · ${METHOD_LABEL[method]}` })
+      recibo = await registrarPago(p, { action: 'Registró pago', detail: `${studentName(db.students.find((s) => s.id === studentId))} · ${charge.description} · ${formatMoney(p.amount)} · ${formaDePago({ method, channel, terminalProveedor })}` })
     } catch {
       /* el pago quedó; el recibo se puede emitir desde el estado de cuenta */
     } finally {
@@ -401,12 +421,40 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
                 <Select id={id} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
                   <option value="efectivo">Efectivo</option>
                   <option value="transferencia">Transferencia</option>
-                  <option value="tarjeta">Tarjeta (terminal de la escuela)</option>
+                  <option value="tarjeta">Tarjeta</option>
                 </Select>
               )}
             </Field>
+            {method === 'tarjeta' && (
+              <fieldset className="sm:col-span-2" data-canal-tarjeta>
+                <legend className="mb-1 text-sm font-semibold text-heading">¿Cómo se cobró la tarjeta?</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {([['terminal', 'En terminal física', 'Clip, Mercado Pago Point u otra terminal de la escuela.'], ['en-linea', 'En línea (Conekta)', 'La familia pagó en la app con Conekta.']] as const).map(([v, t, d]) => (
+                    <label key={v} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2 text-sm ${canalTarjeta === v ? 'border-primary bg-info-bg/50' : 'border-line'}`}>
+                      <input type="radio" name="canal-tarjeta" value={v} checked={canalTarjeta === v} onChange={() => setCanalTarjeta(v)} className="mt-0.5 size-5 accent-[var(--c-primary)]" />
+                      <span><span className="block font-semibold text-heading">{t}</span><span className="text-xs text-muted">{d}</span></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {enTerminal && (
+              <Field label="Terminal">
+                {(id) => (
+                  <Select id={id} value={terminal} onChange={(e) => setTerminal(e.target.value as TerminalProveedor)}>
+                    {TERMINALES.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                  </Select>
+                )}
+              </Field>
+            )}
             <Field label="Fecha de pago">{(id) => <DateInput id={id} max={todayISO()} value={date} onChange={(v) => setDate(v)} />}</Field>
-            <Field label="Referencia (opcional)">{(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Si la dejas vacía se asigna REF-DEMO" />}</Field>
+            {enTerminal ? (
+              <Field label="Folio de autorización" hint="El número de autorización que viene en el voucher de la terminal.">
+                {(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} required aria-required="true" autoComplete="off" inputMode="text" placeholder="Por ejemplo 123456" />}
+              </Field>
+            ) : (
+              <Field label="Referencia (opcional)">{(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Si la dejas vacía se asigna REF-DEMO" />}</Field>
+            )}
           </div>
           {error && <Notice tone="peligro">{error}</Notice>}
           {done && (
@@ -430,7 +478,7 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
             <li key={p.id} className="flex items-center justify-between gap-2 py-2 text-sm">
               <div className="min-w-0">
                 <Link to={`/pagos/estado/${p.studentId}`} className="font-semibold text-link no-underline hover:underline">{studentName(db.students.find((s) => s.id === p.studentId))}</Link>
-                <p className="text-xs text-muted">{formatDate(p.paidAt)} · {METHOD_LABEL[p.method]}{p.cancelledAt ? ' · Cancelado' : ''}</p>
+                <p className="text-xs text-muted" data-pago-reciente={p.id}>{formatDate(p.paidAt)} · {formaDePago(p)}{p.method === 'tarjeta' && p.channel !== 'en-linea' && p.reference ? ` · Folio ${p.reference}` : ''}{p.cancelledAt ? ' · Cancelado' : ''}</p>
               </div>
               <span className="font-semibold whitespace-nowrap text-heading">{formatMoney(p.amount)}</span>
             </li>
