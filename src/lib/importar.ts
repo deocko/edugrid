@@ -34,7 +34,7 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Ramírez López (DEMO)', 'Ramírez López (DEMO)'] },
     { clave: 'fechaNacimiento', titulo: 'Fecha de nacimiento', obligatoria: true, ayuda: 'AAAA-MM-DD o DD/MM/AAAA.', ejemplo: ['2017-03-14', '2019-09-02'] },
     { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kinder, Primaria, Secundaria, Preparatoria o Universidad (también se entiende «Licenciatura»).', ejemplo: ['Primaria', 'Primaria'] },
-    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kinder, secundaria y preparatoria, 1 a 10 en universidad (semestres; con carrera, hasta su duración), 1 en maternal.', ejemplo: ['3', '1'] },
+    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kinder, secundaria y preparatoria, 1 a 10 en universidad (semestres), 1 en maternal. Con carrera, hasta su duración.', ejemplo: ['3', '1'] },
     { clave: 'grupo', titulo: 'Grupo', obligatoria: true, ayuda: 'Letra del grupo, por ejemplo A. Si no existe, se crea.', ejemplo: ['A', 'B'] },
     { clave: 'carrera', titulo: 'Carrera', obligatoria: false, ayuda: 'Solo universidad: nombre o clave de la carrera (por ejemplo ISC), como aparece en Ciclos y grupos → Carreras. Déjala vacía en los demás niveles.', ejemplo: ['', ''] },
     { clave: 'curp', titulo: 'CURP', obligatoria: false, ayuda: '18 caracteres. Se puede capturar después.', ejemplo: ['', ''] },
