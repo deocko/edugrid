@@ -36,7 +36,7 @@ export function metodosDisponibles(meta: Partial<Meta>): MetodoCobro[] {
 }
 
 /** Niveles cuyos alumnos pueden pagar sus cargos cuando la escuela lo permite. */
-const NIVELES_QUE_PAGAN = new Set(['secundaria', 'preparatoria'])
+const NIVELES_QUE_PAGAN = new Set(['secundaria', 'preparatoria', 'universidad'])
 
 export function alumnoPuedePagar(db: Database, student: Student | undefined): boolean {
   if (!student || !cobroDe(db.meta).alumnosPagan) return false
