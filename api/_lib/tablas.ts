@@ -42,6 +42,7 @@ export const TABLAS = {
   paymentReviews: 'payment_reviews',
   staffRoles: 'staff_roles',
   roleAssignments: 'role_assignments',
+  carreras: 'carreras',
 } as const satisfies Record<TableName, string>
 
 export const NOMBRES_TABLAS = Object.keys(TABLAS) as TableName[]

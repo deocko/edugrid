@@ -172,6 +172,7 @@ const TABLA_AREAS: Record<TableName, { leer: AreaId[] | 'base' | 'admin'; escrib
   cycles: { leer: 'base', escribir: ['estructura'] },
   periods: { leer: 'base', escribir: ['estructura'] },
   grades: { leer: 'base', escribir: ['estructura'] },
+  carreras: { leer: 'base', escribir: ['estructura'] },
   groups: { leer: 'base', escribir: ['estructura', 'alumnos'] },
   subjects: { leer: 'base', escribir: ['estructura'] },
   teachers: { leer: 'base', escribir: ['docentes'] },
