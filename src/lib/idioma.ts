@@ -2,7 +2,9 @@
 // Solo cubre las pantallas sin sesión (iniciar sesión, demo, registro, invitación, restablecer,
 // prueba terminada y el marco de las páginas legales). El resto de la app sigue en español.
 // Los textos en español son los mismos que ya tenía cada pantalla, sin cambios de redacción.
+// Mensaje 27: la sección `panel` (en idiomaPanel.ts) cubre además el marco del área con sesión.
 import { useSyncExternalStore } from 'react'
+import { panelEn, panelEs } from './idiomaPanel'
 import type { TipoPerfil } from '../data/cuentaTipos'
 import type { Level } from '../data/types'
 
@@ -218,6 +220,7 @@ const es = {
     borrador: 'Borrador pendiente de revisión legal. Los datos entre corchetes ([RAZÓN SOCIAL], [DOMICILIO], [CORREO DE CONTACTO], [TELÉFONO]) se completarán antes de publicarse.',
     soloEspanol: '',
   },
+  panel: panelEs,
   recaptcha: {
     errNoDisponible: 'No se pudo cargar la verificación de seguridad (reCAPTCHA). Revisa tu conexión e intenta de nuevo.',
   },
@@ -431,6 +434,7 @@ const en: Textos = {
     borrador: 'Draft pending legal review. The data in brackets ([RAZÓN SOCIAL], [DOMICILIO], [CORREO DE CONTACTO], [TELÉFONO]) will be completed before publication.',
     soloEspanol: 'The legal text is available in Spanish only for now.',
   },
+  panel: panelEn,
   recaptcha: {
     errNoDisponible: 'The security check (reCAPTCHA) could not load. Check your connection and try again.',
   },
