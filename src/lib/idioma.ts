@@ -150,7 +150,7 @@ const es = {
     errConsentimiento: 'Marca el consentimiento de las familias para registrar a los alumnos.',
     teProponemos: (s: string) => `Te proponemos «${s}».`,
     errCrear: 'No se pudo crear la escuela.',
-    niveles_: { maternal: 'Maternal', kinder: 'Kinder', primaria: 'Primaria', secundaria: 'Secundaria', preparatoria: 'Preparatoria' } as Record<Level, string>,
+    niveles_: { maternal: 'Maternal', kinder: 'Kinder', primaria: 'Primaria', secundaria: 'Secundaria', preparatoria: 'Preparatoria', universidad: 'Universidad' } as Record<Level, string>,
     tipos: { alumnos: ['alumno', 'alumnos'], docentes: ['docente', 'docentes'], familias: ['familia', 'familias'] } as Record<'alumnos' | 'docentes' | 'familias', [string, string]>,
   },
   terminos: {
@@ -364,7 +364,7 @@ const en: Textos = {
     errConsentimiento: 'Check the families’ consent box to register the students.',
     teProponemos: (s) => `We suggest “${s}”.`,
     errCrear: 'Could not create the school.',
-    niveles_: { maternal: 'Nursery', kinder: 'Kindergarten', primaria: 'Elementary', secundaria: 'Middle school', preparatoria: 'High school' },
+    niveles_: { maternal: 'Nursery', kinder: 'Kindergarten', primaria: 'Elementary', secundaria: 'Middle school', preparatoria: 'High school', universidad: 'University' },
     tipos: { alumnos: ['student', 'students'], docentes: ['teacher', 'teachers'], familias: ['family', 'families'] },
   },
   terminos: {

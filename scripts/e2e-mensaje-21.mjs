@@ -58,6 +58,7 @@ const registrarEnWizard = async (page, nombre, niveles, admin) => {
   await page.getByRole('button', { name: 'Lo hago después' }).click()
   await page.getByText('Paso 4 de 4 · Resumen').waitFor()
   await page.getByText(niveles.join(', '), { exact: true }).waitFor()
+  await page.getByRole('checkbox', { name: /He leído y acepto/ }).check()
   await page.getByRole('button', { name: 'Crear mi escuela' }).click()
   await page.locator('[data-escuela-creada]').waitFor()
 }
@@ -73,7 +74,11 @@ await w.goto(`${BASE}#/registro-escuela`)
 const opciones = (await w.locator('fieldset', { has: w.getByText('Niveles que atiende') }).locator('label').allInnerTexts()).map((t) => t.trim())
 if (JSON.stringify(opciones) !== JSON.stringify(['Maternal', 'Kinder', 'Primaria', 'Secundaria', 'Preparatoria', 'Universidad'])) fail(`Niveles del paso 1: ${opciones}`)
 await w.screenshot({ path: `${SALIDA}/01-paso1-universidad-movil.png`, fullPage: true })
-step('Paso 1 del registro: Maternal, Kinder, Primaria, Secundaria, Preparatoria y Universidad (al final)')
+await w.locator('[data-tema-acceso]').getByRole('switch', { name: 'English' }).click()
+await w.getByLabel('University', { exact: true }).waitFor()
+await w.locator('[data-tema-acceso]').getByRole('switch', { name: 'English' }).click()
+await w.getByLabel('Universidad', { exact: true }).waitFor()
+step('Paso 1 del registro: Maternal, Kinder, Primaria, Secundaria, Preparatoria y Universidad (al final); en inglés dice «University»')
 
 // ── 2. Escuela solo de universidad: 10 semestres con su grupo A y las 5 materias semilla
 const ADMIN_U = { nombre: 'Rectoría (prueba)', correo: `rectoria.${sufijo}@example.com`, contrasena: 'Universidad-2026-ok' }
@@ -100,7 +105,7 @@ step('Escuela solo de universidad: 1° a 10° semestre, cada uno con su grupo A,
 
 // ── 3. Preparatoria + universidad: ambos niveles y sus grados sin mezclarse
 const ADMIN_PU = { nombre: 'Dirección Prepa y Uni (prueba)', correo: `dir.prepauni.${sufijo}@example.com`, contrasena: 'PrepaUni-2026-ok' }
-let r = await api('cuenta/registro', { escuela: { nombre: `Instituto Prepa y Uni ${sufijo} (prueba)`, niveles: ['universidad', 'preparatoria'], correoContacto: `contacto.pu.${sufijo}@example.com` }, admin: ADMIN_PU })
+let r = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Instituto Prepa y Uni ${sufijo} (prueba)`, niveles: ['universidad', 'preparatoria'], correoContacto: `contacto.pu.${sufijo}@example.com` }, admin: ADMIN_PU })
 if (r.status !== 201) fail(`No se registró la escuela prepa + uni: ${JSON.stringify(r.body)}`)
 const tokPU = r.body.token
 let dbPU = (await api('datos', undefined, tokPU)).body
@@ -175,7 +180,7 @@ step('Importación: «Universidad» y «Licenciatura» grado 3 entran a 3° seme
 
 // ── 5. Cobro: con «alumnos pagan» activo, el alumno de universidad paga su cargo; el de primaria no
 const ADMIN_C = { nombre: 'Dirección Cobro Uni (prueba)', correo: `dir.cobrouni.${sufijo}@example.com`, contrasena: 'CobroUni-2026-ok' }
-r = await api('cuenta/registro', { escuela: { nombre: `Colegio Cobro Uni ${sufijo} (prueba)`, niveles: ['primaria', 'universidad'], correoContacto: `contacto.cu.${sufijo}@example.com` }, admin: ADMIN_C })
+r = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Colegio Cobro Uni ${sufijo} (prueba)`, niveles: ['primaria', 'universidad'], correoContacto: `contacto.cu.${sufijo}@example.com` }, admin: ADMIN_C })
 if (r.status !== 201) fail(`No se registró la escuela de cobro: ${JSON.stringify(r.body)}`)
 const tokC = r.body.token
 const dbC = (await api('datos', undefined, tokC)).body
@@ -197,7 +202,7 @@ r = await api('cuenta/invitar', { personas: [{ tipo: 'alumno', referencia: marco
 for (const [i, cred] of [[0, UNI], [1, PRI]]) {
   const liga = r.body.resultados?.[i]?.liga
   if (!liga) fail(`Sin liga de invitación: ${JSON.stringify(r.body)}`)
-  const a = await api('cuenta/aceptar', { token: decodeURIComponent(liga.split('/invitacion/')[1]), contrasena: cred.contrasena })
+  const a = await api('cuenta/aceptar', { aceptaTerminos: true, token: decodeURIComponent(liga.split('/invitacion/')[1]), contrasena: cred.contrasena })
   if (a.status !== 200) fail(`No se aceptó la invitación: ${JSON.stringify(a.body)}`)
 }
 const adminC = await nuevaPagina()
