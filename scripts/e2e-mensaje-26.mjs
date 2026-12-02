@@ -217,7 +217,7 @@ step('«Generar para todos»: universitarios con $7,200 y primaria con $5,000')
 // ── 5. Escuela demo: la carrera ISC de ejemplo con sus 10 semestres y tarifa de universidad = preparatoria
 const d = await nuevaPagina({ width: 390, height: 844 })
 await d.goto(`${BASE}#/demo`)
-await d.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await d.getByRole('button', { name: 'Ingresar como administrador.' }).click()
 await d.waitForURL(/#\/admin$/)
 await d.goto(`${BASE}#/admin/escuela`)
 await d.getByRole('tab', { name: 'Carreras' }).click()

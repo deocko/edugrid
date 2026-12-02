@@ -1,7 +1,8 @@
 // Idioma de las pantallas de acceso (Mensaje 23): español (por defecto) o inglés.
 // Solo cubre las pantallas sin sesión (iniciar sesión, demo, registro, invitación, restablecer,
 // prueba terminada y el marco de las páginas legales). El resto de la app sigue en español.
-// Los textos en español son los mismos que ya tenía cada pantalla, sin cambios de redacción.
+// Los textos en español son los mismos que ya tenía cada pantalla, sin cambios de redacción
+// (salvo la identidad institucional del Mensaje 17: demo, subtítulo del login y eslogan del acceso).
 // Mensaje 27: la sección `panel` (en idiomaPanel.ts) cubre además el marco del área con sesión.
 import { useSyncExternalStore } from 'react'
 import { panelEn, panelEs } from './idiomaPanel'
@@ -14,6 +15,8 @@ const CLAVE = 'edugrid.idioma'
 const es = {
   layout: {
     eslogan: 'Una escuela. Todos conectados.',
+    /** Eslogan de las pantallas de acceso (Mensaje 17); ya lleva «EDUGRID». */
+    esloganAcceso: 'EDUGRID: La gestión escolar, en un solo lugar.',
     irAIniciar: (escuela: string | null) => (escuela ? `${escuela}, ir a iniciar sesión` : 'EDUGRID, ir a iniciar sesión'),
     avisoPrivacidad: 'Aviso de privacidad',
     /** Nombre del interruptor claro/oscuro (M2). */
@@ -41,7 +44,7 @@ const es = {
     noExisteAntes: 'Esta escuela no existe. Revisa la dirección o entra por',
     entrarA: (escuela: string) => `Entrar a ${escuela}`,
     bienvenido: 'Bienvenido de nuevo',
-    bienvenidoSub: 'Dirección, docentes, familias y alumnos en un solo lugar.',
+    bienvenidoSub: 'Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.',
     acceso: 'Acceso',
     entrar: 'Entrar',
     registrarEscuela: 'Registrar escuela',
@@ -70,16 +73,22 @@ const es = {
     cargando: 'Cargando la demo…',
     volverACuenta: '← Iniciar sesión con tu cuenta',
     portal: 'Portal escolar',
-    administra: 'Administra tu Escuela',
-    eslogan: 'Una escuela. Todos conectados.',
+    // Mensaje 17: identidad institucional (Colegio Demo sin logo propio)
+    identificador: 'Plataforma integral de control escolar',
+    titulo: 'Toda tu escuela. En una sola plataforma.',
+    descripcion: 'Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.',
+    complementarioAntes: 'Dirección, administración, docentes, estudiantes y familias conectados en un mismo entorno. Gestiona alumnos, grupos, calificaciones, asistencia, pagos, comunicación y seguimiento académico desde un solo lugar. Elige cómo quieres entrar a la demo del ',
+    complementarioDespues: '.',
+    // Escuela con logo propio
     introAntes: 'Dirección, docentes, familias y alumnos en un solo lugar. Elige cómo quieres entrar a la demo del ',
     introDespues: '.',
-    aviso: 'Esta es una demostración: no se piden contraseñas y todos los datos son ficticios.',
+    avisoEtiqueta: 'ENTORNO DEMO',
+    aviso: 'Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y usuarios ficticios. No se requieren contraseñas.',
     tarjetas: {
-      admin: { name: 'Administrador', title: 'Entrar como Administrador', description: 'Dirección y administración: alumnos, pagos, avisos y facturación.' },
-      docente: { name: 'Docente', title: 'Entrar como Docente', description: 'Pasa lista, captura calificaciones y deja tareas a tus grupos.' },
-      familia: { name: 'Familia', title: 'Entrar como Familia', description: 'Consulta calificaciones, asistencia y pagos de tus hijos.' },
-      alumno: { name: 'Alumno', title: 'Entrar como Alumno', description: 'Revisa tu horario, tus tareas y tus calificaciones.' },
+      admin: { name: 'Administrador', title: 'Ingresar como administrador.', description: 'Gestión institucional y control escolar: alumnos, docentes, grupos, inscripciones, pagos, reportes y configuración de la plataforma.' },
+      docente: { name: 'Docente', title: 'Ingresar como docente.', description: 'Gestión académica de tus grupos: pase de lista, captura de calificaciones, asignación de tareas y seguimiento de cada estudiante.' },
+      familia: { name: 'Familia', title: 'Ingresar como familia.', description: 'Seguimiento escolar de tus hijos: calificaciones, asistencia, pagos y comunicación con la escuela.' },
+      alumno: { name: 'Alumno', title: 'Ingresar como alumno.', description: 'Consulta académica personal: horario de clases, tareas asignadas y calificaciones por materia.' },
     },
     cuentaDemo: 'Cuenta demo',
     entrando: 'Entrando…',
@@ -231,6 +240,7 @@ export type Textos = typeof es
 const en: Textos = {
   layout: {
     eslogan: 'One school. Everyone connected.',
+    esloganAcceso: 'EDUGRID: School management, all in one place.',
     irAIniciar: (escuela) => (escuela ? `${escuela}, go to sign in` : 'EDUGRID, go to sign in'),
     avisoPrivacidad: 'Privacy notice',
     modoOscuro: 'Dark mode',
@@ -257,7 +267,7 @@ const en: Textos = {
     noExisteAntes: 'This school does not exist. Check the address or go to',
     entrarA: (escuela) => `Sign in to ${escuela}`,
     bienvenido: 'Welcome back',
-    bienvenidoSub: 'Administration, teachers, families and students in one place.',
+    bienvenidoSub: 'We connect academic and administrative management to make school life more efficient.',
     acceso: 'Access',
     entrar: 'Sign in',
     registrarEscuela: 'Register a school',
@@ -286,16 +296,20 @@ const en: Textos = {
     cargando: 'Loading the demo…',
     volverACuenta: '← Sign in with your account',
     portal: 'School portal',
-    administra: 'Run your School',
-    eslogan: 'One school. Everyone connected.',
+    identificador: 'Comprehensive school management platform',
+    titulo: 'Your whole school. On a single platform.',
+    descripcion: 'We connect academic and administrative management to make school life more efficient.',
+    complementarioAntes: 'Administration, office staff, teachers, students and families connected in one environment. Manage students, groups, grades, attendance, payments, communication and academic follow-up from a single place. Choose how you want to enter the demo of ',
+    complementarioDespues: '.',
     introAntes: 'Administration, teachers, families and students in one place. Choose how you want to enter the demo of ',
     introDespues: '.',
-    aviso: 'This is a demo: no passwords are required and all data is fictitious.',
+    avisoEtiqueta: 'DEMO ENVIRONMENT',
+    aviso: 'This is a demo version of EDUGRID. Explore its features with fictitious data and users. No passwords required.',
     tarjetas: {
-      admin: { name: 'Administrator', title: 'Sign in as Administrator', description: 'Administration: students, payments, announcements and invoicing.' },
-      docente: { name: 'Teacher', title: 'Sign in as Teacher', description: 'Take attendance, enter grades and assign homework to your groups.' },
-      familia: { name: 'Family', title: 'Sign in as Family', description: 'Check your children’s grades, attendance and payments.' },
-      alumno: { name: 'Student', title: 'Sign in as Student', description: 'Check your schedule, homework and grades.' },
+      admin: { name: 'Administrator', title: 'Sign in as administrator.', description: 'Institutional management and school administration: students, teachers, groups, enrollment, payments, reports and platform settings.' },
+      docente: { name: 'Teacher', title: 'Sign in as teacher.', description: 'Academic management of your groups: attendance, grade entry, homework assignments and follow-up on each student.' },
+      familia: { name: 'Family', title: 'Sign in as family.', description: 'School follow-up for your children: grades, attendance, payments and communication with the school.' },
+      alumno: { name: 'Student', title: 'Sign in as student.', description: 'Personal academic overview: class schedule, assigned homework and grades by subject.' },
     },
     cuentaDemo: 'Demo account',
     entrando: 'Signing in…',

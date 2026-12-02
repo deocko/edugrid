@@ -56,7 +56,7 @@ const switchAcceso = (p) => p.locator('[data-tema-acceso]').getByRole('switch', 
 const switchPanel = (p) => p.locator('header.sticky').getByRole('switch', { name: 'English' })
 /** Entra a la demo con el perfil dado, en el idioma que tenga el acceso. */
 const entrar = async (p, rol) => {
-  await p.getByRole('button', { name: new RegExp(`^(Entrar como|Sign in as) (${PERFIL[rol].join('|')})$`) }).click()
+  await p.getByRole('button', { name: new RegExp(`^(Ingresar como|Sign in as) (${PERFIL[rol].join('|')})\\.$`, 'i') }).click()
   await p.waitForURL(INICIO[rol])
   await p.locator('header.sticky').waitFor()
 }
@@ -92,7 +92,7 @@ const sinDesborde = async (p, donde) => {
 const a = await nuevaPagina()
 await a.goto(`${BASE}#/demo`)
 await switchAcceso(a).click()
-await a.getByRole('button', { name: 'Sign in as Administrator' }).waitFor()
+await a.getByRole('button', { name: 'Sign in as administrator.' }).waitFor()
 await entrar(a, 'admin')
 if ((await switchPanel(a).getAttribute('aria-checked')) !== 'true') fail('El interruptor del encabezado no está en EN')
 if (!igual(await menuLateral(a), MENU.admin.en)) fail(`Menú de dirección en EN: ${await menuLateral(a)}`)

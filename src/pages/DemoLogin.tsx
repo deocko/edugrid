@@ -93,18 +93,28 @@ export function DemoLogin() {
           <Link to="/" className="w-fit text-sm font-semibold text-cyan underline">{D.volverACuenta}</Link>
           <span className="flex flex-wrap items-center gap-4"><SchoolLogo height={48} onDark /><ByEdugrid onDark /></span>
           <div>
-            <p className="text-sm font-semibold tracking-wide text-cyan uppercase">{branded ? D.portal : D.administra}</p>
-            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : D.eslogan}</h1>
-            <p className="mt-2 max-w-2xl text-[#dbe3ee]">
-              {D.introAntes}<strong className="text-white">{db.meta.school.name}</strong>{D.introDespues}
-            </p>
+            <p className="text-sm font-semibold tracking-wide text-cyan uppercase">{branded ? D.portal : D.identificador}</p>
+            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : D.titulo}</h1>
+            {branded ? (
+              <p className="mt-2 max-w-2xl text-[#dbe3ee]">
+                {D.introAntes}<strong className="text-white">{db.meta.school.name}</strong>{D.introDespues}
+              </p>
+            ) : (
+              <div data-identidad className="mt-2 max-w-2xl space-y-2 text-[#dbe3ee]">
+                <p>{D.descripcion}</p>
+                <p>
+                  {D.complementarioAntes}<strong className="text-white">{db.meta.school.name}</strong>{D.complementarioDespues}
+                </p>
+                <p className="font-semibold text-white">{t.layout.esloganAcceso}</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       <main className="mx-auto max-w-5xl px-4 py-6">
         <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning-bg px-4 py-3 text-sm text-warning">
-          <DemoBadge />
+          <DemoBadge label={D.avisoEtiqueta} />
           <span>{D.aviso}</span>
         </div>
 

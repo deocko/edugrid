@@ -61,7 +61,7 @@ if (await a.evaluate(() => localStorage.getItem('edugrid.demo.db.v1'))) fail('Co
 step('Restablecer datos demo carga la semilla en la base de datos (nada se guarda en el navegador)')
 
 // 2. Iniciar sesión desde la pantalla queda en la bitácora de la base
-await a.getByRole('button', { name: /Entrar como Administrador/ }).first().click()
+await a.getByRole('button', { name: /Ingresar como administrador/ }).first().click()
 await enLaBase((d) => d.audit.some((x) => x.action === 'Inició sesión' && x.role === 'admin'), 'El inicio de sesión no llegó a la bitácora de la base')
 step('El inicio de sesión del administrador se guardó en la bitácora de la base')
 

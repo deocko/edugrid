@@ -249,7 +249,7 @@ await n.getByText('Paso 1 de 4 · Escuela').waitFor()
 await n.screenshot({ path: `${SALIDA}/registro-390-oscuro.png`, fullPage: true })
 await n.goto(url(null))
 await n.getByRole('link', { name: 'Ver demo' }).click()
-await n.getByRole('button', { name: /Administrador/ }).first().click()
+await n.getByRole('button', { name: /Ingresar como administrador/ }).first().click()
 await n.waitForURL(/#\/admin$/)
 step('La pestaña «Registrar escuela» abre el asistente y «Ver demo» entra a la demo')
 

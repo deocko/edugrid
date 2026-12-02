@@ -42,7 +42,7 @@ const conEvento = (resultado) => `
   })`
 const entrarComoFamilia = async (page) => {
   await page.goto(`${BASE}#/demo`)
-  await page.getByRole('button', { name: 'Entrar como Familia' }).click()
+  await page.getByRole('button', { name: 'Ingresar como familia.' }).click()
   await page.waitForURL(/#\/familia$/)
 }
 const burbuja = (page) => page.getByRole('dialog', { name: 'Instala EDUGRID en tu celular' })
@@ -98,7 +98,7 @@ step(`Android: tras entrar como familia (390 px) la burbuja aparece con icono, t
 await p.context().close()
 
 async function sinBurbujaEnAcceso(page) {
-  await page.getByRole('button', { name: 'Entrar como Familia' }).waitFor()
+  await page.getByRole('button', { name: 'Ingresar como familia.' }).waitFor()
   await sinBurbuja(page, 'en la pantalla de acceso')
 }
 
@@ -167,7 +167,7 @@ await p.context().close()
 step('No aparece con la app instalada (display-mode: standalone y navigator.standalone de iOS) ni en escritorio')
 
 // ── 6. Otros perfiles también la ven (cualquier sesión)
-for (const [boton, ruta] of [['Entrar como Administrador', /#\/admin$/], ['Entrar como Docente', /#\/docente$/], ['Entrar como Alumno', /#\/alumno$/]]) {
+for (const [boton, ruta] of [['Ingresar como administrador.', /#\/admin$/], ['Ingresar como docente.', /#\/docente$/], ['Ingresar como alumno.', /#\/alumno$/]]) {
   p = await contexto({ ...MOVIL, userAgent: ANDROID }, conEvento('accepted'))
   await p.goto(`${BASE}#/demo`)
   await p.getByRole('button', { name: boton }).click()

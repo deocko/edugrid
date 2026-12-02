@@ -51,7 +51,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
           </div>
           <p className="hidden items-center gap-2 font-semibold text-cyan lg:flex" data-eslogan>
             <Icon name="escudo" size={18} />
-            EDUGRID · {t.layout.eslogan}
+            {t.layout.esloganAcceso}
           </p>
         </div>
       </header>
@@ -62,7 +62,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
         </div>
         <footer className={`mx-auto mt-6 w-full ${ancho} text-center text-xs text-muted`}>
           <p>
-            <Link to="/privacidad" className="font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link> · EDUGRID · {t.layout.eslogan}
+            <Link to="/privacidad" className="font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link> · {t.layout.esloganAcceso}
           </p>
           {marca.logo && (
             <p className="mt-2 inline-flex items-center gap-1.5" data-by-edugrid>

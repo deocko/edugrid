@@ -254,7 +254,7 @@ step('Con la prueba vencida aparece «Tu prueba terminó» con el botón de cont
 const demo = await nuevaPagina()
 await demo.goto(`${BASE}#/`)
 await demo.getByRole('link', { name: 'Ver demo' }).click()
-await demo.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await demo.getByRole('button', { name: 'Ingresar como administrador.' }).click()
 await demo.waitForURL(/#\/admin$/)
 await demo.locator('[data-franja-demo]').getByText('DEMO · Colegio Demo EDUGRID').waitFor()
 const datosDemo = (await api('datos')).body
