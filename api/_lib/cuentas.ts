@@ -18,6 +18,7 @@ import {
 } from '../../src/data/cuentaTipos.js'
 import type { Branding, Level } from '../../src/data/types'
 import { DEFAULT_BRANDING, isHex } from '../../src/lib/branding.js'
+import { LEVELS } from '../../src/lib/scope.js'
 import { errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio, slug, variantes } from '../../src/data/subdominio.js'
 import { limpiarPermisos, ROL_ADMIN, ROL_SIN_ACCESO } from '../../src/lib/roles.js'
 
@@ -43,7 +44,9 @@ const CORREO_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 export const normalizarCorreo = (c: unknown) => (typeof c === 'string' ? c.trim().toLowerCase() : '')
 export const correoValido = (c: string) => c.length <= 254 && CORREO_RE.test(c)
 const TIPOS: TipoPerfil[] = ['administrador', 'docente', 'familia', 'alumno']
-const NIVELES: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria']
+// El mismo catálogo que la app (incluye universidad): un nivel que no esté aquí se descarta en silencio al registrar.
+// La base guarda el nivel como texto (escuelas.niveles text[] y grades.data) sin CHECK, así que no hace falta migración.
+const NIVELES: Level[] = LEVELS
 export const esTipo = (t: unknown): t is TipoPerfil => typeof t === 'string' && (TIPOS as string[]).includes(t)
 
 /** Columna de «perfiles» / «invitaciones» y tabla de datos de cada tipo de perfil. */
