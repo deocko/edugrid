@@ -10,7 +10,7 @@ import { useApp } from '../../state/context'
 const QUE_RECIBE: Record<Role, string> = {
   familia: 'Entradas y salidas de tus hijos, avisos de la escuela, novedades de sus docentes y mensajes del chat.',
   docente: 'Avisos de la escuela y mensajes del chat.',
-  admin: 'Entradas, salidas, avisos, mensajes y novedades de la escuela que te lleguen.',
+  admin: 'Entradas, salidas, avisos, mensajes y novedades de la escuela.',
   alumno: 'Tus avisos y mensajes.',
 }
 

@@ -308,6 +308,20 @@ await adm.getByRole('link', { name: /Notificaciones Avisos en tu celular/ }).cli
 await adm.waitForURL(/#\/ajustes\/notificaciones$/)
 await esperarSwitch(adm, false)
 await adm.screenshot({ path: `${SALIDA}/05-configuracion-notificaciones-escritorio.png` })
+await adm.getByText('Lo que te llega: Entradas, salidas, avisos, mensajes y novedades de la escuela. Es lo mismo').waitFor()
+step('Notificaciones de la dirección: «Lo que te llega: Entradas, salidas, avisos, mensajes y novedades de la escuela.»')
+
+// ── 10. Subtítulo de la campana según el perfil
+const subtitulo = async (page, texto, quien) => {
+  await page.goto(`${BASE}#/notificaciones`)
+  await page.getByText(texto, { exact: true }).waitFor()
+  const otro = texto.includes('hijos') ? 'Lo que pasa en tu escuela, al momento.' : 'Lo que pasa con tus hijos en la escuela, al momento.'
+  if (await page.getByText(otro, { exact: true }).count()) fail(`${quien} ve el subtítulo de otro perfil`)
+}
+await subtitulo(adm, 'Lo que pasa en tu escuela, al momento.', 'La dirección')
+await subtitulo(doc, 'Lo que pasa en tu escuela, al momento.', 'La docente')
+await subtitulo(sinPush, 'Lo que pasa con tus hijos en la escuela, al momento.', 'La familia')
+step('Campana: la familia ve «Lo que pasa con tus hijos…»; dirección y docente, «Lo que pasa en tu escuela, al momento.»')
 step('Configuración de la dirección: tarjeta «Notificaciones» con su interruptor')
 
 if (errors.length) fail(`Errores en la página: ${errors.join(' | ')}`)
