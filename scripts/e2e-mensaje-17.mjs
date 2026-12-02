@@ -67,6 +67,25 @@ for (const [nombre, viewport] of [['movil', { width: 390, height: 844 }], ['escr
   step(`Login (${nombre}): subtítulo y pie nuevos`)
 }
 
+// Idioma: con el interruptor ES/EN del acceso (Mensaje 23) la identidad sale traducida y al volver a ES queda idéntica
+const en = await nuevaPagina({ width: 1280, height: 900 })
+await en.goto(`${BASE}#/demo`)
+await en.locator('[data-tema-acceso]').getByRole('switch', { name: 'English' }).click()
+await en.getByRole('heading', { name: 'Your whole school. On a single platform.' }).waitFor()
+for (const t of ['We connect academic and administrative management to make school life more efficient.', 'EDUGRID: School management, all in one place.', 'DEMO ENVIRONMENT'])
+  await en.getByText(t, { exact: true }).first().waitFor()
+for (const [rol] of PERFILES) await en.getByRole('button', { name: `Sign in as ${({ administrador: 'administrator', docente: 'teacher', familia: 'family', alumno: 'student' })[rol]}.` }).waitFor()
+await en.screenshot({ path: `${SALIDA}/demo-en.png`, fullPage: true })
+await en.goto(`${BASE}#/`)
+await en.getByText('We connect academic and administrative management to make school life more efficient.', { exact: true }).waitFor()
+const pieEn = (await en.locator('main p').last().innerText()).replace(/\s+/g, ' ')
+if (pieEn !== 'Privacy notice · EDUGRID: School management, all in one place.') fail(`Pie del login en EN: «${pieEn}»`)
+await en.screenshot({ path: `${SALIDA}/login-en.png`, fullPage: true })
+await en.locator('[data-tema-acceso]').getByRole('switch', { name: 'English' }).click()
+await en.getByText('Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.', { exact: true }).waitFor()
+await en.context().close()
+step('EN: demo y login traducidos (título, descripción, eslogan, «DEMO ENVIRONMENT», botones); al volver a ES regresan los textos exactos')
+
 // Regresión: los 4 perfiles de la demo entran igual (mismas cuentas demo por defecto)
 const r = await nuevaPagina({ width: 1280, height: 900 })
 await r.goto(`${BASE}#/demo`)
