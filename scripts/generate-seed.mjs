@@ -396,9 +396,17 @@ const chatMessages = [
   { id: 'cm2', threadId: 'ch1', fromKey: 'docente:t14', fromName: tName('t14'), text: 'Hola, Laura. Sí: plastilina de colores y una base de cartón de 30 × 30 cm. ¡Gracias!', at: '2026-11-23T19:05:00', readAt: '2026-11-23T20:10:00' },
 ]
 
+// Mensaje 26: carrera universitaria de ejemplo (DEMO, ficticia), sin alumnos. Va al final para no
+// mover el azar de lo anterior: el resto de la semilla sale idéntico.
+const carreras = [{ id: 'car-isc', nombre: 'Ingeniería en Sistemas Computacionales', clave: 'ISC', duracionSemestres: 10, activa: true }]
+for (let i = 1; i <= 10; i++) {
+  grades.push({ id: `g-car-isc-${i}`, level: 'universidad', name: `${i}° semestre`, order: i, carreraId: 'car-isc' })
+  groups.push({ id: `gr-car-isc-${i}A`, gradeId: `g-car-isc-${i}`, cycleId: cycle.id, name: 'A', homeroomTeacherId: '', room: '' })
+}
+
 const db = {
   meta: {
-    seedVersion: 7,
+    seedVersion: 8,
     school: { id: 'esc1', name: 'Colegio Demo EDUGRID', shortName: 'Colegio Demo', cct: 'DEMO-CCT-0000', rvoe: 'DEMO-RVOE-0000', address: 'Av. Ejemplo 123, Col. Demostración, Ciudad de México (DEMO)', phone: '55 0000 0000', email: 'contacto@demo.edugrid.mx', demo: true },
     cfdiConfig: { rfcEmisor: 'DEMO123456T78', razonSocial: 'COLEGIO DEMO EDUGRID S.A. DE C.V.', regimenFiscal: '601', codigoPostal: '03100', serie: 'CFDI-DEMO', nextFolio: 1, pacProvider: 'demo', demo: true },
     branding: { logo: null, primary: '#1769d2', accent: '#35c5d9' },
@@ -406,7 +414,7 @@ const db = {
   },
   staff, cycles, periods, grades, groups, subjects, teachers, assignments, schedule, guardians, students,
   attendance, gradeRecords, closures, homework, announcements, receipts, events, concepts, charges, payments, reminders, invoices: [], audit,
-  rooms, checkins, studentUpdates, chatThreads, chatMessages, notifications, cards: [], paymentReceipts: [], paymentReviews: [], staffRoles: [], roleAssignments: [], carreras: [],
+  rooms, checkins, studentUpdates, chatThreads, chatMessages, notifications, cards: [], paymentReceipts: [], paymentReviews: [], staffRoles: [], roleAssignments: [], carreras,
 }
 writeFileSync(new URL('../src/data/seed.json', import.meta.url), JSON.stringify(db) + '\n')
 console.log(`Semilla DEMO: ${students.length} alumnos, ${teachers.length} docentes, ${guardians.length} tutores, ${groups.length} grupos, ${charges.length} cargos, ${payments.length} pagos`)
