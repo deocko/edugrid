@@ -254,7 +254,8 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
             )}
           </Field>
           {uni.on && (
-            <div className="mt-3 grid gap-3 sm:grid-cols-3" data-inscribir-universidad>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2" data-inscribir-universidad>
+              <div className="sm:col-span-2">
               <Field label="Carrera">
                 {(id) => (
                   <Select id={id} value={uni.carreraId} onChange={(e) => { setUni({ on: true, carreraId: e.target.value, gradeId: '' }); set('groupId', '') }}>
@@ -263,6 +264,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
                   </Select>
                 )}
               </Field>
+              </div>
               <Field label="Semestre">
                 {(id) => (
                   <Select id={id} value={uni.gradeId} onChange={(e) => { const gradeId = e.target.value; setUni({ ...uni, gradeId }); set('groupId', gruposDe(gradeId).length === 1 ? gruposDe(gradeId)[0]!.id : '') }}>
