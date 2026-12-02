@@ -557,6 +557,8 @@ function Concepts() {
   const [error, setError] = useState('')
   const [creado, setCreado] = useState<PaymentConcept | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [tarifas, setTarifas] = useState<{ concepto: PaymentConcept; nivel?: Level } | null>(null)
+  const niveles = schoolLevels(db)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (guardando) return
@@ -599,9 +601,17 @@ function Concepts() {
                 <td className={TD}>
                   <p className="font-semibold text-heading">{c.name}</p>
                   <p className="text-xs text-muted">{KIND_LABEL[c.kind]} · Clave SAT {c.satProductCode}</p>
+                  <button type="button" className="mt-1 min-h-11 text-sm font-semibold text-link underline xl:min-h-0" onClick={() => setTarifas({ concepto: c })} data-editar-tarifas={c.id}>Editar tarifas por nivel</button>
                 </td>
-                {schoolLevels(db).map((l) => <td key={l} className={`${TD} hidden text-right whitespace-nowrap xl:table-cell`}>{formatMoney(c.amounts[l])}</td>)}
-                <td className={`${TD} text-right whitespace-nowrap xl:hidden`}>{formatMoney(Math.min(...Object.values(c.amounts)))}</td>
+                {niveles.map((l) => (
+                  <td key={l} className={`${TD} hidden text-right whitespace-nowrap xl:table-cell`}>
+                    {/* Cada celda se edita: abre las tarifas del concepto con ese nivel listo para cambiar. */}
+                    <button type="button" className="rounded-lg px-2 py-1 font-semibold text-heading underline decoration-dotted underline-offset-4 hover:bg-surface-2" onClick={() => setTarifas({ concepto: c, nivel: l })} aria-label={`Cambiar tarifa de ${LEVEL_LABEL[l]}: ${c.name}`} data-tarifa={`${c.id}:${l}`}>
+                      {c.amounts[l] ? formatMoney(c.amounts[l]) : 'Sin tarifa'}
+                    </button>
+                  </td>
+                ))}
+                <td className={`${TD} text-right whitespace-nowrap xl:hidden`}>{(() => { const m = niveles.map((l) => c.amounts[l]).filter((v) => v > 0); return m.length ? formatMoney(Math.min(...m)) : 'Sin tarifa' })()}</td>
               </tr>
             ))}
           </tbody>
@@ -631,8 +641,50 @@ function Concepts() {
           )}
           {error && <Notice tone="peligro">{error}</Notice>}
           <Button type="submit" icon="mas" className="w-full" disabled={guardando}>{guardando ? 'Guardando…' : 'Agregar concepto'}</Button>
+          <p className="text-xs text-muted">Después ajusta el monto de cada nivel con «Editar tarifas por nivel».</p>
         </form>
       </Card>
+      <Modal open={!!tarifas} onClose={() => setTarifas(null)} title={tarifas ? `Tarifas · ${tarifas.concepto.name}` : ''}>
+        {tarifas && <TarifasForm concepto={db.concepts.find((c) => c.id === tarifas.concepto.id) ?? tarifas.concepto} enfocar={tarifas.nivel} onDone={() => setTarifas(null)} />}
+      </Modal>
     </div>
+  )
+}
+
+/** Monto de un concepto por nivel (Mensaje 26): la colegiatura y los demás cargos usan la tarifa del nivel del alumno. */
+function TarifasForm({ concepto, enfocar, onDone }: { concepto: PaymentConcept; enfocar?: Level; onDone: () => void }) {
+  const { db, act } = useApp()
+  const niveles = schoolLevels(db)
+  const [valores, setValores] = useState<Record<string, string>>(Object.fromEntries(niveles.map((l) => [l, concepto.amounts[l] ? String(concepto.amounts[l]) : ''])))
+  const [error, setError] = useState('')
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault()
+    const malos = niveles.filter((l) => !(Number(valores[l]) > 0))
+    if (malos.length) return setError(`Escribe un monto mayor a cero para ${malos.map((l) => LEVEL_LABEL[l]).join(', ')}.`)
+    const amounts = { ...concepto.amounts, ...Object.fromEntries(niveles.map((l) => [l, Math.round(Number(valores[l]) * 100) / 100])) } as Record<Level, number>
+    const cambios = niveles.filter((l) => amounts[l] !== concepto.amounts[l])
+    if (!cambios.length) return onDone()
+    await act((repo) => repo.update('concepts', concepto.id, { amounts }), {
+      action: 'Cambió tarifas de un concepto',
+      detail: `${concepto.name} · ${cambios.map((l) => `${LEVEL_LABEL[l]}: ${concepto.amounts[l] ? formatMoney(concepto.amounts[l]) : 'sin tarifa'} → ${formatMoney(amounts[l])}`).join(', ')}`,
+    })
+    onDone()
+  }
+  return (
+    <form onSubmit={(e) => void guardar(e)} className="space-y-3" noValidate data-tarifas-form>
+      <p className="text-sm text-muted">Monto de «{concepto.name}» para cada nivel. Los cargos ya generados no cambian; los nuevos usan esta tarifa.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {niveles.map((l) => (
+          <Field key={l} label={LEVEL_LABEL[l]}>
+            {(id) => <Input id={id} type="number" min={0} step={0.01} inputMode="decimal" autoFocus={l === enfocar} value={valores[l] ?? ''} onChange={(e) => setValores({ ...valores, [l]: e.target.value })} data-nivel={l} />}
+          </Field>
+        ))}
+      </div>
+      {error && <Notice tone="peligro">{error}</Notice>}
+      <div className="flex justify-end gap-2">
+        <Button variant="secundario" onClick={onDone}>Cancelar</Button>
+        <Button type="submit" icon="check">Guardar tarifas</Button>
+      </div>
+    </form>
   )
 }
