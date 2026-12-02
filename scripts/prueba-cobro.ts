@@ -50,6 +50,7 @@ ok('sin datos bancarios no se ofrecen SPEI ni depósito; un método apagado no a
 
 // Escuela de prueba con un alumno, su mamá (con correo) y cargos
 let r = await cuenta('registro', {
+  aceptaTerminos: true,
   escuela: { nombre: 'Colegio Cobro DEMO', niveles: ['primaria', 'preparatoria'], correoContacto: 'contacto@example.com' },
   admin: { nombre: 'Dirección Cobro', correo: 'dir.cobro@example.com', contrasena: 'Cobro-2026-ok' },
 })
@@ -145,6 +146,7 @@ ok('el comprobante acepta foto o PDF hasta 2 MB (más grande: 413 con mensaje cl
 
 // 6. Aislamiento: otra escuela no ve recibos ni comprobantes ajenos
 r = await cuenta('registro', {
+  aceptaTerminos: true,
   escuela: { nombre: 'Otra Escuela DEMO', niveles: ['primaria'], correoContacto: 'otra@example.com' },
   admin: { nombre: 'Dirección Otra', correo: 'dir.otra@example.com', contrasena: 'Otra-2026-ok' },
 })

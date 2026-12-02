@@ -11,35 +11,37 @@ import { plural } from '../lib/format'
 import { ByEdugrid, SchoolLogo } from '../brand/SchoolBrand'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { brandingOf } from '../lib/branding'
+import { IdiomaSwitch } from '../components/IdiomaSwitch'
+import { useIdioma } from '../lib/idioma'
 
 interface RoleCard {
   role: Role
-  name: string
-  title: string
-  description: string
   icon: IconName
 }
 
 /** Color pastel de cada tarjeta de acceso. */
 const LOGIN_COLORS: Record<Role, string> = { admin: 'subj-indigo', docente: 'subj-verde', familia: 'subj-rosa', alumno: 'subj-azul' }
 
+/** Los textos de cada tarjeta están en src/lib/idioma.ts (demo.tarjetas). */
 const CARDS: RoleCard[] = [
-  { role: 'admin', name: 'Administrador', title: 'Entrar como Administrador', description: 'Dirección y administración: alumnos, pagos, avisos y facturación.', icon: 'escudo' },
-  { role: 'docente', name: 'Docente', title: 'Entrar como Docente', description: 'Pasa lista, captura calificaciones y deja tareas a tus grupos.', icon: 'docente' },
-  { role: 'familia', name: 'Familia', title: 'Entrar como Familia', description: 'Consulta calificaciones, asistencia y pagos de tus hijos.', icon: 'hijo' },
-  { role: 'alumno', name: 'Alumno', title: 'Entrar como Alumno', description: 'Revisa tu horario, tus tareas y tus calificaciones.', icon: 'libro' },
+  { role: 'admin', icon: 'escudo' },
+  { role: 'docente', icon: 'docente' },
+  { role: 'familia', icon: 'hijo' },
+  { role: 'alumno', icon: 'libro' },
 ]
 
 /** «Ver demo»: entra al Colegio Demo EDUGRID como cualquier persona, sin contraseña. Todo es DEMO. */
 export function DemoLogin() {
   const { db, login, resetDemo, repo, pedirDemo, status, error } = useStore()
   const navigate = useNavigate()
+  const { idioma, t } = useIdioma()
+  const D = t.demo
   const [choice, setChoice] = useState<Record<Role, string>>({ admin: 'adm1', docente: 't14', familia: 'tu0', alumno: 'al1' })
   const [busy, setBusy] = useState<Role | null>(null)
   const [resetDone, setResetDone] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   useEffect(() => pedirDemo(), [pedirDemo])
-  if (!db) return status === 'error' ? <div className="mx-auto max-w-lg p-6"><Notice tone="peligro">{error}</Notice></div> : <LoadingState label="Cargando la demo…" />
+  if (!db) return status === 'error' ? <div className="mx-auto max-w-lg p-6"><Notice tone="peligro">{error}</Notice></div> : <LoadingState label={D.cargando} />
 
   const teacherOptions = db.teachers.filter((t) => t.active).map((t) => {
     const groups = db.groups.filter((g) => g.homeroomTeacherId === t.id).map((g) => groupLabel(db, g))
@@ -84,17 +86,17 @@ export function DemoLogin() {
 
   const branded = !!brandingOf(db.meta).logo
   return (
-    <div className="acceso min-h-dvh bg-bg">
+    <div lang={idioma === 'en' ? 'en' : 'es-MX'} className="acceso min-h-dvh bg-bg">
       <div className="bg-navy text-white">
         <div className="relative mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
-          <div className="absolute top-3 right-3 rounded-full bg-surface px-1.5 shadow-sm sm:top-6" data-tema-acceso><ThemeSwitch className="" /></div>
-          <Link to="/" className="w-fit text-sm font-semibold text-cyan underline">← Iniciar sesión con tu cuenta</Link>
+          <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm sm:top-6" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /></div>
+          <Link to="/" className="w-fit text-sm font-semibold text-cyan underline">{D.volverACuenta}</Link>
           <span className="flex flex-wrap items-center gap-4"><SchoolLogo height={48} onDark /><ByEdugrid onDark /></span>
           <div>
-            <p className="text-sm font-semibold tracking-wide text-cyan uppercase">{branded ? 'Portal escolar' : 'Administra tu Escuela'}</p>
-            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : 'Una escuela. Todos conectados.'}</h1>
+            <p className="text-sm font-semibold tracking-wide text-cyan uppercase">{branded ? D.portal : D.administra}</p>
+            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : D.eslogan}</h1>
             <p className="mt-2 max-w-2xl text-[#dbe3ee]">
-              Dirección, docentes, familias y alumnos en un solo lugar. Elige cómo quieres entrar a la demo del <strong className="text-white">{db.meta.school.name}</strong>.
+              {D.introAntes}<strong className="text-white">{db.meta.school.name}</strong>{D.introDespues}
             </p>
           </div>
         </div>
@@ -103,7 +105,7 @@ export function DemoLogin() {
       <main className="mx-auto max-w-5xl px-4 py-6">
         <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning-bg px-4 py-3 text-sm text-warning">
           <DemoBadge />
-          <span>Esta es una demostración: no se piden contraseñas y todos los datos son ficticios.</span>
+          <span>{D.aviso}</span>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -114,12 +116,12 @@ export function DemoLogin() {
                   <Icon name={c.icon} size={24} />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-lg font-bold text-heading">{c.name}</h2>
-                  <p className="text-sm text-muted">{c.description}</p>
+                  <h2 className="text-lg font-bold text-heading">{D.tarjetas[c.role].name}</h2>
+                  <p className="text-sm text-muted">{D.tarjetas[c.role].description}</p>
                 </div>
               </div>
               <label className="text-sm font-semibold text-heading" htmlFor={`cuenta-${c.role}`}>
-                Cuenta demo
+                {D.cuentaDemo}
               </label>
               <Select id={`cuenta-${c.role}`} value={selected(c.role)} onChange={(e) => setChoice({ ...choice, [c.role]: e.target.value })}>
                 {options[c.role].map((o) => (
@@ -129,7 +131,7 @@ export function DemoLogin() {
                 ))}
               </Select>
               <Button onClick={() => void enter(c.role)} disabled={busy !== null} className="mt-auto w-full">
-                {busy === c.role ? 'Entrando…' : c.title}
+                {busy === c.role ? D.entrando : D.tarjetas[c.role].title}
               </Button>
             </section>
           ))}
@@ -137,7 +139,7 @@ export function DemoLogin() {
 
         {resetDone && (
           <div className="mt-6" role="status">
-            <Notice tone="exito" icon="check">Listo: los datos demo se restablecieron. Todo volvió a como estaba al inicio.</Notice>
+            <Notice tone="exito" icon="check">{D.restablecido}</Notice>
           </div>
         )}
 
@@ -145,19 +147,19 @@ export function DemoLogin() {
           <div className="flex items-center gap-2">
             <Isotipo size={22} />
             <span>
-              Cuidamos los datos de niñas, niños y jóvenes.{' '}
+              {D.cuidamos}{' '}
               <Link to="/privacidad" className="font-semibold text-link underline">
-                Lee el aviso de privacidad
+                {D.leeAviso}
               </Link>
-              <span className="mt-1 block text-xs" data-testid="origen-datos">Datos: {repo.name}</span>
+              <span className="mt-1 block text-xs" data-testid="origen-datos">{D.datos} {repo.name}</span>
             </span>
           </div>
           {confirmReset ? (
             <div role="alertdialog" aria-labelledby="reset-pregunta" className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 sm:items-end">
-              <p id="reset-pregunta" className="font-semibold text-heading">¿Seguro que quieres restablecer los datos demo?</p>
-              <p className="text-xs">Se borran los cambios que hiciste y se vuelven a cargar los datos de ejemplo.</p>
+              <p id="reset-pregunta" className="font-semibold text-heading">{D.seguroRestablecer}</p>
+              <p className="text-xs">{D.seBorran}</p>
               <div className="flex gap-2">
-                <Button variant="secundario" onClick={() => setConfirmReset(false)}>Cancelar</Button>
+                <Button variant="secundario" onClick={() => setConfirmReset(false)}>{D.cancelar}</Button>
                 <Button
                   variant="peligro"
                   onClick={() => {
@@ -165,13 +167,13 @@ export function DemoLogin() {
                     void resetDemo().then(() => setResetDone(true))
                   }}
                 >
-                  Sí, restablecer
+                  {D.siRestablecer}
                 </Button>
               </div>
             </div>
           ) : (
             <Button variant="secundario" onClick={() => { setResetDone(false); setConfirmReset(true) }}>
-              Restablecer datos demo
+              {D.restablecer}
             </Button>
           )}
         </div>

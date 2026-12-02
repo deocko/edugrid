@@ -41,6 +41,10 @@ export interface SesionPublica {
 export interface DatosRegistro {
   escuela: { nombre: string; niveles: Level[]; correoContacto: string; subdominio?: string }
   admin: { nombre: string; correo: string; contrasena: string }
+  /** Mensaje 23: la persona marcó «He leído y acepto los términos…». Sin esto el servidor no registra. */
+  aceptaTerminos: boolean
+  /** Token de reCAPTCHA v3; null en modo demo (sin llave pública). */
+  recaptcha?: string | null
 }
 
 /** Persona a la que se le manda invitación. */

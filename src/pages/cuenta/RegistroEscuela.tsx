@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
+import { AceptarTerminos } from '../../components/AceptarTerminos'
 import { BotonCopiar } from '../../components/BotonCopiar'
 import { CampoSubdominio } from '../../components/CampoSubdominio'
 import { BotonPlantilla, VistaPrevia, type Reporte } from '../../components/ImportarExcel'
@@ -11,21 +12,22 @@ import { datosEscuelaNueva } from '../../data/escuelaNueva'
 import { direccionDe, errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio } from '../../data/subdominio'
 import type { Level } from '../../data/types'
 import { plural } from '../../lib/format'
-import { leerExcel, NOMBRE_TIPO, planear, revisar, type FilaRevisada, type Lectura, type TipoImportacion } from '../../lib/importar'
+import { useIdioma, type Textos } from '../../lib/idioma'
+import { leerExcel, planear, revisar, type FilaRevisada, type Lectura, type TipoImportacion } from '../../lib/importar'
 import { enviarInvitaciones } from '../../lib/invitar'
 import { EMAIL_RE } from '../../lib/profile'
-import { LEVEL_LABEL, LEVELS } from '../../lib/scope'
+import { tokenRecaptcha, useRecaptcha } from '../../lib/recaptcha'
+import { LEVELS } from '../../lib/scope'
 import { useStore } from '../../state/context'
 import { AuthLayout, PasswordInput } from './AuthLayout'
 
-const PASOS = ['Escuela', 'Administrador', 'Cargar datos', 'Resumen'] as const
 const TIPOS: TipoImportacion[] = ['alumnos', 'docentes', 'familias']
 
 /** Avance visible del wizard: 4 pasos. */
-function Avance({ paso }: { paso: number }) {
+function Avance({ paso, R }: { paso: number; R: Textos['registro'] }) {
   return (
-    <ol className="mb-5 grid grid-cols-4 gap-2" aria-label="Avance del registro">
-      {PASOS.map((p, i) => (
+    <ol className="mb-5 grid grid-cols-4 gap-2" aria-label={R.avance}>
+      {R.pasos.map((p, i) => (
         <li key={p} className="min-w-0" aria-current={i === paso ? 'step' : undefined}>
           <span className={`block h-1.5 rounded-full ${i <= paso ? 'bg-primary' : 'bg-line'}`} />
           <span className={`mt-1 block truncate text-xs ${i === paso ? 'font-bold text-heading' : 'text-muted'}`}>
@@ -47,6 +49,9 @@ function Avance({ paso }: { paso: number }) {
 export function RegistroEscuela() {
   const { entrarConCuenta } = useStore()
   const navigate = useNavigate()
+  const { t } = useIdioma()
+  const R = t.registro
+  useRecaptcha()
   const [paso, setPaso] = useState(0)
   const [escuela, setEscuela] = useState({ nombre: '', niveles: [] as Level[], correoContacto: '' })
   const [admin, setAdmin] = useState({ nombre: '', correo: '', contrasena: '', confirmacion: '' })
@@ -54,6 +59,7 @@ export function RegistroEscuela() {
   const [tipo, setTipo] = useState<TipoImportacion>('alumnos')
   const [lectura, setLectura] = useState<Lectura | null>(null)
   const [consentimiento, setConsentimiento] = useState(false)
+  const [aceptaTerminos, setAceptaTerminos] = useState(false)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   // Subdominio: se propone a partir del nombre hasta que la persona lo edita.
@@ -79,36 +85,45 @@ export function RegistroEscuela() {
     e.preventDefault()
     setError('')
     if (paso === 0) {
-      if (escuela.nombre.trim().length < 3) return setError('Escribe el nombre de la escuela.')
+      if (escuela.nombre.trim().length < 3) return setError(R.errNombreEscuela)
       const errSub = errorSubdominio(limpiarSubdominio(subdominio))
       if (errSub) return setError(errSub)
-      if (escuela.niveles.length === 0) return setError('Elige al menos un nivel.')
-      if (!EMAIL_RE.test(escuela.correoContacto.trim())) return setError('Escribe un correo de contacto válido.')
+      if (escuela.niveles.length === 0) return setError(R.errNivel)
+      if (!EMAIL_RE.test(escuela.correoContacto.trim())) return setError(R.errCorreoContacto)
       setOcupado(true)
       try {
         const r = await cuentaApi.subdominioLibre(limpiarSubdominio(subdominio))
-        if (!r.libre) return setError(r.sugerencia ? `${r.error ?? MENSAJE_OCUPADO} Prueba con «${r.sugerencia}».` : (r.error ?? MENSAJE_OCUPADO))
+        if (!r.libre) return setError(r.sugerencia ? `${r.error ?? MENSAJE_OCUPADO} ${R.pruebaCon(r.sugerencia)}` : (r.error ?? MENSAJE_OCUPADO))
       } catch (err) {
-        return setError(err instanceof Error ? err.message : 'No se pudo revisar el subdominio.')
+        return setError(err instanceof Error ? err.message : R.errSubdominio)
       } finally {
         setOcupado(false)
       }
     }
     if (paso === 1) {
-      if (admin.nombre.trim().length < 3) return setError('Escribe tu nombre.')
-      if (!EMAIL_RE.test(admin.correo.trim())) return setError('Escribe un correo válido: con él vas a entrar.')
-      if (admin.contrasena.length < CONTRASENA_MINIMA) return setError(`La contraseña debe tener al menos ${CONTRASENA_MINIMA} caracteres.`)
-      if (admin.contrasena !== admin.confirmacion) return setError('Las contraseñas no coinciden.')
+      if (admin.nombre.trim().length < 3) return setError(R.errTuNombre)
+      if (!EMAIL_RE.test(admin.correo.trim())) return setError(R.errTuCorreo)
+      if (admin.contrasena.length < CONTRASENA_MINIMA) return setError(R.errContrasena(CONTRASENA_MINIMA))
+      if (admin.contrasena !== admin.confirmacion) return setError(R.errNoCoinciden)
     }
-    if (paso === 2 && lectura && validas > 0 && tipo === 'alumnos' && !consentimiento) return setError('Marca el consentimiento de las familias para registrar a los alumnos.')
+    if (paso === 2 && lectura && validas > 0 && tipo === 'alumnos' && !consentimiento) return setError(R.errConsentimiento)
     setPaso(paso + 1)
   }
 
   const crear = async () => {
     setError('')
+    // Sin la casilla de términos no se manda nada al servidor (y el servidor también lo exige).
+    if (!aceptaTerminos) return setError(t.terminos.errAceptar)
     setOcupado(true)
+    let recaptcha: string | null
     try {
-      const sesion = await cuentaApi.registrar({ escuela: { ...escuela, nombre: escuela.nombre.trim(), subdominio: limpiarSubdominio(subdominio) }, admin: { nombre: admin.nombre.trim(), correo: admin.correo.trim(), contrasena: admin.contrasena } })
+      recaptcha = await tokenRecaptcha('registro')
+    } catch {
+      setOcupado(false)
+      return setError(t.recaptcha.errNoDisponible)
+    }
+    try {
+      const sesion = await cuentaApi.registrar({ escuela: { ...escuela, nombre: escuela.nombre.trim(), subdominio: limpiarSubdominio(subdominio) }, admin: { nombre: admin.nombre.trim(), correo: admin.correo.trim(), contrasena: admin.contrasena }, aceptaTerminos, recaptcha })
       let reporte: Reporte | null = null
       if (lectura && validas > 0) {
         // Importa con la escuela ya creada (sus datos reales) y luego manda las invitaciones.
@@ -131,8 +146,8 @@ export function RegistroEscuela() {
         // Alguien tomó el subdominio mientras llenaban el wizard: vuelve al paso 1 con el siguiente libre.
         setSubEditado(e.datos.sugerencia)
         setPaso(0)
-        setError(`${e.message} Te proponemos «${e.datos.sugerencia}».`)
-      } else setError(e instanceof Error ? e.message : 'No se pudo crear la escuela.')
+        setError(`${e.message} ${R.teProponemos(e.datos.sugerencia)}`)
+      } else setError(e instanceof Error ? e.message : R.errCrear)
       setOcupado(false)
     }
   }
@@ -146,17 +161,17 @@ export function RegistroEscuela() {
   if (creada) {
     const direccion = direccionDe(creada.sesion.escuela.subdominio)
     return (
-      <AuthLayout title="¡Tu escuela está lista!" subtitle={`${creada.sesion.escuela.nombre} ya tiene 30 días de prueba gratis.`}>
+      <AuthLayout title={R.listaTitulo} subtitle={R.listaSub(creada.sesion.escuela.nombre)}>
         <div className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" data-escuela-creada>
           <p className="text-ink">
-            Tu escuela ya tiene su dirección:{' '}
+            {R.yaTieneDireccion}{' '}
             <strong className="break-all text-heading" data-direccion>{direccion}</strong>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <BotonCopiar valor={direccion} etiqueta="Copiar dirección" nombre="la dirección" />
+            <BotonCopiar valor={direccion} etiqueta={R.copiarDireccion} accesible={R.copiarLaDireccion} avisos={{ copiado: R.copiado, aMano: R.copiarAMano }} />
           </div>
-          <p className="text-sm text-muted">Compártela con docentes y familias: ahí entran directo a tu escuela.</p>
-          <Button icon="derecha" onClick={entrarALaEscuela}>Entrar a mi escuela</Button>
+          <p className="text-sm text-muted">{R.compartela}</p>
+          <Button icon="derecha" onClick={entrarALaEscuela}>{R.entrarAMiEscuela}</Button>
         </div>
       </AuthLayout>
     )
@@ -164,23 +179,23 @@ export function RegistroEscuela() {
 
   if (!hayServidor())
     return (
-      <AuthLayout title="Registra tu escuela">
-        <Notice tone="info">Esta copia de EDUGRID no tiene servidor (por ejemplo, GitHub Pages). Para dar de alta tu escuela, usa la dirección de EDUGRID en Vercel.</Notice>
+      <AuthLayout title={R.titulo}>
+        <Notice tone="info">{R.sinServidor}</Notice>
       </AuthLayout>
     )
 
   return (
-    <AuthLayout title="Registra tu escuela" subtitle="4 pasos y listo: 30 días de prueba gratis, sin tarjeta." wide>
-      <Avance paso={paso} />
+    <AuthLayout title={R.titulo} subtitle={R.subtitulo} wide>
+      <Avance paso={paso} R={R} />
       <form onSubmit={paso < 3 ? (e) => void siguiente(e) : (e) => (e.preventDefault(), void crear())} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" noValidate>
-        <h2 className="text-lg font-bold text-heading">Paso {paso + 1} de 4 · {PASOS[paso]}</h2>
+        <h2 className="text-lg font-bold text-heading">{R.pasoDe(paso + 1, R.pasos[paso]!)}</h2>
 
         {paso === 0 && (
           <>
-            <Field label="Nombre de la escuela">{(id) => <Input id={id} value={escuela.nombre} onChange={(e) => setEscuela({ ...escuela, nombre: e.target.value })} autoComplete="organization" />}</Field>
-            <CampoSubdominio valor={subdominio} onChange={(v) => setSubEditado(v)} onOcupado={subEditado === null ? alOcupado : undefined} />
+            <Field label={R.nombreEscuela}>{(id) => <Input id={id} value={escuela.nombre} onChange={(e) => setEscuela({ ...escuela, nombre: e.target.value })} autoComplete="organization" />}</Field>
+            <CampoSubdominio label={R.direccionEscuela} ayuda={R.ayudaSubdominio} valor={subdominio} onChange={(v) => setSubEditado(v)} onOcupado={subEditado === null ? alOcupado : undefined} />
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold text-heading">Niveles que atiende</legend>
+              <legend className="mb-2 text-sm font-semibold text-heading">{R.niveles}</legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {LEVELS.map((l) => (
                   <label key={l} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
@@ -190,35 +205,35 @@ export function RegistroEscuela() {
                       checked={escuela.niveles.includes(l)}
                       onChange={(e) => setEscuela({ ...escuela, niveles: e.target.checked ? [...escuela.niveles, l] : escuela.niveles.filter((x) => x !== l) })}
                     />
-                    {LEVEL_LABEL[l]}
+                    {R.niveles_[l]}
                   </label>
                 ))}
               </div>
             </fieldset>
-            <Field label="Correo de contacto de la escuela">{(id) => <Input id={id} type="email" inputMode="email" value={escuela.correoContacto} onChange={(e) => setEscuela({ ...escuela, correoContacto: e.target.value })} autoComplete="email" />}</Field>
+            <Field label={R.correoContacto}>{(id) => <Input id={id} type="email" inputMode="email" value={escuela.correoContacto} onChange={(e) => setEscuela({ ...escuela, correoContacto: e.target.value })} autoComplete="email" />}</Field>
           </>
         )}
 
         {paso === 1 && (
           <>
-            <p className="text-sm text-muted">Esta es la cuenta de dirección: con ella entras y das de alta a docentes, familias y alumnos.</p>
-            <Field label="Tu nombre">{(id) => <Input id={id} value={admin.nombre} onChange={(e) => setAdmin({ ...admin, nombre: e.target.value })} autoComplete="name" />}</Field>
-            <Field label="Tu correo">{(id) => <Input id={id} type="email" inputMode="email" value={admin.correo} onChange={(e) => setAdmin({ ...admin, correo: e.target.value })} autoComplete="username" />}</Field>
-            <Field label="Contraseña" hint={`Al menos ${CONTRASENA_MINIMA} caracteres.`}>{(id) => <PasswordInput id={id} value={admin.contrasena} onChange={(v) => setAdmin({ ...admin, contrasena: v })} autoComplete="new-password" show={ver} onToggle={() => setVer(!ver)} />}</Field>
-            <Field label="Confirma la contraseña">{(id) => <PasswordInput id={id} value={admin.confirmacion} onChange={(v) => setAdmin({ ...admin, confirmacion: v })} autoComplete="new-password" show={ver} onToggle={() => setVer(!ver)} />}</Field>
+            <p className="text-sm text-muted">{R.cuentaDireccion}</p>
+            <Field label={R.tuNombre}>{(id) => <Input id={id} value={admin.nombre} onChange={(e) => setAdmin({ ...admin, nombre: e.target.value })} autoComplete="name" />}</Field>
+            <Field label={R.tuCorreo}>{(id) => <Input id={id} type="email" inputMode="email" value={admin.correo} onChange={(e) => setAdmin({ ...admin, correo: e.target.value })} autoComplete="username" />}</Field>
+            <Field label={R.contrasena} hint={R.alMenos(CONTRASENA_MINIMA)}>{(id) => <PasswordInput id={id} value={admin.contrasena} onChange={(v) => setAdmin({ ...admin, contrasena: v })} autoComplete="new-password" show={ver} onToggle={() => setVer(!ver)} />}</Field>
+            <Field label={R.confirma}>{(id) => <PasswordInput id={id} value={admin.confirmacion} onChange={(v) => setAdmin({ ...admin, confirmacion: v })} autoComplete="new-password" show={ver} onToggle={() => setVer(!ver)} />}</Field>
           </>
         )}
 
         {paso === 2 && (
           <>
-            <p className="text-sm text-muted">Opcional: sube tu lista desde Excel. Cada persona con correo recibe una invitación. También lo puedes hacer después desde Alumnos, Docentes o Familias.</p>
+            <p className="text-sm text-muted">{R.excelAyuda}</p>
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold text-heading">¿Qué vas a cargar?</legend>
+              <legend className="mb-2 text-sm font-semibold text-heading">{R.queCargar}</legend>
               <div className="flex flex-wrap gap-2">
-                {TIPOS.map((t) => (
-                  <label key={t} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
-                    <input type="radio" name="tipo" className="size-5 accent-[var(--c-primary)]" checked={tipo === t} onChange={() => { setTipo(t); setLectura(null) }} />
-                    {NOMBRE_TIPO[t].plural[0]!.toUpperCase() + NOMBRE_TIPO[t].plural.slice(1)}
+                {TIPOS.map((ti) => (
+                  <label key={ti} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
+                    <input type="radio" name="tipo" className="size-5 accent-[var(--c-primary)]" checked={tipo === ti} onChange={() => { setTipo(ti); setLectura(null) }} />
+                    {R.tipos[ti][1][0]!.toUpperCase() + R.tipos[ti][1].slice(1)}
                   </label>
                 ))}
               </div>
@@ -226,39 +241,42 @@ export function RegistroEscuela() {
             <div className="flex flex-wrap gap-2">
               <BotonPlantilla tipo={tipo} />
               <FilePickButton icon="subir" accept=".xlsx,.xls,.csv" onFile={(f) => void leerExcel(tipo, f).then((l) => { setLectura(l); setError(l.errores.join(' ')) })}>
-                Subir Excel
+                {R.subirExcel}
               </FilePickButton>
             </div>
             {filas && filas.length > 0 && <VistaPrevia filas={filas} />}
             {filas && tipo === 'alumnos' && validas > 0 && (
               <label className="flex min-h-11 items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1 size-4" checked={consentimiento} onChange={(e) => setConsentimiento(e.target.checked)} />
-                <span>La escuela tiene el consentimiento de las madres, padres o tutores para registrar a estos menores (aviso de privacidad).</span>
+                <span>{R.consentimientoMenores}</span>
               </label>
             )}
           </>
         )}
 
         {paso === 3 && (
+          <>
           <dl className="grid gap-3 text-sm">
-            <div><dt className="text-muted">Escuela</dt><dd className="font-semibold text-heading">{escuela.nombre}</dd></div>
-            <div><dt className="text-muted">Dirección</dt><dd className="font-semibold break-all text-heading">{direccionDe(limpiarSubdominio(subdominio))}</dd></div>
-            <div><dt className="text-muted">Niveles</dt><dd className="font-semibold text-heading">{LEVELS.filter((l) => escuela.niveles.includes(l)).map((l) => LEVEL_LABEL[l]).join(', ')}</dd></div>
-            <div><dt className="text-muted">Contacto</dt><dd className="font-semibold break-all text-heading">{escuela.correoContacto}</dd></div>
-            <div><dt className="text-muted">Administrador</dt><dd className="font-semibold break-all text-heading">{admin.nombre} · {admin.correo}</dd></div>
-            <div><dt className="text-muted">Datos desde Excel</dt><dd className="font-semibold text-heading">{lectura && validas ? `${plural(validas, NOMBRE_TIPO[tipo].singular, NOMBRE_TIPO[tipo].plural)} para importar` : 'Lo hago después'}</dd></div>
-            <div><dt className="text-muted">Prueba gratis</dt><dd className="font-semibold text-heading">30 días a partir de hoy</dd></div>
+            <div><dt className="text-muted">{R.rEscuela}</dt><dd className="font-semibold text-heading">{escuela.nombre}</dd></div>
+            <div><dt className="text-muted">{R.rDireccion}</dt><dd className="font-semibold break-all text-heading">{direccionDe(limpiarSubdominio(subdominio))}</dd></div>
+            <div><dt className="text-muted">{R.rNiveles}</dt><dd className="font-semibold text-heading">{LEVELS.filter((l) => escuela.niveles.includes(l)).map((l) => R.niveles_[l]).join(', ')}</dd></div>
+            <div><dt className="text-muted">{R.rContacto}</dt><dd className="font-semibold break-all text-heading">{escuela.correoContacto}</dd></div>
+            <div><dt className="text-muted">{R.rAdministrador}</dt><dd className="font-semibold break-all text-heading">{admin.nombre} · {admin.correo}</dd></div>
+            <div><dt className="text-muted">{R.rExcel}</dt><dd className="font-semibold text-heading">{lectura && validas ? R.rParaImportar(plural(validas, R.tipos[tipo][0], R.tipos[tipo][1])) : R.rDespues}</dd></div>
+            <div><dt className="text-muted">{R.rPrueba}</dt><dd className="font-semibold text-heading">{R.r30}</dd></div>
           </dl>
+          <AceptarTerminos checked={aceptaTerminos} onChange={(v) => { setAceptaTerminos(v); if (v) setError('') }} />
+          </>
         )}
 
         {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
 
         <div className="flex flex-wrap justify-between gap-2">
-          {paso > 0 ? <Button variant="secundario" disabled={ocupado} onClick={() => { setError(''); setPaso(paso - 1) }}>Atrás</Button> : <span />}
+          {paso > 0 ? <Button variant="secundario" disabled={ocupado} onClick={() => { setError(''); setPaso(paso - 1) }}>{R.atras}</Button> : <span />}
           <div className="flex flex-wrap gap-2">
-            {paso === 2 && <Button variant="fantasma" onClick={() => { setLectura(null); setError(''); setPaso(3) }}>Lo hago después</Button>}
+            {paso === 2 && <Button variant="fantasma" onClick={() => { setLectura(null); setError(''); setPaso(3) }}>{R.despues}</Button>}
             <Button type="submit" disabled={ocupado} icon={paso === 3 ? 'check' : 'derecha'}>
-              {paso === 3 ? (ocupado ? 'Creando tu escuela…' : 'Crear mi escuela') : 'Siguiente'}
+              {paso === 3 ? (ocupado ? R.creando : R.crear) : R.siguiente}
             </Button>
           </div>
         </div>
