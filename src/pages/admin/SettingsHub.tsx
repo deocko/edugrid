@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/ui'
 import { hubFor } from '../../layout/nav'
+import { useIdioma } from '../../lib/idioma'
 import { userKey, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
@@ -11,7 +12,9 @@ import { useApp } from '../../state/context'
  */
 export function SettingsHub() {
   const { db, session } = useApp()
-  const hub = hubFor(session)
+  // Mensaje 27: títulos y tarjetas del hub son parte del marco y siguen el idioma elegido.
+  const { t } = useIdioma()
+  const hub = hubFor(session, t.panel)
   const unread = session.role === 'admin' ? 0 : visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session))).length
   return (
     <>
@@ -35,7 +38,7 @@ export function SettingsHub() {
               <span className="font-bold leading-tight">{it.label}</span>
               <span className="max-w-[85%] text-xs text-muted">{it.description}</span>
               {it.to === '/avisos' && unread > 0 && (
-                <span className="absolute top-3 right-3 rounded-full bg-cyan px-2 text-xs font-bold text-navy" aria-label={`${unread} sin leer`}>{unread}</span>
+                <span className="absolute top-3 right-3 rounded-full bg-cyan px-2 text-xs font-bold text-navy" aria-label={t.panel.sinLeer(unread)}>{unread}</span>
               )}
             </Link>
           </li>
