@@ -11,7 +11,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import type { Ejecutor } from './db.js'
-import { enContexto, enEscuela, insertarFilas, leerTodo } from './servicio.js'
+import { CLAVE_ACEPTACIONES, enContexto, enEscuela, insertarFilas, leerTodo } from './servicio.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { MIGRACIONES } from './esquema.js'
 import { ErrorCuenta } from './cuentas.js'
@@ -334,7 +334,11 @@ export async function restaurar(db: Ejecutor, q: QuienRespalda, cuerpo: Record<s
   const consultas = [
     ...NOMBRES_TABLAS.map((t) => ({ text: `delete from ${tablaSql(t)} where school_id = $1`, params: [q.escuela] })),
     ...NOMBRES_TABLAS.filter((t) => Array.isArray(datos[t]) && (datos[t] as unknown[]).length).map((t) => insertarFilas(q.escuela, t, datos[t] as unknown[])),
-    { text: 'update "escuelas" set data = $2::jsonb, actualizado = now() where school_id = $1', params: [q.escuela, JSON.stringify(datos.meta)] },
+    // Las aceptaciones de términos (Mensaje 23) no viajan en el respaldo: se conservan las actuales.
+    {
+      text: `update "escuelas" set data = ($2::jsonb - '${CLAVE_ACEPTACIONES}') || jsonb_build_object('${CLAVE_ACEPTACIONES}', coalesce(data->'${CLAVE_ACEPTACIONES}', '{}'::jsonb)), actualizado = now() where school_id = $1`,
+      params: [q.escuela, JSON.stringify(datos.meta)],
+    },
     { text: 'delete from "adjuntos" where school_id = $1', params: [q.escuela] },
     ...(paquete.adjuntos.length
       ? [

@@ -118,6 +118,22 @@ export const olvidarPreparacion = () => {
   esquemas = new WeakMap()
 }
 
+/**
+ * Clave en «escuelas».data con la aceptación de los términos de cada cuenta (Mensaje 23):
+ * { [usuarioId]: { at, version, correo, origen } }. La escribe solo el servidor al registrar o al
+ * aceptar una invitación; nunca viaja al navegador ni se puede cambiar con una operación «meta».
+ */
+export const CLAVE_ACEPTACIONES = 'aceptacionesTerminos'
+
+/** Consulta que guarda la aceptación de los términos de una cuenta (sin tocar las demás). */
+export function guardarAceptacion(escuela: string, usuarioId: string, aceptacion: AceptacionTerminos): Consulta {
+  return {
+    text: `update "escuelas" set data = data || jsonb_build_object('${CLAVE_ACEPTACIONES}', coalesce(data->'${CLAVE_ACEPTACIONES}', '{}'::jsonb) || jsonb_build_object($2::text, $3::jsonb)) where school_id = $1`,
+    params: [escuela, usuarioId, JSON.stringify(aceptacion)],
+  }
+}
+export interface AceptacionTerminos { at: string; version: string; correo: string; origen: 'registro' | 'invitacion' }
+
 /** Todos los datos en una sola consulta, en el orden en que se guardaron. */
 export async function leerTodo(db: Ejecutor, escuela: string): Promise<Database> {
   const partes = NOMBRES_TABLAS.map(
@@ -127,7 +143,7 @@ export async function leerTodo(db: Ejecutor, escuela: string): Promise<Database>
   const bloques: string[] = []
   for (let i = 0; i < partes.length; i += 40) bloques.push(`jsonb_build_object(${partes.slice(i, i + 40).join(', ')})`)
   const filas = await una(db, escuela, {
-    text: `select jsonb_build_object('meta', (select data from "escuelas" where school_id = $1)) || ${bloques.join(' || ')} as db`,
+    text: `select jsonb_build_object('meta', (select data - '${CLAVE_ACEPTACIONES}' from "escuelas" where school_id = $1)) || ${bloques.join(' || ')} as db`,
     params: [escuela],
   })
   const db0 = filas[0]?.db
@@ -137,6 +153,12 @@ export async function leerTodo(db: Ejecutor, escuela: string): Promise<Database>
 }
 
 /** Las consultas de un cambio. Si el registro no existe, `edugrid_exigir` cancela toda la transacción. */
+function sinAceptaciones(cambios: Record<string, unknown>): Record<string, unknown> {
+  const { [CLAVE_ACEPTACIONES]: _fuera, ...resto } = cambios
+  void _fuera
+  return resto
+}
+
 function consultasDe(escuela: string, o: Cambio): Consulta[] {
   switch (o.op) {
     case 'insert':
@@ -160,7 +182,7 @@ function consultasDe(escuela: string, o: Cambio): Consulta[] {
           text: `with u as (
   update "escuelas" set data = (data - $3::text[]) || $2::jsonb, actualizado = now() where school_id = $1 returning 1
 ) select edugrid_exigir(count(*), $4) from u`,
-          params: [escuela, json(o.cambios), o.quitar ?? [], 'Esta escuela todavía no tiene datos.'],
+          params: [escuela, json(sinAceptaciones(o.cambios)), (o.quitar ?? []).filter((k) => k !== CLAVE_ACEPTACIONES), 'Esta escuela todavía no tiene datos.'],
         },
       ]
   }

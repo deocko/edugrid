@@ -354,6 +354,7 @@ export function Switch({
   description,
   disabled,
   icons,
+  knob,
   hideLabel,
   className = '',
 }: {
@@ -363,6 +364,8 @@ export function Switch({
   description?: ReactNode
   disabled?: boolean
   icons?: { off: IconName; on: IconName }
+  /** Texto corto dentro de la perilla (por ejemplo ES / EN), en lugar de íconos. */
+  knob?: { off: string; on: string }
   hideLabel?: boolean
   className?: string
 }) {
@@ -385,10 +388,11 @@ export function Switch({
         <span
           aria-hidden="true"
           className={`inline-flex items-center justify-center rounded-full shadow-sm transition-all duration-200 motion-reduce:transition-none ${
-            checked ? 'size-5 translate-x-[1.375rem] bg-white text-primary' : `translate-x-1 ${icons ? 'size-5 bg-muted text-surface' : 'size-4 bg-muted'}`
+            checked ? 'size-5 translate-x-[1.375rem] bg-white text-primary' : `translate-x-1 ${icons || knob ? 'size-5 bg-muted text-surface' : 'size-4 bg-muted'}`
           }`}
         >
           {icons && <Icon name={checked ? icons.on : icons.off} size={13} />}
+          {knob && <span className="text-[0.5625rem] leading-none font-extrabold">{checked ? knob.on : knob.off}</span>}
         </span>
       </button>
       {!hideLabel && (

@@ -174,7 +174,7 @@ export function AppShell() {
                 <Icon name="campana" />
                 {notes > 0 && <span className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-on-primary">{notes}</span>}
               </Link>
-              <ThemeSwitch />
+              <ThemeSwitch label="Modo oscuro" />
               <Link to="/perfil" aria-label={`Mi perfil: ${me.name}`} className="hidden min-h-11 items-center gap-2 rounded-xl px-2 no-underline hover:bg-surface-2 sm:inline-flex">
                 <Avatar name={me.name} src={me.avatar} size={34} />
                 <span className="max-w-[12rem] leading-tight">

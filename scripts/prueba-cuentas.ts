@@ -16,6 +16,8 @@ import type { InvitacionAdmin, InvitacionPublica, ResultadoInvitacion, SesionPub
 import { correoDe, CorreoResend, type AdaptadorCorreo, type Mensaje } from '../api/_lib/correo'
 import { MIGRACIONES, migrar } from '../api/_lib/esquema'
 import { proponerSubdominio, subdominioDeDireccion } from '../src/data/subdominio'
+import { RecaptchaDemo, RecaptchaGoogle, recaptchaDe, URL_SITEVERIFY } from '../api/_lib/recaptcha'
+import { TERMINOS_VERSION } from '../src/lib/legal'
 
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database
 const pg = new PGlite()
@@ -67,6 +69,7 @@ ok('las contraseñas se guardan como hash scrypt y solo la correcta coincide')
 const registro = (nombre: string, correo: string) => ({
   escuela: { nombre, niveles: ['primaria', 'secundaria'], correoContacto: `contacto@${nombre.toLowerCase().replace(/\W/g, '')}.demo` },
   admin: { nombre: `Dirección ${nombre}`, correo, contrasena: 'Secreta-2026' },
+  aceptaTerminos: true,
 })
 let r = await cuenta('registro', { ...registro('Colegio Faro DEMO', 'dir@faro.demo'), admin: { nombre: 'X', correo: 'dir@faro.demo', contrasena: 'corta' } })
 assert.equal(r.status, 400)
@@ -137,14 +140,14 @@ const ver = (await cuenta('invitacion', undefined, undefined, `?token=${encodeUR
 assert.equal(ver.escuela, 'Colegio Faro DEMO')
 assert.equal(ver.tipo, 'docente')
 assert.equal(ver.cuentaActiva, false)
-assert.equal((await cuenta('aceptar', { token: tokInv, contrasena: 'corta' })).status, 400)
-r = await cuenta('aceptar', { token: tokInv, contrasena: 'Docente-2026' })
+assert.equal((await cuenta('aceptar', { token: tokInv, contrasena: 'corta', aceptaTerminos: true })).status, 400)
+r = await cuenta('aceptar', { token: tokInv, contrasena: 'Docente-2026', aceptaTerminos: true })
 assert.equal(r.status, 200)
 const doc = r.body as unknown as SesionPublica
 assert.equal(doc.perfil?.tipo, 'docente')
 assert.equal(doc.perfiles.length, 1)
 assert.equal(doc.perfil?.nombre, 'Ana Faro')
-assert.equal((await cuenta('aceptar', { token: tokInv, contrasena: 'Docente-2026' })).status, 410)
+assert.equal((await cuenta('aceptar', { token: tokInv, contrasena: 'Docente-2026', aceptaTerminos: true })).status, 410)
 r = await cuenta('invitar', { personas: [{ tipo: 'docente', referencia: 't-a1', correo: 'ana@faro.demo', nombre: 'Ana Faro' }] }, a.token)
 assert.equal((r.body.resultados as ResultadoInvitacion[])[0]?.estado, 'ya-tiene-perfil')
 assert.equal((await cuenta('invitar', { personas: [{ tipo: 'docente', referencia: 't-a1', correo: 'x@x.demo', nombre: 'X' }] }, doc.token)).status, 403)
@@ -155,8 +158,8 @@ await datos(a.token, { op: 'insert', tabla: 'guardians', filas: [{ id: 'tu-a1', 
 r = await cuenta('invitar', { personas: [{ tipo: 'familia', referencia: 'tu-a1', correo: 'ana@faro.demo', nombre: 'Ana Faro' }] }, a.token)
 const tokFam = decodeURIComponent((r.body.resultados as ResultadoInvitacion[])[0]!.liga!.split('/invitacion/')[1]!)
 assert.equal(((await cuenta('invitacion', undefined, undefined, `?token=${encodeURIComponent(tokFam)}`)).body as unknown as InvitacionPublica).cuentaActiva, true)
-assert.equal((await cuenta('aceptar', { token: tokFam, contrasena: 'otra-distinta' })).status, 401)
-r = await cuenta('aceptar', { token: tokFam, contrasena: 'Docente-2026' })
+assert.equal((await cuenta('aceptar', { token: tokFam, contrasena: 'otra-distinta', aceptaTerminos: true })).status, 401)
+r = await cuenta('aceptar', { token: tokFam, contrasena: 'Docente-2026', aceptaTerminos: true })
 const fam = r.body as unknown as SesionPublica
 assert.equal(fam.perfil?.tipo, 'familia')
 assert.deepEqual(fam.perfiles.map((p) => p.tipo), ['docente', 'familia'])
@@ -270,7 +273,7 @@ let deMarta = lista.filter((i) => i.correo === 'marta@faro.demo')
 assert.equal(deMarta.length, 1)
 assert.equal(deMarta[0]!.estado, 'pendiente')
 assert.deepEqual(deMarta[0]!.perfiles.map((p) => `${p.tipo}:${p.referencia}`), ['familia:tu-m', 'alumno:al-h1', 'alumno:al-h2'])
-r = await cuenta('aceptar', { token: ultimoToken('marta@faro.demo', 'invitacion'), contrasena: 'Familia-2026' })
+r = await cuenta('aceptar', { token: ultimoToken('marta@faro.demo', 'invitacion'), contrasena: 'Familia-2026', aceptaTerminos: true })
 const marta = r.body as unknown as SesionPublica
 assert.equal(marta.perfil?.tipo, 'familia')
 assert.deepEqual(marta.perfiles.map((p) => `${p.tipo}:${p.nombre}`), ['familia:Marta Ríos', 'alumno:Hugo Ríos', 'alumno:Iris Ríos'])
@@ -291,7 +294,7 @@ const admTarde = ((await cuenta('iniciar', { correo: 'dir@faro.demo', contrasena
 lista = (await cuenta('invitaciones', undefined, admTarde)).body.invitaciones as InvitacionAdmin[]
 const eva = lista.find((i) => i.correo === 'eva@faro.demo')!
 assert.equal(eva.estado, 'expirada')
-assert.equal((await cuenta('aceptar', { token: tokEva, contrasena: 'Docente-2026' })).status, 410)
+assert.equal((await cuenta('aceptar', { token: tokEva, contrasena: 'Docente-2026', aceptaTerminos: true })).status, 410)
 r = await cuenta('reenviar', { id: eva.id }, admTarde)
 assert.equal((r.body.resultado as ResultadoInvitacion).estado, 'enviada')
 lista = (await cuenta('invitaciones', undefined, admTarde)).body.invitaciones as InvitacionAdmin[]
@@ -302,7 +305,7 @@ const listaB = (await cuenta('invitaciones', undefined, b.token)).body.invitacio
 assert.ok(!listaB.some((i) => i.correo === 'eva@faro.demo' || i.correo === 'marta@faro.demo'))
 assert.equal((await cuenta('reenviar', { id: eva.id }, b.token)).status, 404)
 assert.equal((await cuenta('invitaciones', undefined, marta.token)).status, 403)
-r = await cuenta('aceptar', { token: ultimoToken('eva@faro.demo', 'invitacion'), contrasena: 'Docente-2026' })
+r = await cuenta('aceptar', { token: ultimoToken('eva@faro.demo', 'invitacion'), contrasena: 'Docente-2026', aceptaTerminos: true })
 assert.equal(r.status, 200)
 delete entorno.correo
 reloj -= 8 * 86_400_000
@@ -404,6 +407,83 @@ const subs = Object.fromEntries((await ej2.consulta('select school_id, subdomini
 assert.deepEqual(subs, { demo: 'demo', 'colegio-prueba-subdominio-a1b2c3': 'colegio-prueba-subdominio', 'colegio-prueba-subdominio-0f0f0f': 'colegio-prueba-subdominio-2', 'ab-123abc': 'ab-escuela' })
 await pg2.close()
 ok('migración 5: las escuelas que ya existían reciben subdominio desde su school_id (-2 si choca) y demo queda «demo»')
+
+// ── Mensaje 23: aceptación de términos y reCAPTCHA ──
+const aceptacionesDe = async (escuela: string) =>
+  ((await ejecutor.consulta(`select data->'aceptacionesTerminos' as a from "escuelas" where school_id = $1`, [escuela]))[0]?.a ?? {}) as Record<string, { at: string; version: string; correo: string; origen: string }>
+const cuantasEscuelas = async () => Number((await ejecutor.consulta('select count(*)::int as n from "escuelas"'))[0]?.n)
+
+const sinTerminos = { ...registro('Colegio Términos DEMO', 'dir@terminos.example.com'), aceptaTerminos: undefined }
+let escuelasAntes = await cuantasEscuelas()
+for (const flag of [undefined, false, 'true', 1]) {
+  r = await cuenta('registro', { ...sinTerminos, aceptaTerminos: flag })
+  assert.equal(r.status, 400, `aceptaTerminos=${String(flag)}`)
+  assert.match(String(r.body.error), /términos y condiciones y el aviso de privacidad/)
+}
+assert.equal(await cuantasEscuelas(), escuelasAntes, 'sin aceptar no se crea ninguna escuela')
+r = await cuenta('registro', registro('Colegio Términos DEMO', 'dir@terminos.example.com'))
+assert.equal(r.status, 201)
+const terminos = r.body as unknown as SesionPublica
+const acepto = Object.values(await aceptacionesDe(terminos.escuela.id))
+assert.equal(acepto.length, 1)
+assert.deepEqual({ ...acepto[0], at: undefined }, { at: undefined, version: TERMINOS_VERSION, correo: 'dir@terminos.example.com', origen: 'registro' })
+assert.equal(acepto[0]!.at, new Date(reloj).toISOString())
+// La aceptación no viaja al navegador ni se puede cambiar con una operación «meta».
+assert.equal('aceptacionesTerminos' in (await datos(terminos.token)).body.meta, false)
+assert.equal((await datos(terminos.token, { op: 'meta', cambios: { aceptacionesTerminos: { falso: 1 } }, quitar: ['aceptacionesTerminos'] })).status, 200)
+assert.deepEqual(Object.values(await aceptacionesDe(terminos.escuela.id)), acepto)
+ok('Mensaje 23: el registro sin aceptar los términos se rechaza (400) y la aceptación queda guardada con fecha y versión')
+
+await datos(terminos.token, { op: 'insert', tabla: 'teachers', filas: [{ id: 't-term', firstName: 'Tere', lastName: 'Mina', email: 'tere@terminos.example.com', phone: '', specialty: 'Español', active: true }] })
+r = await cuenta('invitar', { personas: [{ tipo: 'docente', referencia: 't-term', correo: 'tere@terminos.example.com', nombre: 'Tere Mina' }] }, terminos.token)
+const tokTere = decodeURIComponent((r.body.resultados as ResultadoInvitacion[])[0]!.liga!.split('/invitacion/')[1]!)
+r = await cuenta('aceptar', { token: tokTere, contrasena: 'Docente-2026' })
+assert.equal(r.status, 400)
+assert.match(String(r.body.error), /términos/)
+assert.equal(((await cuenta('invitacion', undefined, undefined, `?token=${encodeURIComponent(tokTere)}`)).body as unknown as InvitacionPublica).estado, 'vigente', 'la invitación sigue sin usar')
+r = await cuenta('aceptar', { token: tokTere, contrasena: 'Docente-2026', aceptaTerminos: true })
+assert.equal(r.status, 200)
+const tere = r.body as unknown as SesionPublica
+const aceptTere = (await aceptacionesDe(terminos.escuela.id))[tere.usuario.id]
+assert.equal(aceptTere?.origen, 'invitacion')
+assert.equal(aceptTere?.version, TERMINOS_VERSION)
+assert.equal(Object.keys(await aceptacionesDe(terminos.escuela.id)).length, 2, 'la aceptación del administrador se conserva')
+ok('Mensaje 23: al crear cuenta desde una invitación se exigen los términos y se guarda la aceptación de esa cuenta')
+
+// reCAPTCHA: sin RECAPTCHA_SECRET es demo; con él se pregunta a Google (aquí simulado) y se exige score >= 0.5.
+assert.ok(recaptchaDe({}) instanceof RecaptchaDemo)
+assert.ok(recaptchaDe({ RECAPTCHA_SECRET: 'secreto-de-prueba' }) instanceof RecaptchaGoogle)
+const preguntas: URLSearchParams[] = []
+const googleFalso: typeof fetch = async (url, init) => {
+  assert.equal(String(url), URL_SITEVERIFY)
+  assert.equal(init?.method, 'POST')
+  const q = new URLSearchParams(String(init?.body))
+  preguntas.push(q)
+  const tok = q.get('response') ?? ''
+  const resp = tok.startsWith('bueno') ? { success: true, score: 0.9 } : tok.startsWith('bajo') ? { success: true, score: 0.3 } : { success: false, 'error-codes': ['invalid-input-response'] }
+  return new Response(JSON.stringify(resp), { headers: { 'content-type': 'application/json' } })
+}
+entorno.recaptcha = new RecaptchaGoogle('secreto-de-prueba', googleFalso)
+escuelasAntes = await cuantasEscuelas()
+const conCaptcha = registro('Colegio Captcha DEMO', 'dir@captcha.example.com')
+for (const tok of [undefined, null, 'bajo-0000000000', 'malo-0000000000']) {
+  r = await cuenta('registro', { ...conCaptcha, recaptcha: tok })
+  assert.equal(r.status, 400, `token ${String(tok)}`)
+  assert.match(String(r.body.error), /reCAPTCHA/)
+}
+assert.equal(preguntas.length, 2, 'sin token ni siquiera se pregunta a Google')
+assert.equal(preguntas[0]!.get('secret'), 'secreto-de-prueba')
+assert.equal(await cuantasEscuelas(), escuelasAntes, 'sin captcha válido no se crea nada')
+r = await cuenta('registro', { ...conCaptcha, recaptcha: 'bueno-0000000000' })
+assert.equal(r.status, 201)
+const captcha = r.body as unknown as SesionPublica
+await datos(captcha.token, { op: 'insert', tabla: 'teachers', filas: [{ id: 't-cap', firstName: 'Caro', lastName: 'Pecha', email: 'caro@captcha.example.com', phone: '', specialty: 'Arte', active: true }] })
+r = await cuenta('invitar', { personas: [{ tipo: 'docente', referencia: 't-cap', correo: 'caro@captcha.example.com', nombre: 'Caro Pecha' }] }, captcha.token)
+const tokCaro = decodeURIComponent((r.body.resultados as ResultadoInvitacion[])[0]!.liga!.split('/invitacion/')[1]!)
+assert.equal((await cuenta('aceptar', { token: tokCaro, contrasena: 'Docente-2026', aceptaTerminos: true })).status, 400, 'aceptar también exige el token')
+assert.equal((await cuenta('aceptar', { token: tokCaro, contrasena: 'Docente-2026', aceptaTerminos: true, recaptcha: 'bueno-1111111111' })).status, 200)
+entorno.recaptcha = undefined
+ok('Mensaje 23: con RECAPTCHA_SECRET, registro y aceptar exigen token válido (success y score >= 0.5) antes de crear nada; sin llave es modo demo')
 
 console.log(`\n${pasos} comprobaciones de cuentas correctas.`)
 await pg.close()

@@ -59,11 +59,12 @@ const aceptarInvitacion = async (page, liga, contrasena, rolEsperado) => {
   }
   await page.getByLabel('Crea tu contraseña').fill(contrasena)
   await page.getByLabel('Confirma tu contraseña').fill(contrasena)
+  await page.getByRole('checkbox', { name: /He leído y acepto/ }).check()
   await page.getByRole('button', { name: 'Crear contraseña y entrar' }).click()
 }
 
 // ── Escuela de prueba: un alumno, su mamá (con cuenta), dos cargos, una calificación y un depósito por validar
-const reg = await api('cuenta/registro', { escuela: { nombre: `Colegio Roles ${sufijo} (prueba)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@example.com` }, admin: ADMIN })
+const reg = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Colegio Roles ${sufijo} (prueba)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@example.com` }, admin: ADMIN })
 if (reg.status >= 300) fail(`No se pudo registrar la escuela: ${JSON.stringify(reg.body)}`)
 const tok = reg.body.token
 const db0 = (await api('datos', undefined, tok)).body
@@ -81,7 +82,7 @@ if (r.status !== 200) fail(`No se cargaron los datos: ${JSON.stringify(r.body)}`
 r = await api('cuenta/invitar', { personas: [{ tipo: 'familia', referencia: mama.id, correo: MAMA.correo, nombre: 'Lucía' }] }, tok)
 const ligaMama = r.body.resultados?.[0]?.liga
 if (!ligaMama) fail(`D1: la liga de invitación no se devuelve en la vista previa: ${JSON.stringify(r.body)}`)
-r = await api('cuenta/aceptar', { token: decodeURIComponent(ligaMama.split('/invitacion/')[1]), contrasena: MAMA.contrasena })
+r = await api('cuenta/aceptar', { token: decodeURIComponent(ligaMama.split('/invitacion/')[1]), contrasena: MAMA.contrasena, aceptaTerminos: true })
 const tokMama = r.body.token
 const adj = await api('cuenta/cobro-adjunto', { nombre: 'ticket.png', tipo: 'image/png', datos: PNG }, tokMama)
 if (adj.status !== 201) fail(`No se subió el comprobante: ${JSON.stringify(adj.body)}`)
@@ -411,6 +412,7 @@ await alu.goto(`${BASE}#${ligaAlumno.split('#')[1]}`)
 if ((await alu.locator('[data-rol-invitacion]').innerText()) !== 'alumno') fail('D10: la invitación del alumno no dice «alumno»')
 await alu.getByLabel('Crea tu contraseña').fill(ALUMNO.contrasena)
 await alu.getByLabel('Confirma tu contraseña').fill(ALUMNO.contrasena)
+await alu.getByRole('checkbox', { name: /He leído y acepto/ }).check()
 await alu.getByRole('button', { name: 'Crear contraseña y entrar' }).click()
 await alu.waitForURL(/#\/alumno$/)
 if ((await rolEncabezado(alu)) !== 'Alumno') fail(`D10: el encabezado del alumno dice «${await rolEncabezado(alu)}»`)
