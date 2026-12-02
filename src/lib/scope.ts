@@ -103,9 +103,10 @@ export const LEVEL_LABEL: Record<Level, string> = {
   primaria: 'Primaria',
   secundaria: 'Secundaria',
   preparatoria: 'Preparatoria',
+  universidad: 'Universidad',
 }
 
-export const LEVELS: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria']
+export const LEVELS: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria', 'universidad']
 
 /**
  * Niveles que atiende (contrató) la escuela: los que tienen grados. Una escuela solo de

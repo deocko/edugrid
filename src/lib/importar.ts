@@ -25,15 +25,15 @@ export interface Columna {
 }
 
 const PARENTESCOS: Guardian['relation'][] = ['Madre', 'Padre', 'Tutor', 'Tutora']
-const NIVELES: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria']
+const NIVELES: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria', 'universidad']
 
 export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
   alumnos: [
     { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres del alumno.', ejemplo: ['EJEMPLO Sofía', 'EJEMPLO Diego'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Ramírez López (DEMO)', 'Ramírez López (DEMO)'] },
     { clave: 'fechaNacimiento', titulo: 'Fecha de nacimiento', obligatoria: true, ayuda: 'AAAA-MM-DD o DD/MM/AAAA.', ejemplo: ['2017-03-14', '2019-09-02'] },
-    { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kinder, Primaria, Secundaria o Preparatoria.', ejemplo: ['Primaria', 'Primaria'] },
-    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kinder, secundaria y preparatoria, 1 en maternal.', ejemplo: ['3', '1'] },
+    { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kinder, Primaria, Secundaria, Preparatoria o Universidad (también se entiende «Licenciatura»).', ejemplo: ['Primaria', 'Primaria'] },
+    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kinder, secundaria y preparatoria, 1 a 10 en universidad (semestres), 1 en maternal.', ejemplo: ['3', '1'] },
     { clave: 'grupo', titulo: 'Grupo', obligatoria: true, ayuda: 'Letra del grupo, por ejemplo A. Si no existe, se crea.', ejemplo: ['A', 'B'] },
     { clave: 'curp', titulo: 'CURP', obligatoria: false, ayuda: '18 caracteres. Se puede capturar después.', ejemplo: ['', ''] },
     { clave: 'correo', titulo: 'Correo del alumno', obligatoria: false, ayuda: 'Si el alumno tiene correo propio, ahí le llega su invitación. Si no, le llega a su tutor.', ejemplo: ['', ''] },
@@ -209,7 +209,8 @@ const fechaISO = (t: string): string | null => {
 }
 const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
 const levelDeGrupo = (db: Database, g: Group): Level | undefined => db.grades.find((x) => x.id === g.gradeId)?.level
-const nivelDe = (t: string): Level | null => NIVELES.find((n) => normal(n) === normal(t) || (n === 'preparatoria' && ['prepa', 'bachillerato'].includes(normal(t)))) ?? null
+const ALIAS_NIVEL: Partial<Record<Level, string[]>> = { preparatoria: ['prepa', 'bachillerato'], universidad: ['licenciatura'] }
+const nivelDe = (t: string): Level | null => NIVELES.find((n) => normal(n) === normal(t) || (ALIAS_NIVEL[n] ?? []).includes(normal(t))) ?? null
 const parentescoDe = (t: string): Guardian['relation'] | null => PARENTESCOS.find((p) => normal(p) === normal(t)) ?? null
 const correoDe = (t: string) => t.trim().toLowerCase()
 /** Misma persona: nombre + apellidos (+ fecha de nacimiento en alumnos), sin acentos, mayúsculas ni espacios extra. */
@@ -388,7 +389,7 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
     if (tipo === 'alumnos') {
       if (datos.fechaNacimiento && !fechaISO(datos.fechaNacimiento)) e.push('La fecha de nacimiento no es válida (usa AAAA-MM-DD o DD/MM/AAAA).')
       const nivel = datos.nivel ? nivelDe(datos.nivel) : null
-      if (datos.nivel && !nivel) e.push(`El nivel «${datos.nivel}» no existe (Maternal, Kinder, Primaria, Secundaria o Preparatoria).`)
+      if (datos.nivel && !nivel) e.push(`El nivel «${datos.nivel}» no existe (Maternal, Kinder, Primaria, Secundaria, Preparatoria o Universidad).`)
       else if (nivel && !niveles.includes(nivel)) e.push(`La escuela no tiene el nivel ${LEVEL_LABEL[nivel]} (atiende: ${niveles.map((l) => LEVEL_LABEL[l]).join(', ') || 'ninguno'}).`)
       const grado = Number(datos.grado)
       if (nivel && datos.grado && (!Number.isInteger(grado) || grado < 1 || grado > GRADOS_POR_NIVEL[nivel].length))

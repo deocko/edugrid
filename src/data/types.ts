@@ -1,6 +1,6 @@
 // Modelo de datos de EDUGRID. Todos los datos de la semilla son ficticios (DEMO).
 
-export type Level = 'maternal' | 'kinder' | 'primaria' | 'secundaria' | 'preparatoria'
+export type Level = 'maternal' | 'kinder' | 'primaria' | 'secundaria' | 'preparatoria' | 'universidad'
 export type Role = 'admin' | 'docente' | 'familia' | 'alumno'
 
 export interface School {
@@ -134,7 +134,7 @@ export interface Student {
   photo?: string | null
   /** Foto de perfil que elige el propio alumno. No reemplaza la foto institucional. */
   profilePhoto?: string | null
-  /** Correo personal opcional del alumno (secundaria y preparatoria). */
+  /** Correo personal opcional del alumno (secundaria, preparatoria y universidad). */
   email?: string
 }
 
@@ -492,7 +492,7 @@ export type MetodoCobro = 'tarjeta' | 'spei' | 'oxxo' | 'efectivo' | 'deposito'
 
 export interface CobroConfig {
   metodos: Record<MetodoCobro, boolean>
-  /** Los alumnos de secundaria y preparatoria pueden pagar sus propios cargos. */
+  /** Los alumnos de secundaria, preparatoria y universidad pueden pagar sus propios cargos. */
   alumnosPagan: boolean
 }
 
