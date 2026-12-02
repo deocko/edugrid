@@ -482,12 +482,18 @@ function Charges({ initialStudent }: { initialStudent: string }) {
     setSinConcepto(false)
     // Sin concepto de colegiatura no hay tarifa con qué generar: se avisa y se lleva a crearlo (nunca en silencio).
     if (!col) return setSinConcepto(true)
-    const rows: Charge[] = db.students
-      .filter((s) => s.status === 'activo' && !db.charges.some((c) => c.studentId === s.id && c.description.toLowerCase() === bulkDesc.toLowerCase()))
-      .map((s) => ({ id: uid('cg'), studentId: s.id, conceptId: col.id, description: bulkDesc, amount: col.amounts[levelOfGroup(db, s.groupId) ?? 'primaria'], dueDate: bulkDue, createdAt: nowISO() }))
-    if (rows.length === 0) return setMsg({ tone: 'exito', text: `Todos los alumnos ya tienen la ${bulkDesc.toLowerCase()}.` })
+    // Cada alumno con la tarifa de SU nivel (universidad incluida). Un nivel sin tarifa no genera cargos en cero: se avisa.
+    const pendientes = db.students.filter((s) => s.status === 'activo' && !db.charges.some((c) => c.studentId === s.id && c.description.toLowerCase() === bulkDesc.toLowerCase()))
+    const tarifa = (s: (typeof pendientes)[number]) => { const l = levelOfGroup(db, s.groupId); return l ? col.amounts[l] : undefined }
+    const sinTarifa = pendientes.filter((s) => !(Number(tarifa(s)) > 0))
+    const rows: Charge[] = pendientes
+      .filter((s) => Number(tarifa(s)) > 0)
+      .map((s) => ({ id: uid('cg'), studentId: s.id, conceptId: col.id, description: bulkDesc, amount: tarifa(s)!, dueDate: bulkDue, createdAt: nowISO() }))
+    const nivelesSin = [...new Set(sinTarifa.map((s) => levelOfGroup(db, s.groupId)).filter((l): l is Level => !!l))].map((l) => LEVEL_LABEL[l]).join(', ')
+    const avisoSin = sinTarifa.length ? ` ${plural(sinTarifa.length, 'alumno quedó', 'alumnos quedaron')} sin cargo porque «${col.name}» no tiene tarifa para ${nivelesSin || 'su nivel'}: ajústala en Conceptos.` : ''
+    if (rows.length === 0) return setMsg({ tone: sinTarifa.length ? 'peligro' : 'exito', text: sinTarifa.length ? avisoSin.trim() : `Todos los alumnos ya tienen la ${bulkDesc.toLowerCase()}.` })
     await act((repo) => repo.insert('charges', rows), { action: 'Generó colegiaturas', detail: `${bulkDesc} · ${plural(rows.length, 'alumno', 'alumnos')}` })
-    setMsg({ tone: 'exito', text: `Se generó la ${bulkDesc.toLowerCase()} para ${plural(rows.length, 'alumno', 'alumnos')}.` })
+    setMsg({ tone: 'exito', text: `Se generó la ${bulkDesc.toLowerCase()} para ${plural(rows.length, 'alumno', 'alumnos')}.${avisoSin}` })
   }
 
   const recent = [...db.charges].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8)
@@ -505,7 +511,7 @@ function Charges({ initialStudent }: { initialStudent: string }) {
                 </Select>
               )}
             </Field>
-            <Field label="Monto" hint={suggested ? `Tarifa del nivel: ${formatMoney(suggested)}` : 'Elige un alumno para ver la tarifa'}>{(id) => <Input id={id} type="number" min={0} step={0.01} placeholder={suggested ? String(suggested) : '0.00'} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+            <Field label="Monto" hint={suggested ? `Tarifa del nivel: ${formatMoney(suggested)}` : concept && level ? `«${concept.name}» no tiene tarifa para ${LEVEL_LABEL[level]}: escribe el monto o ajústala en Conceptos` : 'Elige un alumno para ver la tarifa'}>{(id) => <Input id={id} type="number" min={0} step={0.01} placeholder={suggested ? String(suggested) : '0.00'} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
             <Field label="Descripción">{(id) => <Input id={id} placeholder={concept?.name} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
             <Field label="Vence el">{(id) => <DateInput id={id} value={dueDate} onChange={(v) => setDueDate(v)} />}</Field>
           </div>
