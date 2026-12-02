@@ -85,6 +85,12 @@ Solo si las necesitas, en **Settings → Environment Variables**:
 | `VITE_RECAPTCHA_SITE_KEY` | la clave **de sitio** de reCAPTCHA v3 (pública) | Protege «Registrar escuela» y la aceptación de invitaciones. Se lee al **construir** la app: después de ponerla, vuelve a desplegar. Sin ella no se carga Google y nada se bloquea (modo demo). Con ella aparece el sello de reCAPTCHA abajo a la derecha en esas dos pantallas. |
 | `RECAPTCHA_SECRET` | la clave **secreta** de reCAPTCHA v3 (márcala **Sensitive**) | El servidor la usa para preguntar a Google y exige `success` y una calificación (score) de 0.5 o más; si no, responde 400 y no crea nada. Sin ella el servidor acepta sin verificar (modo demo). Pon las **dos** variables juntas. |
 
+| `VITE_VAPID_PUBLIC_KEY` | la **Public Key** VAPID (pública) | Notificaciones push en el celular (Mensaje 28). Se lee al **construir** la app y también la usa el servidor: después de ponerla, vuelve a desplegar. |
+| `VAPID_PRIVATE_KEY` | la **Private Key** VAPID (márcala **Sensitive**) | Firma cada push. Nunca va en el código, en el PR ni en el chat. |
+| `VAPID_SUBJECT` | `mailto:contacto@edugrid.mx` | Contacto que Google, Apple y Mozilla ven en cada push. |
+
+**Llaves VAPID (push):** en cualquier computadora con Node corre `npx web-push generate-vapid-keys`; muestra «Public Key» y «Private Key». Pon las tres variables en **Production** y **Preview** y vuelve a desplegar. Si falta cualquiera, el push queda **apagado** sin romper nada: Configuración → Notificaciones lo dice, las notificaciones de la campana siguen igual y `/api/salud` responde `push: "apagado (faltan llaves VAPID)"`. Si cambias las llaves, cada persona tiene que volver a activar el interruptor en sus dispositivos.
+
 Las contraseñas se guardan solo como hash (scrypt) en la tabla `usuarios`; los tokens de sesión, invitación y recuperación, solo como huella (sha-256). Ninguna llave va en el código.
 
 ## Más adelante

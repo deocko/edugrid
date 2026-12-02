@@ -477,6 +477,8 @@ export interface AppNotification {
   studentId?: string
   at: string
   readAt: string | null
+  /** Mensaje 28: cuándo el servidor mandó su push al celular (una sola vez por notificación). */
+  pushAt?: string
 }
 
 export interface Branding {

@@ -295,6 +295,45 @@ from num where num.school_id = e.school_id`,
       ...rls('"carreras"'),
     ],
   },
+  {
+    version: 10,
+    nombre: 'Notificaciones push: una suscripción por dispositivo de cada persona (push_subscriptions)',
+    sql: [
+      // Solo se agrega una tabla. Una persona (user_key, el mismo de sus notificaciones en la app)
+      // puede tener varias: su celular, una tablet, una computadora. Un dispositivo (endpoint) es
+      // de UNA persona por escuela. Las llaves p256dh y auth son públicas del navegador, no secretos.
+      `create table if not exists "push_subscriptions" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  user_key text not null,
+  endpoint text not null,
+  p256dh text not null,
+  auth text not null,
+  dispositivo text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (school_id, id),
+  unique (school_id, endpoint)
+)`,
+      `create index if not exists push_subscriptions_persona on "push_subscriptions" (school_id, user_key)`,
+      `alter table "push_subscriptions" enable row level security`,
+      `alter table "push_subscriptions" force row level security`,
+      // RLS por escuela Y por persona: cada transacción fija `edugrid.usuario` y solo ve (y borra)
+      // las suscripciones de esa persona. Al enviar, el servidor fija la del destinatario.
+      `drop policy if exists solo_sus_suscripciones on "push_subscriptions"`,
+      `create policy solo_sus_suscripciones on "push_subscriptions"
+  using (school_id = current_setting('edugrid.escuela', true) and user_key = current_setting('edugrid.usuario', true))
+  with check (school_id = current_setting('edugrid.escuela', true) and user_key = current_setting('edugrid.usuario', true))`,
+      // Celular compartido: quien suscribe ESTE dispositivo (tiene su endpoint) puede quitárselo a otra
+      // persona de la escuela, para que a ella ya no le lleguen avisos en un celular que no tiene.
+      `drop policy if exists mismo_dispositivo_ver on "push_subscriptions"`,
+      `create policy mismo_dispositivo_ver on "push_subscriptions" for select
+  using (school_id = current_setting('edugrid.escuela', true) and endpoint = current_setting('edugrid.endpoint', true))`,
+      `drop policy if exists mismo_dispositivo_borrar on "push_subscriptions"`,
+      `create policy mismo_dispositivo_borrar on "push_subscriptions" for delete
+  using (school_id = current_setting('edugrid.escuela', true) and endpoint = current_setting('edugrid.endpoint', true))`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

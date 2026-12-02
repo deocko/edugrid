@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Icon } from '../../components/Icon'
 import { Avatar, Badge, Button, Card, Field, FilePickButton, Input, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { checkinsOfDay, evaluateScan, presenceOf } from '../../lib/presence'
+import { espejarEnPush } from '../../lib/push'
 import { groupLabel, studentName, visibleGroups, visibleStudents } from '../../lib/scope'
 import { plural } from '../../lib/format'
 import { useApp } from '../../state/context'
@@ -23,7 +24,7 @@ const camRemembered = () => {
 
 /** Escanear credenciales QR: entrada y, al volver a escanear, salida. */
 export function ScanPage() {
-  const { db, session, act, log } = useApp()
+  const { db, session, act, log, cuenta } = useApp()
   const places = placesOf(db.meta)
   const [placeChoice, setPlace] = useState('')
   const place = places.includes(placeChoice) ? placeChoice : places[0]!
@@ -59,6 +60,8 @@ export function ScanPage() {
           },
           { action: r.checkin.type === 'entrada' ? 'Registró entrada con QR' : 'Registró salida con QR', detail: `${studentName(r.student)} · ${place}` },
         )
+        // Mensaje 28: el mismo aviso llega como push al celular de la familia.
+        espejarEnPush(cuenta?.token, r.notifications)
         setFeedback({
           tone: r.checkin.type,
           title: `${r.checkin.type === 'entrada' ? 'Entrada' : 'Salida'}: ${studentName(r.student)}`,
@@ -71,7 +74,7 @@ export function ScanPage() {
         if (fromCamera) setTimeout(() => { busy.current = false }, 1500)
       }
     },
-    [act, log, place, session],
+    [act, cuenta, log, place, session],
   )
 
   const stopCamera = useCallback(() => {

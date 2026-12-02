@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Tabs, Switch, Textarea } from '../../components/ui'
 import type { Announcement, AppNotification, Audience, Database, Level } from '../../data/types'
 import { formatDateTime, nowISO, uid, plural } from '../../lib/format'
+import { espejarEnPush } from '../../lib/push'
 import { LEVEL_LABEL, audienceLabel, groupLabel, familiesOf, levelOfGroup, schoolLevels, teacherGroupIds, type Family, userKey, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
@@ -160,7 +161,7 @@ function Receipts({ a }: { a: Announcement }) {
 }
 
 function Composer({ onDone }: { onDone: (k: View) => void }) {
-  const { db, session, act } = useApp()
+  const { db, session, act, cuenta } = useApp()
   const isAdmin = session.role === 'admin'
   const myGroups = isAdmin ? db.groups : db.groups.filter((g) => teacherGroupIds(db, session.personId).has(g.id))
   const [kind, setKind] = useState<View>(isAdmin ? 'aviso' : 'mensaje')
@@ -198,6 +199,8 @@ function Composer({ onDone }: { onDone: (k: View) => void }) {
       },
       { action: k === 'aviso' ? 'Publicó un aviso' : 'Envió mensaje de grupo', detail: `${title} · ${audienceLabel(db, audience)}` },
     )
+    // Mensaje 28: el mismo aviso llega como push al celular de cada tutor.
+    espejarEnPush(cuenta?.token, notes)
     onDone(k)
   }
 
