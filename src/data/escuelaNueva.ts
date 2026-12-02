@@ -7,6 +7,7 @@ export const GRADOS_POR_NIVEL: Record<Level, string[]> = {
   primaria: ['1° de primaria', '2° de primaria', '3° de primaria', '4° de primaria', '5° de primaria', '6° de primaria'],
   secundaria: ['1° de secundaria', '2° de secundaria', '3° de secundaria'],
   preparatoria: ['1° de preparatoria', '2° de preparatoria', '3° de preparatoria'],
+  universidad: [],
 }
 
 const MATERIAS_POR_NIVEL: Record<Level, [string, SubjectColor][]> = {
@@ -15,6 +16,7 @@ const MATERIAS_POR_NIVEL: Record<Level, [string, SubjectColor][]> = {
   primaria: [['Español', 'rojo'], ['Matemáticas', 'azul'], ['Ciencias Naturales', 'verde'], ['Historia', 'naranja'], ['Inglés', 'morado'], ['Educación Física', 'turquesa']],
   secundaria: [['Español', 'rojo'], ['Matemáticas', 'azul'], ['Ciencias', 'verde'], ['Historia', 'naranja'], ['Inglés', 'morado'], ['Educación Física', 'turquesa']],
   preparatoria: [['Matemáticas', 'azul'], ['Lectura y Redacción', 'rojo'], ['Física', 'indigo'], ['Historia', 'naranja'], ['Inglés', 'morado']],
+  universidad: [],
 }
 
 export const TODAS_LAS_TABLAS: TableName[] = [

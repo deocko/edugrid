@@ -1,6 +1,6 @@
 // Modelo de datos de EDUGRID. Todos los datos de la semilla son ficticios (DEMO).
 
-export type Level = 'maternal' | 'kinder' | 'primaria' | 'secundaria' | 'preparatoria'
+export type Level = 'maternal' | 'kinder' | 'primaria' | 'secundaria' | 'preparatoria' | 'universidad'
 export type Role = 'admin' | 'docente' | 'familia' | 'alumno'
 
 export interface School {
