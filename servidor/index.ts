@@ -12,13 +12,17 @@ import { createServer } from 'node:http'
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { ejecutorNeon, type Ejecutor } from '../api/_lib/db'
+import { elegirBase, registrarBase } from '../api/_lib/base'
 import { manejarCuenta, manejarDatos, manejarSalud, type Entorno } from '../api/_lib/http'
 import { CorreoDemo, type AdaptadorCorreo } from '../api/_lib/correo'
 import type { Database } from '../src/data/types'
 
 let ejecutor: Ejecutor
 if (process.env.DATABASE_URL) {
-  ejecutor = ejecutorNeon(process.env.DATABASE_URL)
+  // Misma guarda que en Vercel: con VERCEL_ENV=preview no arranca contra la base de producción.
+  const base = elegirBase(process.env)
+  registrarBase(base)
+  ejecutor = ejecutorNeon(base.url)
 } else {
   const { PGlite } = await import('@electric-sql/pglite')
   const { ejecutorPglite } = await import('./pglite')

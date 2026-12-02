@@ -1,5 +1,6 @@
 import type { Database } from '../../src/data/types'
 import { FaltaConfiguracion, type Ejecutor } from './db.js'
+import { baseParaSalud } from './base.js'
 import { MIGRACIONES } from './esquema.js'
 import { aislamiento, aplicar, contar, leerTodo, NoEncontrado, prepararBase, type Cambio, type Operacion } from './servicio.js'
 import { esTabla } from './tablas.js'
@@ -480,6 +481,8 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
       migracion: Number(ver?.v ?? 0),
       migracionEsperada: MIGRACIONES.at(-1)?.version ?? 0,
       registros: conteos,
+      // Mensaje 30: qué base usa este entorno (solo una huella, nunca la dirección) y si la vista previa está separada de producción.
+      base: baseParaSalud(entorno.variables),
     })
   } catch (e) {
     const r = fallo(h, e)

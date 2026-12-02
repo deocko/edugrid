@@ -63,6 +63,29 @@ La primera vez tarda unos segundos más: es cuando se crean las tablas y se carg
 | La pantalla de inicio dice «Datos: Local (demo en este navegador)» | Estás en GitHub Pages o en el despliegue de `main`, no en el del mensaje 9. |
 | Aparece «No se guardó el cambio» | Se perdió la conexión o falló el servidor. El cambio no se guardó; inténtalo de nuevo. |
 
+## Separar la vista previa de producción (Mensaje 30) — antes de la segunda escuela
+
+Hoy `DATABASE_URL` tiene **la misma cadena en Production y en Preview**: una prueba en una vista previa puede tocar datos reales. El código ya se protege (una vista previa que apunte a la base de producción **se niega a conectarse** y `/api/salud` dice qué base usa cada entorno), pero la separación solo existe cuando haces estos pasos:
+
+**En Neon** (console.neon.tech → proyecto **edugrid** → **Branches**)
+
+1. Averigua cuál rama usa hoy Vercel: en Vercel → **Settings → Environment Variables** → `DATABASE_URL` → el ojo para ver el valor. El host empieza con `ep-…` (por ejemplo `ep-nombre-123456-pooler.us-east-2…`). En Neon, cada rama muestra su endpoint `ep-…` en **Branches → (rama) → Computes**. La rama que coincida es la que tiene los datos de hoy: **esa es producción** y no se toca.
+2. Para la vista previa usa la **otra** rama (la `dev` o la `production`, la que NO tenga los datos de hoy) o crea una nueva: **Branches → New branch**, nombre `preview`, rama madre la de producción. Si Neon ofrece **Schema only**, elígelo (la vista previa queda vacía, sin copias de datos de familias). Una rama nueva vacía también sirve: EDUGRID crea las tablas solo en la primera visita.
+3. En esa rama de vista previa toca **Connect** y copia su cadena (empieza con `postgresql://`). Anota también su endpoint `ep-…` y el de producción (el endpoint no es secreto; la cadena sí).
+
+**En Vercel** (proyecto **edugrid** → **Settings → Environment Variables**)
+
+4. Edita `DATABASE_URL`: deja la cadena de **producción** marcada **solo en Production** (quita la palomita de Preview y Development).
+5. **Add New** → `DATABASE_URL` → pega la cadena de la **vista previa** → marca **solo Preview** (y Development si lo usas) → **Sensitive** → Save.
+6. **Add New** → `EDUGRID_BASE_PRODUCCION` → el endpoint de producción, por ejemplo `ep-nombre-123456` (sin `-pooler`, sin contraseña) → marca **Production y Preview** → Save. Con esto, si algún día la vista previa vuelve a apuntar a producción, no arranca.
+7. **Deployments** → los tres puntos del último despliegue de Production → **Redeploy**; y lo mismo con una vista previa.
+
+**Comprobar** (toma 3 minutos)
+
+8. Abre `/api/salud` en producción y en la vista previa. En `base` verás `separacion: "produccion"` en producción y `separacion: "separada"` en la vista previa, con **huellas distintas**. Si la vista previa dice `"sin-comprobar"`, falta el paso 6.
+9. En la vista previa registra una escuela de prueba (por ejemplo «Escuela Preview M30»). En producción intenta entrar con ese correo: debe decir que no existe. Y al revés: una cuenta de producción no entra en la vista previa.
+10. En el log de Vercel (**Deployments → Functions / Logs**) cada arranque escribe una línea `[edugrid-base] entorno=… base=ep-…/neondb huella=… separacion=…`. Nunca escribe la cadena ni la contraseña.
+
 ## Variables opcionales
 
 Solo si las necesitas, en **Settings → Environment Variables**:
@@ -72,6 +95,7 @@ Solo si las necesitas, en **Settings → Environment Variables**:
 | `EDUGRID_PERMITIR_REINICIO` | `no` | Que nadie pueda usar «Restablecer datos demo». |
 | `EDUGRID_SEMILLA_DEMO` | `no` | Que una base vacía no se llene con los datos de ejemplo. |
 | `EDUGRID_ESCUELA` | p. ej. `montesol` | Escuela que atiende este despliegue (por omisión `demo`). |
+| `EDUGRID_BASE_PRODUCCION` | el endpoint `ep-…` de la base de producción | Guarda del Mensaje 30: una vista previa que apunte a esa base se niega a conectarse. No es secreto (no lleva contraseña). |
 
 ### Cuentas reales y correos (Mensaje 10)
 
