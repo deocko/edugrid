@@ -7,6 +7,8 @@ import { InstalarApp } from '../components/InstalarApp'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { IdiomaSwitch } from '../components/IdiomaSwitch'
 import { useIdioma } from '../lib/idioma'
+import { PERFIL_DE_ROL } from '../data/cuentaTipos'
+import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
 import { hubFor, inHub, moduleForPath, navFor } from './nav'
@@ -105,6 +107,9 @@ export function AppShell() {
   const hubName: BarName = { label: hub.label, narrow: hub.short }
   const barLabels: BarName[] = [...primary.map((it) => ({ label: it.short ?? it.label })), ...(rest.length ? [hubName] : [])]
   const me = profileOf(db, session)
+  // Perfiles fijos (Docente, Familia, Alumno y la dirección sin puesto) desde el diccionario; los puestos y los roles
+  // del personal son datos de la escuela y no se traducen.
+  const rolEtiqueta = me.roleLabel !== ROLE_LABEL[session.role] ? me.roleLabel : session.role === 'admin' ? tx.rolDireccion : t.perfiles.nombre[PERFIL_DE_ROL[session.role]]
   const onProfile = location.pathname === '/perfil'
   const look = appearanceOf(db.meta)
   const cardColor = cardColorFor(look, location.pathname)
@@ -157,7 +162,7 @@ export function AppShell() {
             <Avatar name={me.name} src={me.avatar} size={42} />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block text-sm font-semibold break-words">{me.name}</span>
-              <span className={`block text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`} data-rol-lateral>{me.roleLabel}</span>
+              <span className={`block text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`} data-rol-lateral>{rolEtiqueta}</span>
               <span className={`mt-0.5 block text-xs font-semibold ${onProfile ? 'text-nav-active' : 'text-nav-ink underline'}`}>{tx.editarPerfil}</span>
             </span>
             <Icon name="ajustes" size={18} className={onProfile ? '' : 'text-nav-ink group-hover:text-white'} />
@@ -196,7 +201,7 @@ export function AppShell() {
                 <Avatar name={me.name} src={me.avatar} size={34} />
                 <span className="max-w-[12rem] leading-tight">
                   <span className="block truncate text-sm font-semibold text-heading">{me.name}</span>
-                  <span className="block truncate text-xs text-muted" data-rol-encabezado>{me.roleLabel}</span>
+                  <span className="block truncate text-xs text-muted" data-rol-encabezado>{rolEtiqueta}</span>
                 </span>
               </Link>
               <button type="button" onClick={logout} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-heading hover:bg-surface-2" aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion}>
