@@ -5,6 +5,7 @@ import { NOMBRE_PERFIL, type InvitacionAdmin, type ResultadoInvitacion, type Tip
 import { alCambiarInvitaciones, avisarInvitaciones } from '../lib/invitar'
 import { formatDate, plural } from '../lib/format'
 import { useApp } from '../state/context'
+import { useAlDia } from '../state/useAlDia'
 import { ListaInvitaciones } from './ImportarExcel'
 import { Badge, Button, Card, Notice, Table, TD, TH } from './ui'
 
@@ -17,43 +18,36 @@ const ESTADO: Record<InvitacionAdmin['estado'], { texto: string; tono: 'aviso' |
 /**
  * Invitaciones de la escuela leídas de la API. Se vuelven a leer al enviar o reenviar
  * una invitación y al regresar a la pestaña (así se ve «Aceptada» cuando la persona
- * crea su contraseña en otro dispositivo).
+ * crea su contraseña en otro dispositivo) y cada 10 s mientras la lista está abierta.
  */
 function useInvitaciones() {
   const { cuenta, session } = useApp()
   const token = session.role === 'admin' ? cuenta?.token : undefined
   const [lista, setLista] = useState<InvitacionAdmin[] | null>(null)
   const [error, setError] = useState('')
+  const [ligas, setLigas] = useState(false)
   const leer = useCallback(() => {
     if (!token) return
     cuentaApi
       .invitaciones(token)
       .then((r) => {
         setLista(r.invitaciones)
+        setLigas(!!r.ligas)
         setError('')
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'No se pudieron leer las invitaciones.'))
   }, [token])
-  useEffect(() => {
-    leer()
-    const alVolver = () => document.visibilityState === 'visible' && leer()
-    document.addEventListener('visibilitychange', alVolver)
-    window.addEventListener('focus', leer)
-    const quitar = alCambiarInvitaciones(leer)
-    return () => {
-      document.removeEventListener('visibilitychange', alVolver)
-      window.removeEventListener('focus', leer)
-      quitar()
-    }
-  }, [leer])
-  return { token, lista, error }
+  // E3: también cada 10 s con la lista abierta, así «Pendiente» cambia a «Aceptada» sin recargar.
+  useAlDia(leer)
+  useEffect(() => alCambiarInvitaciones(leer), [leer])
+  return { token, lista, error, ligas }
 }
 
 const MAXIMO = 50
 
 /** Lista de invitaciones de un módulo (Alumnos, Docentes o Familias) con su estado. Solo con cuenta real. */
 export function InvitacionesModulo({ tipo }: { tipo: TipoPerfil }) {
-  const { token, lista, error } = useInvitaciones()
+  const { token, lista, error, ligas } = useInvitaciones()
   const [todas, setTodas] = useState(false)
   const [reenviando, setReenviando] = useState('')
   const [reenvio, setReenvio] = useState<ResultadoInvitacion | null>(null)
@@ -123,7 +117,7 @@ export function InvitacionesModulo({ tipo }: { tipo: TipoPerfil }) {
                         <span className="text-xs text-muted">Ya entra con su cuenta</span>
                       ) : (
                         <Button variant="fantasma" icon="enviar" disabled={reenviando === i.id} onClick={() => void reenviar(i)} aria-label={`Reenviar la invitación de ${i.nombre}`}>
-                          {reenviando === i.id ? 'Enviando…' : 'Reenviar'}
+                          {reenviando === i.id ? 'Enviando…' : ligas ? 'Reenviar y ver liga' : 'Reenviar'}
                         </Button>
                       )}
                     </td>

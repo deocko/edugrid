@@ -82,6 +82,8 @@ Solo si las necesitas, en **Settings → Environment Variables**:
 | `EDUGRID_URL_APP` | p. ej. `https://app.tudominio.mx` | Dirección que llevan las ligas de los correos. Si no se pone, se usa la del sitio que hizo la petición. |
 | `EDUGRID_CONTACTO` | un correo o una liga | A dónde lleva el botón «Contactar para contratar» cuando termina la prueba. |
 | `EDUGRID_SIMULAR_PRUEBA` | `si` | Muestra «Solo pruebas: terminar la prueba» en el tablero. En las versiones Preview ya aparece solo; nunca lo actives en Production. |
+| `VITE_RECAPTCHA_SITE_KEY` | la clave **de sitio** de reCAPTCHA v3 (pública) | Protege «Registrar escuela» y la aceptación de invitaciones. Se lee al **construir** la app: después de ponerla, vuelve a desplegar. Sin ella no se carga Google y nada se bloquea (modo demo). Con ella aparece el sello de reCAPTCHA abajo a la derecha en esas dos pantallas. |
+| `RECAPTCHA_SECRET` | la clave **secreta** de reCAPTCHA v3 (márcala **Sensitive**) | El servidor la usa para preguntar a Google y exige `success` y una calificación (score) de 0.5 o más; si no, responde 400 y no crea nada. Sin ella el servidor acepta sin verificar (modo demo). Pon las **dos** variables juntas. |
 
 Las contraseñas se guardan solo como hash (scrypt) en la tabla `usuarios`; los tokens de sesión, invitación y recuperación, solo como huella (sha-256). Ninguna llave va en el código.
 

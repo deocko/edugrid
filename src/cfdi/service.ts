@@ -13,7 +13,7 @@ export interface ReceptorInput {
   uso: string
 }
 
-const FORMA: Record<Payment['method'], string> = { efectivo: '01', transferencia: '03', tarjeta: '04' }
+const FORMA: Record<Payment['method'], string> = { efectivo: '01', transferencia: '03', tarjeta: '04', spei: '03', oxxo: '01' }
 
 const localNow = () => nowISO()
 

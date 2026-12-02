@@ -14,6 +14,8 @@ export interface PerfilPublico {
   referencia: string
   /** Nombre de la ficha (por ejemplo, el nombre del alumno). */
   nombre: string
+  /** Alumno: su grado y grupo, para distinguir a cada hijo al elegir perfil. */
+  detalle?: string
 }
 
 /** Lo que la API entrega de una sesión iniciada. Nunca incluye contraseñas ni huellas. */
@@ -29,11 +31,20 @@ export interface SesionPublica {
   puedeSimularPrueba: boolean
   /** Contacto para contratar cuando termina la prueba (correo o liga). */
   contacto: string
+  /**
+   * Personal con rol (Mensaje 22): nombre y permisos por área. null = administrador de la escuela
+   * (o perfiles docente, familia y alumno, que siguen la matriz base).
+   */
+  rol?: { id: string; nombre: string; permisos: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>> } | null
 }
 
 export interface DatosRegistro {
   escuela: { nombre: string; niveles: Level[]; correoContacto: string; subdominio?: string }
   admin: { nombre: string; correo: string; contrasena: string }
+  /** Mensaje 23: la persona marcó «He leído y acepto los términos…». Sin esto el servidor no registra. */
+  aceptaTerminos: boolean
+  /** Token de reCAPTCHA v3; null en modo demo (sin llave pública). */
+  recaptcha?: string | null
 }
 
 /** Persona a la que se le manda invitación. */
@@ -73,6 +84,8 @@ export interface InvitacionPublica {
   /** ¿Ese correo ya tiene cuenta activa en la escuela? Entonces solo se agrega el perfil. */
   cuentaActiva: boolean
   estado: 'vigente' | 'usada' | 'vencida'
+  /** Personal con rol (Caja / Cobranza, Control Escolar…): el nombre del rol. Sin él, el perfil fijo. */
+  rol?: string
 }
 
 export const CONTRASENA_MINIMA = 8

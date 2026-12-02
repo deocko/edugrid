@@ -1,8 +1,11 @@
-import type { Charge, Database, Payment } from '../data/types'
-import { todayISO } from './format'
+import type { Charge, Database, Payment, PaymentMethod } from '../data/types'
+import { todayISO } from './format.js'
+
+/** Un pago cancelado no cuenta: su monto vuelve al saldo del cargo. */
+export const pagoVigente = (p: Payment) => !p.cancelledAt
 
 export const paidFor = (db: Database, chargeId: string) =>
-  db.payments.filter((p) => p.chargeId === chargeId).reduce((sum, p) => sum + p.amount, 0)
+  db.payments.filter((p) => p.chargeId === chargeId && pagoVigente(p)).reduce((sum, p) => sum + p.amount, 0)
 
 export type ChargeStatus = 'pagado' | 'parcial' | 'vencido' | 'pendiente'
 
@@ -10,18 +13,23 @@ export interface ChargeView extends Charge {
   paid: number
   balance: number
   status: ChargeStatus
+  /** Pagos vigentes del cargo. */
   payments: Payment[]
+  /** Pagos cancelados del cargo (se muestran en el estado de cuenta, no suman). */
+  cancelled: Payment[]
 }
 
 export const chargeView = (db: Database, c: Charge, today = todayISO()): ChargeView => {
-  const payments = db.payments.filter((p) => p.chargeId === c.id)
+  const all = db.payments.filter((p) => p.chargeId === c.id)
+  const payments = all.filter(pagoVigente)
+  const cancelled = all.filter((p) => !pagoVigente(p))
   const paid = payments.reduce((s, p) => s + p.amount, 0)
   const balance = Math.max(0, Math.round((c.amount - paid) * 100) / 100)
   let status: ChargeStatus = 'pendiente'
   if (balance === 0) status = 'pagado'
   else if (c.dueDate < today) status = 'vencido'
   else if (paid > 0) status = 'parcial'
-  return { ...c, paid, balance, status, payments }
+  return { ...c, paid, balance, status, payments, cancelled }
 }
 
 export const studentCharges = (db: Database, studentId: string) =>
@@ -47,7 +55,7 @@ export const STATUS_LABEL: Record<ChargeStatus, string> = {
   pendiente: 'Por vencer',
 }
 
-export const METHOD_LABEL = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' } as const
+export const METHOD_LABEL: Record<PaymentMethod, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', spei: 'SPEI', oxxo: 'OXXO' }
 
 /**
  * Cobro del mes: la MISMA cuenta en el Tablero y en Pagos. Cobrado = pagos recibidos en el mes
@@ -55,7 +63,7 @@ export const METHOD_LABEL = { efectivo: 'Efectivo', transferencia: 'Transferenci
  */
 export const monthCollection = (db: Database, today = todayISO()) => {
   const month = today.slice(0, 7)
-  const payments = db.payments.filter((p) => p.paidAt.startsWith(month)).sort((a, b) => b.paidAt.localeCompare(a.paidAt))
+  const payments = db.payments.filter((p) => pagoVigente(p) && p.paidAt.startsWith(month)).sort((a, b) => b.paidAt.localeCompare(a.paidAt))
   const collected = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100
   const expected = Math.round(db.charges.filter((c) => c.dueDate.startsWith(month)).reduce((s, c) => s + c.amount, 0) * 100) / 100
   return { month, payments, collected, expected }

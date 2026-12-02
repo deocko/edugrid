@@ -58,7 +58,7 @@ const subirExcel = async (page, nombre, filas) => {
   await chooser.setFiles({ name: nombre, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer })
 }
 
-const reg = await api('cuenta/registro', { escuela: { nombre: `Escuela Mensaje 13 ${sufijo} (DEMO)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@demo.edugrid.mx` }, admin: { nombre: 'Dirección M13 (DEMO)', ...ADMIN } })
+const reg = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Escuela Mensaje 13 ${sufijo} (DEMO)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@demo.edugrid.mx` }, admin: { nombre: 'Dirección M13 (DEMO)', ...ADMIN } })
 if (reg.status !== 201) fail(`No se pudo registrar la escuela: ${JSON.stringify(reg.body)}`)
 
 // 1. «Importación terminada» en el celular: correo largo y ligas con «…», sin scroll horizontal, completos al pasar el cursor
@@ -175,6 +175,7 @@ const f = await nuevaPagina({ width: 390, height: 844 })
 await f.goto(`${BASE}${ligaTutora}`)
 await f.getByLabel('Crea tu contraseña').fill('Familia-M13-ok')
 await f.getByLabel('Confirma tu contraseña').fill('Familia-M13-ok')
+await f.getByRole('checkbox', { name: /He leído y acepto/ }).check()
 await f.getByRole('button', { name: 'Crear contraseña y entrar' }).click()
 await f.waitForURL(/#\/familia$/)
 await f.goto(`${BASE}#/familia/pagos`)
@@ -203,7 +204,7 @@ if (guardada !== CLABE_DEMO) fail(`El valor guardado cambió: ${guardada}`)
 await f.goto(`${BASE}#/familia/pagos`)
 await f.reload()
 await f.getByRole('button', { name: /^Pagar Colegiatura/ }).first().click()
-await f.getByRole('dialog').getByRole('tab', { name: 'Transferencia' }).click()
+await f.getByRole('dialog').getByRole('tab', { name: 'SPEI' }).click()
 await f.getByRole('dialog').locator('[data-pago-transferencia]').getByText('0021 8000 0123 4567 89').waitFor()
 await f.screenshot({ path: `${SALIDA}/09-clabe-familia-movil.png` })
 step('CLABE en grupos de 4 (0021 8000 0123 4567 89) en Datos bancarios y en el pago de la familia; se guarda sin espacios')

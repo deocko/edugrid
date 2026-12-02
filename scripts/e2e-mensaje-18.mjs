@@ -83,6 +83,7 @@ const auditarContraste = (page) =>
 
 // 0. Escuela de prueba con logo y color propios (lo mismo que guarda Configuración → Marca)
 const reg = await api('cuenta/registro', {
+  aceptaTerminos: true,
   escuela: { nombre: `Colegio Guinda ${sufijo}`, niveles: ['primaria'], correoContacto: `contacto.guinda.${sufijo}@example.com`, subdominio: `guinda-${sufijo}` },
   admin: { nombre: 'Dirección Guinda (prueba)', correo: `dir.guinda.${sufijo}@example.com`, contrasena: 'Guinda-2026-ok' },
 })
@@ -163,7 +164,7 @@ if (!(await t.evaluate(() => document.documentElement.classList.contains('dark')
 await t.reload()
 await t.getByRole('heading', { name: 'Bienvenido de nuevo' }).waitFor()
 if (!(await t.evaluate(() => document.documentElement.classList.contains('dark')))) fail('El modo oscuro no persistió al recargar')
-if ((await t.locator('[data-tema-acceso]').getByRole('switch').getAttribute('aria-checked')) !== 'true') fail('El interruptor no refleja el modo oscuro')
+if ((await t.locator('[data-tema-acceso]').getByRole('switch', { name: 'Modo oscuro' }).getAttribute('aria-checked')) !== 'true') fail('El interruptor no refleja el modo oscuro')
 await t.goto(url(null, '/demo'))
 await t.locator('[data-tema-acceso]').getByRole('switch', { name: 'Modo oscuro' }).click()
 if (await t.evaluate(() => document.documentElement.classList.contains('dark'))) fail('El interruptor de la demo no volvió a claro')
@@ -220,7 +221,7 @@ step('Recuperar contraseña funciona dentro del nuevo marco')
 // Mismo correo en dos escuelas → elegir escuela
 const correoDoble = `doble.${sufijo}@example.com`
 for (const n of ['Uno', 'Dos']) {
-  const r = await api('cuenta/registro', { escuela: { nombre: `Instituto ${n} ${sufijo}`, niveles: ['primaria'], correoContacto: `c.${n}.${sufijo}@example.com` }, admin: { nombre: `Dirección ${n} (prueba)`, correo: correoDoble, contrasena: 'Doble-2026-ok' } })
+  const r = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Instituto ${n} ${sufijo}`, niveles: ['primaria'], correoContacto: `c.${n}.${sufijo}@example.com` }, admin: { nombre: `Dirección ${n} (prueba)`, correo: correoDoble, contrasena: 'Doble-2026-ok' } })
   if (r.status >= 300) fail(`Registro ${n}: ${JSON.stringify(r.body)}`)
 }
 await g.goto(url(null))

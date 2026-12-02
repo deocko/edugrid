@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
-import { asegurarEsquema, enContexto, enEscuela, insertarFilas } from './servicio.js'
+import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAceptacion, insertarFilas, type AceptacionTerminos } from './servicio.js'
+import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { mensajeConLiga, type AdaptadorCorreo } from './correo.js'
 import { datosEscuelaNueva } from '../../src/data/escuelaNueva.js'
@@ -18,7 +19,9 @@ import {
 } from '../../src/data/cuentaTipos.js'
 import type { Branding, Level } from '../../src/data/types'
 import { DEFAULT_BRANDING, isHex } from '../../src/lib/branding.js'
+import { LEVELS } from '../../src/lib/scope.js'
 import { errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio, slug, variantes } from '../../src/data/subdominio.js'
+import { limpiarPermisos, ROL_ADMIN, ROL_SIN_ACCESO } from '../../src/lib/roles.js'
 
 /** Error con mensaje para la persona y su código HTTP. */
 export class ErrorCuenta extends Error {
@@ -42,7 +45,9 @@ const CORREO_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 export const normalizarCorreo = (c: unknown) => (typeof c === 'string' ? c.trim().toLowerCase() : '')
 export const correoValido = (c: string) => c.length <= 254 && CORREO_RE.test(c)
 const TIPOS: TipoPerfil[] = ['administrador', 'docente', 'familia', 'alumno']
-const NIVELES: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria']
+// El mismo catálogo que la app (incluye universidad): un nivel que no esté aquí se descarta en silencio al registrar.
+// La base guarda el nivel como texto (escuelas.niveles text[] y grades.data) sin CHECK, así que no hace falta migración.
+const NIVELES: Level[] = LEVELS
 export const esTipo = (t: unknown): t is TipoPerfil => typeof t === 'string' && (TIPOS as string[]).includes(t)
 
 /** Columna de «perfiles» / «invitaciones» y tabla de datos de cada tipo de perfil. */
@@ -121,6 +126,12 @@ const NOMBRE_FICHA = `case p.tipo
   else (select concat_ws(' ', f.data->>'firstName', f.data->>'lastName') from "students" f where f.school_id = p.school_id and f.id = p.alumno_id)
 end`
 
+/** E1: grado y grupo del alumno, para distinguir a cada hijo al elegir perfil. */
+const DETALLE_FICHA = `case when p.tipo = 'alumno' then (select nullif(trim(concat_ws(' ', gr.data->>'name', g.data->>'name')), '') from "students" f
+  left join "groups" g on g.school_id = f.school_id and g.id = f.data->>'groupId'
+  left join "grades" gr on gr.school_id = g.school_id and gr.id = g.data->>'gradeId'
+  where f.school_id = p.school_id and f.id = p.alumno_id) end`
+
 const ORDEN_PERFIL = `array_position(array['administrador','docente','familia','alumno'], p.tipo), p.created_at`
 
 const aPerfil = (f: Record<string, unknown>): PerfilPublico => ({
@@ -128,7 +139,26 @@ const aPerfil = (f: Record<string, unknown>): PerfilPublico => ({
   tipo: f.tipo as TipoPerfil,
   referencia: String(f.personal_id ?? f.docente_id ?? f.tutor_id ?? f.alumno_id ?? ''),
   nombre: String(f.nombre_ficha ?? ''),
+  ...(f.detalle_ficha ? { detalle: String(f.detalle_ficha) } : {}),
 })
+
+/**
+ * Perfiles con los que la cuenta SÍ puede entrar (D9 de la auditoría del Mensaje 22). Un perfil del
+ * personal (administrador) entra solo si su ficha existe y tiene rol activo: sin asignación o «admin»
+ * (administrador) o un rol que todavía existe. Al quitarle el rol («Quitar acceso», roleId '') o
+ * borrar su ficha, ese perfil queda cerrado: su sesión abierta deja de valer en la siguiente
+ * consulta y con la contraseña ya no entra a la escuela. La cuenta no se borra.
+ * Usa $1 = escuela y $2 = id del usuario.
+ */
+const PERFILES_CON_ACCESO = `select p.id from "perfiles" p
+left join "staff" f on f.school_id = p.school_id and f.id = p.personal_id
+left join "role_assignments" a on a.school_id = p.school_id and a.id = p.personal_id
+left join "staff_roles" r on r.school_id = p.school_id and r.id = a.data->>'roleId'
+where p.school_id = $1 and p.usuario_id = $2
+  and (p.tipo <> 'administrador' or (f.id is not null and (coalesce(a.data->>'roleId', 'admin') = 'admin' or r.id is not null)))
+order by ${ORDEN_PERFIL}`
+
+export const MENSAJE_SIN_ACCESO = 'Ya no tienes acceso a esta escuela. Si crees que es un error, habla con la dirección.'
 
 const fecha = (v: unknown): Date => (v instanceof Date ? v : new Date(String(v)))
 
@@ -138,7 +168,7 @@ export async function leerSesion(db: Ejecutor, token: string, op: Opciones): Pro
   if (!escuela) return null
   await asegurarEsquema(db)
   const h = huella(token)
-  const [s, perfiles, esc] = await enEscuela(db, escuela, [
+  const [s, perfiles, esc, rolFila, accesos] = await enEscuela(db, escuela, [
     {
       text: `select s.id, s.perfil_id, s.expira_at, u.id as usuario_id, u.nombre, u.correo from "sesiones" s
 join "usuarios" u on u.school_id = s.school_id and u.id = s.usuario_id
@@ -146,17 +176,34 @@ where s.school_id = $1 and s.token = $2 and s.cerrada_at is null and s.expira_at
       params: [escuela, h, op.ahora()],
     },
     {
-      text: `select p.*, ${NOMBRE_FICHA} as nombre_ficha from "perfiles" p
+      text: `select p.*, ${NOMBRE_FICHA} as nombre_ficha, ${DETALLE_FICHA} as detalle_ficha from "perfiles" p
 join "sesiones" s on s.school_id = p.school_id and s.usuario_id = p.usuario_id
 where s.school_id = $1 and s.token = $2 order by ${ORDEN_PERFIL}`,
       params: [escuela, h],
     },
     { text: `select nombre, trial_ends_at, subdominio from "escuelas" where school_id = $1`, params: [escuela] },
+    // Rol del personal (Mensaje 22) del perfil elegido: su ficha, su asignación y el rol asignado.
+    {
+      text: `select p.personal_id, (f.id is not null) as hay_ficha, a.data->>'roleId' as role_id, r.data as rol from "sesiones" s
+join "perfiles" p on p.school_id = s.school_id and p.id = s.perfil_id and p.tipo = 'administrador'
+left join "staff" f on f.school_id = p.school_id and f.id = p.personal_id
+left join "role_assignments" a on a.school_id = p.school_id and a.id = p.personal_id
+left join "staff_roles" r on r.school_id = p.school_id and r.id = a.data->>'roleId'
+where s.school_id = $1 and s.token = $2`,
+      params: [escuela, h],
+    },
+    {
+      text: PERFILES_CON_ACCESO.replace('p.usuario_id = $2', `p.usuario_id = (select usuario_id from "sesiones" where school_id = $1 and token = $2)`),
+      params: [escuela, h],
+    },
   ])
   const fila = s?.[0]
   const e = esc?.[0]
   if (!fila || !e) return null
-  const lista = (perfiles ?? []).map(aPerfil)
+  // Solo los perfiles con acceso. Si el de esta sesión ya no lo tiene, la sesión deja de valer (401).
+  const conAcceso = new Set((accesos ?? []).map((f) => String(f.id)))
+  if (fila.perfil_id && !conAcceso.has(String(fila.perfil_id))) return null
+  const lista = (perfiles ?? []).map(aPerfil).filter((p) => conAcceso.has(p.id))
   const fin = e.trial_ends_at ? fecha(e.trial_ends_at) : null
   const restante = fin ? fin.getTime() - op.ahora().getTime() : null
   return {
@@ -175,7 +222,22 @@ where s.school_id = $1 and s.token = $2 order by ${ORDEN_PERFIL}`,
     },
     puedeSimularPrueba: op.puedeSimularPrueba,
     contacto: op.contacto,
+    rol: rolDelPersonal(rolFila?.[0]),
   }
+}
+
+/**
+ * Rol del personal. Sin asignación (o «admin»): administrador, null. Si la ficha ya no existe, el
+ * rol se borró o se quitó el acceso, la persona no entra a nada (nunca se abre de más).
+ */
+function rolDelPersonal(f: Record<string, unknown> | undefined): SesionPublica['rol'] {
+  if (!f) return null
+  if (!f.hay_ficha) return { id: ROL_SIN_ACCESO, nombre: 'Sin acceso', permisos: {} }
+  const id = f.role_id === null || f.role_id === undefined ? ROL_ADMIN : String(f.role_id)
+  if (id === ROL_ADMIN) return null
+  const rol = (typeof f.rol === 'string' ? JSON.parse(f.rol) : f.rol) as { nombre?: string; permisos?: unknown } | null
+  if (!rol || id === ROL_SIN_ACCESO) return { id: ROL_SIN_ACCESO, nombre: 'Sin acceso', permisos: {} }
+  return { id, nombre: String(rol.nombre ?? 'Rol'), permisos: limpiarPermisos(rol.permisos) }
 }
 
 /** Consulta que abre una sesión nueva; devuelve el token para entregarlo una sola vez. */
@@ -192,12 +254,14 @@ function consultaSesion(escuela: string, usuarioId: string, perfilId: string | n
 
 async function sesionObligatoria(db: Ejecutor, token: string, op: Opciones): Promise<SesionPublica> {
   const s = await leerSesion(db, token, op)
-  if (!s) throw new ErrorCuenta(500, 'No se pudo abrir la sesión.')
+  // La única razón para no leer una sesión recién abierta: ese perfil ya no tiene acceso.
+  if (!s) throw new ErrorCuenta(403, MENSAJE_SIN_ACCESO)
+  if (!s.perfil && s.perfiles.length === 0) throw new ErrorCuenta(403, MENSAJE_SIN_ACCESO)
   return s
 }
 
 /** Primer perfil de la cuenta (administrador, docente, familia, alumno), para entrar directo. */
-const PRIMER_PERFIL = `(select p.id from "perfiles" p where p.school_id = $1 and p.usuario_id = $2 order by ${ORDEN_PERFIL} limit 1)`
+const PRIMER_PERFIL = `(${PERFILES_CON_ACCESO} limit 1)`
 
 // ───────────── Iniciar y cerrar sesión ─────────────
 
@@ -247,10 +311,15 @@ where u.correo = $1 and u.estado = 'activo' order by e.creada`,
   const escuela = String(f.school_id)
   const ahora = op.ahora()
   const token = nuevoToken(escuela)
+  // Entra con el primer perfil que tenga acceso; si a la persona le quitaron el acceso, no entra.
+  const [accesos] = await enEscuela(db, escuela, [{ text: PERFILES_CON_ACCESO, params: [escuela, String(f.id)] }])
+  const primero = accesos?.[0]?.id
+  const [perfilesTodos] = await enEscuela(db, escuela, [{ text: `select 1 from "perfiles" where school_id = $1 and usuario_id = $2 limit 1`, params: [escuela, String(f.id)] }])
+  if (!primero && perfilesTodos?.length) throw new ErrorCuenta(403, MENSAJE_SIN_ACCESO)
   await enEscuela(db, escuela, [
     {
-      text: `insert into "sesiones" (school_id, id, usuario_id, perfil_id, token, expira_at) values ($1, $3, $2, ${PRIMER_PERFIL}, $4, $5)`,
-      params: [escuela, String(f.id), nuevoId('ses'), huella(token), new Date(ahora.getTime() + DURACION_SESION_MS)],
+      text: `insert into "sesiones" (school_id, id, usuario_id, perfil_id, token, expira_at) values ($1, $3, $2, $6, $4, $5)`,
+      params: [escuela, String(f.id), nuevoId('ses'), huella(token), new Date(ahora.getTime() + DURACION_SESION_MS), primero ? String(primero) : null],
     },
   ])
   return { sesion: await sesionObligatoria(db, token, op) }
@@ -277,8 +346,10 @@ export async function cambiarPerfil(db: Ejecutor, sesion: SesionPublica, perfilI
 
 // ───────────── Alta de escuela (wizard) ─────────────
 
+export const MENSAJE_SIN_TERMINOS = 'Para continuar hay que aceptar los términos y condiciones y el aviso de privacidad.'
+
 export function leerRegistro(cuerpo: unknown): DatosRegistro {
-  const c = (cuerpo ?? {}) as { escuela?: Record<string, unknown>; admin?: Record<string, unknown> }
+  const c = (cuerpo ?? {}) as { escuela?: Record<string, unknown>; admin?: Record<string, unknown>; aceptaTerminos?: unknown }
   const nombre = typeof c.escuela?.nombre === 'string' ? c.escuela.nombre.trim() : ''
   const niveles = Array.isArray(c.escuela?.niveles) ? (c.escuela.niveles as unknown[]).filter((n): n is Level => (NIVELES as unknown[]).includes(n)) : []
   const correoContacto = normalizarCorreo(c.escuela?.correoContacto)
@@ -291,8 +362,12 @@ export function leerRegistro(cuerpo: unknown): DatosRegistro {
   if (adminNombre.length < 3 || adminNombre.length > 120) throw new ErrorCuenta(400, 'Escribe el nombre del administrador.')
   if (!correoValido(adminCorreo)) throw new ErrorCuenta(400, 'El correo del administrador no tiene un formato válido.')
   if (subdominio && errorSubdominio(subdominio)) throw new ErrorCuenta(400, errorSubdominio(subdominio))
-  return { escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) } }
+  // Mensaje 23: sin la casilla de términos marcada no se crea nada.
+  if (c.aceptaTerminos !== true) throw new ErrorCuenta(400, MENSAJE_SIN_TERMINOS)
+  return { escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) }, aceptaTerminos: true }
 }
+
+const aceptacion = (correo: string, origen: AceptacionTerminos['origen'], ahora: Date): AceptacionTerminos => ({ at: ahora.toISOString(), version: TERMINOS_VERSION, correo, origen })
 
 /**
  * Crea la escuela con sus datos iniciales, la cuenta del administrador (activa) y
@@ -315,7 +390,8 @@ export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opcio
   const consultas: Consulta[] = [
     {
       text: `insert into "escuelas" (school_id, data, nombre, niveles, trial_ends_at, subdominio) values ($1, $2::jsonb, $3, $4, $5, $6)`,
-      params: [escuela, JSON.stringify(datos.meta), d.escuela.nombre, d.escuela.niveles, new Date(ahora.getTime() + DIAS_PRUEBA * DIA), subdominio],
+      // La aceptación de los términos (fecha y versión) queda en el registro de la escuela.
+      params: [escuela, JSON.stringify({ ...datos.meta, [CLAVE_ACEPTACIONES]: { [usuarioId]: aceptacion(d.admin.correo, 'registro', ahora) } }), d.escuela.nombre, d.escuela.niveles, new Date(ahora.getTime() + DIAS_PRUEBA * DIA), subdominio],
     },
     ...NOMBRES_TABLAS.filter((t) => (datos[t] as unknown[]).length).map((t) => insertarFilas(escuela, t, datos[t] as unknown[])),
     {
@@ -502,6 +578,29 @@ function mensajeInvitacion(escuelaNombre: string, correo: string, nombre: string
 }
 
 /**
+ * Si el correo es de una cuenta activa con perfil de familia de un tutor de ese alumno, le agrega el
+ * perfil de Alumno de ese hijo. Devuelve true si la cuenta ya puede entrar como ese alumno.
+ */
+async function agregarAlumnoAFamilia(db: Ejecutor, escuela: string, correo: string, alumnoId: string): Promise<boolean> {
+  const [filas] = await enEscuela(db, escuela, [
+    {
+      text: `select u.id from "usuarios" u
+join "perfiles" p on p.school_id = u.school_id and p.usuario_id = u.id and p.tipo = 'familia'
+join "students" s on s.school_id = u.school_id and s.id = $3
+where u.school_id = $1 and u.correo = $2 and u.estado = 'activo' and s.data->'guardianIds' ? p.tutor_id
+limit 1`,
+      params: [escuela, correo, alumnoId],
+    },
+  ])
+  const usuario = filas?.[0]?.id
+  if (!usuario) return false
+  await enEscuela(db, escuela, [
+    { text: `insert into "perfiles" (school_id, id, usuario_id, tipo, alumno_id) values ($1, $2, $3, 'alumno', $4) on conflict do nothing`, params: [escuela, nuevoId('pf'), String(usuario), alumnoId] },
+  ])
+  return true
+}
+
+/**
  * Crea las invitaciones de una escuela y manda los correos.
  * UNA invitación por correo en cada escuela: si el correo ya tiene una invitación
  * pendiente (como familia, alumno o docente), el perfil nuevo se agrega a esa misma
@@ -562,6 +661,13 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
     }
     if (yaTiene.has(`${p.correo}|${p.tipo}|${p.referencia}`)) {
       resultados.push({ ...p, estado: 'ya-tiene-perfil', motivo: 'Ese correo ya entra con este perfil.' })
+      continue
+    }
+    // E1: un hijo más de una familia que ya tiene cuenta: su perfil de Alumno se agrega directo a esa
+    // cuenta (es la misma persona que ya ve a ese hijo como familia), sin otra invitación.
+    if (p.tipo === 'alumno' && (await agregarAlumnoAFamilia(db, escuela, p.correo, p.referencia))) {
+      yaTiene.add(`${p.correo}|${p.tipo}|${p.referencia}`)
+      resultados.push({ ...p, estado: 'ya-tiene-perfil', motivo: 'Se agregó el perfil de alumno a la cuenta de la familia: ya puede entrar como alumno.' })
       continue
     }
     const perfil: PerfilInv = { tipo: p.tipo, ref: p.referencia }
@@ -681,7 +787,7 @@ async function buscarInvitacion(db: Ejecutor, token: unknown, op: Opciones) {
   const escuela = escuelaDelToken(token)
   if (!escuela) throw new ErrorCuenta(404, 'La liga de invitación no es válida.')
   await asegurarEsquema(db)
-  const [inv, esc] = await enEscuela(db, escuela, [
+  const [inv, esc, rolInv] = await enEscuela(db, escuela, [
     {
       text: `select i.*, u.estado as estado_usuario, u.id as usuario_id from "invitaciones" i
 left join "usuarios" u on u.school_id = i.school_id and u.correo = i.correo
@@ -689,11 +795,20 @@ where i.school_id = $1 and i.token = $2`,
       params: [escuela, huella(String(token))],
     },
     { text: `select nombre from "escuelas" where school_id = $1`, params: [escuela] },
+    // D10: personal con rol (Caja, Control Escolar…): la invitación dice su rol, no «administrador».
+    {
+      text: `select r.data->>'nombre' as rol from "invitaciones" i
+join "role_assignments" a on a.school_id = i.school_id and a.id = i.personal_id
+join "staff_roles" r on r.school_id = a.school_id and r.id = a.data->>'roleId'
+where i.school_id = $1 and i.token = $2 and i.tipo = 'administrador'`,
+      params: [escuela, huella(String(token))],
+    },
   ])
   const f = inv?.[0]
+  const rol = rolInv?.[0]?.rol
   if (!f) throw new ErrorCuenta(404, 'La liga de invitación no es válida.')
   const estado: InvitacionPublica['estado'] = f.usada_at ? 'usada' : fecha(f.expira_at).getTime() <= op.ahora().getTime() ? 'vencida' : 'vigente'
-  return { escuela, fila: f, publica: { escuela: String(esc?.[0]?.nombre ?? ''), nombre: String(f.nombre), correo: String(f.correo), tipo: f.tipo as TipoPerfil, cuentaActiva: f.estado_usuario === 'activo', estado } satisfies InvitacionPublica }
+  return { escuela, fila: f, publica: { escuela: String(esc?.[0]?.nombre ?? ''), nombre: String(f.nombre), correo: String(f.correo), tipo: f.tipo as TipoPerfil, cuentaActiva: f.estado_usuario === 'activo', estado, ...(rol ? { rol: String(rol) } : {}) } satisfies InvitacionPublica }
 }
 
 export async function verInvitacion(db: Ejecutor, token: unknown, op: Opciones): Promise<InvitacionPublica> {
@@ -704,7 +819,7 @@ export async function verInvitacion(db: Ejecutor, token: unknown, op: Opciones):
  * La persona abre la liga y crea su contraseña (o, si ya tiene cuenta en esa
  * escuela, escribe la que ya tiene). Queda vinculada a su perfil y entra.
  */
-export async function aceptarInvitacion(db: Ejecutor, cuerpo: { token?: unknown; contrasena?: unknown }, op: Opciones): Promise<SesionPublica> {
+export async function aceptarInvitacion(db: Ejecutor, cuerpo: { token?: unknown; contrasena?: unknown; aceptaTerminos?: unknown }, op: Opciones): Promise<SesionPublica> {
   const { escuela, fila, publica } = await buscarInvitacion(db, cuerpo.token, op)
   if (publica.estado === 'usada') throw new ErrorCuenta(410, 'Esta invitación ya se usó. Entra con tu correo y contraseña.')
   if (publica.estado === 'vencida') throw new ErrorCuenta(410, 'Esta invitación ya venció. Pide a la escuela que te la envíe de nuevo.')
@@ -716,6 +831,8 @@ export async function aceptarInvitacion(db: Ejecutor, cuerpo: { token?: unknown;
     if (!(await verificarContrasena(String(cuerpo.contrasena ?? ''), u?.[0]?.hash_contrasena as string)))
       throw new ErrorCuenta(401, 'Ese correo ya tiene cuenta en esta escuela: escribe la contraseña que ya usas.')
   } else {
+    // Cuenta nueva: se exigen los términos y la aceptación se guarda con fecha y versión.
+    if (cuerpo.aceptaTerminos !== true) throw new ErrorCuenta(400, MENSAJE_SIN_TERMINOS)
     const hash = await hashContrasena(validarContrasena(cuerpo.contrasena))
     if (fila.usuario_id) consultas.push({ text: `update "usuarios" set hash_contrasena = $3, estado = 'activo' where school_id = $1 and id = $2`, params: [escuela, usuarioId, hash] })
     else {
@@ -725,6 +842,7 @@ export async function aceptarInvitacion(db: Ejecutor, cuerpo: { token?: unknown;
         params: [escuela, usuarioId, publica.correo, hash, publica.nombre],
       })
     }
+    consultas.push(guardarAceptacion(escuela, usuarioId, aceptacion(publica.correo, 'invitacion', ahora)))
   }
   const tipo = publica.tipo
   const col = REFERENCIA[tipo].columna

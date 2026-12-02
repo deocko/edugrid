@@ -2,24 +2,156 @@ import { useState, type FormEvent } from 'react'
 import { Badge, Button, Card, Field, Input, Modal, Notice, PageHeader, Select, Switch, Tabs } from '../../components/ui'
 import { ColorPicker, SubjectDot } from '../../components/Subject'
 import { subjectCard } from '../../lib/subjects'
-import type { Level, Subject, SubjectColor } from '../../data/types'
+import type { Carrera, Level, Subject, SubjectColor } from '../../data/types'
 import { formatDate, uid, plural } from '../../lib/format'
 import { LEVEL_LABEL, groupLabel, homeroomName, levelOfGroup, schoolLevels, subjectName, teacherName } from '../../lib/scope'
 import { SUBJECT_COLORS, suggestColor } from '../../lib/subjects'
 import { useApp } from '../../state/context'
+import { DateInput } from '../../components/DateInput'
+import { MAX_SEMESTRES, alumnosDeCarrera, carrerasDe, estructuraDeCarrera, gradosDeCarrera, validarCarrera } from '../../lib/carreras'
 
-type View = 'grupos' | 'ciclos' | 'materias'
+type View = 'grupos' | 'ciclos' | 'materias' | 'carreras'
 
 export function SchoolStructure() {
+  const { db } = useApp()
   const [view, setView] = useState<View>('grupos')
+  // Carreras: solo en escuelas que atienden el nivel Universidad (Mensaje 26).
+  const conUniversidad = schoolLevels(db).includes('universidad')
+  const actual = view === 'carreras' && !conUniversidad ? 'grupos' : view
   return (
     <>
       <PageHeader title="Ciclos y grupos" subtitle="Organiza ciclos escolares, grados, grupos y materias." />
-      <Tabs label="Secciones" value={view} onChange={setView} options={[{ value: 'grupos', label: 'Grados y grupos' }, { value: 'ciclos', label: 'Ciclos y trimestres' }, { value: 'materias', label: 'Materias' }]} />
-      {view === 'grupos' && <GroupsView />}
-      {view === 'ciclos' && <CyclesView />}
-      {view === 'materias' && <SubjectsView />}
+      <Tabs
+        label="Secciones"
+        value={actual}
+        onChange={setView}
+        options={[{ value: 'grupos', label: 'Grados y grupos' }, { value: 'ciclos', label: 'Ciclos y trimestres' }, { value: 'materias', label: 'Materias' }, ...(conUniversidad ? [{ value: 'carreras' as const, label: 'Carreras' }] : [])]}
+      />
+      {actual === 'grupos' && <GroupsView />}
+      {actual === 'ciclos' && <CyclesView />}
+      {actual === 'materias' && <SubjectsView />}
+      {actual === 'carreras' && <CarrerasView />}
     </>
+  )
+}
+
+function CarrerasView() {
+  const { db, act } = useApp()
+  const [nombre, setNombre] = useState('')
+  const [clave, setClave] = useState('')
+  const [duracion, setDuracion] = useState(String(MAX_SEMESTRES))
+  const [msg, setMsg] = useState<{ tone: 'exito' | 'peligro'; text: string } | null>(null)
+  const [aviso, setAviso] = useState<{ id: string; text: string } | null>(null)
+  const [borrar, setBorrar] = useState<Carrera | null>(null)
+  const carreras = carrerasDe(db)
+  const ciclo = db.cycles.find((c) => c.active) ?? db.cycles[0]
+
+  const crear = async (e: FormEvent) => {
+    e.preventDefault()
+    const d = Number(duracion)
+    const error = validarCarrera(db, { nombre, clave, duracion: d })
+    if (error) return setMsg({ tone: 'peligro', text: error })
+    if (!ciclo) return setMsg({ tone: 'peligro', text: 'Primero crea el ciclo escolar en «Ciclos y trimestres».' })
+    const c: Carrera = { id: uid('car'), nombre: nombre.trim(), ...(clave.trim() ? { clave: clave.trim().toUpperCase() } : {}), duracionSemestres: d, activa: true }
+    const { grados, grupos } = estructuraDeCarrera(c, ciclo.id)
+    await act(
+      async (repo) => {
+        await repo.insert('carreras', [c])
+        await repo.insert('grades', grados)
+        await repo.insert('groups', grupos)
+      },
+      { action: 'Creó carrera', detail: `${c.nombre}${c.clave ? ` (${c.clave})` : ''} · ${plural(d, 'semestre', 'semestres')}` },
+    )
+    setMsg({ tone: 'exito', text: `Carrera «${c.nombre}» creada con ${plural(d, 'semestre', 'semestres')}, cada uno con su grupo A.` })
+    setNombre('')
+    setClave('')
+    setDuracion(String(MAX_SEMESTRES))
+  }
+
+  const cambiarActiva = async (c: Carrera) => {
+    setAviso(null)
+    const conAlumnos = alumnosDeCarrera(db, c.id, true).length
+    if (c.activa && conAlumnos) return setAviso({ id: c.id, text: `No se puede desactivar: tiene ${plural(conAlumnos, 'alumno inscrito', 'alumnos inscritos')}. Cámbialos de grupo o dalos de baja primero.` })
+    await act((repo) => repo.update('carreras', c.id, { activa: !c.activa }), { action: c.activa ? 'Desactivó carrera' : 'Activó carrera', detail: c.nombre })
+  }
+
+  const pedirBorrar = (c: Carrera) => {
+    setAviso(null)
+    const conAlumnos = alumnosDeCarrera(db, c.id).length
+    if (conAlumnos) return setAviso({ id: c.id, text: `No se puede borrar: tiene ${plural(conAlumnos, 'alumno', 'alumnos')} (incluye bajas, para conservar su historial).` })
+    setBorrar(c)
+  }
+
+  const confirmarBorrar = async () => {
+    if (!borrar) return
+    const grados = gradosDeCarrera(db, borrar.id).map((g) => g.id)
+    const grupos = db.groups.filter((g) => grados.includes(g.gradeId)).map((g) => g.id)
+    await act(
+      async (repo) => {
+        for (const a of db.assignments.filter((x) => grupos.includes(x.groupId))) await repo.remove('assignments', a.id)
+        for (const h of db.schedule.filter((x) => grupos.includes(x.groupId))) await repo.remove('schedule', h.id)
+        for (const id of grupos) await repo.remove('groups', id)
+        for (const id of grados) await repo.remove('grades', id)
+        await repo.remove('carreras', borrar.id)
+      },
+      { action: 'Borró carrera', detail: borrar.nombre },
+    )
+    setBorrar(null)
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Card title="Carreras de universidad" className="lg:col-span-2">
+        {carreras.length === 0 && <p className="text-sm text-muted">Aún no hay carreras. Crea la primera con «Nueva carrera»: se generan sus semestres, cada uno con su grupo A.</p>}
+        <ul className="divide-y divide-line" data-carreras>
+          {carreras.map((c) => {
+            const semestres = gradosDeCarrera(db, c.id).length
+            const alumnos = alumnosDeCarrera(db, c.id, true).length
+            return (
+              <li key={c.id} className="py-3" data-carrera={c.clave ?? c.nombre}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-heading">{c.nombre}{c.clave ? <span className="text-muted"> · {c.clave}</span> : null}</p>
+                    <p className="text-sm text-muted">{plural(semestres, 'semestre', 'semestres')} · {plural(alumnos, 'alumno', 'alumnos')}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {c.activa ? <Badge tone="exito">Activa</Badge> : <Badge>Desactivada</Badge>}
+                    <Button variant="fantasma" onClick={() => void cambiarActiva(c)}>{c.activa ? 'Desactivar' : 'Activar'}</Button>
+                    <Button variant="fantasma" onClick={() => pedirBorrar(c)} aria-label={`Borrar ${c.nombre}`}>Borrar</Button>
+                  </div>
+                </div>
+                {aviso?.id === c.id && <div className="mt-2" role="alert"><Notice tone="peligro">{aviso.text}</Notice></div>}
+              </li>
+            )
+          })}
+        </ul>
+        <p className="mt-2 text-xs text-muted">Una carrera desactivada no aparece al inscribir ni al importar. Las materias son las del nivel Universidad (pestaña Materias).</p>
+      </Card>
+      <Card title="Nueva carrera" className="h-fit">
+        <form onSubmit={(e) => void crear(e)} className="space-y-3" noValidate>
+          <Field label="Nombre">{(id) => <Input id={id} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Derecho" />}</Field>
+          <Field label="Clave (opcional)" hint="Corta, por ejemplo DER o ISC">{(id) => <Input id={id} value={clave} maxLength={10} onChange={(e) => setClave(e.target.value.toUpperCase())} />}</Field>
+          <Field label="Duración">
+            {(id) => (
+              <Select id={id} value={duracion} onChange={(e) => setDuracion(e.target.value)}>
+                {Array.from({ length: MAX_SEMESTRES }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{plural(n, 'semestre', 'semestres')}</option>)}
+              </Select>
+            )}
+          </Field>
+          {msg && <Notice tone={msg.tone} icon={msg.tone === 'exito' ? 'check' : 'alerta'}>{msg.text}</Notice>}
+          <Button type="submit" icon="mas" className="w-full">Crear carrera</Button>
+        </form>
+      </Card>
+      <Modal open={!!borrar} onClose={() => setBorrar(null)} title={borrar ? `Borrar ${borrar.nombre}` : ''}>
+        <div className="space-y-4">
+          <p className="text-sm">Se borran la carrera, sus semestres y sus grupos (no tiene alumnos). Esta acción no se puede deshacer.</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secundario" onClick={() => setBorrar(null)}>Cancelar</Button>
+            <Button variant="peligro" onClick={() => void confirmarBorrar()}>Borrar carrera</Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
   )
 }
 
@@ -83,9 +215,10 @@ function GroupsView() {
             {(id) => (
               <Select id={id} value={gradeId} onChange={(e) => setGradeId(e.target.value)}>
                 <option value="">Elige un grado</option>
-                {db.grades.map((g) => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
+                {db.grades.map((g) => {
+                  const carrera = g.carreraId ? carrerasDe(db).find((c) => c.id === g.carreraId) : undefined
+                  return <option key={g.id} value={g.id}>{carrera ? `${carrera.nombre} · ` : ''}{g.name}</option>
+                })}
               </Select>
             )}
           </Field>
@@ -146,8 +279,8 @@ function CyclesView() {
       <Card title="Nuevo ciclo" className="h-fit">
         <form onSubmit={(e) => void add(e)} className="space-y-3">
           <Field label="Nombre">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-          <Field label="Inicio">{(id) => <Input id={id} type="date" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
-          <Field label="Fin">{(id) => <Input id={id} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>
+          <Field label="Inicio">{(id) => <DateInput id={id} value={start} onChange={(v) => setStart(v)} />}</Field>
+          <Field label="Fin">{(id) => <DateInput id={id} value={end} onChange={(v) => setEnd(v)} />}</Field>
           <Button type="submit" icon="mas" className="w-full">Crear ciclo</Button>
         </form>
       </Card>

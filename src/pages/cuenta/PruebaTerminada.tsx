@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, Notice } from '../../components/ui'
 import { cuentaApi } from '../../data/cuenta'
 import { formatDate } from '../../lib/format'
+import { useIdioma } from '../../lib/idioma'
 import { useStore } from '../../state/context'
 import { AuthLayout } from './AuthLayout'
 
@@ -9,28 +10,30 @@ import { AuthLayout } from './AuthLayout'
 export function PruebaTerminada() {
   const { cuenta, logout, actualizarCuenta } = useStore()
   const [error, setError] = useState('')
+  const { t } = useIdioma()
+  const P = t.prueba
   if (!cuenta) return null
   const asunto = encodeURIComponent(`Quiero contratar EDUGRID para ${cuenta.escuela.nombre}`)
   const cuerpo = encodeURIComponent(`Hola, la prueba gratis de ${cuenta.escuela.nombre} terminó y queremos contratar EDUGRID.\n\nNombre: ${cuenta.usuario.nombre}\nCorreo: ${cuenta.usuario.correo}`)
   const c = cuenta.contacto
   const contacto = /^https?:\/\//.test(c) ? c : `mailto:${c}?subject=${asunto}&body=${cuerpo}`
   return (
-    <AuthLayout title="Tu prueba terminó" subtitle={`Los 30 días de prueba gratis de ${cuenta.escuela.nombre} terminaron${cuenta.escuela.trialEndsAt ? ` el ${formatDate(cuenta.escuela.trialEndsAt)}` : ''}.`}>
+    <AuthLayout title={P.titulo} subtitle={P.subtitulo(cuenta.escuela.nombre, cuenta.escuela.trialEndsAt ? formatDate(cuenta.escuela.trialEndsAt) : null)}>
       <div className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm">
-        <p className="text-heading">Tus datos siguen guardados. Para seguir usando EDUGRID, contrata tu plan y lo activamos de inmediato.</p>
+        <p className="text-heading">{P.datos}</p>
         <a href={contacto} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary no-underline hover:bg-primary-hover">
-          Contactar para contratar
+          {P.contactar}
         </a>
         {cuenta.puedeSimularPrueba && cuenta.perfil?.tipo === 'administrador' && (
           <Button
             variant="secundario"
             onClick={() => cuentaApi.prueba(cuenta.token, 'reiniciar').then(actualizarCuenta, (e: unknown) => setError(e instanceof Error ? e.message : 'Error'))}
           >
-            Solo pruebas: volver a 30 días
+            {P.reiniciar}
           </Button>
         )}
         {error && <Notice tone="peligro">{error}</Notice>}
-        <Button variant="fantasma" onClick={logout}>Cerrar sesión</Button>
+        <Button variant="fantasma" onClick={logout}>{P.cerrar}</Button>
       </div>
     </AuthLayout>
   )

@@ -50,6 +50,7 @@ const registrar = async (page, admin, { esperado, escribir } = {}) => {
   await page.getByRole('button', { name: 'Siguiente' }).click()
   await page.getByRole('button', { name: 'Lo hago después' }).click()
   await page.getByText('Paso 4 de 4 · Resumen').waitFor()
+  await page.getByRole('checkbox', { name: /He leído y acepto/ }).check()
   await page.getByRole('button', { name: 'Crear mi escuela' }).click()
   await page.locator('[data-escuela-creada]').waitFor()
 }

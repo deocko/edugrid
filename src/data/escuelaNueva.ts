@@ -1,3 +1,4 @@
+import { LEVELS } from '../lib/scope.js'
 import type { Database, Level, SubjectColor, TableName } from './types'
 
 /** Grados de cada nivel, con los mismos nombres que la escuela demo. */
@@ -7,6 +8,8 @@ export const GRADOS_POR_NIVEL: Record<Level, string[]> = {
   primaria: ['1° de primaria', '2° de primaria', '3° de primaria', '4° de primaria', '5° de primaria', '6° de primaria'],
   secundaria: ['1° de secundaria', '2° de secundaria', '3° de secundaria'],
   preparatoria: ['1° de preparatoria', '2° de preparatoria', '3° de preparatoria'],
+  // Semestres: cubre licenciaturas de 4 y 5 años; los grados sin alumnos no estorban.
+  universidad: Array.from({ length: 10 }, (_, i) => `${i + 1}° semestre`),
 }
 
 const MATERIAS_POR_NIVEL: Record<Level, [string, SubjectColor][]> = {
@@ -15,12 +18,15 @@ const MATERIAS_POR_NIVEL: Record<Level, [string, SubjectColor][]> = {
   primaria: [['Español', 'rojo'], ['Matemáticas', 'azul'], ['Ciencias Naturales', 'verde'], ['Historia', 'naranja'], ['Inglés', 'morado'], ['Educación Física', 'turquesa']],
   secundaria: [['Español', 'rojo'], ['Matemáticas', 'azul'], ['Ciencias', 'verde'], ['Historia', 'naranja'], ['Inglés', 'morado'], ['Educación Física', 'turquesa']],
   preparatoria: [['Matemáticas', 'azul'], ['Lectura y Redacción', 'rojo'], ['Física', 'indigo'], ['Historia', 'naranja'], ['Inglés', 'morado']],
+  // Punto de partida genérico: cada escuela las edita y agrega las de sus carreras.
+  universidad: [['Matemáticas', 'azul'], ['Lectura y Redacción', 'rojo'], ['Inglés', 'morado'], ['Ética Profesional', 'verde'], ['Metodología de la Investigación', 'indigo']],
 }
 
 export const TODAS_LAS_TABLAS: TableName[] = [
   'staff', 'cycles', 'periods', 'grades', 'groups', 'subjects', 'teachers', 'assignments', 'schedule', 'guardians', 'students',
   'attendance', 'gradeRecords', 'closures', 'homework', 'announcements', 'receipts', 'events', 'concepts', 'charges', 'payments',
   'reminders', 'invoices', 'audit', 'rooms', 'checkins', 'studentUpdates', 'chatThreads', 'chatMessages', 'notifications', 'cards',
+  'paymentReceipts', 'paymentReviews', 'staffRoles', 'roleAssignments', 'carreras',
 ]
 
 /**
@@ -33,7 +39,7 @@ export function datosEscuelaNueva(o: { id: string; nombre: string; niveles: Leve
   const y = o.hoy.getMonth() >= 7 ? o.hoy.getFullYear() : o.hoy.getFullYear() - 1
   const ciclo = { id: `c${y}`, name: `Ciclo ${y}-${y + 1}`, startDate: `${y}-08-24`, endDate: `${y + 1}-07-09`, active: true }
   const db = Object.fromEntries(TODAS_LAS_TABLAS.map((t) => [t, []])) as unknown as Database
-  const niveles = (['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria'] as Level[]).filter((n) => o.niveles.includes(n))
+  const niveles = LEVELS.filter((n) => o.niveles.includes(n))
   db.meta = {
     seedVersion: 1,
     school: { id: o.id, name: o.nombre, shortName: o.nombre, cct: '', rvoe: '', address: '', phone: '', email: o.correoContacto, demo: false },

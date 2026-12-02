@@ -210,7 +210,7 @@ const bottom = page.getByRole('navigation', { name: 'Navegación principal' }).l
 if (await bottom.getByRole('button', { name: 'Más' }).count()) fail('Dirección sigue viendo «Más» en el celular')
 await bottom.getByRole('link', { name: 'Configuración' }).click()
 await page.getByRole('heading', { level: 1, name: 'Configuración' }).waitFor()
-const tiles = ['Familias', 'Docentes', 'Calificaciones', 'Calendario', 'Clases', 'Aulas', 'Ciclos y grupos', 'Pagos', 'Facturación', 'Permisos', 'Bitácora', 'Privacidad']
+const tiles = ['Familias', 'Docentes', 'Calificaciones', 'Calendario', 'Clases', 'Aulas', 'Ciclos y grupos', 'Pagos', 'Facturación', 'Roles y permisos', 'Bitácora', 'Privacidad']
 for (const t of tiles) if (!(await page.locator('main').getByRole('link', { name: new RegExp(`^${t}`) }).count())) fail(`Falta la tarjeta «${t}» en Configuración`)
 await page.screenshot({ path: `${OUT}/admin-configuracion-celular.png`, fullPage: true })
 await page.locator('main').getByRole('link', { name: /^Aulas/ }).click()
