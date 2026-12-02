@@ -19,7 +19,7 @@ export function InvoicesPage() {
   const [cancel, setCancel] = useState<Invoice | null>(null)
   const [picker, setPicker] = useState(false)
   const list = [...db.invoices].sort((a, b) => b.folio - a.folio)
-  const uninvoiced = [...db.payments].filter((p) => !p.invoiceId).sort((a, b) => b.paidAt.localeCompare(a.paidAt)).slice(0, 15)
+  const uninvoiced = [...db.payments].filter((p) => !p.invoiceId && !p.cancelledAt).sort((a, b) => b.paidAt.localeCompare(a.paidAt)).slice(0, 15)
 
   return (
     <>
@@ -81,7 +81,7 @@ export function InvoicesPage() {
       </Modal>
       <Modal open={picker} onClose={() => setPicker(false)} title="Elige el pago a facturar">
         {uninvoiced.length === 0 ? (
-          <EmptyState icon="check" title="Todos los pagos tienen factura" />
+          <EmptyState icon="check" title="Todos los pagos tienen factura">Cuando se registre un pago nuevo aparecerá aquí para facturarlo.</EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {uninvoiced.map((p) => (

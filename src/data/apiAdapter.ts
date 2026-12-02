@@ -45,12 +45,18 @@ export class ApiRepository implements EdugridRepository {
   private enviando = 0
   /** Sube con cada cambio local: si cambió mientras se pedían datos, esos datos ya son viejos. */
   private version = 0
-  private revalidando = false
+  /** Lectura por detrás en curso y si hay que repetirla al terminar. */
+  private enCurso: Promise<void> | null = null
+  private otraVez = false
   private readonly oyentes = new Set<(e: EventoRepositorio) => void>()
 
-  constructor(base: string, vigenciaMs = 60_000) {
+  /** Token de la sesión real. Sin token, la API atiende al Colegio Demo. */
+  private readonly token: string | null
+
+  constructor(base: string, vigenciaMs = 60_000, token: string | null = null) {
     this.base = base.replace(/\/+$/, '')
     this.vigenciaMs = vigenciaMs
+    this.token = token
     if (typeof document !== 'undefined')
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && this.vieja()) void this.revalidar()
@@ -69,11 +75,15 @@ export class ApiRepository implements EdugridRepository {
   private async pedir<T>(init?: RequestInit): Promise<T> {
     let res: Response
     try {
-      res = await fetch(`${this.base}/datos`, { ...init, headers: { 'content-type': 'application/json' } })
+      const headers: Record<string, string> = { 'content-type': 'application/json' }
+      if (this.token) headers.authorization = `Bearer ${this.token}`
+      res = await fetch(`${this.base}/datos`, { ...init, headers })
     } catch {
       throw new Error('Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
     }
     const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null
+    if (res.status === 401 && this.token) this.emitir({ tipo: 'sesion' })
+    if (res.status === 402) this.emitir({ tipo: 'prueba' })
     if (!res.ok) throw new Error(cuerpo?.error ?? `El servidor respondió con error ${res.status}.`)
     return cuerpo as T
   }
@@ -123,10 +133,34 @@ export class ApiRepository implements EdugridRepository {
     return this.loteActual ?? this.ultimo
   }
 
-  /** Pide los datos al servidor por detrás y avisa si cambiaron. */
-  private async revalidar(): Promise<void> {
-    if (this.revalidando || this.ocupada() || !this.cache) return
-    this.revalidando = true
+  actualizar(): Promise<void> {
+    return this.revalidar()
+  }
+
+  /**
+   * Pide los datos al servidor por detrás y avisa si cambiaron. Si ya hay una lectura en curso,
+   * se repite al terminar (E3): esa lectura pudo salir antes del cambio que se quiere ver.
+   */
+  private revalidar(): Promise<void> {
+    if (this.enCurso) {
+      this.otraVez = true
+      return this.enCurso
+    }
+    this.enCurso = (async () => {
+      try {
+        do {
+          this.otraVez = false
+          await this.leerDeNuevo()
+        } while (this.otraVez)
+      } finally {
+        this.enCurso = null
+      }
+    })()
+    return this.enCurso
+  }
+
+  private async leerDeNuevo(): Promise<void> {
+    if (this.ocupada() || !this.cache) return
     const version = this.version
     try {
       const db = await this.pedir<Database>()
@@ -136,8 +170,6 @@ export class ApiRepository implements EdugridRepository {
       this.emitir({ tipo: 'datos' })
     } catch {
       // Sin red: se sigue con la copia local y se reintenta en la siguiente lectura.
-    } finally {
-      this.revalidando = false
     }
   }
 

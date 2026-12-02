@@ -7,12 +7,14 @@ import { Badge, Button, Card, DemoBadge, Field, Input, LinkButton, Modal, Notice
 import type { Student } from '../../data/types'
 import { ageFrom, formatDate, formatMoney, nowISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
-import { LEVEL_LABEL, LEVELS, canSeeStudent, groupLabel, levelOfGroup, studentName, teacherName } from '../../lib/scope'
+import { grupoDeCarreraInactiva } from '../../lib/carreras'
+import { LEVEL_LABEL, canSeeStudent, groupLabel, homeroomName, levelOfGroup, roomName, schoolLevels, studentName } from '../../lib/scope'
 import { DayLog } from '../../components/DayLog'
 import { PersonPhotos } from '../../components/PersonPhotos'
 import { QrCode } from '../../components/QrCode'
 import { formatQrCode, newQrCode, qrPayload } from '../../lib/qr'
 import { useApp } from '../../state/context'
+import { DateInput } from '../../components/DateInput'
 
 export function StudentDetail() {
   const { id = '' } = useParams()
@@ -39,7 +41,7 @@ export function StudentDetail() {
         title={studentName(student)}
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-2">
-            {groupLabel(db, student.groupId)} · {ageFrom(student.birthDate)} años · Matrícula {student.enrollmentId} <DemoBadge />
+            {groupLabel(db, student.groupId)} · {ageFrom(student.birthDate)} años · Matrícula {student.enrollmentId} <DemoBadge soloDemo />
           </span>
         }
         actions={
@@ -78,9 +80,9 @@ export function StudentDetail() {
               </>
             )}
             <dt className="text-muted">Titular</dt>
-            <dd className="text-heading">{group ? teacherName(db, group.homeroomTeacherId) : '—'}</dd>
+            <dd className="text-heading" data-titular>{homeroomName(db, group)}</dd>
             <dt className="text-muted">Salón</dt>
-            <dd className="text-heading">{group?.room}</dd>
+            <dd className="text-heading" data-salon>{roomName(group)}</dd>
           </dl>
         </Card>
         <Card title="Familia" className="lg:col-span-2">
@@ -147,15 +149,15 @@ function EditStudent({ student, onDone }: { student: Student; onDone: () => void
     <form onSubmit={(e) => void submit(e)} className="grid gap-3 sm:grid-cols-2" noValidate>
       <Field label="Nombre(s)">{(id) => <Input id={id} value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />}</Field>
       <Field label="Apellidos">{(id) => <Input id={id} value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />}</Field>
-      <Field label="Fecha de nacimiento">{(id) => <Input id={id} type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />}</Field>
+      <Field label="Fecha de nacimiento">{(id) => <DateInput id={id} value={form.birthDate} onChange={(v) => setForm({ ...form, birthDate: v })} />}</Field>
       <Field label="CURP">{(id) => <Input id={id} value={form.curp} maxLength={18} onChange={(e) => setForm({ ...form, curp: e.target.value.toUpperCase() })} />}</Field>
       <div className="sm:col-span-2">
         <Field label="Grupo" hint="Al cambiar de grupo, el historial de asistencia y calificaciones se conserva.">
           {(id) => (
             <Select id={id} value={form.groupId} onChange={(e) => setForm({ ...form, groupId: e.target.value })}>
-              {LEVELS.map((l) => (
+              {schoolLevels(db).map((l) => (
                 <optgroup key={l} label={LEVEL_LABEL[l]}>
-                  {db.groups.filter((g) => levelOfGroup(db, g.id) === l).map((g) => <option key={g.id} value={g.id}>{groupLabel(db, g)}</option>)}
+                  {db.groups.filter((g) => levelOfGroup(db, g.id) === l && (g.id === student.groupId || !grupoDeCarreraInactiva(db, g.id))).map((g) => <option key={g.id} value={g.id}>{groupLabel(db, g)}</option>)}
                 </optgroup>
               ))}
             </Select>

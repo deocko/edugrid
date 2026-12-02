@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { AccessDenied } from '../../components/guards'
 import { InvoiceActions } from '../../components/InvoiceActions'
-import { Badge, Button, Card, DemoBadge, EmptyState, LinkButton, PageHeader, type Tone } from '../../components/ui'
-import { formatDate, formatMoney } from '../../lib/format'
+import { Badge, Button, Card, DemoBadge, EmptyState, LinkButton, Modal, Notice, PageHeader, Textarea, type Tone } from '../../components/ui'
+import type { Payment } from '../../data/types'
+import { nombreDe, reciboDePago } from '../../lib/cobro'
+import { useCobro } from '../../lib/cobroCliente'
+import { formatDate, formatMoney, nowISO } from '../../lib/format'
 import { METHOD_LABEL, STATUS_LABEL, studentBalance, studentCharges, type ChargeStatus } from '../../lib/finance'
 import { canSeeStudent, groupLabel, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
@@ -13,6 +16,7 @@ const TONE: Record<ChargeStatus, Tone> = { pagado: 'exito', parcial: 'aviso', ve
 export function StatementPage() {
   const { id = '' } = useParams()
   const { db, session, log } = useApp()
+  const [cancelar, setCancelar] = useState<Payment | null>(null)
   const student = db.students.find((s) => s.id === id)
   const allowed = canSeeStudent(db, session, id)
   const logged = useRef('')
@@ -50,7 +54,7 @@ export function StatementPage() {
       </div>
       <Card title="Movimientos">
         {charges.length === 0 ? (
-          <EmptyState icon="pagos" title="Sin cargos registrados" />
+          <EmptyState icon="pagos" title="Sin cargos registrados">Aquí aparecen las colegiaturas, inscripciones y otros cargos en cuanto la escuela los genera.</EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {charges.map((c) => (
@@ -65,14 +69,27 @@ export function StatementPage() {
                     {c.balance > 0 && <p className="mt-1 text-sm font-semibold text-heading">Saldo {formatMoney(c.balance)}</p>}
                   </div>
                 </div>
-                {c.payments.length > 0 && (
+                {c.payments.length + c.cancelled.length > 0 && (
                   <ul className="mt-2 space-y-2">
+                    {c.cancelled.map((p) => (
+                      <li key={p.id} className="flex flex-col gap-1 rounded-xl border border-dashed border-line px-3 py-2 text-sm md:flex-row md:items-center md:justify-between" data-pago-cancelado={p.id}>
+                        <span className="text-muted">
+                          <span className="line-through">Pago {formatDate(p.paidAt)} · {METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ''} · {formatMoney(p.amount)}</span>
+                          <span className="block text-xs">Cancelado {p.cancelledAt ? formatDate(p.cancelledAt) : ''}{p.cancelledBy ? ` por ${nombreDe(db, p.cancelledBy)}` : ''}{p.cancelReason ? ` · ${p.cancelReason}` : ''}</span>
+                        </span>
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Badge tone="peligro">Cancelado</Badge>
+                          <ReciboAcciones pagoId={p.id} />
+                        </span>
+                      </li>
+                    ))}
                     {c.payments.map((p) => {
                       const inv = db.invoices.find((i) => i.id === p.invoiceId)
                       return (
-                        <li key={p.id} className="flex flex-col gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm md:flex-row md:items-center md:justify-between">
+                        <li key={p.id} className="flex flex-col gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm md:flex-row md:items-center md:justify-between" data-pago={p.id}>
                           <span>
                             Pago {formatDate(p.paidAt)} · {METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ''} · <strong className="text-heading">{formatMoney(p.amount)}</strong>
+                            <span className="mt-1 flex flex-wrap items-center gap-2"><ReciboAcciones pagoId={p.id} />{isAdmin && <Button variant="fantasma" icon="borrar" onClick={() => setCancelar(p)} aria-label={`Cancelar pago ${p.reference}`}>Cancelar pago</Button>}</span>
                           </span>
                           {inv ? (
                             <span className="flex flex-wrap items-center gap-2">
@@ -95,8 +112,68 @@ export function StatementPage() {
         )}
       </Card>
       <p className="mt-4 text-sm no-print">
-        <LinkButton to={isAdmin ? '/pagos' : '/familia/pagos'} variant="fantasma" icon="izquierda">Volver a pagos</LinkButton>
+        <LinkButton to={isAdmin ? '/pagos' : session.role === 'alumno' ? '/alumno/pagos' : '/familia/pagos'} variant="fantasma" icon="izquierda">Volver a pagos</LinkButton>
       </p>
+      <Modal open={!!cancelar} onClose={() => setCancelar(null)} title="Cancelar pago">
+        {cancelar && <CancelarPago pago={cancelar} onDone={() => setCancelar(null)} />}
+      </Modal>
     </>
+  )
+}
+
+/** Ver o pedir el recibo de un pago. */
+function ReciboAcciones({ pagoId }: { pagoId: string }) {
+  const { db, session } = useApp()
+  const { emitirRecibo } = useCobro()
+  const [busy, setBusy] = useState(false)
+  const r = reciboDePago(db, pagoId)
+  if (r) return <LinkButton to={`/pagos/recibo/${r.id}`} variant="fantasma" icon="factura">Recibo {r.folio}</LinkButton>
+  // Pagos de antes del Mensaje 20: la escuela puede emitir su recibo.
+  if (session.role !== 'admin') return null
+  return (
+    <Button variant="fantasma" icon="factura" disabled={busy} onClick={() => { setBusy(true); void emitirRecibo(pagoId).finally(() => setBusy(false)) }}>
+      {busy ? 'Emitiendo…' : 'Emitir recibo'}
+    </Button>
+  )
+}
+
+/** Los pagos no se borran ni se editan: se cancelan con motivo; el saldo vuelve al cargo y el recibo queda cancelado. */
+function CancelarPago({ pago, onDone }: { pago: Payment; onDone: () => void }) {
+  const { db, session, act } = useApp()
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const inv = db.invoices.find((i) => i.id === pago.invoiceId && i.status === 'vigente')
+  const recibo = reciboDePago(db, pago.id)
+  const cargo = db.charges.find((c) => c.id === pago.chargeId)
+  const confirmar = async () => {
+    if (!motivo.trim()) return setError('Escribe el motivo de la cancelación.')
+    setBusy(true)
+    const at = nowISO()
+    await act(
+      async (repo) => {
+        await repo.update('payments', pago.id, { cancelledAt: at, cancelledBy: session.personId, cancelReason: motivo.trim() })
+        if (recibo) await repo.update('paymentReceipts', recibo.id, { status: 'cancelado', cancelledAt: at, cancelledBy: session.personId })
+      },
+      { action: 'Canceló pago', detail: `${cargo?.description ?? ''} · ${formatMoney(pago.amount)} · ${pago.reference}${recibo ? ` · recibo ${recibo.folio}` : ''} · Motivo: ${motivo.trim()}` },
+    )
+    onDone()
+  }
+  if (inv) return <Notice tone="aviso">Este pago tiene la factura {inv.serie}-{inv.folio} vigente. Cancela primero la factura en Facturación.</Notice>
+  return (
+    <div className="space-y-3" data-cancelar-pago>
+      <p className="text-sm">
+        Se cancela el pago de <strong>{formatMoney(pago.amount)}</strong> ({pago.reference}). El monto vuelve al saldo de «{cargo?.description}»{recibo ? <> y el recibo <strong>{recibo.folio}</strong> queda cancelado</> : ''}. No se borra: queda en el historial y en la bitácora.
+      </p>
+      <label className="block text-sm font-semibold text-heading">
+        Motivo
+        <Textarea className="mt-1" rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+      </label>
+      {error && <Notice tone="peligro">{error}</Notice>}
+      <div className="flex justify-end gap-2">
+        <Button variant="secundario" onClick={onDone}>Volver</Button>
+        <Button variant="peligro" onClick={() => void confirmar()} disabled={busy}>{busy ? 'Cancelando…' : 'Cancelar pago'}</Button>
+      </div>
+    </div>
   )
 }

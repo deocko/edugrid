@@ -6,6 +6,9 @@ export const ROL_APP = 'edugrid_app'
 
 const TODAS = ['"escuelas"', ...NOMBRES_TABLAS.map(tablaSql)]
 
+/** Tablas de cuentas (Mensaje 10). También llevan school_id y la misma política RLS. */
+export const TABLAS_CUENTAS = ['"usuarios"', '"perfiles"', '"invitaciones"', '"sesiones"', '"recuperaciones"']
+
 /**
  * Aislamiento por escuela con Row Level Security: cada tabla solo deja ver y
  * cambiar las filas cuyo school_id es la escuela de la transacción
@@ -62,6 +65,236 @@ begin
 end $$`,
     ],
   },
+  {
+    version: 3,
+    nombre: 'Cuentas reales: escuelas con prueba de 30 días, usuarios, perfiles, invitaciones y sesiones',
+    sql: [
+      // Solo se agregan columnas: la escuela demo y todo lo del Mensaje 9 sigue igual.
+      // El id de la escuela es school_id y su fecha de alta, «creada» (created_at la repite).
+      `alter table "escuelas"
+  add column if not exists nombre text,
+  add column if not exists niveles text[] not null default '{}',
+  add column if not exists marca jsonb,
+  add column if not exists trial_ends_at timestamptz,
+  add column if not exists created_at timestamptz generated always as (creada) stored`,
+      // Una cuenta por correo en cada escuela. La contraseña solo se guarda como hash (scrypt) y la pone la persona.
+      `create table if not exists "usuarios" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  correo text not null check (correo = lower(correo)),
+  hash_contrasena text,
+  nombre text not null,
+  estado text not null default 'invitado' check (estado in ('invitado', 'activo')),
+  created_at timestamptz not null default now(),
+  primary key (school_id, id),
+  unique (school_id, correo)
+)`,
+      // Una cuenta puede tener varios perfiles (por ejemplo docente y familia). Cada perfil apunta a su ficha.
+      `create table if not exists "perfiles" (
+  school_id text not null,
+  id text not null,
+  usuario_id text not null,
+  tipo text not null check (tipo in ('administrador', 'docente', 'familia', 'alumno')),
+  personal_id text,
+  docente_id text,
+  alumno_id text,
+  tutor_id text,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id),
+  foreign key (school_id, usuario_id) references "usuarios" (school_id, id) on delete cascade,
+  check (num_nonnulls(personal_id, docente_id, alumno_id, tutor_id) = 1)
+)`,
+      `create unique index if not exists perfiles_unico on "perfiles" (school_id, usuario_id, tipo, coalesce(personal_id, docente_id, alumno_id, tutor_id))`,
+      // Del token solo se guarda su huella (sha-256): quien lea la base no puede usar las ligas.
+      `create table if not exists "invitaciones" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  correo text not null,
+  nombre text not null,
+  tipo text not null check (tipo in ('administrador', 'docente', 'familia', 'alumno')),
+  personal_id text,
+  docente_id text,
+  alumno_id text,
+  tutor_id text,
+  token text not null unique,
+  expira_at timestamptz not null,
+  usada_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      `create table if not exists "sesiones" (
+  school_id text not null,
+  id text not null,
+  usuario_id text not null,
+  perfil_id text,
+  token text not null unique,
+  expira_at timestamptz not null,
+  cerrada_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id),
+  foreign key (school_id, usuario_id) references "usuarios" (school_id, id) on delete cascade
+)`,
+      `create table if not exists "recuperaciones" (
+  school_id text not null,
+  id text not null,
+  usuario_id text not null,
+  token text not null unique,
+  expira_at timestamptz not null,
+  usada_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id),
+  foreign key (school_id, usuario_id) references "usuarios" (school_id, id) on delete cascade
+)`,
+      ...TABLAS_CUENTAS.flatMap(rls),
+      // Para iniciar sesión solo con correo y contraseña: la transacción fija `edugrid.correo`
+      // y ve únicamente las cuentas con ESE correo (y sus escuelas), nada más.
+      `drop policy if exists por_correo on "usuarios"`,
+      `create policy por_correo on "usuarios" for select
+  using (correo = current_setting('edugrid.correo', true))`,
+      `drop policy if exists por_correo on "escuelas"`,
+      `create policy por_correo on "escuelas" for select
+  using (school_id in (select u.school_id from "usuarios" u where u.correo = current_setting('edugrid.correo', true)))`,
+    ],
+  },
+  {
+    version: 4,
+    nombre: 'Una invitación por correo: perfiles adicionales dentro de la misma invitación',
+    sql: [
+      // Si un correo ya tiene invitación pendiente (por ejemplo, la mamá como familia),
+      // los demás perfiles para ese correo (sus hijos como alumnos) se agregan aquí: [{tipo, ref}].
+      `alter table "invitaciones" add column if not exists extra jsonb not null default '[]'::jsonb`,
+      `create index if not exists invitaciones_correo on "invitaciones" (school_id, correo)`,
+    ],
+  },
+  {
+    version: 5,
+    nombre: 'Subdominio propio por escuela (<subdominio>.edugrid.mx)',
+    sql: [
+      `alter table "escuelas" add column if not exists subdominio text`,
+      // Escuelas existentes: la parte del slug del school_id (sin el sufijo hex); si choca, -2, -3…
+      // La escuela demo queda con «demo». Corre como el dueño de la base (que en Neon y en Postgres local
+      // no pasa por RLS). Si no pudiera ver todas las escuelas, el «set not null» de abajo falla y la
+      // migración entera se revierte: nunca queda a medias.
+      `with base as (
+  select school_id, creada,
+    case when school_id = 'demo' then 'demo' else regexp_replace(school_id, '-[0-9a-f]{6}(-1)?$', '') end as b
+  from "escuelas" where subdominio is null
+), corta as (
+  select school_id, creada, case when length(b) < 3 then b || '-escuela' else left(b, 40) end as b from base
+), num as (
+  select school_id, b, row_number() over (partition by b order by creada, school_id) as n from corta
+)
+update "escuelas" e
+set subdominio = case when num.n = 1 then num.b else rtrim(left(num.b, 40 - length('-' || num.n)), '-') || '-' || num.n end
+from num where num.school_id = e.school_id`,
+      `alter table "escuelas" alter column subdominio set not null`,
+      `create unique index if not exists escuelas_subdominio on "escuelas" (subdominio)`,
+      // Buscar la escuela por su dirección web (sin saber su school_id): con «edugrid.subdominio»
+      // la consulta solo ve LA escuela de ese subdominio, igual que «por_correo» para iniciar sesión.
+      `drop policy if exists por_subdominio on "escuelas"`,
+      `create policy por_subdominio on "escuelas" for select
+  using (subdominio = current_setting('edugrid.subdominio', true))`,
+    ],
+  },
+  {
+    version: 6,
+    nombre: 'Cobro a las familias: recibos con folio único, depósitos por validar y comprobantes adjuntos',
+    sql: [
+      // Las dos tablas nuevas tienen la forma de todas las demás (en una base nueva ya las creó la migración 1).
+      ...['"payment_receipts"', '"payment_reviews"'].flatMap((t) => [
+        `create table if not exists ${t} (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+        ...rls(t),
+      ]),
+      // Un folio no se repite dentro de la escuela (la serie lleva el ciclo: R2627-00001).
+      `create unique index if not exists payment_receipts_folio on "payment_receipts" (school_id, (data->>'folio'))`,
+      // Comprobantes que suben las familias. Hoy el archivo (ya comprimido, ≤ 2 MB) va en «datos»;
+      // para pasarlo a R2/S3 basta con subirlo, poner almacen = 'r2' y su clave, y vaciar «datos».
+      `create table if not exists "adjuntos" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  usuario_id text,
+  persona_id text,
+  nombre text not null,
+  tipo text not null,
+  tamano integer not null check (tamano > 0 and tamano <= 2097152),
+  datos text,
+  almacen text not null default 'db' check (almacen in ('db', 'r2', 's3')),
+  clave text,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"adjuntos"'),
+    ],
+  },
+  {
+    version: 7,
+    nombre: 'Roles del personal por escuela (staff_roles) y rol de cada persona (role_assignments)',
+    sql: [
+      // Misma forma que todas las tablas de datos (en una base nueva ya las creó la migración 1).
+      ...['"staff_roles"', '"role_assignments"'].flatMap((t) => [
+        `create table if not exists ${t} (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+        ...rls(t),
+      ]),
+    ],
+  },
+  {
+    version: 8,
+    nombre: 'Respaldo y almacenamiento por escuela: destino, programación e historial con el paquete',
+    sql: [
+      // Destino y programación de cada escuela (nombre de la cuenta conectada, nunca contraseñas ni llaves).
+      `create table if not exists "respaldo_config" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  data jsonb not null,
+  proximo timestamptz,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"respaldo_config"'),
+      // El cron de respaldos automáticos (sin sesión) necesita saber qué escuelas tocan: con
+      // «edugrid.cron» solo puede LEER esta tabla (escuela y hora), nunca los datos de las escuelas.
+      `drop policy if exists para_cron on "respaldo_config"`,
+      `create policy para_cron on "respaldo_config" for select using (current_setting('edugrid.cron', true) = 'si')`,
+      // Historial. «paquete» es la exportación completa de UNA escuela; los más viejos se depuran.
+      `create table if not exists "respaldos" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  data jsonb not null,
+  paquete jsonb,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"respaldos"'),
+    ],
+  },
+  {
+    version: 9,
+    nombre: 'Carreras del nivel Universidad (cada una con sus semestres)',
+    sql: [
+      // Misma forma que todas las tablas de datos (en una base nueva ya la creó la migración 1).
+      `create table if not exists "carreras" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"carreras"'),
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (
@@ -100,8 +333,8 @@ const PUEDE_ROL = `case when exists (select 1 from pg_roles where rolname = '${R
 export async function prepararEsquema(db: Ejecutor): Promise<{ aplicadas: number[]; puedeUsarRol: boolean }> {
   const ultima = MIGRACIONES.at(-1)?.version ?? 0
   try {
-    const [f] = await db.consulta(`select coalesce(max(version), 0)::int as v, ${PUEDE_ROL} as puede from "edugrid_migraciones"`)
-    if (Number(f?.v) === ultima) return { aplicadas: [], puedeUsarRol: f?.puede === true }
+    const [f] = await db.consulta(`select coalesce(max(version), 0)::int as v, count(*)::int as n, ${PUEDE_ROL} as puede from "edugrid_migraciones"`)
+    if (Number(f?.v) === ultima && Number(f?.n) === MIGRACIONES.length) return { aplicadas: [], puedeUsarRol: f?.puede === true }
   } catch {
     // La tabla de control todavía no existe: base nueva.
   }

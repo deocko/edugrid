@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ATT_LABEL } from '../../lib/attendance'
 import { checkinsOfDay } from '../../lib/presence'
-import { Avatar, Button, Card, EmptyState, Field, Input, Notice, PageHeader, Select } from '../../components/ui'
+import { Avatar, Button, Card, EmptyState, Field, Notice, PageHeader, Select } from '../../components/ui'
 import type { AttendanceRecord, AttendanceStatus } from '../../data/types'
 import { formatDateLong, todayISO, plural } from '../../lib/format'
 import { groupLabel, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { useManagedGroups } from './useTeacherGroups'
+import { DateInput } from '../../components/DateInput'
 
 const STATUSES: AttendanceStatus[] = ['presente', 'retardo', 'falta', 'justificada']
 const ACTIVE: Record<AttendanceStatus, string> = {
@@ -46,7 +47,12 @@ export function AttendancePage() {
     setSaved(`Asistencia guardada para ${plural(students.length, 'alumno', 'alumnos')}.`)
   }
 
-  if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados" />
+  if (groups.length === 0)
+    return session.role === 'admin' ? (
+      <EmptyState icon="alumnos" title="La escuela aún no tiene grupos">Crea los grupos en Ciclos y grupos para pasar lista.</EmptyState>
+    ) : (
+      <EmptyState icon="alumnos" title="No tienes grupos asignados">Cuando la dirección te asigne un grupo, aparecerá aquí.</EmptyState>
+    )
 
   return (
     <>
@@ -60,13 +66,13 @@ export function AttendancePage() {
               </Select>
             )}
           </Field>
-          <Field label="Fecha">{(id) => <Input id={id} type="date" value={date} max={todayISO()} onChange={(e) => { setDate(e.target.value); setDraft({}); setSaved('') }} />}</Field>
+          <Field label="Fecha">{(id) => <DateInput id={id} value={date} max={todayISO()} onChange={(v) => { if (!v) return; setDate(v); setDraft({}); setSaved('') }} />}</Field>
         </div>
       </Card>
       {!allowed ? (
         <Notice tone="peligro">Este grupo no está asignado a tu cuenta.</Notice>
       ) : students.length === 0 ? (
-        <EmptyState icon="alumnos" title="Este grupo aún no tiene alumnos" />
+        <EmptyState icon="alumnos" title="Este grupo aún no tiene alumnos">{session.role === 'admin' ? 'Inscribe alumnos o impórtalos desde Excel en Alumnos.' : 'Cuando la dirección inscriba alumnos en este grupo, aparecerán aquí.'}</EmptyState>
       ) : (
         <Card
           title={plural(students.length, 'alumno', 'alumnos')}

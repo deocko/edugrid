@@ -73,8 +73,22 @@ Solo si las necesitas, en **Settings → Environment Variables**:
 | `EDUGRID_SEMILLA_DEMO` | `no` | Que una base vacía no se llene con los datos de ejemplo. |
 | `EDUGRID_ESCUELA` | p. ej. `montesol` | Escuela que atiende este despliegue (por omisión `demo`). |
 
+### Cuentas reales y correos (Mensaje 10)
+
+| Variable | Valor | Para qué |
+| --- | --- | --- |
+| `RESEND_API_KEY` | la llave de Resend (márcala **Sensitive**) | Mandar de verdad los correos de invitación y de recuperar contraseña. Sin ella, EDUGRID **no envía nada** y queda en modo demo: lo registra en el log (sin la liga), las invitaciones muestran su liga en pantalla (solo fuera de Production) y la recuperación de contraseña **nunca** la muestra. |
+| `EDUGRID_CORREO_REMITENTE` | p. ej. `EDUGRID <no-responder@tudominio.mx>` | Remitente de los correos. Debe ser de un dominio verificado en Resend. Si falta, se usa `onboarding@resend.dev`, que solo entrega al correo dueño de la cuenta de Resend (sirve para probar). |
+| `EDUGRID_URL_APP` | p. ej. `https://app.tudominio.mx` | Dirección que llevan las ligas de los correos. Si no se pone, se usa la del sitio que hizo la petición. |
+| `EDUGRID_CONTACTO` | un correo o una liga | A dónde lleva el botón «Contactar para contratar» cuando termina la prueba. |
+| `EDUGRID_SIMULAR_PRUEBA` | `si` | Muestra «Solo pruebas: terminar la prueba» en el tablero. En las versiones Preview ya aparece solo; nunca lo actives en Production. |
+| `VITE_RECAPTCHA_SITE_KEY` | la clave **de sitio** de reCAPTCHA v3 (pública) | Protege «Registrar escuela» y la aceptación de invitaciones. Se lee al **construir** la app: después de ponerla, vuelve a desplegar. Sin ella no se carga Google y nada se bloquea (modo demo). Con ella aparece el sello de reCAPTCHA abajo a la derecha en esas dos pantallas. |
+| `RECAPTCHA_SECRET` | la clave **secreta** de reCAPTCHA v3 (márcala **Sensitive**) | El servidor la usa para preguntar a Google y exige `success` y una calificación (score) de 0.5 o más; si no, responde 400 y no crea nada. Sin ella el servidor acepta sin verificar (modo demo). Pon las **dos** variables juntas. |
+
+Las contraseñas se guardan solo como hash (scrypt) en la tabla `usuarios`; los tokens de sesión, invitación y recuperación, solo como huella (sha-256). Ninguna llave va en el código.
+
 ## Más adelante
 
-- **Rama production de Neon:** cuando haya inicio de sesión real y datos de una escuela de verdad, en Vercel se pone la cadena de **production** solo para el entorno **Production**, con `EDUGRID_SEMILLA_DEMO=no`. La rama **dev** se queda para pruebas.
+- **Rama production de Neon:** ahora que hay inicio de sesión real, cuando entren datos de una escuela de verdad, en Vercel se pone la cadena de **production** solo para el entorno **Production**, con `EDUGRID_SEMILLA_DEMO=no`. La rama **dev** se queda para pruebas.
 - **Cambiar de hosting:** la API es Node estándar. Si después prefieres un VPS con Coolify o Dokploy, se usa `npm run build:servidor` y `npm run servidor` con la misma `DATABASE_URL`, sin reescribir nada.
 - **Archivos** (fotos, tareas, recibos): irán a un almacenamiento de archivos (R2/S3), no a la base de datos.

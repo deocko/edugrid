@@ -6,6 +6,7 @@ import { useApp } from '../../state/context'
 import { useManagedGroups } from './useTeacherGroups'
 import { SubjectTag } from '../../components/Subject'
 import { subjectStripe } from '../../lib/subjects'
+import { DateInput } from '../../components/DateInput'
 
 export function HomeworkPage() {
   const { db, session, act } = useApp()
@@ -27,7 +28,7 @@ export function HomeworkPage() {
     setError('')
   }
 
-  if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados" />
+  if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados">La dirección te asigna grupos en Ciclos y grupos → Materias y docentes. Cuando lo haga, podrás dejar tareas.</EmptyState>
   return (
     <>
       <PageHeader title="Tareas" subtitle="Lo que dejes aquí lo ven tus alumnos y sus familias." />
@@ -43,14 +44,14 @@ export function HomeworkPage() {
             </Field>
             <Field label="Título">{(id) => <Input id={id} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />}</Field>
             <Field label="Instrucciones">{(id) => <Textarea id={id} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}</Field>
-            <Field label="Fecha de entrega">{(id) => <Input id={id} type="date" min={todayISO()} value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />}</Field>
+            <Field label="Fecha de entrega">{(id) => <DateInput id={id} min={todayISO()} value={form.dueDate} onChange={(v) => setForm({ ...form, dueDate: v })} />}</Field>
             {error && <Notice tone="peligro">{error}</Notice>}
             <Button type="submit" icon="mas" className="w-full">Publicar tarea</Button>
           </form>
         </Card>
         <Card title="Tareas publicadas" className="lg:col-span-2 lg:order-1">
           {list.length === 0 ? (
-            <EmptyState icon="tareas" title="Aún no dejas tareas" />
+            <EmptyState icon="tareas" title="Aún no dejas tareas">Las tareas que dejes a este grupo aparecerán aquí con su fecha de entrega.</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
               {list.map((h) => (

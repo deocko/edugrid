@@ -77,7 +77,7 @@ export function StatusPage() {
     setMsg({ tone: 'exito', text: `Listo: la familia de ${current.firstName} ya recibió la novedad.` })
   }
 
-  if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados" />
+  if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados">La dirección te asigna grupos en Ciclos y grupos → Materias y docentes. Cuando lo haga, aparecerán aquí.</EmptyState>
 
   return (
     <>

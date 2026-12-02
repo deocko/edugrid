@@ -25,8 +25,16 @@ const conRol = new WeakMap<Ejecutor, boolean>()
  * `edugrid.escuela` (lo que usan las políticas RLS) y, si se puede, cambia al rol
  * edugrid_app. Además, cada consulta filtra por school_id por su cuenta.
  */
-async function enEscuela(db: Ejecutor, escuela: string, consultas: Consulta[]): Promise<Record<string, unknown>[][]> {
-  const previas: Consulta[] = [{ text: `select set_config('edugrid.escuela', $1, true)`, params: [escuela] }]
+export async function enEscuela(db: Ejecutor, escuela: string, consultas: Consulta[]): Promise<Record<string, unknown>[][]> {
+  return enContexto(db, { 'edugrid.escuela': escuela }, consultas)
+}
+
+/**
+ * Igual que enEscuela, pero con los ajustes que se pidan. Para iniciar sesión se fija
+ * `edugrid.correo` (sin escuela): las políticas RLS solo dejan ver las cuentas con ese correo.
+ */
+export async function enContexto(db: Ejecutor, ajustes: Record<string, string>, consultas: Consulta[]): Promise<Record<string, unknown>[][]> {
+  const previas: Consulta[] = Object.entries(ajustes).map(([k, v]) => ({ text: `select set_config($1, $2, true)`, params: [k, v] }))
   if (conRol.get(db)) previas.push({ text: `set local role ${ROL_APP}` })
   const r = await db.transaccion([...previas, ...consultas])
   return r.slice(previas.length)
@@ -41,7 +49,7 @@ export const aislamiento = (db: Ejecutor): 'rls' | 'filtro' => (conRol.get(db) ?
  * Todas las consultas reciben la escuela (`school_id`) como primer parámetro y
  * filtran por ella: así una escuela nunca lee ni cambia datos de otra.
  */
-function insertarFilas(escuela: string, tabla: TableName, filas: unknown[]): Consulta {
+export function insertarFilas(escuela: string, tabla: TableName, filas: unknown[]): Consulta {
   return {
     text: `insert into ${tablaSql(tabla)} (school_id, id, data)
 select $1, f->>'id', f from jsonb_array_elements($2::jsonb) with ordinality as e(f, n) order by n
@@ -55,13 +63,31 @@ export async function cargarSemilla(db: Ejecutor, escuela: string, semilla: Data
   const consultas: Consulta[] = [
     // Al borrar la escuela se borran en cascada sus filas de todas las tablas (y de ninguna otra escuela).
     { text: 'delete from "escuelas" where school_id = $1', params: [escuela] },
-    { text: 'insert into "escuelas" (school_id, data) values ($1, $2::jsonb)', params: [escuela, json(semilla.meta)] },
+    // La escuela demo conserva su subdominio «demo» (el mismo que su school_id).
+    { text: 'insert into "escuelas" (school_id, data, subdominio) values ($1, $2::jsonb, $1)', params: [escuela, json(semilla.meta)] },
   ]
   for (const t of NOMBRES_TABLAS) {
     const filas = semilla[t] as unknown[]
     if (filas.length) consultas.push(insertarFilas(escuela, t, filas))
   }
   await enEscuela(db, escuela, consultas)
+}
+
+let esquemas = new WeakMap<Ejecutor, Promise<void>>()
+
+/** Crea las tablas que falten (una vez por conexión) y averigua si se puede usar el rol edugrid_app. */
+export function asegurarEsquema(db: Ejecutor): Promise<void> {
+  let listo = esquemas.get(db)
+  if (!listo) {
+    listo = prepararEsquema(db)
+      .then((r) => void conRol.set(db, r.puedeUsarRol))
+      .catch((e: unknown) => {
+        esquemas.delete(db)
+        throw e
+      })
+    esquemas.set(db, listo)
+  }
+  return listo
 }
 
 const listas = new Map<string, Promise<void>>()
@@ -74,7 +100,7 @@ export function prepararBase(db: Ejecutor, escuela: string, semilla: () => Datab
   let listo = listas.get(escuela)
   if (!listo) {
     listo = (async () => {
-      conRol.set(db, (await prepararEsquema(db)).puedeUsarRol)
+      await asegurarEsquema(db)
       const existe = await una(db, escuela, { text: 'select 1 from "escuelas" where school_id = $1', params: [escuela] })
       if (existe.length === 0 && cargarDemo) await cargarSemilla(db, escuela, semilla())
     })().catch((e: unknown) => {
@@ -87,7 +113,26 @@ export function prepararBase(db: Ejecutor, escuela: string, semilla: () => Datab
 }
 
 /** Solo para pruebas: olvida que la base ya se preparó. */
-export const olvidarPreparacion = () => listas.clear()
+export const olvidarPreparacion = () => {
+  listas.clear()
+  esquemas = new WeakMap()
+}
+
+/**
+ * Clave en «escuelas».data con la aceptación de los términos de cada cuenta (Mensaje 23):
+ * { [usuarioId]: { at, version, correo, origen } }. La escribe solo el servidor al registrar o al
+ * aceptar una invitación; nunca viaja al navegador ni se puede cambiar con una operación «meta».
+ */
+export const CLAVE_ACEPTACIONES = 'aceptacionesTerminos'
+
+/** Consulta que guarda la aceptación de los términos de una cuenta (sin tocar las demás). */
+export function guardarAceptacion(escuela: string, usuarioId: string, aceptacion: AceptacionTerminos): Consulta {
+  return {
+    text: `update "escuelas" set data = data || jsonb_build_object('${CLAVE_ACEPTACIONES}', coalesce(data->'${CLAVE_ACEPTACIONES}', '{}'::jsonb) || jsonb_build_object($2::text, $3::jsonb)) where school_id = $1`,
+    params: [escuela, usuarioId, JSON.stringify(aceptacion)],
+  }
+}
+export interface AceptacionTerminos { at: string; version: string; correo: string; origen: 'registro' | 'invitacion' }
 
 /** Todos los datos en una sola consulta, en el orden en que se guardaron. */
 export async function leerTodo(db: Ejecutor, escuela: string): Promise<Database> {
@@ -98,7 +143,7 @@ export async function leerTodo(db: Ejecutor, escuela: string): Promise<Database>
   const bloques: string[] = []
   for (let i = 0; i < partes.length; i += 40) bloques.push(`jsonb_build_object(${partes.slice(i, i + 40).join(', ')})`)
   const filas = await una(db, escuela, {
-    text: `select jsonb_build_object('meta', (select data from "escuelas" where school_id = $1)) || ${bloques.join(' || ')} as db`,
+    text: `select jsonb_build_object('meta', (select data - '${CLAVE_ACEPTACIONES}' from "escuelas" where school_id = $1)) || ${bloques.join(' || ')} as db`,
     params: [escuela],
   })
   const db0 = filas[0]?.db
@@ -108,6 +153,12 @@ export async function leerTodo(db: Ejecutor, escuela: string): Promise<Database>
 }
 
 /** Las consultas de un cambio. Si el registro no existe, `edugrid_exigir` cancela toda la transacción. */
+function sinAceptaciones(cambios: Record<string, unknown>): Record<string, unknown> {
+  const { [CLAVE_ACEPTACIONES]: _fuera, ...resto } = cambios
+  void _fuera
+  return resto
+}
+
 function consultasDe(escuela: string, o: Cambio): Consulta[] {
   switch (o.op) {
     case 'insert':
@@ -131,7 +182,7 @@ function consultasDe(escuela: string, o: Cambio): Consulta[] {
           text: `with u as (
   update "escuelas" set data = (data - $3::text[]) || $2::jsonb, actualizado = now() where school_id = $1 returning 1
 ) select edugrid_exigir(count(*), $4) from u`,
-          params: [escuela, json(o.cambios), o.quitar ?? [], 'Esta escuela todavía no tiene datos.'],
+          params: [escuela, json(sinAceptaciones(o.cambios)), (o.quitar ?? []).filter((k) => k !== CLAVE_ACEPTACIONES), 'Esta escuela todavía no tiene datos.'],
         },
       ]
   }

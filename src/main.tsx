@@ -2,6 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import './index.css'
+// Mensaje 25: escucha desde el inicio el aviso de instalación (llega antes de entrar).
+import './lib/instalar'
 import { StoreProvider } from './state/StoreProvider'
 
 // El navegador no debe recordar a media página la posición al regresar: cada página empieza arriba.

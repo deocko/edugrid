@@ -1,7 +1,7 @@
 // Reglas de visibilidad de datos por rol. Toda pantalla que muestre datos de
 // alumnos debe pasar por estas funciones: así nunca se muestran datos de un
 // menor a quien no le corresponde.
-import type { Announcement, Database, Group, Guardian, Level, SchoolEvent, Session, Student } from '../data/types'
+import type { Announcement, Carrera, Database, Group, Guardian, Level, SchoolEvent, Session, Student } from '../data/types'
 
 export const gradeOfGroup = (db: Database, groupId: string) => {
   const group = db.groups.find((g) => g.id === groupId)
@@ -10,11 +10,19 @@ export const gradeOfGroup = (db: Database, groupId: string) => {
 
 export const levelOfGroup = (db: Database, groupId: string): Level | undefined => gradeOfGroup(db, groupId)?.level
 
+/** Carrera del grupo (solo universidad con carrera). */
+export const carreraOfGroup = (db: Database, groupId: string): Carrera | undefined => {
+  const id = gradeOfGroup(db, groupId)?.carreraId
+  return id ? (db.carreras ?? []).find((c) => c.id === id) : undefined
+}
+
+/** «3° de primaria A»; en universidad con carrera: «Ingeniería en Sistemas Computacionales · 3° semestre A». */
 export const groupLabel = (db: Database, group: Group | string | undefined) => {
   const g = typeof group === 'string' ? db.groups.find((x) => x.id === group) : group
   if (!g) return 'Sin grupo'
   const grade = db.grades.find((x) => x.id === g.gradeId)
-  return `${grade?.name ?? ''} ${g.name}`.trim()
+  const carrera = grade?.carreraId ? (db.carreras ?? []).find((c) => c.id === grade.carreraId) : undefined
+  return `${carrera ? `${carrera.nombre} · ` : ''}${grade?.name ?? ''} ${g.name}`.trim()
 }
 
 export const studentName = (s: Student | undefined) => (s ? `${s.firstName} ${s.lastName}` : 'Alumno')
@@ -23,6 +31,15 @@ export const teacherName = (db: Database, id: string) => {
   const t = db.teachers.find((x) => x.id === id)
   return t ? `${t.firstName} ${t.lastName}` : 'Docente'
 }
+
+/** Nombre del titular del grupo, o «Sin asignar» (nunca «Docente» ni vacío). */
+export const homeroomName = (db: Database, group: Group | undefined) => {
+  const t = group?.homeroomTeacherId ? db.teachers.find((x) => x.id === group.homeroomTeacherId) : undefined
+  return t ? `${t.firstName} ${t.lastName}` : 'Sin asignar'
+}
+
+/** Salón del grupo, o «Sin asignar» (nunca vacío). */
+export const roomName = (group: Group | undefined) => group?.room?.trim() || 'Sin asignar'
 
 export const subjectName = (db: Database, id: string) => db.subjects.find((x) => x.id === id)?.name ?? 'Materia'
 
@@ -94,9 +111,19 @@ export const LEVEL_LABEL: Record<Level, string> = {
   primaria: 'Primaria',
   secundaria: 'Secundaria',
   preparatoria: 'Preparatoria',
+  universidad: 'Universidad',
 }
 
-export const LEVELS: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria']
+export const LEVELS: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'preparatoria', 'universidad']
+
+/**
+ * Niveles que atiende (contrató) la escuela: los que tienen grados. Una escuela solo de
+ * primaria ve únicamente Primaria en tablero, filtros y Ciclos y grupos.
+ */
+export const schoolLevels = (db: Database): Level[] => {
+  const con = new Set(db.grades.map((g) => g.level))
+  return LEVELS.filter((l) => con.has(l))
+}
 
 export const isPreschool = (level: Level | undefined) => level === 'maternal' || level === 'kinder'
 
@@ -141,3 +168,7 @@ export function familiesOf(db: Database, students: Student[]): Family[] {
   }
   return [...map.values()]
 }
+
+/** Texto de un evento en los calendarios: hora (si tiene), descripción, fin y a quién va dirigido. */
+export const eventDetail = (db: Database, e: SchoolEvent) =>
+  [e.time ? `${e.time} h` : '', e.description, e.endDate ? `Hasta el ${new Date(`${e.endDate}T12:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}.` : '', audienceLabel(db, e.audience)].filter(Boolean).join(' · ')

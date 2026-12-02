@@ -5,10 +5,18 @@ import { PersonAvatarButton } from '../../components/PersonPhotos'
 import type { Guardian, Level, Student } from '../../data/types'
 import { formatMoney, nowISO, uid, plural } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
-import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, studentName } from '../../lib/scope'
+import { LEVEL_LABEL, groupLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
 import { newQrCode } from '../../lib/qr'
 import { useApp } from '../../state/context'
 import { GuardianPicker } from '../../components/GuardianPicker'
+import { ImportarExcel, ListaInvitaciones } from '../../components/ImportarExcel'
+import { useInvitar } from '../../lib/invitar'
+import { BotonExportar } from '../../components/BotonExportar'
+import { InvitacionesModulo } from '../../components/Invitaciones'
+import type { ResultadoInvitacion } from '../../data/cuentaTipos'
+import { isPreschool } from '../../lib/scope'
+import { DateInput } from '../../components/DateInput'
+import { carrerasDe, gradosDeCarrera, gradosUniversidadSinCarrera } from '../../lib/carreras'
 
 const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
 
@@ -20,6 +28,7 @@ export function Students() {
   const [groupId, setGroupId] = useState('')
   const [showWithdrawn, setShowWithdrawn] = useState(false)
   const [created, setCreated] = useState<Student | null>(null)
+  const [invitadas, setInvitadas] = useState<ResultadoInvitacion[]>([])
   const open = params.get('alta') === '1'
 
   const list = useMemo(() => {
@@ -38,9 +47,26 @@ export function Students() {
         title="Alumnos"
         subtitle={`${plural(db.students.filter((s) => s.status === 'activo').length, 'alumno inscrito', 'alumnos inscritos')} en el ciclo actual`}
         actions={
-          <Button icon="mas" onClick={() => setParams({ alta: '1' })}>
-            Inscribir alumno
-          </Button>
+          <>
+            <Button icon="mas" onClick={() => setParams({ alta: '1' })}>
+              Inscribir alumno
+            </Button>
+            <ImportarExcel tipo="alumnos" />
+            <BotonExportar
+              datos={() => ({
+                archivo: showWithdrawn ? 'alumnos-dados-de-baja' : 'alumnos',
+                hoja: 'Alumnos',
+                columnas: ['Alumno', 'Matrícula', 'Grupo', 'Consentimiento', 'Saldo'],
+                filas: list.map((s) => [
+                  studentName(s),
+                  s.enrollmentId,
+                  groupLabel(db, s.groupId),
+                  s.guardianIds.every((gid) => db.guardians.find((g) => g.id === gid)?.consentAt) ? 'Firmado' : 'Pendiente',
+                  studentBalance(db, s.id).balance,
+                ]),
+              })}
+            />
+          </>
         }
       />
       {created && (
@@ -55,6 +81,7 @@ export function Students() {
               Generar cargo
             </Link>
           </Notice>
+          {invitadas.length > 0 && <div className="mt-3"><ListaInvitaciones resultados={invitadas} /></div>}
         </div>
       )}
       <Card>
@@ -64,7 +91,7 @@ export function Students() {
             {(id) => (
               <Select id={id} value={level} onChange={(e) => { setLevel(e.target.value as Level | ''); setGroupId('') }}>
                 <option value="">Todos los niveles</option>
-                {LEVELS.map((l) => (
+                {schoolLevels(db).map((l) => (
                   <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
                 ))}
               </Select>
@@ -83,7 +110,7 @@ export function Students() {
         </div>
         <Switch className="mb-3" checked={showWithdrawn} onChange={setShowWithdrawn} label={`Mostrar alumnos dados de baja (${db.students.filter((s) => s.status === 'baja').length})`} />
         {list.length === 0 ? (
-          <EmptyState icon="buscar" title={showWithdrawn ? 'No hay alumnos dados de baja' : 'No encontramos alumnos'}>{showWithdrawn ? 'Cuando des de baja a un alumno, aparecerá aquí.' : 'Prueba con otro nombre o quita los filtros.'}</EmptyState>
+          <EmptyState icon="buscar" title={showWithdrawn ? 'No hay alumnos dados de baja' : db.students.some((s) => s.status === 'activo') ? 'No encontramos alumnos' : 'Aún no hay alumnos inscritos'}>{showWithdrawn ? 'Cuando des de baja a un alumno, aparecerá aquí.' : db.students.some((s) => s.status === 'activo') ? 'Prueba con otro nombre o quita los filtros.' : 'Inscribe a tu primer alumno o impórtalos desde Excel.'}</EmptyState>
         ) : (
           <Table caption="Lista de alumnos">
             <thead>
@@ -121,10 +148,12 @@ export function Students() {
           </Table>
         )}
       </Card>
+      <InvitacionesModulo tipo="alumno" />
       <Modal open={open} onClose={() => setParams({})} title="Inscribir alumno">
         <EnrollForm
-          onDone={(s) => {
+          onDone={(s, r) => {
             setCreated(s)
+            setInvitadas(r)
             setParams({})
           }}
         />
@@ -133,11 +162,30 @@ export function Students() {
   )
 }
 
-function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
-  const { db, act } = useApp()
+function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvitacion[]) => void }) {
+  const { db, act, esDemo } = useApp()
+  const invitar = useInvitar()
   const [form, setForm] = useState({ firstName: '', lastName: '', birthDate: '', curp: '', groupId: '', guardianMode: 'nuevo' as 'nuevo' | 'existente', guardianId: '', gFirst: '', gLast: '', gRelation: 'Madre' as Guardian['relation'], gEmail: '', gPhone: '', consent: false })
   const [error, setError] = useState('')
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }))
+  // Universidad (Mensaje 26): primero la carrera, luego el semestre y el grupo. «» = semestres generales (sin carrera).
+  const [uni, setUni] = useState<{ on: boolean; carreraId: string; gradeId: string }>({ on: false, carreraId: '', gradeId: '' })
+  const ciclo = db.cycles.find((c) => c.active)
+  const gruposDe = (gradeId: string) => db.groups.filter((g) => g.gradeId === gradeId && (!ciclo || g.cycleId === ciclo.id))
+  const carrerasActivas = carrerasDe(db).filter((c) => c.activa && gradosDeCarrera(db, c.id).some((g) => gruposDe(g.id).length))
+  const generales = gradosUniversidadSinCarrera(db).filter((g) => gruposDe(g.id).length)
+  const hayUniversidad = carrerasActivas.length > 0 || generales.length > 0
+  const semestres = uni.on ? (uni.carreraId ? gradosDeCarrera(db, uni.carreraId) : generales).filter((g) => gruposDe(g.id).length) : []
+  const elegirGrupo = (v: string) => {
+    if (v === '__universidad') {
+      const carreraId = carrerasActivas[0]?.id ?? ''
+      setUni({ on: true, carreraId, gradeId: '' })
+      set('groupId', '')
+    } else {
+      setUni({ on: false, carreraId: '', gradeId: '' })
+      set('groupId', v)
+    }
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -157,7 +205,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
         : null
     if (newGuardian) guardianId = newGuardian.id
     const seq = db.students.length + 1
-    const student: Student = { id: uid('al'), firstName: form.firstName.trim(), lastName: form.lastName.trim(), birthDate: form.birthDate, curp: curp || 'PENDIENTE', groupId: form.groupId, guardianIds: [guardianId], enrollmentId: `DEMO-${String(seq).padStart(4, '0')}`, status: 'activo', createdAt: now, qrCode: newQrCode(db.students.map((x) => x.qrCode)) }
+    const student: Student = { id: uid('al'), firstName: form.firstName.trim(), lastName: form.lastName.trim(), birthDate: form.birthDate, curp: curp || 'PENDIENTE', groupId: form.groupId, guardianIds: [guardianId], enrollmentId: `${esDemo ? 'DEMO' : 'MAT'}-${String(seq).padStart(4, '0')}`, status: 'activo', createdAt: now, qrCode: newQrCode(db.students.map((x) => x.qrCode)) }
     await act(
       async (repo) => {
         if (newGuardian) await repo.insert('guardians', [newGuardian])
@@ -166,7 +214,16 @@ function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
       },
       { action: 'Inscribió alumno', detail: `${studentName(student)} en ${groupLabel(db, student.groupId)}` },
     )
-    onDone(student)
+    // La familia nueva con correo recibe su invitación; el alumno (desde primaria) también, al correo de su tutor.
+    // E1: con un tutor ya registrado, el hijo nuevo también recibe su perfil de Alumno (si la familia ya
+    // tiene cuenta, el servidor lo agrega directo a esa cuenta; si no, va en su invitación pendiente).
+    const tutor = newGuardian ?? db.guardians.find((g) => g.id === guardianId)
+    const correo = tutor?.email.trim().toLowerCase() ?? ''
+    const alumno = isPreschool(levelOfGroup(db, student.groupId)) ? [] : [{ tipo: 'alumno' as const, referencia: student.id, correo, nombre: studentName(student) }]
+    const invitadas = tutor && correo
+      ? await invitar(newGuardian ? [{ tipo: 'familia', referencia: newGuardian.id, correo, nombre: `${newGuardian.firstName} ${newGuardian.lastName}` }, ...alumno] : alumno)
+      : []
+    onDone(student, invitadas)
   }
 
   return (
@@ -175,23 +232,64 @@ function EnrollForm({ onDone }: { onDone: (s: Student) => void }) {
         <legend className="mb-2 text-sm font-bold text-heading">Datos del alumno</legend>
         <Field label="Nombre(s)">{(id) => <Input id={id} value={form.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="off" />}</Field>
         <Field label="Apellidos">{(id) => <Input id={id} value={form.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="off" />}</Field>
-        <Field label="Fecha de nacimiento">{(id) => <Input id={id} type="date" value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} />}</Field>
+        <Field label="Fecha de nacimiento">{(id) => <DateInput id={id} value={form.birthDate} onChange={(v) => set('birthDate', v)} />}</Field>
         <Field label="CURP (opcional)" hint="Puedes capturarla después">{(id) => <Input id={id} value={form.curp} maxLength={18} onChange={(e) => set('curp', e.target.value.toUpperCase())} />}</Field>
         <div className="sm:col-span-2">
           <Field label="Grupo">
             {(id) => (
-              <Select id={id} value={form.groupId} onChange={(e) => set('groupId', e.target.value)}>
+              <Select id={id} value={uni.on ? '__universidad' : form.groupId} onChange={(e) => elegirGrupo(e.target.value)}>
                 <option value="">Elige un grupo</option>
-                {LEVELS.map((l) => (
+                {schoolLevels(db).filter((l) => l !== 'universidad' && db.groups.some((g) => levelOfGroup(db, g.id) === l)).map((l) => (
                   <optgroup key={l} label={LEVEL_LABEL[l]}>
                     {db.groups.filter((g) => levelOfGroup(db, g.id) === l).map((g) => (
                       <option key={g.id} value={g.id}>{groupLabel(db, g)}</option>
                     ))}
                   </optgroup>
                 ))}
+                {hayUniversidad && (
+                  <optgroup label={LEVEL_LABEL.universidad}>
+                    <option value="__universidad">Universidad: elegir carrera, semestre y grupo</option>
+                  </optgroup>
+                )}
               </Select>
             )}
           </Field>
+          {uni.on && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2" data-inscribir-universidad>
+              <div className="sm:col-span-2">
+              <Field label="Carrera">
+                {(id) => (
+                  <Select id={id} value={uni.carreraId} onChange={(e) => { setUni({ on: true, carreraId: e.target.value, gradeId: '' }); set('groupId', '') }}>
+                    {carrerasActivas.map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.clave ? ` (${c.clave})` : ''}</option>)}
+                    {generales.length > 0 && <option value="">Sin carrera (semestres generales)</option>}
+                  </Select>
+                )}
+              </Field>
+              </div>
+              <Field label="Semestre">
+                {(id) => (
+                  <Select id={id} value={uni.gradeId} onChange={(e) => { const gradeId = e.target.value; setUni({ ...uni, gradeId }); set('groupId', gruposDe(gradeId).length === 1 ? gruposDe(gradeId)[0]!.id : '') }}>
+                    <option value="">Elige el semestre</option>
+                    {semestres.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+              <Field label="Grupo">
+                {(id) => (
+                  <Select id={id} value={form.groupId} onChange={(e) => set('groupId', e.target.value)} disabled={!uni.gradeId}>
+                    <option value="">{uni.gradeId ? 'Elige el grupo' : 'Primero el semestre'}</option>
+                    {uni.gradeId && gruposDe(uni.gradeId).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          )}
+          {db.groups.length === 0 && (
+            <p className="mt-2 text-sm text-warning" role="status">
+              Tu escuela todavía no tiene grupos. Créalos en{' '}
+              <Link to="/admin/escuela" className="font-semibold text-link underline">Ciclos y grupos</Link> o importa tus alumnos desde Excel (la vista previa te avisa antes de crear un grupo).
+            </p>
+          )}
         </div>
       </fieldset>
 

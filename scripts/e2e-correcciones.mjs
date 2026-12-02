@@ -43,7 +43,7 @@ const pick = (d) => JSON.stringify({ groups: d.groups, students: d.students, tea
 const resetFromLogin = async () => {
   await page.goto(`${BASE}#/`)
   await page.evaluate(() => localStorage.removeItem('edugrid.demo.sesion'))
-  await page.goto(`${BASE}?v=${++v}#/`)
+  await page.goto(`${BASE}?v=${++v}#/demo`)
   await page.getByRole('button', { name: 'Restablecer datos demo' }).click()
   await page.getByRole('button', { name: 'Sí, restablecer' }).click()
   await page.waitForFunction(() => !!localStorage.getItem('edugrid.demo.db.v1'))
@@ -210,7 +210,7 @@ const bottom = page.getByRole('navigation', { name: 'Navegación principal' }).l
 if (await bottom.getByRole('button', { name: 'Más' }).count()) fail('Dirección sigue viendo «Más» en el celular')
 await bottom.getByRole('link', { name: 'Configuración' }).click()
 await page.getByRole('heading', { level: 1, name: 'Configuración' }).waitFor()
-const tiles = ['Familias', 'Docentes', 'Calificaciones', 'Calendario', 'Clases', 'Aulas', 'Ciclos y grupos', 'Pagos', 'Facturación', 'Permisos', 'Bitácora', 'Privacidad']
+const tiles = ['Familias', 'Docentes', 'Calificaciones', 'Calendario', 'Clases', 'Aulas', 'Ciclos y grupos', 'Pagos', 'Facturación', 'Roles y permisos', 'Bitácora', 'Privacidad']
 for (const t of tiles) if (!(await page.locator('main').getByRole('link', { name: new RegExp(`^${t}`) }).count())) fail(`Falta la tarjeta «${t}» en Configuración`)
 await page.screenshot({ path: `${OUT}/admin-configuracion-celular.png`, fullPage: true })
 await page.locator('main').getByRole('link', { name: /^Aulas/ }).click()
@@ -256,7 +256,7 @@ await tile('Calificaciones abiertas').click()
 await page.waitForURL(/docente\/calificaciones/)
 await as('admin', '/admin')
 await tile('Cobrado este mes').click()
-await page.waitForURL(/pagos\?vista=cargos/)
+await page.waitForURL(/\/pagos$/)
 await as('admin', '/pagos')
 await tile('Adeudo vencido').click()
 await page.getByRole('dialog', { name: 'Adeudo vencido' }).getByRole('link').first().click()

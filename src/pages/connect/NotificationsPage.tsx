@@ -30,7 +30,7 @@ export function NotificationsPage() {
       <PageHeader title="Notificaciones" subtitle="Lo que pasa con tus hijos en la escuela, al momento." actions={unread.length > 0 ? <Button variant="secundario" icon="check" onClick={() => void readAll()}>Marcar todas como leídas</Button> : undefined} />
       <Card>
         {list.length === 0 ? (
-          <EmptyState icon="campana" title="No tienes notificaciones" />
+          <EmptyState icon="campana" title="No tienes notificaciones">Te avisaremos aquí de entradas y salidas, avisos de la escuela y mensajes nuevos.</EmptyState>
         ) : (
           <ul className="-mx-2 space-y-1">
             {list.map((n) => (

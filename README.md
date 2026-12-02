@@ -29,9 +29,21 @@ EDUGRID es una plataforma web de gestión escolar para escuelas privadas en Méx
 
 > En esta demo las notificaciones aparecen dentro de la app. Las notificaciones push al celular necesitan un servidor (por ejemplo Supabase) y se conectarán con el adaptador de datos real.
 
+## Inicio de sesión y alta de escuelas
+
+- **Iniciar sesión** (pantalla de inicio): correo y contraseña. La contraseña solo viaja a la API y se guarda como hash; «Olvidé mi contraseña» manda una liga que vence en 1 hora.
+- **Registrar mi escuela** (`#/registro-escuela`): 4 pasos (Escuela, Administrador, Cargar datos desde Excel —opcional—, Resumen). La escuela queda con **30 días de prueba**; al vencer se muestra «Tu prueba terminó».
+- **Excel** en Alumnos, Docentes y Familias: «Descargar plantilla» e «Importar Excel» con vista previa y errores por fila antes de confirmar. Las columnas están en `src/lib/importar.ts` (las usan la plantilla y el importador).
+- **Invitaciones**: cada persona dada de alta con correo recibe una liga para crear su contraseña. Una cuenta por correo y **una invitación por correo**: si el correo ya tiene una invitación pendiente (como familia o como alumno), el perfil nuevo se agrega a esa misma invitación. Alumnos, Docentes y Familias muestran su lista de invitaciones con estado **Pendiente / Aceptada / Expirada** y un botón «Reenviar» (liga nueva, 7 días más).
+- **Correo**: con `RESEND_API_KEY` se envía de verdad por Resend (remitente `EDUGRID_CORREO_REMITENTE`; si falta, el de prueba de Resend, que solo entrega al dueño de la cuenta). Sin la llave, modo demo: no se envía nada, se registra en el log del servidor (sin ligas) y las invitaciones muestran su liga en pantalla fuera de producción. **Recuperar contraseña nunca muestra la liga**: siempre responde «Si el correo existe, recibirás una liga para restablecer tu contraseña»; la liga sirve una vez y vence en 1 hora.
+- **Términos y reCAPTCHA** (Mensaje 23): crear escuela o crear cuenta desde una invitación pide marcar «He leído y acepto los términos y condiciones y el aviso de privacidad» (páginas `/terminos` y `/aviso-privacidad`, borradores pendientes de revisión legal); el servidor guarda la fecha y la versión (`TERMINOS_VERSION` en `src/lib/legal.ts`). reCAPTCHA v3 invisible con `VITE_RECAPTCHA_SITE_KEY` (navegador) y `RECAPTCHA_SECRET` (servidor); sin ellas, modo demo. Las pantallas de acceso tienen interruptor ES/EN (`src/lib/idioma.ts`).
+- **Exportar** en Alumnos, Docentes, Familias, Calificaciones y Pagos (adeudos): baja un .xlsx con las columnas y los filtros de la lista.
+- **Niveles**: tablero, filtros y Ciclos y grupos muestran solo los niveles que atiende la escuela. Al importar alumnos, la vista previa avisa qué grupos se van a crear antes de confirmar.
+- Todo esto necesita el servidor (Vercel o `npm run servidor`); en GitHub Pages solo existe la demo.
+
 ## Cuentas demo
 
-No hay contraseñas. En la pantalla de inicio elige **Entrar como Administrador / Docente / Familia / Alumno** y, si quieres, la cuenta:
+No hay contraseñas. En la pantalla de inicio toca **Ver demo** y elige **Entrar como Administrador / Docente / Familia / Alumno** y, si quieres, la cuenta:
 
 | Perfil | Cuenta sugerida | Qué ve |
 | --- | --- | --- |
@@ -40,7 +52,7 @@ No hay contraseñas. En la pantalla de inicio elige **Entrar como Administrador 
 | Familia | Laura Ortega Salinas (2 hijos: Regina en 4° de primaria A y Mateo en 2° de primaria A) | Solo sus hijos |
 | Alumno | Alumno de 4° de primaria (vista sencilla) o de secundaria/prepa | Solo lo suyo |
 
-El botón **Restablecer datos demo** (en la pantalla de inicio) pide confirmación y vuelve a cargar los datos de ejemplo. La demo simula que hoy es **martes 24 de noviembre de 2026**.
+El botón **Restablecer datos demo** (en «Ver demo») pide confirmación y vuelve a cargar los datos de ejemplo. La demo simula que hoy es **martes 24 de noviembre de 2026**.
 
 ## Cómo correrlo en tu computadora
 
@@ -119,6 +131,10 @@ Pruebas sin Neon ni internet (Postgres en memoria con PGlite):
 npm run prueba:api                         # API, migraciones, aislamiento entre escuelas y RLS
 npm run build:servidor && npm run servidor # app + API en http://localhost:3000
 node scripts/e2e-base-datos.mjs            # con el servidor anterior: la app guarda y lee de la base
+# Inicio de sesión (Mensaje 10) y correcciones del Mensaje 11, con un buzón local en archivo para leer los correos:
+EDUGRID_SIMULAR_PRUEBA=si EDUGRID_BUZON=qa-output/buzon.jsonl npm run servidor
+EDUGRID_BUZON=qa-output/buzon.jsonl node scripts/e2e-login.mjs
+node scripts/e2e-mensaje-11.mjs              # capturas en qa-output/m11/
 ```
 
 Las fotos se guardan por ahora dentro de los datos; más adelante irán a un almacenamiento de archivos (R2/S3).

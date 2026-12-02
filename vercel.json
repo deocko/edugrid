@@ -4,7 +4,33 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/datos.ts": { "includeFiles": "src/data/seed.json", "maxDuration": 30 },
-    "api/salud.ts": { "includeFiles": "src/data/seed.json", "maxDuration": 30 }
-  }
+    "api/datos.ts": {
+      "includeFiles": "src/data/seed.json",
+      "maxDuration": 30
+    },
+    "api/salud.ts": {
+      "includeFiles": "src/data/seed.json",
+      "maxDuration": 30
+    },
+    "api/cuenta/[accion].ts": {
+      "maxDuration": 30
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cuenta/respaldo-automatico",
+      "schedule": "0 8 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob: mediastream:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self' blob: data: https://www.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+        }
+      ]
+    }
+  ]
 }

@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router'
 import { artFor } from '../layout/headerArt'
 import { HeaderArt } from './HeaderArt'
 import { Icon, type IconName } from './Icon'
+import { useStore } from '../state/context'
+import { useIdioma } from '../lib/idioma'
 
 type Variant = 'primario' | 'secundario' | 'fantasma' | 'peligro'
 
@@ -103,10 +105,17 @@ export function Badge({ tone = 'neutro', children }: { tone?: Tone; children: Re
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${TONE[tone]}`}>{children}</span>
 }
 
-export function DemoBadge({ label = 'DEMO' }: { label?: string }) {
+/**
+ * Marca DEMO. Con `soloDemo` se muestra únicamente en el Colegio Demo (en una escuela
+ * real no hay datos de ejemplo). Sin él se muestra siempre (por ejemplo, el CFDI sigue en demo).
+ */
+export function DemoBadge({ label, soloDemo = false }: { label?: string; soloDemo?: boolean }) {
+  const { esDemo } = useStore()
+  const { t } = useIdioma()
+  if (soloDemo && !esDemo) return null
   return (
-    <span className="inline-flex items-center rounded-md border border-warning/50 bg-warning-bg px-2 py-0.5 text-xs font-bold tracking-wide text-warning" title="Datos de ejemplo, sin validez real">
-      {label}
+    <span className="inline-flex items-center rounded-md border border-warning/50 bg-warning-bg px-2 py-0.5 text-xs font-bold tracking-wide text-warning" title={t.panel.comunes.demoTitulo}>
+      {label ?? t.panel.comunes.demo}
     </span>
   )
 }
@@ -124,23 +133,25 @@ export function EmptyState({ icon = 'libro', title, children, action }: { icon?:
   )
 }
 
-export function LoadingState({ label = 'Cargando…' }: { label?: string }) {
+export function LoadingState({ label }: { label?: string }) {
+  const { t } = useIdioma()
   return (
     <div role="status" aria-live="polite" className="flex flex-col items-center justify-center gap-3 py-16 text-muted">
       <svg className="eg-spin" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" fill="none" />
         <path d="M22 12a10 10 0 0 0-10-10" stroke="var(--c-accent)" strokeWidth="3" fill="none" strokeLinecap="round" />
       </svg>
-      <span>{label}</span>
+      <span>{label ?? t.panel.comunes.cargando}</span>
     </div>
   )
 }
 
-export function ErrorState({ title = 'Algo salió mal', children, action }: { title?: string; children?: ReactNode; action?: ReactNode }) {
+export function ErrorState({ title, children, action }: { title?: string; children?: ReactNode; action?: ReactNode }) {
+  const { t } = useIdioma()
   return (
     <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-danger/40 bg-danger-bg px-4 py-10 text-center text-danger">
       <Icon name="alerta" size={28} />
-      <p className="font-bold">{title}</p>
+      <p className="font-bold">{title ?? t.panel.comunes.algoSalioMal}</p>
       {children && <div className="max-w-md text-sm">{children}</div>}
       {action}
     </div>
@@ -150,8 +161,8 @@ export function ErrorState({ title = 'Algo salió mal', children, action }: { ti
 export function Notice({ tone = 'info', icon = 'alerta', children }: { tone?: Tone; icon?: IconName; children: ReactNode }) {
   return (
     <div className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm ${TONE[tone]}`}>
-      <Icon name={icon} size={18} className="mt-0.5" />
-      <div className="min-w-0">{children}</div>
+      <Icon name={icon} size={18} className="mt-0.5 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
 }
@@ -184,6 +195,7 @@ export function Stat({
   details?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const { t } = useIdioma()
   const pct = progress === undefined ? null : Math.round(Math.min(1, Math.max(0, progress)) * 100)
   const interactive = !!(to || details)
   const body = (
@@ -208,7 +220,7 @@ export function Stat({
           {hint ? <span className="text-muted">{hint}</span> : <span />}
           {interactive && (
             <span className={`inline-flex items-center gap-0.5 font-semibold ${TONE_TEXT[tone]}`}>
-              {action ?? (details ? 'Ver lista' : 'Ver')}
+              {action ?? (details ? t.panel.comunes.verLista : t.panel.comunes.ver)}
               <Icon name="derecha" size={14} className="transition group-hover:translate-x-0.5" />
             </span>
           )}
@@ -296,6 +308,7 @@ export function Tabs<T extends string>({ value, onChange, options, label }: { va
 
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const { t } = useIdioma()
   useEffect(() => {
     const d = ref.current
     if (!d) return
@@ -311,11 +324,11 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     >
       <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
         <h2 className="text-lg font-bold text-heading">{title}</h2>
-        <button type="button" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-surface-2" aria-label="Cerrar">
+        <button type="button" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-surface-2" aria-label={t.panel.comunes.cerrar}>
           <Icon name="cerrar" />
         </button>
       </div>
-      <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{open && children}</div>
+      <div className="max-h-[75vh] min-w-0 overflow-x-hidden overflow-y-auto px-5 py-4">{open && children}</div>
     </dialog>
   )
 }
@@ -347,6 +360,7 @@ export function Switch({
   description,
   disabled,
   icons,
+  knob,
   hideLabel,
   className = '',
 }: {
@@ -356,6 +370,8 @@ export function Switch({
   description?: ReactNode
   disabled?: boolean
   icons?: { off: IconName; on: IconName }
+  /** Texto corto dentro de la perilla (por ejemplo ES / EN), en lugar de íconos. */
+  knob?: { off: string; on: string }
   hideLabel?: boolean
   className?: string
 }) {
@@ -378,10 +394,11 @@ export function Switch({
         <span
           aria-hidden="true"
           className={`inline-flex items-center justify-center rounded-full shadow-sm transition-all duration-200 motion-reduce:transition-none ${
-            checked ? 'size-5 translate-x-[1.375rem] bg-white text-primary' : `translate-x-1 ${icons ? 'size-5 bg-muted text-surface' : 'size-4 bg-muted'}`
+            checked ? 'size-5 translate-x-[1.375rem] bg-white text-primary' : `translate-x-1 ${icons || knob ? 'size-5 bg-muted text-surface' : 'size-4 bg-muted'}`
           }`}
         >
           {icons && <Icon name={checked ? icons.on : icons.off} size={13} />}
+          {knob && <span className="text-[0.5625rem] leading-none font-extrabold">{checked ? knob.on : knob.off}</span>}
         </span>
       </button>
       {!hideLabel && (

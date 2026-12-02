@@ -30,7 +30,8 @@ export function profileOf(db: Database, session: Session): Profile {
   const photos = (p?: { photo?: string | null; profilePhoto?: string | null }) => ({ profilePhoto: p?.profilePhoto ?? null, institutionalPhoto: p?.photo ?? null, avatar: avatarOf(p) })
   if (session.role === 'admin') {
     const s = db.staff.find((x) => x.id === session.personId)
-    return { ...base, ...photos(s), name: s?.name ?? session.name, roleLabel: s?.position ?? base.roleLabel, email: s?.email ?? '', phone: s?.phone ?? '' }
+    // D10: el personal con rol se ve con su rol (Caja / Cobranza…); el administrador, con su puesto.
+    return { ...base, ...photos(s), name: s?.name ?? session.name, roleLabel: session.rolNombre ?? s?.position ?? base.roleLabel, email: s?.email ?? '', phone: s?.phone ?? '' }
   }
   if (session.role === 'docente') {
     const t = db.teachers.find((x) => x.id === session.personId)

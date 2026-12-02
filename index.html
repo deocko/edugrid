@@ -10,12 +10,11 @@
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <script>
-      try {
-        var t = localStorage.getItem('edugrid.tema') || 'sistema'
-        if (t === 'oscuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
-      } catch (e) {}
-    </script>
+    <!-- Tipografía: Sora (títulos) e Inter (texto). Sin internet se usa la del sistema (display=swap). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@600;700;800&display=swap" />
+    <script src="%BASE_URL%tema.js"></script>
   </head>
   <body>
     <noscript>Para usar EDUGRID necesitas activar JavaScript en tu navegador.</noscript>
