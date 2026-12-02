@@ -3,6 +3,7 @@ import { Card, LinkButton, Notice, PageHeader, Switch } from '../../components/u
 import type { CobroConfig, MetodoCobro } from '../../data/types'
 import { bankOf } from '../../lib/banco'
 import { cobroDe, METODO_COBRO_LABEL, METODOS_COBRO, requiereBanco } from '../../lib/cobro'
+import { schoolLevels } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
 const DESCRIPCION: Record<MetodoCobro, string> = {
@@ -14,14 +15,16 @@ const DESCRIPCION: Record<MetodoCobro, string> = {
 }
 
 /**
- * Configuración → Cobro: qué formas de pago ve la familia y si los alumnos de secundaria y
- * preparatoria pueden pagar sus propios cargos. El dinero siempre va a la cuenta de la escuela.
+ * Configuración → Cobro: qué formas de pago ve la familia y si los alumnos de secundaria,
+ * preparatoria y universidad pueden pagar sus propios cargos. El dinero siempre va a la cuenta de la escuela.
  */
 export function CobroSettings() {
   const { db, act } = useApp()
   const cfg = cobroDe(db.meta)
   const banco = !!bankOf(db.meta)
   const [ok, setOk] = useState('')
+  // Universidad solo se nombra en las escuelas que la atienden; las demás ven el mismo texto de siempre.
+  const quienes = schoolLevels(db).includes('universidad') ? 'secundaria, preparatoria y universidad' : 'secundaria y preparatoria'
 
   const guardar = async (cobro: CobroConfig, detalle: string) => {
     setOk('')
@@ -64,11 +67,11 @@ export function CobroSettings() {
           )}
         </Card>
         <div className="space-y-4 lg:col-span-2">
-          <Card title="Alumnos de secundaria y preparatoria">
+          <Card title={`Alumnos de ${quienes}`}>
             <Switch
               checked={cfg.alumnosPagan}
-              onChange={(v) => void guardar({ ...cfg, alumnosPagan: v }, `Alumnos de secundaria y preparatoria pagan sus cargos: ${v ? 'sí' : 'no'}`)}
-              label="Los alumnos de secundaria y preparatoria pueden pagar sus cargos"
+              onChange={(v) => void guardar({ ...cfg, alumnosPagan: v }, `Alumnos de ${quienes} pagan sus cargos: ${v ? 'sí' : 'no'}`)}
+              label={`Los alumnos de ${quienes} pueden pagar sus cargos`}
               description="Cada alumno ve solo sus propios cargos. El recibo sale a nombre de su responsable y la familia siempre lo ve. Apagado, el alumno solo consulta su estado de cuenta."
             />
           </Card>
