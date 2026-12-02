@@ -47,6 +47,8 @@ export interface SchoolGrade {
   level: Level
   name: string
   order: number
+  /** Solo grados de universidad: la carrera a la que pertenece este semestre. Sin carrera: semestre general. */
+  carreraId?: string
 }
 
 /**
