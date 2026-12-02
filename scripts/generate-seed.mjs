@@ -291,10 +291,10 @@ const events = [
 // Pagos
 reseed('pagos')
 const concepts = [
-  { id: 'cp1', name: 'Inscripción 2026-2027', kind: 'inscripcion', amounts: { maternal: 4500, kinder: 5200, primaria: 6200, secundaria: 6900, preparatoria: 7400 }, satProductCode: '86121500', satUnitCode: 'E48', active: true },
-  { id: 'cp2', name: 'Colegiatura mensual', kind: 'colegiatura', amounts: { maternal: 3900, kinder: 4300, primaria: 5100, secundaria: 5800, preparatoria: 6300 }, satProductCode: '86121500', satUnitCode: 'E48', active: true },
-  { id: 'cp3', name: 'Cuota de materiales', kind: 'otro', amounts: { maternal: 900, kinder: 1100, primaria: 1400, secundaria: 1500, preparatoria: 1600 }, satProductCode: '86121500', satUnitCode: 'E48', active: true },
-  { id: 'cp4', name: 'Seguro escolar', kind: 'otro', amounts: { maternal: 650, kinder: 650, primaria: 650, secundaria: 650, preparatoria: 650 }, satProductCode: '84131500', satUnitCode: 'E48', active: true },
+  { id: 'cp1', name: 'Inscripción 2026-2027', kind: 'inscripcion', amounts: { maternal: 4500, kinder: 5200, primaria: 6200, secundaria: 6900, preparatoria: 7400, universidad: 7400 }, satProductCode: '86121500', satUnitCode: 'E48', active: true },
+  { id: 'cp2', name: 'Colegiatura mensual', kind: 'colegiatura', amounts: { maternal: 3900, kinder: 4300, primaria: 5100, secundaria: 5800, preparatoria: 6300, universidad: 6300 }, satProductCode: '86121500', satUnitCode: 'E48', active: true },
+  { id: 'cp3', name: 'Cuota de materiales', kind: 'otro', amounts: { maternal: 900, kinder: 1100, primaria: 1400, secundaria: 1500, preparatoria: 1600, universidad: 1600 }, satProductCode: '86121500', satUnitCode: 'E48', active: true },
+  { id: 'cp4', name: 'Seguro escolar', kind: 'otro', amounts: { maternal: 650, kinder: 650, primaria: 650, secundaria: 650, preparatoria: 650, universidad: 650 }, satProductCode: '84131500', satUnitCode: 'E48', active: true },
 ]
 const charges = [], payments = []
 const months = [['Septiembre', '2026-09-10'], ['Octubre', '2026-10-10'], ['Noviembre', '2026-11-10'], ['Diciembre', '2026-12-10']]
