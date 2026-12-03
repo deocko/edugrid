@@ -69,12 +69,14 @@ const ukAdmin = userKeyDe(a)
 
 // 1. Migración 10 y /api/salud
 r = await pedir(manejarSalud, 'salud')
-assert.equal(MIGRACIONES.at(-1)?.version, 10)
-assert.equal(r.body.migracion, 10)
-assert.equal(r.body.migracionEsperada, 10)
+// La 10 (push) sigue en la lista; desde el Mensaje 29 la última es la 11 (Conekta), y la base queda al día.
+assert.ok(MIGRACIONES.some((m) => m.version === 10))
+const ultima = MIGRACIONES.at(-1)!.version
+assert.equal(r.body.migracion, ultima)
+assert.equal(r.body.migracionEsperada, ultima)
 assert.equal(r.body.push, 'activo')
 assert.match(String((await pedir(manejarSalud, 'salud', undefined, undefined, sinLlaves)).body.push), /^apagado/)
-ok('Migración 10/10; /api/salud dice si el push está activo o apagado (sin mostrar llaves)')
+ok(`Migración 10 aplicada (${ultima}/${ultima}); /api/salud dice si el push está activo o apagado (sin mostrar llaves)`)
 
 // 2. Sin sesión, todo se rechaza
 for (const acc of ['suscribir', 'cancelar', 'estado', 'enviar']) {

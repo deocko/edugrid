@@ -7,7 +7,7 @@ import { InvoiceActions } from '../../components/InvoiceActions'
 import { Badge, Button, Card, DemoBadge, EmptyState, Field, Input, LinkButton, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { Invoice, Payment } from '../../data/types'
 import { formatDate, formatDateTime, formatMoney, uid } from '../../lib/format'
-import { METHOD_LABEL } from '../../lib/finance'
+import { formaDePago } from '../../lib/cobro'
 import { studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
@@ -88,7 +88,7 @@ export function InvoicesPage() {
               <li key={p.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <div className="min-w-0">
                   <p className="font-semibold text-heading">{studentName(db.students.find((s) => s.id === p.studentId))}</p>
-                  <p className="text-xs text-muted">{db.charges.find((c) => c.id === p.chargeId)?.description} · {formatDate(p.paidAt)} · {METHOD_LABEL[p.method]}</p>
+                  <p className="text-xs text-muted">{db.charges.find((c) => c.id === p.chargeId)?.description} · {formatDate(p.paidAt)} · {formaDePago(p)}</p>
                 </div>
                 <Button variant="secundario" onClick={() => { setPicker(false); setParams({ pago: p.id }) }}>{formatMoney(p.amount)}</Button>
               </li>
@@ -161,7 +161,7 @@ function EmitForm({ payment, onDone }: { payment: Payment; onDone: () => void })
     <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
       <div className="rounded-xl bg-surface-2 p-3 text-sm">
         <p className="font-semibold text-heading">{charge?.description}</p>
-        <p className="text-muted">{studentName(student)} · {formatMoney(payment.amount)} · {METHOD_LABEL[payment.method]} · {formatDate(payment.paidAt)}</p>
+        <p className="text-muted">{studentName(student)} · {formatMoney(payment.amount)} · {formaDePago(payment)} · {formatDate(payment.paidAt)}</p>
       </div>
       <Field label="Facturar a">
         {(id) => (

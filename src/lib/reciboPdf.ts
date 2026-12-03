@@ -1,9 +1,8 @@
 // Recibo de pago en PDF (Mensaje 20). No es una factura (CFDI): es el comprobante interno de la escuela.
 import type { Database, PaymentReceipt } from '../data/types'
 import { brandingOf, brandTokens } from './branding'
-import { CANAL_LABEL, nombreDe } from './cobro'
+import { CANAL_LABEL, formaDePago, nombreDe } from './cobro'
 import { formatDate, formatMoney } from './format'
-import { METHOD_LABEL } from './finance'
 import { NAVY, TEXT, drawBrandHeader, drawDemoWatermark } from './pdfBrand'
 import { groupLabel, studentName } from './scope'
 
@@ -46,8 +45,9 @@ export async function buildReciboPdf(db: Database, r: PaymentReceipt, demo: bool
     ['Alumno', student ? `${studentName(student)} · ${groupLabel(db, student.groupId)}` : '—'],
     ['Concepto', cargo?.description ?? '—'],
     ['Monto', formatMoney(r.amount)],
-    ['Forma de pago', `${METHOD_LABEL[r.method]} · ${CANAL_LABEL[r.channel]}`],
-    ['Referencia', r.reference || '—'],
+    // La tarjeta ya dice si fue en terminal o en línea (Mensaje 29); las demás llevan el canal.
+    ['Forma de pago', r.method === 'tarjeta' ? formaDePago(r) : `${formaDePago(r)} · ${CANAL_LABEL[r.channel]}`],
+    [r.method === 'tarjeta' && r.channel === 'ventanilla' ? 'Folio de autorización' : 'Referencia', r.reference || '—'],
     [r.channel === 'deposito' ? 'Validó' : 'Registró', nombreDe(db, r.issuedBy)],
     ['Estado', r.status === 'vigente' ? 'Vigente' : 'Cancelado'],
     ['Emitido', formatDate(r.issuedAt)],

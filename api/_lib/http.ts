@@ -1,7 +1,24 @@
 import type { Database } from '../../src/data/types'
 import { FaltaConfiguracion, type Ejecutor } from './db.js'
 import { MIGRACIONES } from './esquema.js'
-import { aislamiento, aplicar, contar, leerTodo, NoEncontrado, prepararBase, type Cambio, type Operacion } from './servicio.js'
+import { aislamiento, aplicar, asegurarEsquema, contar, leerTodo, NoEncontrado, prepararBase, type Cambio, type Operacion } from './servicio.js'
+import {
+  avisoConekta,
+  borrarEscuela,
+  borrarPlataforma,
+  clienteDe,
+  confirmarOrden,
+  crearOrden,
+  esAdminPlataforma,
+  estadoEscuela,
+  estadoPlataforma,
+  guardarEscuela,
+  guardarPlataforma,
+  probarEscuela,
+  probarPlataforma,
+  type ClienteConekta,
+  type ContextoConekta,
+} from './conekta.js'
 import { esTabla } from './tablas.js'
 import { correoDe, type AdaptadorCorreo } from './correo.js'
 import { recaptchaDe, type VerificadorRecaptcha } from './recaptcha.js'
@@ -48,6 +65,8 @@ export interface Entorno {
   recaptcha?: VerificadorRecaptcha
   /** Solo pruebas: un servicio push simulado en lugar de web-push. */
   push?: EnviadorPush
+  /** Solo pruebas: Conekta simulado (nunca llama a internet). */
+  conekta?: ClienteConekta
 }
 
 class Invalida extends Error {}
@@ -215,6 +234,29 @@ async function quienRespalda(req: Request, db: Ejecutor, op: Opciones, entorno: 
   return { escuela, staffId: null, nombre: 'Colegio Demo' }
 }
 
+/** Conekta de la escuela (Mensaje 29): solo el administrador, con sesión (la demo pública no conecta llaves). */
+async function quienConecta(req: Request, db: Ejecutor, op: Opciones): Promise<string> {
+  if (!tokenDe(req)) throw new ErrorCuenta(401, 'Inicia sesión con la cuenta de tu escuela para conectar Conekta. En el Colegio Demo no se guardan llaves.')
+  const s = await sesionDe(req, db, op)
+  if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  await exigirAdministrador(db, s, 'ver o cambiar las llaves de Conekta', op.ahora())
+  return s.escuela.id
+}
+
+/** Cuenta Conekta de EDUGRID (Mensaje 29): solo los correos de EDUGRID_ADMINS_PLATAFORMA. */
+async function exigirPlataforma(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables']): Promise<void> {
+  const s = await sesionDe(req, db, op)
+  if (!esAdminPlataforma(s.usuario.correo, v)) throw new ErrorCuenta(403, 'Solo el administrador de la plataforma EDUGRID puede ver esta sección.')
+}
+
+/** La sesión dice si la persona administra la plataforma (para mostrarle la sección de EDUGRID). */
+const conPlataforma = <T,>(r: T, v: Entorno['variables']): T => {
+  const s = r as unknown as { usuario?: { correo?: string }; sesion?: { usuario?: { correo?: string } } }
+  if (s.usuario?.correo) return { ...r, plataforma: esAdminPlataforma(s.usuario.correo, v) }
+  if (s.sesion?.usuario?.correo) return { ...r, sesion: { ...s.sesion, plataforma: esAdminPlataforma(s.sesion.usuario.correo, v) } }
+  return r
+}
+
 /**
  * El cron de Vercel manda «Authorization: Bearer <CRON_SECRET>». Con CRON_SECRET configurado se
  * exige; sin él, la ruta solo funciona fuera de producción (para probarla en desarrollo y vista previa).
@@ -323,6 +365,10 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST respaldo-destino / respaldo-probar / respaldo-ahora / respaldo-programacion / respaldo-restaurar
  *   GET  respaldo-descargar  El paquete de un respaldo (?id=…; con ?pc=<código>, la PC vinculada lo marca descargado).
  *   GET|POST respaldo-automatico  Cron de Vercel (CRON_SECRET): respalda las escuelas cuyo horario llegó.
+ *   GET  conekta / POST conekta-guardar · conekta-probar · conekta-borrar   (administrador) Cuenta Conekta de la escuela.
+ *   POST conekta-orden · conekta-confirmar   (familia o alumno) Pago en línea con la cuenta Conekta de la escuela.
+ *   POST conekta-aviso?escuela=…   Aviso de pagos (webhook) de Conekta.
+ *   GET  plataforma-conekta / POST plataforma-conekta-guardar · -probar · -borrar   (administrador de la plataforma)
  */
 async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown, req: Request, accion: string): Promise<void> {
   if (verificador.demo) return
@@ -349,7 +395,14 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const ligas: Ligas = { app: urlApp(req, v), correo, mostrar: v.VERCEL_ENV !== 'production' && (correo.demo || v.VERCEL_ENV === 'preview' || v.VERCEL_ENV === 'development') }
     const metodo = req.method
     const post = metodo === 'POST'
-    if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, await sesionDe(req, db, op))
+    if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, conPlataforma(await sesionDe(req, db, op), v))
+    const conekta = (): ContextoConekta => ({ variables: v, cliente: clienteDe(v, entorno.conekta), ahora: op.ahora(), app: ligas.app })
+    if (accion.startsWith('conekta') || accion.startsWith('plataforma-')) await asegurarEsquema(db)
+    if (metodo === 'GET' && accion === 'conekta') return responder(h, 200, await estadoEscuela(db, await quienConecta(req, db, op)))
+    if (metodo === 'GET' && accion === 'plataforma-conekta') {
+      await exigirPlataforma(req, db, op, v)
+      return responder(h, 200, await estadoPlataforma(db, v))
+    }
     if (metodo === 'GET' && accion === 'invitaciones') {
       const sesion = await sesionDe(req, db, op)
       await exigirArea(db, sesion, ['alumnos', 'docentes'], 'lectura', 'ver las invitaciones', op)
@@ -379,14 +432,14 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       case 'registro':
         return responder(h, 201, await registrarEscuela(db, leerRegistro(cuerpo), op, escuelaDe(v)))
       case 'iniciar':
-        return responder(h, 200, await iniciarSesion(db, cuerpo, op))
+        return responder(h, 200, conPlataforma(await iniciarSesion(db, cuerpo, op), v))
       case 'cerrar': {
         const t = tokenDe(req)
         if (t) await cerrarSesion(db, t, op)
         return responder(h, 200, { ok: true })
       }
       case 'perfil':
-        return responder(h, 200, await cambiarPerfil(db, await sesionDe(req, db, op), cuerpo.perfilId, op))
+        return responder(h, 200, conPlataforma(await cambiarPerfil(db, await sesionDe(req, db, op), cuerpo.perfilId, op), v))
       case 'recuperar': {
         // Misma respuesta exista o no el correo, y nunca con la liga (solo viaja por correo).
         await recuperar(db, cuerpo.correo, ligas, op)
@@ -458,6 +511,30 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, { correo, app: ligas.app, ahora: op.ahora() }))
       case 'cobro-adjunto':
         return responder(h, 201, await subirAdjunto(db, await quienCobra(req, db, op, entorno), cuerpo, op.ahora()))
+      // Mensaje 29: cuenta Conekta de la escuela (la llave privada nunca sale del servidor).
+      case 'conekta-guardar':
+        return responder(h, 200, await guardarEscuela(db, await quienConecta(req, db, op), cuerpo, conekta()))
+      case 'conekta-probar':
+        return responder(h, 200, await probarEscuela(db, await quienConecta(req, db, op), conekta()))
+      case 'conekta-borrar':
+        return responder(h, 200, await borrarEscuela(db, await quienConecta(req, db, op), op.ahora()))
+      case 'conekta-orden':
+        return responder(h, 201, await crearOrden(db, await quienCobra(req, db, op, entorno, 'lectura'), cuerpo, conekta()))
+      case 'conekta-confirmar':
+        return responder(h, 200, await confirmarOrden(db, await quienCobra(req, db, op, entorno, 'lectura'), cuerpo.ordenId, { ...conekta(), cobro: { correo, app: ligas.app, ahora: op.ahora() } }))
+      case 'conekta-aviso':
+        // Aviso (webhook) de Conekta: sin sesión; el servidor vuelve a consultar la orden con la llave de la escuela.
+        return responder(h, 200, await avisoConekta(db, url.searchParams.get('escuela'), cuerpo, { ...conekta(), cobro: { correo, app: ligas.app, ahora: op.ahora() } }))
+      // Mensaje 29: cuenta Conekta de EDUGRID (solo el administrador de la plataforma).
+      case 'plataforma-conekta-guardar':
+        await exigirPlataforma(req, db, op, v)
+        return responder(h, 200, await guardarPlataforma(db, cuerpo, conekta()))
+      case 'plataforma-conekta-probar':
+        await exigirPlataforma(req, db, op, v)
+        return responder(h, 200, await probarPlataforma(db, conekta()))
+      case 'plataforma-conekta-borrar':
+        await exigirPlataforma(req, db, op, v)
+        return responder(h, 200, await borrarPlataforma(db, v))
       default:
         return responder(h, 404, { error: 'Acción desconocida.' })
     }

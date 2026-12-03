@@ -47,6 +47,7 @@ import { AvisoPrivacidad } from './pages/AvisoPrivacidad'
 import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './pages/student/StudentPages'
 import { useStore } from './state/context'
 import { BrandStyle } from './brand/SchoolBrand'
+import { PlataformaPage } from './pages/PlataformaPage'
 import { SchoolSettings } from './pages/admin/SchoolSettings'
 import { FamilyCards } from './pages/family/FamilyCards'
 import { AdminCalendar } from './pages/admin/AdminCalendar'
@@ -102,6 +103,8 @@ export function App() {
         {/* Documentos legales de la plataforma (Mensaje 23): públicos, con o sin sesión. */}
         <Route path="/terminos" element={<Terminos />} />
         <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
+        {/* Mensaje 29: administración de la plataforma (fuera de cualquier escuela; la API exige EDUGRID_ADMINS_PLATAFORMA). */}
+        <Route path="/plataforma" element={<PlataformaPage />} />
         {!session && <Route path="/demo" element={<DemoLogin />} />}
         {!session && <Route path="/registro-escuela" element={<RegistroEscuela />} />}
         {!session && <Route path="/privacidad" element={<Privacy />} />}

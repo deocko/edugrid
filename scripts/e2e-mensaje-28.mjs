@@ -45,10 +45,11 @@ const esperarPush = async (endpoint, titulo) => {
   fail(`No llegó el push «${titulo}»`)
 }
 
-// ── 1. Servidor: migración 10/10, rechazos sin sesión y service worker con sus handlers
+// ── 1. Servidor: base al día (la 10 es push; desde el Mensaje 29 la última es la 11), rechazos sin sesión y service worker con sus handlers
 const salud = await api('salud')
-if (salud.body?.migracion !== 10 || salud.body?.migracionEsperada !== 10) fail(`/api/salud: migración ${salud.body?.migracion}/${salud.body?.migracionEsperada}`)
-step(`/api/salud: migración 10/10 · push ${salud.body.push}`)
+const { migracion, migracionEsperada } = salud.body ?? {}
+if (!(migracion >= 10) || migracion !== migracionEsperada) fail(`/api/salud: migración ${migracion}/${migracionEsperada}`)
+step(`/api/salud: migración ${migracion}/${migracionEsperada} · push ${salud.body.push}`)
 for (const acc of ['enviar', 'suscribir', 'cancelar']) {
   const r = await api(`push/${acc}`, { notificaciones: [{ id: 'x' }], endpoint: 'https://push.example.com/x' })
   if (r.status !== 401) fail(`/api/push/${acc} sin sesión respondió ${r.status}`)

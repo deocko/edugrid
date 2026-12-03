@@ -10,7 +10,7 @@ import { enEscuela, leerTodo } from './servicio.js'
 import { mensajeConLiga, type AdaptadorCorreo, type Mensaje } from './correo.js'
 import { ErrorCuenta } from './cuentas.js'
 import type { Database, EmailStatus, PaymentReceipt, Reminder } from '../../src/data/types'
-import { bytesDeDataUrl, cicloDePago, datosRecibo, folioRecibo, MAX_COMPROBANTE, nombreDe, recordatoriosAutomaticos, serieDeCiclo, TIPOS_COMPROBANTE } from '../../src/lib/cobro.js'
+import { bytesDeDataUrl, cicloDePago, datosRecibo, folioRecibo, formaDePago, MAX_COMPROBANTE, nombreDe, recordatoriosAutomaticos, serieDeCiclo, TIPOS_COMPROBANTE } from '../../src/lib/cobro.js'
 
 /** Quién pide: una sesión real o la escuela demo (sin token, como el resto de la demo). */
 export interface QuienCobra {
@@ -32,7 +32,6 @@ export interface ContextoCobro {
 const json = (v: unknown) => JSON.stringify(v)
 const dinero = (n: number) => `$${n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fechaMx = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
-const METODO: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', spei: 'SPEI', oxxo: 'OXXO' }
 
 /** Fecha de hoy en México (las escuelas reales usan el reloj del servidor, no el del navegador). */
 export const hoyEnMexico = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(d)
@@ -136,7 +135,7 @@ returning data`,
         `Folio: ${recibo.folio}`,
         `Alumno: ${alumno ? `${alumno.firstName} ${alumno.lastName}` : ''}`,
         `Concepto: ${cargo?.description ?? ''}`,
-        `Monto: ${dinero(recibo.amount)} · ${METODO[recibo.method] ?? recibo.method} · Referencia ${recibo.reference}`,
+        `Monto: ${dinero(recibo.amount)} · ${formaDePago(recibo)} · Referencia ${recibo.reference}`,
         `Fecha del pago: ${fechaMx(recibo.paidAt)} · Registró: ${nombreDe(datos, recibo.issuedBy)}`,
         'Este recibo no es una factura (CFDI). Si necesitas factura, solicítala a la escuela.',
       ],
