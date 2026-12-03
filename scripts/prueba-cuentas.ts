@@ -401,7 +401,7 @@ for (const [id, min] of [['demo', 1], ['colegio-prueba-subdominio-a1b2c3', 2], [
 // Una base de antes del Mensaje 20 no tenía las tablas de recibos ni de depósitos: la migración 6 las crea.
 // Ni las de roles del personal (Mensaje 22): la migración 7 las crea. Ni la de carreras (Mensaje 26): la 9.
 await ej2.consulta('drop table "payment_receipts", "payment_reviews", "staff_roles", "role_assignments", "carreras"')
-assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9])
+assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 12])
 assert.equal((await ej2.consulta(`select count(*)::int as n from pg_class where relname in ('payment_receipts', 'payment_reviews', 'adjuntos', 'staff_roles', 'role_assignments', 'respaldo_config', 'respaldos', 'carreras') and relrowsecurity and relforcerowsecurity`))[0]?.n, 8)
 const subs = Object.fromEntries((await ej2.consulta('select school_id, subdominio from "escuelas"')).map((f) => [f.school_id, f.subdominio]))
 assert.deepEqual(subs, { demo: 'demo', 'colegio-prueba-subdominio-a1b2c3': 'colegio-prueba-subdominio', 'colegio-prueba-subdominio-0f0f0f': 'colegio-prueba-subdominio-2', 'ab-123abc': 'ab-escuela' })

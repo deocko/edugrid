@@ -60,6 +60,18 @@ export interface RegistroRespaldo {
   /** El paquete sigue guardado y se puede restaurar o descargar. */
   disponible: boolean
   por: string
+  /** Mensaje 30: copia del paquete fuera de Neon (R2/S3). Sin este campo: respaldo anterior al Mensaje 30. */
+  externa?: CopiaExternaRegistro
+}
+
+/** Estado de la copia externa de un respaldo. «pendiente»: no hay destino configurado todavía. */
+export interface CopiaExternaRegistro {
+  estado: 'ok' | 'fallo' | 'pendiente'
+  destino: string
+  clave?: string
+  /** sha-256 del archivo guardado fuera (gzip): la restauración comprueba que llegó íntegro. */
+  sha256?: string
+  motivo?: string
 }
 
 export interface EstadoRespaldos {

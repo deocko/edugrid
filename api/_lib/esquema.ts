@@ -295,6 +295,26 @@ from num where num.school_id = e.school_id`,
       ...rls('"carreras"'),
     ],
   },
+  // Las migraciones 10 (PR #28, push) y 11 (PR #29, Conekta) llegan en sus propios PR. Las versiones
+  // se aplican por número aunque lleguen en otro orden: cada una es aditiva e idempotente.
+  {
+    version: 12,
+    nombre: 'Monitoreo por escuela: último respaldo automático (y su copia externa) y tiempo de /api/datos',
+    sql: [
+      // Sin datos personales: solo fechas, estados, motivos de falla, milisegundos y bytes.
+      `create table if not exists "monitoreo_escuelas" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  respaldo jsonb,
+  datos jsonb,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"monitoreo_escuelas"'),
+      // /api/salud (con su token) y el cron leen el estado de TODAS las escuelas con «edugrid.monitoreo»:
+      // solo esta tabla, solo lectura. Los datos de las escuelas siguen cerrados.
+      `drop policy if exists para_monitoreo on "monitoreo_escuelas"`,
+      `create policy para_monitoreo on "monitoreo_escuelas" for select using (current_setting('edugrid.monitoreo', true) = 'si')`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

@@ -33,7 +33,9 @@ import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js
 import { emitirRecibo, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
-import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, simularFalla, type QuienRespalda } from './respaldo.js'
+import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
+import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
+import { alertasDe, avisarFallos, destinatariosAlertas, respaldosAtrasados, type Alerta } from './monitoreo.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -46,6 +48,8 @@ export interface Entorno {
   correo?: AdaptadorCorreo
   /** Solo pruebas: un verificador de reCAPTCHA simulado. */
   recaptcha?: VerificadorRecaptcha
+  /** Solo pruebas: destino de la copia externa de los respaldos (si no, sale de las variables). */
+  copiaExterna?: CopiaExterna
 }
 
 class Invalida extends Error {}
@@ -320,7 +324,9 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   GET  respaldo        (administrador) Destino, programación e historial de respaldos.
  *   POST respaldo-destino / respaldo-probar / respaldo-ahora / respaldo-programacion / respaldo-restaurar
  *   GET  respaldo-descargar  El paquete de un respaldo (?id=…; con ?pc=<código>, la PC vinculada lo marca descargado).
- *   GET|POST respaldo-automatico  Cron de Vercel (CRON_SECRET): respalda las escuelas cuyo horario llegó.
+ *   GET|POST respaldo-automatico  Cron de Vercel (CRON_SECRET): respalda las escuelas cuyo horario llegó y avisa los fallos.
+ *   GET  respaldo-externa    (administrador) Copias de la escuela fuera de Neon (R2/S3), de la más nueva a la más vieja.
+ *   POST respaldo-restaurar-externa  (administrador) Restaura desde una copia externa ({ clave, confirmacion: 'RESTAURAR' }).
  */
 async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown, req: Request, accion: string): Promise<void> {
   if (verificador.demo) return
@@ -341,6 +347,8 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const op = opcionesDe(v, entorno)
     const db = entorno.ejecutor()
     const correo = entorno.correo ?? correoDe(v)
+    // Mensaje 30: cada respaldo se copia además fuera de Neon (R2/S3; «pendiente» si no está configurado).
+    const copia = entorno.copiaExterna ?? copiaExternaDe(v)
     // La liga de invitación se muestra en pantalla fuera de producción: con correo demo, y también en las
     // vistas previas y en desarrollo aunque haya RESEND_API_KEY (el correo de prueba no llega a nadie).
     // En producción nunca: ahí la liga solo viaja por correo.
@@ -360,15 +368,25 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (accion === 'respaldo-automatico' && (metodo === 'GET' || post)) {
       if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
       const c = post ? await leerCuerpo(req) : {}
-      return responder(h, 200, await respaldosAutomaticos(db, op.ahora(), c.forzar === true && v.VERCEL_ENV !== 'production'))
+      const ahora = op.ahora()
+      const r = await respaldosAutomaticos(db, ahora, c.forzar === true && v.VERCEL_ENV !== 'production', { copia, presupuestoMs: Number(v.EDUGRID_PRESUPUESTO_CRON_MS) || 20_000 })
+      // Nunca en silencio: cada fallo (y cada escuela atrasada) se avisa por correo o, sin correo, en el log y en /api/salud.
+      const alertas: Alerta[] = alertasDe(
+        r.resultados.map((x) => ({ escuela: x.escuela, respaldo: { at: ahora.toISOString(), estado: x.estado, motivo: x.motivo, ...(x.externa ? { externa: x.externa } : {}) }, datos: null })),
+        await respaldosAtrasados(db, ahora),
+        Number.POSITIVE_INFINITY,
+      ).filter((a) => a.nivel === 'critica')
+      const aviso = await avisarFallos(correo, destinatariosAlertas(v), alertas, ahora)
+      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso })
     }
     if (metodo === 'GET' && accion === 'respaldo') {
       const q = await quienRespalda(req, db, op, entorno)
-      await pendienteDeEscuela(db, q, op.ahora())
+      await pendienteDeEscuela(db, q, op.ahora(), { copia })
       return responder(h, 200, await estadoRespaldos(db, q.escuela, op.ahora()))
     }
     if (metodo === 'GET' && accion === 'respaldo-descargar')
       return responder(h, 200, await descargar(db, await quienRespalda(req, db, op, entorno), url.searchParams.get('id'), url.searchParams.get('pc'), op.ahora()))
+    if (metodo === 'GET' && accion === 'respaldo-externa') return responder(h, 200, await listarExternas(await quienRespalda(req, db, op, entorno), copia))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
@@ -425,9 +443,9 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await cambiarDestino(db, q.escuela, cuerpo, op.ahora()))
       }
       case 'respaldo-probar':
-        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora()))
+        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora(), { copia }))
       case 'respaldo-ahora':
-        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora()))
+        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora(), { copia }))
       case 'respaldo-programacion': {
         const q = await quienRespalda(req, db, op, entorno)
         return responder(h, 200, await cambiarPrograma(db, q.escuela, cuerpo, op.ahora()))
@@ -439,7 +457,9 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await simularFalla(db, q.escuela, cuerpo.falla, op.ahora()))
       }
       case 'respaldo-restaurar':
-        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora()))
+        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), { copia }))
+      case 'respaldo-restaurar-externa':
+        return responder(h, 200, await restaurarExterna(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), copia))
       case 'rol-asignar':
         return responder(h, 200, await asignarRol(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
       case 'rol-personal':

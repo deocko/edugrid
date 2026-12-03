@@ -86,6 +86,29 @@ Hoy `DATABASE_URL` tiene **la misma cadena en Production y en Preview**: una pru
 9. En la vista previa registra una escuela de prueba (por ejemplo «Escuela Preview M30»). En producción intenta entrar con ese correo: debe decir que no existe. Y al revés: una cuenta de producción no entra en la vista previa.
 10. En el log de Vercel (**Deployments → Functions / Logs**) cada arranque escribe una línea `[edugrid-base] entorno=… base=ep-…/neondb huella=… separacion=…`. Nunca escribe la cadena ni la contraseña.
 
+## Copia de los respaldos fuera de Neon (Mensaje 30)
+
+Los respaldos de cada escuela viven en la tabla `respaldos`, dentro de Neon: si se perdiera la base, se perderían con ella. Desde el Mensaje 30 cada respaldo (manual, automático, de prueba o «antes de restaurar») se copia además a **Cloudflare R2** (compatible con S3). Mientras no lo configures, el respaldo sigue funcionando y su copia externa queda **«pendiente de configurar»** (se ve en `/api/salud`).
+
+1. En **dash.cloudflare.com** → **R2 Object Storage** → **Create bucket** → nombre `edugrid-respaldos`, ubicación automática.
+2. **R2 → Manage API tokens → Create API token** → permiso **Object Read & Write**, solo para ese bucket. Copia el **Access Key ID**, el **Secret Access Key** y el **endpoint** (`https://<cuenta>.r2.cloudflarestorage.com`).
+3. En Vercel → **Environment Variables**, para **Production** (y si quieres probar, otras llaves y otro bucket para **Preview**):
+
+| Variable | Valor |
+| --- | --- |
+| `EDUGRID_S3_ENDPOINT` | `https://<cuenta>.r2.cloudflarestorage.com` |
+| `EDUGRID_S3_BUCKET` | `edugrid-respaldos` |
+| `EDUGRID_S3_REGION` | `auto` (en R2; en AWS S3, la región del bucket) |
+| `EDUGRID_S3_ACCESS_KEY_ID` | la Access Key ID (**Sensitive**) |
+| `EDUGRID_S3_SECRET_ACCESS_KEY` | la Secret Access Key (**Sensitive**) |
+| `EDUGRID_CORREO_ALERTAS` | tu correo (o varios separados por coma): recibe el aviso si un respaldo automático falla o no corre en su horario. Usa Resend (`RESEND_API_KEY`); sin Resend, el aviso queda en el log y en `/api/salud`. |
+
+4. **Redeploy**. En «Configuración → Respaldo y almacenamiento» toca **Respaldar ahora** y revisa en R2 que aparezca `respaldos/<escuela>/<fecha>_<id>.json.gz`.
+
+**Retención:** por escuela se conservan **todos los paquetes de los últimos 30 días y, como mínimo, los últimos 10** (lo que sea mayor). Lo más viejo se borra solo al guardar uno nuevo.
+
+**Restaurar desde la copia externa:** `GET /api/cuenta/respaldo-externa` lista las copias de la escuela y `POST /api/cuenta/respaldo-restaurar-externa` con `{ "clave": "…", "confirmacion": "RESTAURAR" }` restaura (solo el administrador, solo su escuela; antes guarda un respaldo de lo actual). El paquete trae los datos y los comprobantes de la escuela; las cuentas y contraseñas no viajan en él (para perder Neon completo, Neon tiene además su propia restauración por fecha).
+
 ## Variables opcionales
 
 Solo si las necesitas, en **Settings → Environment Variables**:
