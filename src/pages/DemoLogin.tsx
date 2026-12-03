@@ -90,10 +90,10 @@ export function DemoLogin() {
       <div className="bg-navy text-white">
         <div className="relative mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
           <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm sm:top-6" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /></div>
-          <Link to="/" className="w-fit text-sm font-semibold text-cyan underline">{D.volverACuenta}</Link>
+          <Link to="/" className="w-fit text-sm font-semibold text-acento-publico underline">{D.volverACuenta}</Link>
           <span className="flex flex-wrap items-center gap-4"><SchoolLogo height={48} onDark /><ByEdugrid onDark /></span>
           <div>
-            <p className="text-sm font-semibold tracking-wide text-cyan uppercase">{branded ? D.portal : D.identificador}</p>
+            <p className="text-sm font-semibold tracking-wide text-acento-publico uppercase">{branded ? D.portal : D.identificador}</p>
             <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : D.titulo}</h1>
             {branded ? (
               <p className="mt-2 max-w-2xl text-[#dbe3ee]">
