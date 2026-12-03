@@ -105,10 +105,16 @@ export function DemoLogin() {
                 <p>
                   {D.complementarioAntes}<strong className="text-white">{db.meta.school.name}</strong>{D.complementarioDespues}
                 </p>
-                <p className="font-semibold text-white">{t.layout.esloganAcceso}</p>
               </div>
             )}
           </div>
+          {/* Lema centrado y un poco más abajo, como en el inicio de sesión (Mensaje 33). */}
+          {!branded && (
+            <p className="mt-2 flex items-center justify-center gap-2 text-center font-semibold text-white sm:mt-4" data-eslogan>
+              <Icon name="escudo" size={18} />
+              {t.layout.esloganAcceso}
+            </p>
+          )}
         </div>
       </div>
 
