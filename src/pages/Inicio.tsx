@@ -19,7 +19,7 @@ const TARJETAS: { id: Tarjeta; icon: IconName; color: string }[] = [
 const HEROE = `${import.meta.env.BASE_URL}inicio-hero.png`
 
 /**
- * Ilustración del héroe (public/inicio-hero.png, recortada de la captura de Diego sin textos ni botones).
+ * Ilustración del héroe (public/inicio-hero.png, ilustración original de Diego, 2172×724).
  * Si el archivo falta o no carga, queda un panel provisional con el degradado de la marca y el isotipo.
  */
 function IlustracionHeroe({ alt }: { alt: string }) {
@@ -30,7 +30,7 @@ function IlustracionHeroe({ alt }: { alt: string }) {
         <Isotipo size={110} tone="invertida" />
       </div>
     )
-  return <img src={HEROE} alt={alt} onError={() => setFalla(true)} className="h-full w-full object-cover object-[50%_35%]" data-heroe-ilustracion="imagen" />
+  return <img src={HEROE} alt={alt} onError={() => setFalla(true)} className="h-full w-full object-cover object-[50%_40%]" data-heroe-ilustracion="imagen" />
 }
 
 /**
@@ -71,7 +71,7 @@ export function Inicio() {
       <main id="contenido" className="flex-1">
         <section className="relative" aria-labelledby="inicio-titulo">
           <h1 id="inicio-titulo" className="sr-only">{I.titulo}</h1>
-          <div className="h-60 w-full overflow-hidden bg-nav sm:h-auto sm:aspect-[1774/444] sm:max-h-[36rem] sm:min-h-80">
+          <div className="h-64 w-full overflow-hidden bg-nav sm:h-auto sm:aspect-[2172/724] sm:max-h-[36rem] sm:min-h-80">
             <IlustracionHeroe alt={I.ilustracion} />
           </div>
           <div className="relative z-20 flex flex-col gap-3 bg-nav px-4 py-5 sm:absolute sm:inset-x-0 sm:bottom-12 sm:flex-row sm:justify-center sm:bg-transparent sm:p-0">
