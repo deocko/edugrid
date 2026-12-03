@@ -93,6 +93,7 @@ export interface SettingsItem extends SettingsDef {
  */
 const ADMIN_SETTINGS: SettingsDef[] = [
   { to: '/perfil', icon: 'persona', color: 'indigo' },
+  { to: '/ajustes/notificaciones', icon: 'campana', color: 'naranja' },
   { to: '/admin/familias', icon: 'hijo', color: 'rosa' },
   { to: '/admin/docentes', icon: 'docente', color: 'azul' },
   { to: '/admin/calificaciones', icon: 'calificaciones', color: 'morado' },
@@ -121,6 +122,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
     { to: '/avisos', icon: 'avisos', color: 'naranja' },
     { to: '/docente/tareas', icon: 'tareas', color: 'rosa' },
     { to: '/docente/horario', icon: 'horario', color: 'turquesa' },
+    { to: '/ajustes/notificaciones', icon: 'campana', color: 'ambar' },
     { to: '/privacidad', icon: 'candado', color: 'gris' },
   ],
   familia: [
@@ -128,6 +130,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
     { to: '/familia/calendario', icon: 'calendario', color: 'naranja' },
     { to: '/familia/pagos', icon: 'pagos', color: 'ambar' },
     { to: '/familia/tarjetas', icon: 'tarjeta', color: 'morado' },
+    { to: '/ajustes/notificaciones', icon: 'campana', color: 'rosa' },
     { to: '/privacidad', icon: 'candado', color: 'turquesa' },
   ],
   alumno: [
@@ -135,6 +138,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
     { to: '/alumno/qr', icon: 'qr', color: 'azul' },
     { to: '/alumno/pagos', icon: 'pagos', color: 'ambar' },
     { to: '/avisos', icon: 'avisos', color: 'naranja' },
+    { to: '/ajustes/notificaciones', icon: 'campana', color: 'verde' },
     { to: '/privacidad', icon: 'candado', color: 'turquesa' },
   ],
 }

@@ -295,8 +295,78 @@ from num where num.school_id = e.school_id`,
       ...rls('"carreras"'),
     ],
   },
-  // Las migraciones 10 (PR #28, push) y 11 (PR #29, Conekta) llegan en sus propios PR. Las versiones
-  // se aplican por número aunque lleguen en otro orden: cada una es aditiva e idempotente.
+  {
+    version: 10,
+    nombre: 'Notificaciones push: una suscripción por dispositivo de cada persona (push_subscriptions)',
+    sql: [
+      // Solo se agrega una tabla. Una persona (user_key, el mismo de sus notificaciones en la app)
+      // puede tener varias: su celular, una tablet, una computadora. Un dispositivo (endpoint) es
+      // de UNA persona por escuela. Las llaves p256dh y auth son públicas del navegador, no secretos.
+      `create table if not exists "push_subscriptions" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  user_key text not null,
+  endpoint text not null,
+  p256dh text not null,
+  auth text not null,
+  dispositivo text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (school_id, id),
+  unique (school_id, endpoint)
+)`,
+      `create index if not exists push_subscriptions_persona on "push_subscriptions" (school_id, user_key)`,
+      `alter table "push_subscriptions" enable row level security`,
+      `alter table "push_subscriptions" force row level security`,
+      // RLS por escuela Y por persona: cada transacción fija `edugrid.usuario` y solo ve (y borra)
+      // las suscripciones de esa persona. Al enviar, el servidor fija la del destinatario.
+      `drop policy if exists solo_sus_suscripciones on "push_subscriptions"`,
+      `create policy solo_sus_suscripciones on "push_subscriptions"
+  using (school_id = current_setting('edugrid.escuela', true) and user_key = current_setting('edugrid.usuario', true))
+  with check (school_id = current_setting('edugrid.escuela', true) and user_key = current_setting('edugrid.usuario', true))`,
+      // Celular compartido: quien suscribe ESTE dispositivo (tiene su endpoint) puede quitárselo a otra
+      // persona de la escuela, para que a ella ya no le lleguen avisos en un celular que no tiene.
+      `drop policy if exists mismo_dispositivo_ver on "push_subscriptions"`,
+      `create policy mismo_dispositivo_ver on "push_subscriptions" for select
+  using (school_id = current_setting('edugrid.escuela', true) and endpoint = current_setting('edugrid.endpoint', true))`,
+      `drop policy if exists mismo_dispositivo_borrar on "push_subscriptions"`,
+      `create policy mismo_dispositivo_borrar on "push_subscriptions" for delete
+  using (school_id = current_setting('edugrid.escuela', true) and endpoint = current_setting('edugrid.endpoint', true))`,
+    ],
+  },
+  // La 10 la usa el Mensaje 28 (push_subscriptions): esta va con el siguiente número libre.
+  {
+    version: 11,
+    nombre: 'Tarjeta en terminal física y llaves de Conekta (de cada escuela y de EDUGRID), cifradas',
+    sql: [
+      // Proveedor de la terminal (Clip, Mercado Pago Point, otra) como columna opcional que sale sola del
+      // pago guardado: no cambia cómo se escribe nada y un proveedor nuevo es solo otro valor de texto.
+      `alter table "payments" add column if not exists terminal_proveedor text generated always as (data->>'terminalProveedor') stored`,
+      // Cuenta Conekta de cada escuela para las colegiaturas. La llave privada va CIFRADA (AES-256-GCM con
+      // EDUGRID_CLAVE_CIFRADO); «data» solo lleva estado, modo, llave pública y últimos 4 de la privada.
+      `create table if not exists "conekta_escuela" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  data jsonb not null,
+  llave_privada text not null,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"conekta_escuela"'),
+      // Cuenta Conekta de EDUGRID (suscripción de las escuelas). No es de ninguna escuela: una sola fila
+      // y RLS que solo la deja ver con «edugrid.plataforma» (lo fija la API para el administrador de la plataforma).
+      `create table if not exists "conekta_plataforma" (
+  id text primary key check (id = 'edugrid'),
+  data jsonb not null,
+  llave_privada text not null,
+  actualizado timestamptz not null default now()
+)`,
+      `alter table "conekta_plataforma" enable row level security`,
+      `alter table "conekta_plataforma" force row level security`,
+      `drop policy if exists solo_plataforma on "conekta_plataforma"`,
+      `create policy solo_plataforma on "conekta_plataforma"
+  using (current_setting('edugrid.plataforma', true) = 'si')
+  with check (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
   {
     version: 12,
     nombre: 'Monitoreo por escuela: último respaldo automático (y su copia externa) y tiempo de /api/datos',

@@ -19,7 +19,7 @@ export function InvoicePreview({ invoice, school }: { invoice: Invoice; school: 
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center text-[5.5rem] font-black text-[#ecc88c]/50 select-none" style={{ transform: 'rotate(-30deg)' }}>
         DEMO
       </span>
-      <header className="flex flex-wrap items-center justify-between gap-2 bg-[#101D32] px-4 py-3 text-white">
+      <header className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-3 text-white">
         <Logo height={24} tone="invertida" />
         <div className="text-right text-xs">
           <p className="text-sm font-bold">Factura electrónica (CFDI 4.0)</p>
@@ -30,14 +30,14 @@ export function InvoicePreview({ invoice, school }: { invoice: Invoice; school: 
         <p className="rounded-lg bg-[#fdf1dc] px-3 py-2 text-center text-xs font-bold text-[#8a5300]">DOCUMENTO DEMO SIN VALIDEZ FISCAL · No se timbró con un PAC real ni se envió al SAT</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <section>
-            <h3 className="font-bold text-[#101D32]">Emisor</h3>
+            <h3 className="font-bold text-navy">Emisor</h3>
             <p>{readAttr(x, 'cfdi:Emisor', 'Nombre')}</p>
             <p>RFC: {readAttr(x, 'cfdi:Emisor', 'Rfc')}</p>
             <p>Régimen: {regE} {REGIMENES[regE]}</p>
             <p className="text-xs">{school.address}</p>
           </section>
           <section>
-            <h3 className="font-bold text-[#101D32]">Receptor</h3>
+            <h3 className="font-bold text-navy">Receptor</h3>
             <p>{readAttr(x, 'cfdi:Receptor', 'Nombre')}</p>
             <p>RFC: {readAttr(x, 'cfdi:Receptor', 'Rfc')} · CP {readAttr(x, 'cfdi:Receptor', 'DomicilioFiscalReceptor')}</p>
             <p>Régimen: {regR} {REGIMENES[regR]}</p>
@@ -45,7 +45,7 @@ export function InvoicePreview({ invoice, school }: { invoice: Invoice; school: 
           </section>
         </div>
         <section className="rounded-lg border border-[#d3dce8] p-3">
-          <p className="font-semibold text-[#101D32]">{readAttr(x, 'cfdi:Concepto', 'Descripcion')}</p>
+          <p className="font-semibold text-navy">{readAttr(x, 'cfdi:Concepto', 'Descripcion')}</p>
           <p className="text-xs">Clave {readAttr(x, 'cfdi:Concepto', 'ClaveProdServ')} · Unidad {readAttr(x, 'cfdi:Concepto', 'ClaveUnidad')} · IVA exento (servicios educativos)</p>
           {alumno && <p className="text-xs">Alumno: {alumno} · Nivel: {readAttr(x, 'iedu:instEducativas', 'nivelEducativo')}</p>}
         </section>
@@ -55,7 +55,7 @@ export function InvoicePreview({ invoice, school }: { invoice: Invoice; school: 
             <p>Método: PUE (pago en una sola exhibición)</p>
             <p>{amountInWords(total)}</p>
           </div>
-          <p className="text-lg font-extrabold text-[#101D32]">Total {formatMoney(total)}</p>
+          <p className="text-lg font-extrabold text-navy">Total {formatMoney(total)}</p>
         </div>
         <section className="text-xs break-all">
           <p><strong>Folio fiscal (UUID):</strong> {invoice.uuid} (DEMO)</p>

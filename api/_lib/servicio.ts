@@ -172,10 +172,10 @@ export async function leerTodo(db: Ejecutor, escuela: string, opciones: { soloCi
 }
 
 /** Las consultas de un cambio. Si el registro no existe, `edugrid_exigir` cancela toda la transacción. */
+/** Claves de «escuelas».data que solo escribe el servidor (aceptaciones de términos y estado de Conekta). */
+export const CLAVES_DEL_SERVIDOR = [CLAVE_ACEPTACIONES, 'conekta']
 function sinAceptaciones(cambios: Record<string, unknown>): Record<string, unknown> {
-  const { [CLAVE_ACEPTACIONES]: _fuera, ...resto } = cambios
-  void _fuera
-  return resto
+  return Object.fromEntries(Object.entries(cambios).filter(([k]) => !CLAVES_DEL_SERVIDOR.includes(k)))
 }
 
 function consultasDe(escuela: string, o: Cambio): Consulta[] {
@@ -201,7 +201,7 @@ function consultasDe(escuela: string, o: Cambio): Consulta[] {
           text: `with u as (
   update "escuelas" set data = (data - $3::text[]) || $2::jsonb, actualizado = now() where school_id = $1 returning 1
 ) select edugrid_exigir(count(*), $4) from u`,
-          params: [escuela, json(sinAceptaciones(o.cambios)), (o.quitar ?? []).filter((k) => k !== CLAVE_ACEPTACIONES), 'Esta escuela todavía no tiene datos.'],
+          params: [escuela, json(sinAceptaciones(o.cambios)), (o.quitar ?? []).filter((k) => !CLAVES_DEL_SERVIDOR.includes(k)), 'Esta escuela todavía no tiene datos.'],
         },
       ]
   }

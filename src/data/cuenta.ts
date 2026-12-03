@@ -1,6 +1,7 @@
 import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
-import type { Branding, PaymentReceipt, RoleAssignment, StaffMember } from './types'
+import type { Branding, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
+import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
@@ -84,6 +85,19 @@ export const cuentaApi = {
   respaldoPrograma: (token: string | undefined, p: ProgramaRespaldo) => pedir<EstadoRespaldos>('respaldo-programacion', { cuerpo: p, token }),
   respaldoFalla: (token: string | undefined, falla: boolean) => pedir<RespaldoConfig>('respaldo-simular-falla', { cuerpo: { falla }, token }),
   respaldoRestaurar: (token: string | undefined, id: string, confirmacion: string) => pedir<{ ok: true }>('respaldo-restaurar', { cuerpo: { id, confirmacion }, token }),
+  // Conekta (Mensaje 29). La llave privada solo viaja AL servidor; las respuestas nunca la traen.
+  conekta: (token: string | undefined) => pedir<ConektaEstado>('conekta', { token }),
+  conektaGuardar: (token: string | undefined, llavePublica: string, llavePrivada: string) => pedir<ConektaEstado>('conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token }),
+  conektaProbar: (token: string | undefined) => pedir<ConektaEstado>('conekta-probar', { cuerpo: {}, token }),
+  conektaBorrar: (token: string | undefined) => pedir<ConektaEstado>('conekta-borrar', { cuerpo: {}, token }),
+  conektaOrden: (token: string | undefined, o: { cargoId: string; monto: number; metodo: 'tarjeta' | 'spei' | 'oxxo' }) =>
+    pedir<{ id: string; estado: 'pagado' | 'pendiente' | 'rechazado'; referencia: string; clabe?: string; codigoOxxo?: string; urlPago?: string; demo: false }>('conekta-orden', { cuerpo: o, token }),
+  conektaConfirmar: (token: string | undefined, ordenId: string) =>
+    pedir<{ estado: 'pagado' | 'pendiente' | 'rechazado'; pago?: Payment; recibo?: PaymentReceipt }>('conekta-confirmar', { cuerpo: { ordenId }, token }),
+  plataformaConekta: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta', { token }),
+  plataformaGuardar: (token: string, llavePublica: string, llavePrivada: string) => pedir<ConektaPlataforma>('plataforma-conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token }),
+  plataformaProbar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-probar', { cuerpo: {}, token }),
+  plataformaBorrar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-borrar', { cuerpo: {}, token }),
   respaldoDescargar: (token: string | undefined, id: string, pc?: string) =>
     pedir<{ manifiesto: Manifiesto }>('respaldo-descargar', { query: `?id=${encodeURIComponent(id)}${pc ? `&pc=${encodeURIComponent(pc)}` : ''}`, token }),
 }

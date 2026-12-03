@@ -24,3 +24,42 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(req).then((r) => r || caches.match('./index.html'))),
   )
 })
+
+// ── Mensaje 28: notificaciones push ─────────────────────────────────────────────
+// El servidor manda solo título, cuerpo y liga de una notificación que ya existe en la app
+// (más su id como «tag», para que la misma notificación no se apile dos veces).
+self.addEventListener('push', (event) => {
+  let d = {}
+  try {
+    d = event.data ? event.data.json() : {}
+  } catch {
+    d = { body: event.data ? event.data.text() : '' }
+  }
+  const opciones = {
+    body: d.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/favicon-32.png',
+    data: { link: typeof d.link === 'string' && d.link ? d.link : '/' },
+  }
+  if (d.tag) opciones.tag = String(d.tag)
+  event.waitUntil(self.registration.showNotification(d.title || 'EDUGRID', opciones))
+})
+
+// Al tocarla: si la app ya está abierta, la trae al frente y va a la liga; si no, la abre ahí.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const data = event.notification.data || {}
+  const link = typeof data.link === 'string' && data.link.startsWith('/') ? data.link : '/'
+  const destino = new URL(`./#${link}`, self.registration.scope).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (ventanas) => {
+      const app = ventanas.find((c) => c.url.startsWith(self.registration.scope))
+      if (app) {
+        // La app cambia de pantalla sin recargar (src/lib/push.ts escucha este mensaje).
+        app.postMessage({ tipo: 'edugrid-abrir', link })
+        return app.focus()
+      }
+      return self.clients.openWindow(destino)
+    }),
+  )
+})

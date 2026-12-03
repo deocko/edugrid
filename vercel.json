@@ -14,6 +14,9 @@
     },
     "api/cuenta/[accion].ts": {
       "maxDuration": 30
+    },
+    "api/push/[accion].ts": {
+      "maxDuration": 30
     }
   },
   "crons": [

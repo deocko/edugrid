@@ -11,7 +11,7 @@ import { useApp } from '../../state/context'
  * familia y alumno. Una tarjeta pastel por sección.
  */
 export function SettingsHub() {
-  const { db, session } = useApp()
+  const { db, session, cuenta } = useApp()
   // Mensaje 27: títulos y tarjetas del hub son parte del marco y siguen el idioma elegido.
   const { t } = useIdioma()
   const hub = hubFor(session, t.panel)
@@ -44,6 +44,14 @@ export function SettingsHub() {
           </li>
         ))}
       </ul>
+      {/* Mensaje 29: solo para el administrador de la plataforma (fuera de cualquier escuela). */}
+      {cuenta?.plataforma && (
+        <p className="mt-4">
+          <Link to="/plataforma" className="inline-flex items-center gap-2 font-semibold text-link" data-liga-plataforma>
+            <Icon name="escudo" size={18} /> Administración de la plataforma EDUGRID
+          </Link>
+        </p>
+      )}
     </>
   )
 }

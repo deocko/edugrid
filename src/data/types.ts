@@ -260,6 +260,9 @@ export interface Charge {
 /** tarjeta = terminal de la escuela o tarjeta en línea (Conekta); spei y oxxo = cobro en línea (Conekta, Mensaje 20). */
 export type PaymentMethod = 'efectivo' | 'transferencia' | 'tarjeta' | 'spei' | 'oxxo'
 
+/** Proveedor de la terminal física de la escuela (Mensaje 29). Cada escuela usa su propia cuenta y su banco. */
+export type TerminalProveedor = 'clip' | 'mercado-pago' | 'otra'
+
 /** Por dónde llegó el pago: lo registró la escuela, lo pagó la familia en la app, o es un depósito con comprobante validado. */
 export type PaymentChannel = 'ventanilla' | 'en-linea' | 'deposito'
 
@@ -274,6 +277,12 @@ export interface Payment {
   registeredBy: string
   invoiceId: string | null
   channel?: PaymentChannel
+  /**
+   * Mensaje 29: tarjeta cobrada en la terminal física de la escuela (Clip, Mercado Pago Point u otra).
+   * Solo se llena en pagos con tarjeta en ventanilla; el folio del voucher va en `reference`.
+   * Es texto (ver TERMINALES en src/lib/cobro.ts): agregar un proveedor es una opción más, no otro esquema.
+   */
+  terminalProveedor?: TerminalProveedor | null
   /** Los pagos se cancelan, nunca se borran ni se editan: el saldo vuelve al cargo y su recibo queda cancelado. */
   cancelledAt?: string
   cancelledBy?: string
@@ -305,6 +314,8 @@ export interface PaymentReceipt {
   amount: number
   method: PaymentMethod
   channel: PaymentChannel
+  /** Mensaje 29: proveedor de la terminal física (solo tarjeta en ventanilla). */
+  terminalProveedor?: TerminalProveedor | null
   reference: string
   paidAt: string
   issuedAt: string
@@ -477,6 +488,8 @@ export interface AppNotification {
   studentId?: string
   at: string
   readAt: string | null
+  /** Mensaje 28: cuándo el servidor mandó su push al celular (una sola vez por notificación). */
+  pushAt?: string
 }
 
 export interface Branding {
@@ -502,6 +515,19 @@ export interface Meta {
   bank?: BankInfo
   /** Cómo cobra la escuela a las familias (Configuración → Cobro). Sin configurar se usan los valores por omisión. */
   cobro?: CobroConfig
+  /**
+   * Mensaje 29: estado PÚBLICO de la cuenta Conekta de la escuela (lo escribe solo el servidor al guardar o
+   * probar las llaves; el navegador no lo puede cambiar). Nunca lleva la llave privada.
+   */
+  conekta?: ConektaPublico
+}
+
+export interface ConektaPublico {
+  estado: 'sin-configurar' | 'conectada' | 'error'
+  modo: 'pruebas' | 'real' | 'desconocido'
+  /** Llave pública (es pública: Conekta la usa en el navegador). */
+  llavePublica: string
+  actualizadoAt: string
 }
 
 /** Métodos con que la familia puede pagar en la app o en la escuela. */

@@ -6,6 +6,8 @@
  * - Con DATABASE_URL usa Neon (o cualquier Postgres al que llegue el driver de Neon).
  * - Sin DATABASE_URL usa Postgres en memoria (PGlite): los datos se pierden al cerrarlo.
  *
+ * Push (Mensaje 28): /api/push/… con las llaves VAPID de las variables, o EDUGRID_PUSH_BUZON para pruebas.
+ *
  * Uso: npm run build:servidor && npm run servidor   (abre http://localhost:3000)
  */
 import { createServer } from 'node:http'
@@ -13,7 +15,8 @@ import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { ejecutorNeon, type Ejecutor } from '../api/_lib/db'
 import { elegirBase, registrarBase } from '../api/_lib/base'
-import { manejarCuenta, manejarDatos, manejarSalud, type Entorno } from '../api/_lib/http'
+import { manejarCuenta, manejarDatos, manejarPush, manejarSalud, type Entorno } from '../api/_lib/http'
+import type { EnviadorPush } from '../api/_lib/push'
 import { CorreoDemo, type AdaptadorCorreo } from '../api/_lib/correo'
 import type { Database } from '../src/data/types'
 
@@ -57,13 +60,30 @@ if (!process.env.EDUGRID_VERSION && existsSync('dist/version.json')) {
   }
 }
 
+/**
+ * Solo para pruebas en la computadora (nunca en Vercel): con EDUGRID_PUSH_BUZON=archivo.jsonl, cada push
+ * se escribe en ese archivo en lugar de mandarse a Google/Apple/Mozilla. Se aceptan endpoints de
+ * https://push.example.com/…; los que terminan en «/muerta» responden 410 (suscripción que ya no existe).
+ */
+const pushEnArchivo = (ruta: string): EnviadorPush => ({
+  nombre: `Push local (${ruta})`,
+  hostsExtra: [/^push\.example\.com$/],
+  enviar: async (s, payload) => {
+    const estado = s.endpoint.endsWith('/muerta') ? 410 : 201
+    appendFileSync(ruta, `${JSON.stringify({ endpoint: s.endpoint, estado, payload: JSON.parse(payload) as unknown })}\n`)
+    return estado
+  },
+})
+
 let semilla: Database | null = null
+const buzonPush = (process.env.EDUGRID_PUSH_BUZON ?? '').trim()
 const buzon = (process.env.EDUGRID_BUZON ?? '').trim()
 const entorno: Entorno = {
   ejecutor: () => ejecutor,
   semilla: () => (semilla ??= JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database),
   variables: process.env,
   ...(buzon && !process.env.RESEND_API_KEY ? { correo: buzonEnArchivo(buzon) } : {}),
+  ...(buzonPush && !process.env.VAPID_PRIVATE_KEY ? { push: pushEnArchivo(buzonPush) } : {}),
 }
 
 const TIPOS: Record<string, string> = {
@@ -80,7 +100,7 @@ const latencia = Number(process.env.EDUGRID_LATENCIA_MS ?? 0)
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', `http://localhost:${puerto}`)
-    const api = url.pathname.startsWith('/api/cuenta/') ? manejarCuenta : RUTAS[url.pathname as keyof typeof RUTAS]
+    const api = url.pathname.startsWith('/api/cuenta/') ? manejarCuenta : url.pathname.startsWith('/api/push/') ? manejarPush : RUTAS[url.pathname as keyof typeof RUTAS]
     if (api) {
       if (latencia) await new Promise((r) => setTimeout(r, latencia))
       const trozos: Buffer[] = []

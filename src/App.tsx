@@ -47,6 +47,7 @@ import { AvisoPrivacidad } from './pages/AvisoPrivacidad'
 import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './pages/student/StudentPages'
 import { useStore } from './state/context'
 import { BrandStyle } from './brand/SchoolBrand'
+import { PlataformaPage } from './pages/PlataformaPage'
 import { SchoolSettings } from './pages/admin/SchoolSettings'
 import { FamilyCards } from './pages/family/FamilyCards'
 import { AdminCalendar } from './pages/admin/AdminCalendar'
@@ -55,6 +56,7 @@ import { CheckinPlaces } from './pages/admin/CheckinPlaces'
 import { BankSettings } from './pages/admin/BankSettings'
 import { RespaldoPage } from './pages/admin/RespaldoPage'
 import { ProfilePage } from './pages/shared/ProfilePage'
+import { PushSettings } from './pages/shared/PushSettings'
 
 export function App() {
   const { status, error, session, resetDemo, esDemo, cuenta, logout } = useStore()
@@ -101,12 +103,15 @@ export function App() {
         {/* Documentos legales de la plataforma (Mensaje 23): públicos, con o sin sesión. */}
         <Route path="/terminos" element={<Terminos />} />
         <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
+        {/* Mensaje 29: administración de la plataforma (fuera de cualquier escuela; la API exige EDUGRID_ADMINS_PLATAFORMA). */}
+        <Route path="/plataforma" element={<PlataformaPage />} />
         {!session && <Route path="/demo" element={<DemoLogin />} />}
         {!session && <Route path="/registro-escuela" element={<RegistroEscuela />} />}
         {!session && <Route path="/privacidad" element={<Privacy />} />}
         <Route element={session ? <AppShell /> : <Navigate to="/" replace />}>
           <Route path="/privacidad" element={<Privacy />} />
           <Route path="/perfil" element={<ProfilePage />} />
+          <Route path="/ajustes/notificaciones" element={<PushSettings />} />
           <Route path="/admin" element={<RequireRole roles={['admin']}><AdminHome /></RequireRole>} />
           <Route path="/admin/alumnos" element={<RequireRole roles={['admin']}><Students /></RequireRole>} />
           <Route path="/alumnos/:id" element={<RequireRole roles={['admin', 'docente']}><StudentDetail /></RequireRole>} />

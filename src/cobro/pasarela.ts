@@ -2,12 +2,14 @@
  * Pasarela de cobro de las COLEGIATURAS (familia → escuela). Es distinta de la que cobre la suscripción de
  * EDUGRID a la escuela: nunca se mezclan. El dinero va a la cuenta de la escuela (su Conekta y su CLABE).
  *
- * La forma sigue a Conekta (una orden con su cargo por tarjeta, SPEI o efectivo en OXXO). En este mensaje
- * solo existe `ConektaDemo`: no llama a Conekta, no mueve dinero y no usa llaves. La integración real va en
- * el servidor (cada escuela con su llave privada de Conekta, guardada como variable de entorno o en su
- * configuración cifrada), nunca en el navegador.
+ * La forma sigue a Conekta (una orden con su cargo por tarjeta, SPEI o efectivo en OXXO). `ConektaDemo` no
+ * llama a Conekta, no mueve dinero y no usa llaves. Mensaje 29: cuando la escuela conectó su cuenta (sus
+ * llaves, cifradas en el servidor), `pasarelaDeEscuela` usa `ConektaEnLinea`, que pide al servidor cada
+ * orden; la llave privada nunca llega al navegador. Sin llaves (o sin servidor), sigue la demo.
  */
-import { referenciaOxxo, referenciaUnica } from '../lib/cobro'
+import type { Meta } from '../data/types'
+import { conektaConectada, referenciaOxxo, referenciaUnica } from '../lib/cobro'
+import { ConektaEnLinea } from './conektaEnLinea'
 
 export type MetodoEnLinea = 'tarjeta' | 'spei' | 'oxxo'
 
@@ -24,6 +26,8 @@ export interface OrdenCobro {
   tarjeta?: { marca: string; ultimos4: string; consecutivo: number }
   /** CLABE de la ESCUELA para SPEI (la de Configuración → Datos bancarios). */
   clabeEscuela?: string
+  /** Cargo que se paga (el adaptador real lo manda al servidor, que toma el saldo de ahí). */
+  cargoId?: string
 }
 
 export interface ResultadoCobro {
@@ -35,6 +39,10 @@ export interface ResultadoCobro {
   clabe?: string
   /** OXXO: código para pagar en tienda. */
   codigoOxxo?: string
+  /** Tarjeta con Conekta real: página segura de Conekta donde la familia escribe su tarjeta. */
+  urlPago?: string
+  /** Conekta real: el servidor ya registró el pago (y su recibo) al confirmar. */
+  pagoId?: string
   demo: boolean
 }
 
@@ -42,7 +50,10 @@ export interface PasarelaCobro {
   readonly nombre: string
   readonly demo: boolean
   crearOrden(orden: OrdenCobro): Promise<ResultadoCobro>
-  /** Solo demo: simula que el banco u OXXO confirmó el pago (en producción lo avisa el webhook de Conekta). */
+  /**
+   * Demo: simula que el banco u OXXO confirmó el pago. Real: pregunta al servidor si Conekta ya lo cobró
+   * (en producción además lo aplica solo el aviso de pagos de Conekta).
+   */
   simularConfirmacion(r: ResultadoCobro): Promise<ResultadoCobro>
 }
 
@@ -66,5 +77,9 @@ export class ConektaDemo implements PasarelaCobro {
   }
 }
 
-/** Pasarela de colegiaturas de la escuela. Mientras no haya llaves de Conekta por escuela, siempre la demo. */
-export const pasarelaDeEscuela = (): PasarelaCobro => new ConektaDemo()
+/**
+ * Pasarela de colegiaturas de la escuela: la cuenta Conekta de la escuela si ya la conectó (y hay servidor);
+ * si no, la demo. Si la escuela borra sus llaves, vuelve sola a la demo.
+ */
+export const pasarelaDeEscuela = (meta?: Partial<Meta>, token?: string, hayServidor = false): PasarelaCobro =>
+  meta && hayServidor && conektaConectada(meta) ? new ConektaEnLinea(token) : new ConektaDemo()
