@@ -124,6 +124,7 @@ const tarjetasEs = {
     '/admin/permisos': { label: 'Roles y permisos', description: 'Qué ve cada perfil y los roles del personal' },
     '/admin/respaldo': { label: 'Respaldo y almacenamiento', description: 'Dónde se guarda la copia de la escuela' },
     '/admin/bitacora': { label: 'Bitácora', description: 'Accesos y cambios' },
+    '/ajustes/notificaciones': { label: 'Notificaciones', description: 'Avisos en tu celular' },
     '/privacidad': { label: 'Privacidad', description: 'Aviso de privacidad' },
   },
   docente: {
@@ -133,6 +134,7 @@ const tarjetasEs = {
     '/avisos': { label: 'Avisos', description: 'Mensajes a tus grupos' },
     '/docente/tareas': { label: 'Tareas', description: 'Deja y revisa tareas' },
     '/docente/horario': { label: 'Horario', description: 'Tus clases de la semana' },
+    '/ajustes/notificaciones': { label: 'Notificaciones', description: 'Avisos en tu celular' },
     '/privacidad': { label: 'Privacidad', description: 'Aviso de privacidad' },
   },
   familia: {
@@ -140,6 +142,7 @@ const tarjetasEs = {
     '/familia/calendario': { label: 'Calendario', description: 'Eventos, tareas y entradas' },
     '/familia/pagos': { label: 'Pagos', description: 'Colegiaturas y estado de cuenta' },
     '/familia/tarjetas': { label: 'Mis tarjetas', description: 'Tarjetas para pagar en la app' },
+    '/ajustes/notificaciones': { label: 'Notificaciones', description: 'Avisos en tu celular' },
     '/privacidad': { label: 'Privacidad', description: 'Aviso de privacidad' },
   },
   alumno: {
@@ -147,6 +150,7 @@ const tarjetasEs = {
     '/alumno/qr': { label: 'Mi credencial', description: 'Tu código QR para entrar' },
     '/alumno/pagos': { label: 'Pagos', description: 'Tus cargos y estado de cuenta' },
     '/avisos': { label: 'Avisos', description: 'Lo que manda tu escuela' },
+    '/ajustes/notificaciones': { label: 'Notificaciones', description: 'Avisos en tu celular' },
     '/privacidad': { label: 'Privacidad', description: 'Aviso de privacidad' },
   },
 } satisfies Record<'admin' | 'docente' | 'familia' | 'alumno', Record<string, EtiquetaTarjeta>>
@@ -173,6 +177,7 @@ const tarjetasEn: Tarjetas = {
     '/admin/permisos': { label: 'Roles and permissions', description: 'What each profile sees and staff roles' },
     '/admin/respaldo': { label: 'Backup and storage', description: 'Where the school’s copy is kept' },
     '/admin/bitacora': { label: 'Activity log', description: 'Sign-ins and changes' },
+    '/ajustes/notificaciones': { label: 'Notifications', description: 'Alerts on your phone' },
     '/privacidad': { label: 'Privacy', description: 'Privacy notice' },
   },
   docente: {
@@ -182,6 +187,7 @@ const tarjetasEn: Tarjetas = {
     '/avisos': { label: 'Announcements', description: 'Messages to your groups' },
     '/docente/tareas': { label: 'Homework', description: 'Assign and review homework' },
     '/docente/horario': { label: 'Schedule', description: 'Your classes this week' },
+    '/ajustes/notificaciones': { label: 'Notifications', description: 'Alerts on your phone' },
     '/privacidad': { label: 'Privacy', description: 'Privacy notice' },
   },
   familia: {
@@ -189,6 +195,7 @@ const tarjetasEn: Tarjetas = {
     '/familia/calendario': { label: 'Calendar', description: 'Events, homework and check-ins' },
     '/familia/pagos': { label: 'Payments', description: 'Tuition and account statement' },
     '/familia/tarjetas': { label: 'My cards', description: 'Cards to pay in the app' },
+    '/ajustes/notificaciones': { label: 'Notifications', description: 'Alerts on your phone' },
     '/privacidad': { label: 'Privacy', description: 'Privacy notice' },
   },
   alumno: {
@@ -196,6 +203,7 @@ const tarjetasEn: Tarjetas = {
     '/alumno/qr': { label: 'My ID card', description: 'Your QR code to get in' },
     '/alumno/pagos': { label: 'Payments', description: 'Your charges and account statement' },
     '/avisos': { label: 'Announcements', description: 'What your school sends' },
+    '/ajustes/notificaciones': { label: 'Notifications', description: 'Alerts on your phone' },
     '/privacidad': { label: 'Privacy', description: 'Privacy notice' },
   },
 }

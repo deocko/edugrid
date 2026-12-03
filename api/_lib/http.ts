@@ -32,6 +32,7 @@ import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js
 import { emitirRecibo, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
+import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, simularFalla, type QuienRespalda } from './respaldo.js'
 
 export interface Entorno {
@@ -45,6 +46,8 @@ export interface Entorno {
   correo?: AdaptadorCorreo
   /** Solo pruebas: un verificador de reCAPTCHA simulado. */
   recaptcha?: VerificadorRecaptcha
+  /** Solo pruebas: un servicio push simulado en lugar de web-push. */
+  push?: EnviadorPush
 }
 
 class Invalida extends Error {}
@@ -479,11 +482,56 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
       aislamiento: aislamiento(db) === 'rls' ? 'Row Level Security por escuela' : 'Filtro por escuela en cada consulta (el rol de la base omite RLS)',
       migracion: Number(ver?.v ?? 0),
       migracionEsperada: MIGRACIONES.at(-1)?.version ?? 0,
+      // Mensaje 28: si las llaves VAPID están completas (nunca se muestra ningún valor).
+      push: entorno.push || pushActivo(entorno.variables) ? 'activo' : 'apagado (faltan llaves VAPID)',
       registros: conteos,
     })
   } catch (e) {
     const r = fallo(h, e)
     const cuerpo = (await r.json()) as { error: string }
     return responder(h, r.status, { ok: false, ...cuerpo })
+  }
+}
+
+/**
+ * /api/push/<acción> — notificaciones push (Mensaje 28). Todas piden sesión: la demo no manda push.
+ *   POST suscribir   Guarda la suscripción de este dispositivo para la persona en sesión.
+ *   POST cancelar    Borra la suscripción de este dispositivo.
+ *   POST estado      ¿Este dispositivo (endpoint) está suscrito para la persona en sesión?
+ *   POST enviar      Manda el push de notificaciones que la app ya guardó (espejo, nunca crea filas).
+ * Sin llaves VAPID el push queda apagado: suscribir responde 503 y enviar no manda nada.
+ */
+export async function manejarPush(req: Request, entorno: Entorno): Promise<Response> {
+  const h = encabezados(req, entorno.variables)
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
+  const accion = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop() ?? ''
+  try {
+    if (!['suscribir', 'cancelar', 'estado', 'enviar'].includes(accion)) return responder(h, 404, { error: 'Acción desconocida.' })
+    if (req.method !== 'POST') return responder(h, 405, { error: 'Método no permitido.' })
+    const v = entorno.variables
+    const op = opcionesDe(v, entorno)
+    const db = entorno.ejecutor()
+    const s = await sesionDe(req, db, op)
+    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+    const cuerpo = await leerCuerpo(req)
+    const rol = ROL_DE_PERFIL[s.perfil.tipo]
+    // Mismo identificador que las notificaciones de la app (`userKey`: rol y ficha).
+    const usuario = `${rol}:${s.perfil.referencia}`
+    const escuela = s.escuela.id
+    const enviador = entorno.push ?? pushDe(v)
+    switch (accion) {
+      case 'suscribir':
+        if (!enviador) return responder(h, 503, { error: 'Las notificaciones en el celular todavía no están activas en este servidor.', apagado: true })
+        return responder(h, 200, await suscribirPush(db, escuela, usuario, cuerpo, enviador))
+      case 'cancelar':
+        return responder(h, 200, await cancelarPush(db, escuela, usuario, cuerpo.endpoint))
+      case 'estado':
+        return responder(h, 200, { apagado: !enviador, ...(await estadoPush(db, escuela, usuario, cuerpo.endpoint)) })
+      default:
+        return responder(h, 200, await enviarPush(db, escuela, rol, cuerpo, enviador, op.ahora()))
+    }
+  } catch (e) {
+    return fallo(h, e)
   }
 }
