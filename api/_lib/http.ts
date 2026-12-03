@@ -252,6 +252,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
     const db = entorno.ejecutor()
     let escuela = escuelaDe(entorno.variables)
     let demo = true
+    // Mensaje 30: ?ciclo=activo trae de las tablas que crecen por ciclo solo lo del ciclo activo.
+    const soloCicloActivo = new URL(req.url).searchParams.get('ciclo') === 'activo'
     if (tokenDe(req)) {
       const sesion = await sesionDe(req, db, opcionesDe(entorno.variables, entorno))
       if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
@@ -263,7 +265,7 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       // Roles del personal: cada consulta y cada cambio se revisan aquí, no solo en el menú.
       const permisos = permisosDe(sesion)
       if (!operacion) {
-        const todo = await leerTodo(db, escuela)
+        const todo = await leerTodo(db, escuela, { soloCicloActivo })
         return responder(h, 200, permisos ? filtrarDatos(todo, permisos) : todo)
       }
       const motivo = await revisarOperacion(db, sesion, operacion)
@@ -273,7 +275,7 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       }
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
-    if (!operacion) return responder(h, 200, await leerTodo(db, escuela))
+    if (!operacion) return responder(h, 200, await leerTodo(db, escuela, { soloCicloActivo }))
     await aplicar(db, escuela, operacion, entorno.semilla)
     return responder(h, 200, { ok: true })
   } catch (e) {

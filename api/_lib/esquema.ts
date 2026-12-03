@@ -1,5 +1,5 @@
 import type { Consulta, Ejecutor } from './db.js'
-import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
+import { NOMBRES_TABLAS, TABLAS, tablaSql } from './tablas.js'
 
 /** Rol sin privilegios especiales con el que corren las consultas de datos, para que Postgres aplique RLS. */
 export const ROL_APP = 'edugrid_app'
@@ -313,6 +313,25 @@ from num where num.school_id = e.school_id`,
       // solo esta tabla, solo lectura. Los datos de las escuelas siguen cerrados.
       `drop policy if exists para_monitoreo on "monitoreo_escuelas"`,
       `create policy para_monitoreo on "monitoreo_escuelas" for select using (current_setting('edugrid.monitoreo', true) = 'si')`,
+    ],
+  },
+  {
+    version: 13,
+    nombre: 'Índices por escuela para leer rápido con 50 escuelas en la misma base',
+    sql: [
+      // /api/datos lee cada tabla con «where school_id = $1 … order by orden»: con este índice Postgres
+      // recorre solo las filas de esa escuela y ya en orden (sin ordenar en memoria).
+      ...NOMBRES_TABLAS.map((t) => `create index if not exists "${TABLAS[t]}_escuela_orden" on ${tablaSql(t)} (school_id, orden)`),
+      // Archivo de ciclos cerrados: asistencia y tareas por fecha; calificaciones y cierres por periodo.
+      `create index if not exists "attendance_escuela_fecha" on "attendance" (school_id, (data->>'date'))`,
+      `create index if not exists "homework_escuela_entrega" on "homework" (school_id, (data->>'dueDate'))`,
+      `create index if not exists "grade_records_escuela_periodo" on "grade_records" (school_id, (data->>'periodId'))`,
+      `create index if not exists "closures_escuela_periodo" on "closures" (school_id, (data->>'periodId'))`,
+      // Comprobantes y respaldos por escuela, del más nuevo al más viejo; sesiones por persona.
+      `create index if not exists "adjuntos_escuela_fecha" on "adjuntos" (school_id, created_at)`,
+      `create index if not exists "respaldos_escuela_fecha" on "respaldos" (school_id, created_at desc)`,
+      `create index if not exists "sesiones_usuario" on "sesiones" (school_id, usuario_id)`,
+      `create index if not exists "perfiles_usuario" on "perfiles" (school_id, usuario_id)`,
     ],
   },
 ]

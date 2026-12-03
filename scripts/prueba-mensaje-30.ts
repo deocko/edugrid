@@ -4,6 +4,7 @@
  *   B. Guarda de la base: una vista previa nunca usa la base de producción.
  *   C. Copia externa del respaldo, restauración DESDE la copia externa y aviso de fallos.
  *   D. Anti-filtración: con la sesión de la escuela A, nada de la escuela B se puede leer ni cambiar.
+ *   E. Índices por escuela (migración 13) y archivo de ciclos cerrados (/api/datos?ciclo=activo).
  */
 import { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -336,6 +337,44 @@ ok('un respaldo automático que falla (copia externa o el respaldo mismo) o que 
     /row-level security/,
   )
   ok(`anti-filtración: con la sesión de A, nada de B por /api/datos, por id (alumnos, cargos, pagos, mensajes, comprobantes, respaldos) ni en ${tablas.length} tablas directo en Postgres; sin escuela, nada`)
+}
+
+// ───────────── E. Índices y archivo de ciclos cerrados ─────────────
+{
+  const idx = (await pg.query<{ n: number }>(`select count(*)::int as n from pg_indexes where schemaname = 'public' and indexname like '%_escuela_orden'`)).rows[0]?.n
+  assert.equal(idx, Object.keys(semilla).length - 1, 'un índice (school_id, orden) por cada tabla de datos')
+  const plan = (await pg.query<{ 'QUERY PLAN': string }>(`explain select json_agg(data order by orden) from "attendance" where school_id = 'x'`)).rows.map((x) => x['QUERY PLAN']).join(' ')
+  assert.match(plan, /attendance_escuela_(orden|fecha)/)
+  const viejo = { id: 'c-old', name: 'Ciclo 2025-2026', startDate: '2025-08-25', endDate: '2026-07-10', active: false }
+  const nuevo = { id: 'c-new', name: 'Ciclo 2026-2027', startDate: '2026-08-24', endDate: '2027-07-09', active: true }
+  const lote = await pedir('datos', A.token, {
+    op: 'lote',
+    operaciones: [
+      { op: 'upsert', tabla: 'cycles', filas: [viejo, nuevo] },
+      { op: 'upsert', tabla: 'periods', filas: [{ id: 'p-old', cycleId: 'c-old', name: 'P1', startDate: '2025-08-25', endDate: '2025-12-19' }, { id: 'p-new', cycleId: 'c-new', name: 'P1', startDate: '2026-08-24', endDate: '2026-12-18' }] },
+      { op: 'upsert', tabla: 'attendance', filas: [{ id: 'as-old', date: '2026-03-02', studentId: 'A-students-0' }, { id: 'as-new', date: '2026-11-02', studentId: 'A-students-0' }] },
+      { op: 'upsert', tabla: 'gradeRecords', filas: [{ id: 'gr-old', periodId: 'p-old', score: 8 }, { id: 'gr-new', periodId: 'p-new', score: 9 }] },
+      { op: 'upsert', tabla: 'closures', filas: [{ id: 'cl-old', periodId: 'p-old' }] },
+      { op: 'upsert', tabla: 'homework', filas: [{ id: 'hw-old', dueDate: '2026-05-01' }, { id: 'hw-new', dueDate: '2026-12-01' }] },
+    ],
+  })
+  assert.equal(lote.status, 200, JSON.stringify(lote.body))
+  const completa = await datosDe(A.token)
+  const r = await manejarDatos(new Request(`${BASE}/datos?ciclo=activo`, { headers: { authorization: `Bearer ${A.token}` } }), entorno)
+  const activo = (await r.json()) as Database
+  const ids = (d: Database, t: 'attendance' | 'gradeRecords' | 'closures' | 'homework') => (d[t] as { id: string }[]).map((x) => x.id)
+  assert.deepEqual(ids(completa, 'attendance'), ['as-old', 'as-new'])
+  assert.deepEqual(ids(activo, 'attendance'), ['as-new'])
+  assert.deepEqual(ids(activo, 'gradeRecords'), ['gr-new'])
+  assert.deepEqual(ids(activo, 'closures'), [])
+  assert.deepEqual(ids(activo, 'homework'), ['hw-new'])
+  // Lo demás (alumnos, cargos, pagos, ciclos y periodos) llega completo: nada se pierde, solo no se descarga.
+  for (const t of ['students', 'charges', 'payments', 'cycles', 'periods'] as const) assert.deepEqual(activo[t], completa[t])
+  // Sin ciclo activo, se trae todo.
+  assert.equal((await pedir('datos', A.token, { op: 'lote', operaciones: completa.cycles.map((c) => ({ op: 'update', tabla: 'cycles', id: c.id, cambios: { active: false } })) })).status, 200)
+  const sinActivo = (await (await manejarDatos(new Request(`${BASE}/datos?ciclo=activo`, { headers: { authorization: `Bearer ${A.token}` } }), entorno)).json()) as Database
+  assert.deepEqual(ids(sinActivo, 'attendance'), ['as-old', 'as-new'])
+  ok('migración 13: un índice (school_id, orden) por tabla; /api/datos?ciclo=activo omite asistencia, tareas, calificaciones y cierres de ciclos cerrados')
 }
 
 rmSync(carpeta, { recursive: true, force: true })
