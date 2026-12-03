@@ -110,8 +110,8 @@ await page.getByText('Listo: los datos demo se restablecieron').waitFor({ timeou
 check('7 Restablecer pide confirmación y muestra éxito', q)
 await ctx.close()
 
-// Promedio de Regina (dato de referencia)
-check('Ref. Regina con promedio 8.5 (Familia)', /Regina Méndez Ortega[\s\S]{0,400}8\.5/.test(mateoFam))
+// Promedio de Regina (dato de referencia). Mensaje 32: el expediente ahora lleva antes un resumen (asistencia, próxima actividad).
+check('Ref. Regina con promedio 8.5 (Familia)', /Regina Méndez Ortega[\s\S]{0,700}8\.5/.test(mateoFam))
 
 // 5. Factura demo ya emitida con XML y PDF visibles
 const fac = await text('admin', '/facturacion')

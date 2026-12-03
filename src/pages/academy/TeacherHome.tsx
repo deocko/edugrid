@@ -1,11 +1,14 @@
 import { Link } from 'react-router'
 import { Badge, Card, EmptyState, LinkButton, PageHeader, Stat } from '../../components/ui'
 import { DAYS, demoDate, formatDate, todayISO } from '../../lib/format'
-import { groupLabel, studentName, subjectName, teacherGroupIds, teacherName, visibleAnnouncements } from '../../lib/scope'
+import { groupLabel, studentName, subjectName, teacherGroupIds, teacherName, userKey, visibleAnnouncements } from '../../lib/scope'
 import { StatList } from '../../components/StatList'
 import { useApp } from '../../state/context'
 import { SubjectTag } from '../../components/Subject'
 import { subjectStripe } from '../../lib/subjects'
+import { AccesosRapidos } from '../../components/AccesosRapidos'
+import { useIdioma } from '../../lib/idioma'
+import { myThreads, unreadIn } from '../../lib/chat'
 
 export function TeacherHome() {
   const { db, session } = useApp()
@@ -23,11 +26,25 @@ export function TeacherHome() {
   const takenToday = groups.filter((g) => { const ids = db.students.filter((s) => s.groupId === g.id && s.status === 'activo').map((s) => s.id); return ids.length > 0 && ids.every((id) => db.attendance.some((a) => a.studentId === id && a.date === today)) }).length
   const openGrades = db.assignments.filter((a) => a.teacherId === session.personId && !db.closures.some((c) => c.groupId === a.groupId && c.subjectId === a.subjectId && c.periodId === 'p2')).length
   const news = visibleAnnouncements(db, session).slice(0, 3)
+  // Mensaje 32: accesos rápidos del tablero (textos del diccionario ES/EN).
+  const { t } = useIdioma()
+  const ac = t.panel.accesos
+  const chatSinLeer = myThreads(db, session).reduce((n, th) => n + unreadIn(db, th.id, userKey(session)), 0)
   const myStudents = db.students.filter((s) => groupIds.has(s.groupId) && s.status === 'activo').sort((a, b) => a.groupId.localeCompare(b.groupId) || a.lastName.localeCompare(b.lastName))
 
   return (
     <>
       <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Esto es lo que tienes para hoy." actions={<><LinkButton to="/docente/entradas" icon="qr">Escanear QR</LinkButton><LinkButton to="/docente/novedades" variant="secundario" icon="camara">Enviar novedad</LinkButton></>} />
+      <AccesosRapidos
+        className="mb-4"
+        titulo={ac.titulo}
+        items={[
+          { to: '/docente/horario', icon: 'horario', color: 'turquesa', ...ac.docente.horario },
+          { to: '/docente/asistencia', icon: 'asistencia', color: 'verde', ...ac.docente.asistencia },
+          { to: '/docente/calificaciones', icon: 'calificaciones', color: 'morado', ...ac.docente.calificaciones },
+          { to: '/docente/chat', icon: 'chat', color: 'azul', ...ac.docente.mensajes, contador: chatSinLeer, contadorLabel: t.panel.menuUi.mensajesSinLeer(chatSinLeer) },
+        ]}
+      />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Mis grupos" value={groups.length} hint="Grupos asignados" icon="alumnos" tone="info" action="Ver grupos" details={<StatList rows={groups.map((g) => ({ key: g.id, label: groupLabel(db, g), value: `${g.homeroomTeacherId === session.personId ? 'Titular · ' : ''}${db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length} alumnos`, to: `/docente/asistencia?grupo=${g.id}` }))} />} />
         <Stat label="Alumnos" value={myStudents.length} hint="Alumnos activos" icon="hijo" tone="info" action="Ver alumnos" details={<StatList rows={myStudents.map((s) => ({ key: s.id, label: studentName(s), value: groupLabel(db, s.groupId), to: `/alumnos/${s.id}` }))} />} />
