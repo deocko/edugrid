@@ -244,6 +244,34 @@ const es = {
     franjaAntes: 'En',
     franjaResaltado: '1 plataforma',
     tarjetas: { academico: 'Académico', alumnos: 'Alumnos', asistencia: 'Asistencia', administracion: 'Administración' },
+    /** Nombre accesible de cada tarjeta (enlace a su página de información, Mensaje 36). */
+    verModulo: (modulo: string) => `${modulo}: ver información del módulo`,
+    /** Páginas de información por módulo (/modulo/:id, Mensaje 36). Nombres en `tarjetas`. */
+    modulos: {
+      volverInicio: 'Inicio',
+      volverInicioAria: 'Volver a la página de inicio',
+      funciones: 'Funciones',
+      academico: {
+        descripcion: 'Gestiona y da seguimiento al proceso educativo de forma integral.',
+        funciones: ['Planeación', 'Tareas', 'Calificaciones', 'Seguimiento'],
+        imagen: 'Docente con lentes y tableta señalando una pantalla con un birrete y gráficas de avance',
+      },
+      alumnos: {
+        descripcion: 'Un espacio para la comunidad estudiantil donde pueden consultar, realizar y dar seguimiento a sus actividades.',
+        funciones: ['Horario', 'Tareas', 'Calificaciones', 'Credencial QR'],
+        imagen: 'Dos estudiantes con mochila, uno con el pulgar arriba y otra con una tableta, frente a una pantalla con su perfil y calendario',
+      },
+      asistencia: {
+        descripcion: 'Control y registro de la asistencia escolar de alumnos y personal en tiempo real.',
+        funciones: ['Registro', 'Reportes', 'Alertas', 'Bitácora'],
+        imagen: 'Docente con lentes y tableta frente a una lista de asistencia con palomitas y un lector de huella',
+      },
+      administracion: {
+        descripcion: 'Centraliza la gestión institucional, recursos y procesos administrativos de tu escuela.',
+        funciones: ['Usuarios', 'Procesos', 'Recursos', 'Reportes'],
+        imagen: 'Administradora en su escritorio con una laptop, frente a una pantalla con un engrane y gráficas',
+      },
+    },
     terminos: 'Términos y condiciones',
     avisoPrivacidad: 'Aviso de privacidad',
     derechos: (anio: number) => `© ${anio} EDUGRID`,
@@ -477,6 +505,32 @@ const en: Textos = {
     franjaAntes: 'In',
     franjaResaltado: '1 platform',
     tarjetas: { academico: 'Academics', alumnos: 'Students', asistencia: 'Attendance', administracion: 'Administration' },
+    verModulo: (modulo: string) => `${modulo}: see module information`,
+    modulos: {
+      volverInicio: 'Home',
+      volverInicioAria: 'Back to the home page',
+      funciones: 'Features',
+      academico: {
+        descripcion: 'Manage and follow up on the whole learning process, end to end.',
+        funciones: ['Planning', 'Homework', 'Grades', 'Follow-up'],
+        imagen: 'Teacher with glasses and a tablet pointing at a screen with a graduation cap and progress charts',
+      },
+      alumnos: {
+        descripcion: 'A space for the student community to check, complete and keep track of their activities.',
+        funciones: ['Schedule', 'Homework', 'Grades', 'QR ID card'],
+        imagen: 'Two students with backpacks, one giving a thumbs up and one holding a tablet, in front of a screen with their profile and calendar',
+      },
+      asistencia: {
+        descripcion: 'Real-time tracking and recording of school attendance for students and staff.',
+        funciones: ['Check-in', 'Reports', 'Alerts', 'Log'],
+        imagen: 'Teacher with glasses and a tablet in front of an attendance list with check marks and a fingerprint reader',
+      },
+      administracion: {
+        descripcion: 'Bring your school’s institutional management, resources and administrative processes together in one place.',
+        funciones: ['Users', 'Processes', 'Resources', 'Reports'],
+        imagen: 'Administrator at her desk with a laptop, in front of a screen with a gear and charts',
+      },
+    },
     terminos: 'Terms and conditions',
     avisoPrivacidad: 'Privacy notice',
     derechos: (anio: number) => `© ${anio} EDUGRID`,

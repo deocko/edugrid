@@ -1,20 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Isotipo, Logo } from '../brand/Logo'
-import { Icon, type IconName } from '../components/Icon'
-import { IdiomaSwitch } from '../components/IdiomaSwitch'
-import { ThemeSwitch } from '../components/ThemeSwitch'
-import { useIdioma, type Textos } from '../lib/idioma'
+import { Isotipo } from '../brand/Logo'
+import { Icon } from '../components/Icon'
+import { useIdioma } from '../lib/idioma'
+import { BOTON_PUBLICO, MODULOS_PUBLICOS, rutaModulo } from '../lib/modulosPublicos'
+import { EncabezadoPublico, PiePublico } from './publico/MarcoPublico'
 
-type Tarjeta = keyof Textos['inicio']['tarjetas']
-
-/** Las 4 tarjetas de «En 1 plataforma»: ícono y color (pastel de fondo, barra e ícono) de cada una. */
-const TARJETAS: { id: Tarjeta; icon: IconName; color: string }[] = [
-  { id: 'academico', icon: 'docente', color: 'subj-turquesa' },
-  { id: 'alumnos', icon: 'alumnos', color: 'subj-azul' },
-  { id: 'asistencia', icon: 'asistencia', color: 'subj-verde' },
-  { id: 'administracion', icon: 'estructura', color: 'subj-morado' },
-]
+/** Las 4 tarjetas de «En 1 plataforma» (ícono y color de cada una); cada una abre su página de información (Mensaje 36). */
+const TARJETAS = MODULOS_PUBLICOS
 
 const HEROE = `${import.meta.env.BASE_URL}inicio-hero.png`
 
@@ -41,32 +34,10 @@ function IlustracionHeroe({ alt }: { alt: string }) {
 export function Inicio() {
   const { idioma, t } = useIdioma()
   const I = t.inicio
-  const boton = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-bold no-underline shadow-lg transition active:scale-[0.98]'
+  const boton = BOTON_PUBLICO
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className="acceso flex min-h-dvh flex-col bg-bg" data-inicio-publico>
-      <header className="sticky top-0 z-30 bg-nav text-white shadow-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-          <Link to="/" className="order-1 inline-flex shrink-0 no-underline" aria-label="EDUGRID">
-            <Logo height={34} tone="invertida" />
-          </Link>
-          {/* Celular: logo + «Iniciar sesión» arriba; lema e interruptores en la segunda fila. */}
-          <span aria-hidden="true" className="order-3 basis-full sm:hidden" />
-          <p className="order-4 min-w-0 flex-1 text-xs font-semibold text-nav-ink sm:order-2 sm:flex-none sm:border-l sm:border-white/30 sm:pl-4 sm:text-base" data-eslogan>
-            {t.layout.esloganAcceso}
-          </p>
-          <div className="order-5 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm sm:order-3 sm:ml-auto" data-tema-acceso>
-            <IdiomaSwitch />
-            <ThemeSwitch className="" />
-          </div>
-          <Link
-            to="/iniciar-sesion"
-            className="order-2 ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-white/85 px-4 text-sm font-bold whitespace-nowrap text-white no-underline hover:bg-white/10 sm:order-4 sm:ml-0"
-          >
-            <Icon name="persona" size={18} />
-            {I.iniciarSesion}
-          </Link>
-        </div>
-      </header>
+      <EncabezadoPublico />
 
       <main id="contenido" className="flex-1">
         <section className="relative" aria-labelledby="inicio-titulo">
@@ -97,12 +68,19 @@ export function Inicio() {
             </h2>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-inicio-tarjetas>
               {TARJETAS.map((c) => (
-                <li key={c.id} className={`${c.color} card-tint flex min-w-0 items-center gap-4 rounded-2xl border p-5 shadow-md`}>
-                  <Icon name={c.icon} size={44} className="text-[var(--s-ink)]" />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-xl font-bold text-heading">{I.tarjetas[c.id]}</h3>
-                    <span aria-hidden="true" className="mt-2 block h-1.5 w-full max-w-36 rounded-full bg-[var(--s)]" />
-                  </div>
+                <li key={c.id} className="flex min-w-0">
+                  <Link
+                    to={rutaModulo(c.id)}
+                    aria-label={I.verModulo(I.tarjetas[c.id])}
+                    className={`${c.color} card-tint flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-2xl border p-5 text-inherit no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}
+                    data-inicio-tarjeta={c.id}
+                  >
+                    <Icon name={c.icon} size={44} className="text-[var(--s-ink)]" />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-xl font-bold text-heading">{I.tarjetas[c.id]}</h3>
+                      <span aria-hidden="true" className="mt-2 block h-1.5 w-full max-w-36 rounded-full bg-[var(--s)]" />
+                    </div>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -110,18 +88,7 @@ export function Inicio() {
         </section>
       </main>
 
-      <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 py-5 text-sm text-muted sm:flex-row sm:justify-between sm:px-6">
-          <span className="flex items-center gap-2">
-            <Isotipo size={20} />
-            {I.derechos(new Date().getFullYear())}
-          </span>
-          <nav aria-label={I.legal} className="flex flex-wrap justify-center gap-x-4 gap-y-1">
-            <Link to="/aviso-privacidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.avisoPrivacidad}</Link>
-            <Link to="/terminos" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.terminos}</Link>
-          </nav>
-        </div>
-      </footer>
+      <PiePublico />
     </div>
   )
 }
