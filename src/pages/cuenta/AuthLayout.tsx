@@ -32,7 +32,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
             <IdiomaSwitch />
             <ThemeSwitch className="" />
           </div>
-          <Link to="/" className="inline-flex w-fit no-underline max-sm:self-center" aria-label={t.layout.irAIniciar(escuela?.nombre ?? null)}>
+          <Link to="/iniciar-sesion" className="inline-flex w-fit no-underline max-sm:self-center" aria-label={t.layout.irAIniciar(escuela?.nombre ?? null)}>
             {marca.logo ? (
               // Los logos de escuela suelen venir para fondo blanco: van sobre una placa clara (patrón SchoolLogo).
               <span className="inline-flex items-center rounded-2xl bg-white px-3 py-2 shadow-sm">

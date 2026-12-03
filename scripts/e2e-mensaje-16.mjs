@@ -27,7 +27,7 @@ const nuevaPagina = async (viewport = { width: 1280, height: 900 }) => {
   page.on('pageerror', (e) => errors.push(e.message))
   return page
 }
-const url = (escuela, ruta = '/') => `${BASE}${escuela ? `?escuela=${encodeURIComponent(escuela)}` : ''}#${ruta}`
+const url = (escuela, ruta = escuela ? '/' : '/iniciar-sesion') => `${BASE}${escuela ? `?escuela=${encodeURIComponent(escuela)}` : ''}#${ruta}`
 
 /** Wizard completo; devuelve el subdominio que quedó en el campo. */
 const registrar = async (page, admin, { esperado, escribir } = {}) => {

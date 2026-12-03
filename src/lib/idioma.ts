@@ -233,6 +233,21 @@ const es = {
   recaptcha: {
     errNoDisponible: 'No se pudo cargar la verificación de seguridad (reCAPTCHA). Revisa tu conexión e intenta de nuevo.',
   },
+  /** Página de inicio pública de edugrid.mx (Mensaje 35). El lema sale de layout.esloganAcceso. */
+  inicio: {
+    legal: 'Documentos legales',
+    iniciarSesion: 'Iniciar sesión',
+    titulo: 'EDUGRID: toda tu escuela, en una sola plataforma',
+    explorar: 'Explorar Plataforma',
+    demo: 'Acceder a Demostración',
+    ilustracion: 'Docentes, familias y alumnos frente a su escuela',
+    franjaAntes: 'En',
+    franjaResaltado: '1 plataforma',
+    tarjetas: { academico: 'Académico', alumnos: 'Alumnos', asistencia: 'Asistencia', administracion: 'Administración' },
+    terminos: 'Términos y condiciones',
+    avisoPrivacidad: 'Aviso de privacidad',
+    derechos: (anio: number) => `© ${anio} EDUGRID`,
+  },
 }
 
 export type Textos = typeof es
@@ -451,6 +466,20 @@ const en: Textos = {
   panel: panelEn,
   recaptcha: {
     errNoDisponible: 'The security check (reCAPTCHA) could not load. Check your connection and try again.',
+  },
+  inicio: {
+    legal: 'Legal',
+    iniciarSesion: 'Sign in',
+    titulo: 'EDUGRID: your whole school, on one platform',
+    explorar: 'Explore the Platform',
+    demo: 'Try the Demo',
+    ilustracion: 'Teachers, families and students in front of their school',
+    franjaAntes: 'In',
+    franjaResaltado: '1 platform',
+    tarjetas: { academico: 'Academics', alumnos: 'Students', asistencia: 'Attendance', administracion: 'Administration' },
+    terminos: 'Terms and conditions',
+    avisoPrivacidad: 'Privacy notice',
+    derechos: (anio: number) => `© ${anio} EDUGRID`,
   },
 }
 

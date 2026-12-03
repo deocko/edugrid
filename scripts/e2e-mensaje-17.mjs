@@ -58,7 +58,7 @@ for (const [nombre, viewport] of [['movil', { width: 390, height: 844 }], ['escr
   await p.screenshot({ path: `${SALIDA}/demo-${nombre}.png`, fullPage: true })
   step(`Demo (${nombre}): encabezado en orden, aviso «ENTORNO DEMO», textos de perfiles y botones nuevos, sin desbordes`)
 
-  await p.goto(`${BASE}#/`)
+  await p.goto(`${BASE}#/iniciar-sesion`)
   await p.getByText('Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.', { exact: true }).waitFor()
   const pie = (await p.locator('main p').last().innerText()).replace(/\s+/g, ' ')
   if (pie !== 'Aviso de privacidad · EDUGRID: La gestión escolar, en un solo lugar.') fail(`Pie del login: «${pie}»`)
@@ -76,7 +76,7 @@ for (const t of ['We connect academic and administrative management to make scho
   await en.getByText(t, { exact: true }).first().waitFor()
 for (const [rol] of PERFILES) await en.getByRole('button', { name: `Sign in as ${({ administrador: 'administrator', docente: 'teacher', familia: 'family', alumno: 'student' })[rol]}.` }).waitFor()
 await en.screenshot({ path: `${SALIDA}/demo-en.png`, fullPage: true })
-await en.goto(`${BASE}#/`)
+await en.goto(`${BASE}#/iniciar-sesion`)
 await en.getByText('We connect academic and administrative management to make school life more efficient.', { exact: true }).waitFor()
 const pieEn = (await en.locator('main p').last().innerText()).replace(/\s+/g, ' ')
 if (pieEn !== 'Privacy notice · EDUGRID: School management, all in one place.') fail(`Pie del login en EN: «${pieEn}»`)

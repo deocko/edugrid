@@ -17,7 +17,7 @@ page.on('pageerror', (e) => { console.error('Error de página:', e.message); pro
 
 const go = async (path) => { await page.goto(`${BASE}#${path}`); await page.waitForLoadState('networkidle') }
 // Salir de la demo vuelve al inicio de sesión; las pruebas regresan a «Ver demo» para entrar como otra persona.
-const logout = async () => { await page.getByRole('button', { name: 'Salir de la cuenta demo' }).click(); await page.waitForURL(/#\/$/); await go('/demo') }
+const logout = async () => { await page.getByRole('button', { name: 'Salir de la cuenta demo' }).click(); await page.waitForURL(/#\/(iniciar-sesion)?$/); await go('/demo') }
 
 await go('/')
 await page.evaluate(() => localStorage.clear())

@@ -32,7 +32,7 @@ const api = async (ruta, cuerpo, token) => {
   const r = await fetch(new URL(`api/${ruta}`, BASE), cuerpo ? { method: 'POST', headers, body: JSON.stringify(cuerpo) } : { headers })
   return { status: r.status, body: await r.json() }
 }
-const url = (escuela, ruta = '/') => `${BASE}${escuela ? `?escuela=${encodeURIComponent(escuela)}` : ''}#${ruta}`
+const url = (escuela, ruta = escuela ? '/' : '/iniciar-sesion') => `${BASE}${escuela ? `?escuela=${encodeURIComponent(escuela)}` : ''}#${ruta}`
 
 /** Contraste WCAG de cada texto visible y de los bordes de los campos del acceso. Devuelve los que fallan. */
 const auditarContraste = (page) =>

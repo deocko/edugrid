@@ -37,7 +37,7 @@ const api = async (ruta, cuerpo, token) => {
 }
 const sesionDe = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('edugrid.sesion') ?? 'null'))
 const entrar = async (page, correo, contrasena) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()

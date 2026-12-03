@@ -127,7 +127,7 @@ const nuevaPagina = async ({ movil = false, init = SIMULAR_PUSH, userAgent } = {
   return page
 }
 const entrar = async (page, correo, contrasena, inicio) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()
@@ -271,7 +271,7 @@ const endpoint3 = await fam.evaluate(() => JSON.parse(localStorage.getItem('__pu
 const tokFam = await fam.evaluate(() => JSON.parse(localStorage.getItem('edugrid.sesion')).token)
 await fam.goto(`${BASE}#/perfil`)
 await fam.getByRole('button', { name: /Cerrar sesión|Salir/ }).first().click()
-await fam.waitForURL(/#\/$/)
+await fam.waitForURL(/#\/(iniciar-sesion)?$/)
 await fam.waitForTimeout(1500)
 r = await api('push/estado', { endpoint: endpoint3 }, tokens.familia)
 if (r.body?.suscrito) fail('Al cerrar sesión, el dispositivo siguió suscrito')

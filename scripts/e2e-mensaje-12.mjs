@@ -37,7 +37,7 @@ const api = async (ruta, cuerpo, token) => {
 }
 const sesionDe = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('edugrid.sesion') ?? 'null'))
 const entrar = async (page, correo, contrasena) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()
@@ -81,7 +81,7 @@ const valorStat = async (loc) => (await loc.locator('span.tabular-nums').first()
 const reg = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre: `Escuela Mensaje 12 ${sufijo} (DEMO)`, niveles: ['primaria'], correoContacto: `contacto.${sufijo}@demo.edugrid.mx` }, admin: { nombre: 'Dirección M12 (DEMO)', ...ADMIN } })
 if (reg.status !== 201) fail(`No se pudo registrar la escuela: ${JSON.stringify(reg.body)}`)
 const p = await nuevaPagina()
-const csp = (await p.goto(`${BASE}#/`))?.headers()['content-security-policy'] ?? ''
+const csp = (await p.goto(`${BASE}#/iniciar-sesion`))?.headers()['content-security-policy'] ?? ''
 // Mensaje 23: además de 'self', solo se permite el script de reCAPTCHA de Google (rutas /recaptcha/).
 const scriptSrc = /script-src ([^;]*)/.exec(csp)?.[1].trim().split(/\s+/) ?? []
 if (scriptSrc[0] !== "'self'" || scriptSrc.slice(1).some((s) => !/^https:\/\/www\.(google|gstatic)\.com\/recaptcha\/$/.test(s)) || /vercel\.live/.test(csp)) fail(`La página no manda la CSP que bloquea scripts de terceros (como la Vercel Toolbar): «${csp}»`)
