@@ -109,6 +109,14 @@ Los respaldos de cada escuela viven en la tabla `respaldos`, dentro de Neon: si 
 
 **Restaurar desde la copia externa:** `GET /api/cuenta/respaldo-externa` lista las copias de la escuela y `POST /api/cuenta/respaldo-restaurar-externa` con `{ "clave": "…", "confirmacion": "RESTAURAR" }` restaura (solo el administrador, solo su escuela; antes guarda un respaldo de lo actual). El paquete trae los datos y los comprobantes de la escuela; las cuentas y contraseñas no viajan en él (para perder Neon completo, Neon tiene además su propia restauración por fecha).
 
+## Monitoreo y alertas (Mensaje 30)
+
+- **`/api/salud`** trae: migración vigente y esperada, **versión desplegada** (commit), la **base** de este entorno (huella y separación), la **copia externa** de respaldos, el **monitoreo** (escuelas medidas, mediana y máximo de `/api/datos`, último respaldo automático, fallidos y atrasados) y las **alertas**. Sin datos personales. El detalle por escuela solo aparece con el token: agrega en Vercel `EDUGRID_TOKEN_SALUD` (un texto largo al azar, 16+ caracteres, **Sensitive**) y abre `/api/salud?token=<ese texto>`.
+- Cada respuesta de `/api/datos` trae el encabezado **`Server-Timing`** con su tiempo y tamaño (se ve en las herramientas del navegador → Red). Cada 5 minutos por escuela se guarda la última medición.
+- **La app avisa** «Hay una versión nueva. Recarga para usarla.» cuando se publica otra versión (compara su versión con `/version.json`).
+- **Alerta externa:** el flujo **Salud de producción** de GitHub Actions (`.github/workflows/salud.yml`) revisa `/api/salud` cada 15 minutos desde fuera de Vercel. Si no responde, tarda más de 5 s, dice `ok: false` o hay alertas críticas (un respaldo que falló o no corrió), el flujo falla y **GitHub te manda un correo**. Para activarlo (solo corre desde `main`, después de fusionar): GitHub → repositorio → **Settings → Secrets and variables → Actions** → pestaña **Variables** → `EDUGRID_URL_SALUD` = `https://<tu-dominio>/api/salud`. Opcionales en **Secrets**: `EDUGRID_TOKEN_SALUD` (el mismo de Vercel) y `EDUGRID_CRON_SECRET` (el `CRON_SECRET` de Vercel: así los respaldos automáticos pendientes corren cada hora y no solo una vez al día). Revisa que en tu perfil de GitHub → **Settings → Notifications → Actions** esté activado «Notify me for failed workflows only». Para probarlo: **Actions → Salud de producción → Run workflow**; con una URL equivocada debe fallar y llegarte el correo.
+- `EDUGRID_DATOS_LENTO_MS` (opcional, por omisión 3000): a partir de cuántos milisegundos `/api/datos` cuenta como lento en las alertas.
+
 ## Variables opcionales
 
 Solo si las necesitas, en **Settings → Environment Variables**:

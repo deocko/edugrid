@@ -48,6 +48,15 @@ const buzonEnArchivo = (ruta: string): AdaptadorCorreo => {
   }
 }
 
+// Mensaje 30: /api/salud informa la misma versión que la app compilada (dist/version.json).
+if (!process.env.EDUGRID_VERSION && existsSync('dist/version.json')) {
+  try {
+    process.env.EDUGRID_VERSION = String((JSON.parse(readFileSync('dist/version.json', 'utf8')) as { version?: string }).version ?? '')
+  } catch {
+    /* sin versión: /api/salud dice «local» */
+  }
+}
+
 let semilla: Database | null = null
 const buzon = (process.env.EDUGRID_BUZON ?? '').trim()
 const entorno: Entorno = {

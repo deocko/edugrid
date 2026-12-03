@@ -35,7 +35,7 @@ import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permi
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
-import { alertasDe, avisarFallos, destinatariosAlertas, respaldosAtrasados, type Alerta } from './monitoreo.js'
+import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, leerMonitoreo, respaldosAtrasados, type Alerta } from './monitoreo.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -265,8 +265,9 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       // Roles del personal: cada consulta y cada cambio se revisan aquí, no solo en el menú.
       const permisos = permisosDe(sesion)
       if (!operacion) {
+        const inicio = Date.now()
         const todo = await leerTodo(db, escuela, { soloCicloActivo })
-        return responder(h, 200, permisos ? filtrarDatos(todo, permisos) : todo)
+        return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
       }
       const motivo = await revisarOperacion(db, sesion, operacion)
       if (motivo) {
@@ -275,12 +276,29 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       }
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
-    if (!operacion) return responder(h, 200, await leerTodo(db, escuela, { soloCicloActivo }))
+    if (!operacion) {
+      const inicio = Date.now()
+      return medido(db, h, escuela, inicio, await leerTodo(db, escuela, { soloCicloActivo }), soloCicloActivo)
+    }
     await aplicar(db, escuela, operacion, entorno.semilla)
     return responder(h, 200, { ok: true })
   } catch (e) {
     return fallo(h, e)
   }
+}
+
+/**
+ * Respuesta de /api/datos con su medición (Mensaje 30): «Server-Timing» para verla en el navegador
+ * y, cada 5 minutos por escuela, el tiempo y el tamaño en «monitoreo_escuelas» para /api/salud.
+ * Solo la descarga completa cuenta (la del ciclo activo es más chica y confundiría la tendencia).
+ */
+async function medido(db: Ejecutor, h: Headers, escuela: string, inicio: number, cuerpo: unknown, soloCicloActivo: boolean): Promise<Response> {
+  const texto = JSON.stringify(cuerpo)
+  const ms = Date.now() - inicio
+  const bytes = Buffer.byteLength(texto)
+  h.set('server-timing', `datos;dur=${ms};desc="${Math.round(bytes / 1024)} KB"`)
+  if (!soloCicloActivo) await anotarDatos(db, escuela, { at: new Date().toISOString(), ms, bytes })
+  return new Response(texto, { status: 200, headers: h })
 }
 
 /** Dirección de la app para las ligas de los correos. */
@@ -486,15 +504,47 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
   }
 }
 
-/** /api/salud — para revisar desde el celular que todo está conectado. */
+/** Versión desplegada: el commit (Vercel o GitHub) y el entorno. La app publica la misma en /version.json. */
+const versionDe = (v: Entorno['variables']) => ({
+  commit: (v.VERCEL_GIT_COMMIT_SHA || v.GITHUB_SHA || v.EDUGRID_VERSION || 'local').slice(0, 12),
+  entorno: v.VERCEL_ENV || 'local',
+  ...(v.VERCEL_DEPLOYMENT_ID ? { despliegue: v.VERCEL_DEPLOYMENT_ID } : {}),
+})
+
+/** /api/salud con detalle por escuela: «Authorization: Bearer <EDUGRID_TOKEN_SALUD>» (o ?token=). */
+function saludConDetalle(req: Request, v: Entorno['variables']): boolean {
+  const token = (v.EDUGRID_TOKEN_SALUD ?? '').trim()
+  if (token.length < 16) return false
+  return tokenDe(req) === token || new URL(req.url).searchParams.get('token') === token
+}
+
+/**
+ * /api/salud — para revisar desde el celular (y el monitor externo) que todo está conectado.
+ * Mensaje 30: además de la migración, trae la versión desplegada, la base de este entorno (huella),
+ * la copia externa de los respaldos y el monitoreo por escuela: último respaldo automático y su
+ * estado, último tiempo de /api/datos y las alertas. Sin datos personales. El detalle por escuela
+ * (su id) solo con el token de monitoreo; sin él, solo totales.
+ */
 export async function manejarSalud(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
+  const inicio = Date.now()
+  const v = entorno.variables
   try {
-    const escuela = escuelaDe(entorno.variables)
+    const escuela = escuelaDe(v)
     const db = entorno.ejecutor()
-    await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+    await prepararBase(db, escuela, entorno.semilla, cargarDemo(v))
     const conteos = await contar(db, escuela)
     const [ver] = await db.consulta('select max(version)::int as v from "edugrid_migraciones"')
+    const ahora = (entorno.ahora ?? (() => new Date()))()
+    const copia = entorno.copiaExterna ?? copiaExternaDe(v)
+    const filas = await leerMonitoreo(db)
+    const atrasados = await respaldosAtrasados(db, ahora)
+    const lentoMs = Number(v.EDUGRID_DATOS_LENTO_MS) || 3000
+    const alertas = alertasDe(filas, atrasados, lentoMs)
+    if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}` })
+    const tiempos = filas.flatMap((f) => (f.datos ? [f.datos.ms] : [])).sort((a, b) => a - b)
+    const respaldos = filas.flatMap((f) => (f.respaldo ? [f.respaldo] : []))
+    const detalle = saludConDetalle(req, v)
     return responder(h, 200, {
       ok: true,
       mensaje: 'EDUGRID está conectado a la base de datos.',
@@ -504,11 +554,28 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
       migracionEsperada: MIGRACIONES.at(-1)?.version ?? 0,
       registros: conteos,
       // Mensaje 30: qué base usa este entorno (solo una huella, nunca la dirección) y si la vista previa está separada de producción.
-      base: baseParaSalud(entorno.variables),
+      base: baseParaSalud(v),
+      version: versionDe(v),
+      copiaExterna: { destino: copia.nombre, configurada: copia.configurada },
+      monitoreo: {
+        escuelas: filas.length,
+        datos: tiempos.length ? { medidas: tiempos.length, msMediana: tiempos[Math.floor(tiempos.length / 2)], msMaximo: tiempos.at(-1), lentoMs } : null,
+        respaldos: {
+          conRespaldo: respaldos.length,
+          ultimo: respaldos.map((r) => r.at).sort().at(-1) ?? null,
+          masViejo: respaldos.map((r) => r.at).sort()[0] ?? null,
+          fallidos: respaldos.filter((r) => r.estado === 'fallo' || r.externa?.estado === 'fallo').length,
+          atrasados: atrasados.length,
+        },
+        ...(detalle ? { porEscuela: filas.map((f) => ({ ...f, atrasado: atrasados.find((a) => a.escuela === f.escuela)?.proximo ?? null })) } : {}),
+      },
+      alertasCriticas: alertas.filter((a) => a.nivel === 'critica').length,
+      alertas: detalle ? alertas : alertas.map(({ escuela: _e, ...a }) => (void _e, a)),
+      msRespuesta: Date.now() - inicio,
     })
   } catch (e) {
     const r = fallo(h, e)
     const cuerpo = (await r.json()) as { error: string }
-    return responder(h, r.status, { ok: false, ...cuerpo })
+    return responder(h, r.status, { ok: false, ...cuerpo, version: versionDe(v), msRespuesta: Date.now() - inicio })
   }
 }

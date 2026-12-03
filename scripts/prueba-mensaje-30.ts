@@ -5,6 +5,7 @@
  *   C. Copia externa del respaldo, restauración DESDE la copia externa y aviso de fallos.
  *   D. Anti-filtración: con la sesión de la escuela A, nada de la escuela B se puede leer ni cambiar.
  *   E. Índices por escuela (migración 13) y archivo de ciclos cerrados (/api/datos?ciclo=activo).
+ *   F. Monitoreo: /api/datos se mide (Server-Timing) y /api/salud trae versión, tiempos, respaldos y alertas.
  */
 import { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -14,9 +15,9 @@ import { join } from 'node:path'
 import { elegirBase, endpointDe } from '../api/_lib/base'
 import { FaltaConfiguracion } from '../api/_lib/db'
 import { ejecutorPglite } from '../servidor/pglite'
-import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
+import { manejarCuenta, manejarDatos, manejarSalud, type Entorno } from '../api/_lib/http'
 import { aDepurar, claveDe, CopiaCarpeta, CopiaS3, copiaExternaDe, descomprimir, firmarS3, sha256, type CopiaExterna } from '../api/_lib/copiaExterna'
-import { leerMonitoreo } from '../api/_lib/monitoreo'
+import { leerMonitoreo, olvidarMediciones } from '../api/_lib/monitoreo'
 import type { AdaptadorCorreo, Mensaje } from '../api/_lib/correo'
 import type { PaqueteRespaldo } from '../api/_lib/respaldo'
 import type { SesionPublica } from '../src/data/cuentaTipos'
@@ -375,6 +376,47 @@ ok('un respaldo automático que falla (copia externa o el respaldo mismo) o que 
   const sinActivo = (await (await manejarDatos(new Request(`${BASE}/datos?ciclo=activo`, { headers: { authorization: `Bearer ${A.token}` } }), entorno)).json()) as Database
   assert.deepEqual(ids(sinActivo, 'attendance'), ['as-old', 'as-new'])
   ok('migración 13: un índice (school_id, orden) por tabla; /api/datos?ciclo=activo omite asistencia, tareas, calificaciones y cierres de ciclos cerrados')
+}
+
+// ───────────── F. Monitoreo ─────────────
+{
+  olvidarMediciones()
+  const r1 = await manejarDatos(new Request(`${BASE}/datos`, { headers: { authorization: `Bearer ${A.token}` } }), entorno)
+  assert.match(String(r1.headers.get('server-timing')), /^datos;dur=\d+;desc="\d+ KB"$/)
+  let mA = (await leerMonitoreo(ejecutor)).find((m) => m.escuela === A.id)!
+  assert.ok(mA.datos && mA.datos.bytes > 1000 && mA.datos.ms >= 0)
+  const primera = mA.datos.at
+  // Una medición por escuela cada 5 minutos: la segunda visita no escribe.
+  await manejarDatos(new Request(`${BASE}/datos`, { headers: { authorization: `Bearer ${A.token}` } }), entorno)
+  mA = (await leerMonitoreo(ejecutor)).find((m) => m.escuela === A.id)!
+  assert.equal(mA.datos?.at, primera)
+  const salud = async (extra: RequestInit = {}, vars: Record<string, string | undefined> = {}) =>
+    (await (await manejarSalud(new Request(`${BASE}/salud`, extra), { ...entorno, variables: { ...variables, VERCEL_GIT_COMMIT_SHA: 'abc123def4567890', VERCEL_ENV: 'preview', EDUGRID_TOKEN_SALUD: 'token-de-salud-de-prueba', ...vars } })).json()) as Record<string, unknown> & {
+      monitoreo: { escuelas: number; datos: { medidas: number } | null; respaldos: { conRespaldo: number; fallidos: number; atrasados: number; ultimo: string | null }; porEscuela?: unknown[] }
+      alertas: { nivel: string; escuela?: string; texto: string }[]
+    }
+  const publica = await salud()
+  assert.equal(publica.ok, true)
+  assert.deepEqual(publica.version, { commit: 'abc123def456', entorno: 'preview' })
+  assert.equal(publica.migracion, 13)
+  assert.ok(publica.monitoreo.escuelas >= 2 && (publica.monitoreo.datos?.medidas ?? 0) >= 1)
+  assert.ok(publica.monitoreo.respaldos.conRespaldo >= 2 && publica.monitoreo.respaldos.ultimo)
+  assert.equal(publica.monitoreo.porEscuela, undefined)
+  // Sin el token: solo totales, ni ids de escuela ni nombres ni datos personales.
+  const textoPublico = JSON.stringify(publica)
+  for (const x of [A.id, B.id, 'SECRETO', 'dir@', 'Escuela A']) assert.ok(!textoPublico.includes(x), `salud pública muestra ${x}`)
+  // Con el token: el detalle por escuela (último respaldo, su estado y su copia externa; último tiempo de /api/datos).
+  await pg.query(`update "respaldo_config" set proximo = $1 where school_id = $2`, [new Date(reloj - 30 * 3_600_000), B.id])
+  const conToken = await salud({ headers: { authorization: 'Bearer token-de-salud-de-prueba' } })
+  assert.ok((conToken.monitoreo.porEscuela?.length ?? 0) >= 2)
+  assert.ok(conToken.alertas.some((a) => a.escuela === B.id && /no corrió en su horario/.test(a.texto)))
+  assert.ok(!JSON.stringify(conToken).includes('SECRETO'))
+  assert.equal((await salud({ headers: { authorization: 'Bearer otro' } })).monitoreo.porEscuela, undefined)
+  // Una base caída: ok=false con la versión, para que el monitor externo lo vea.
+  const caidaSalud = (await (await manejarSalud(new Request(`${BASE}/salud`), { ...entorno, ejecutor: () => { throw new FaltaConfiguracion('Falta configurar DATABASE_URL en Vercel.') } })).json()) as { ok: boolean; version: unknown }
+  assert.equal(caidaSalud.ok, false)
+  assert.ok(caidaSalud.version)
+  ok('monitoreo: /api/datos se mide (Server-Timing, 1 escritura cada 5 min) y /api/salud trae versión, base, tiempos, último respaldo, atrasos y alertas; el detalle por escuela solo con token')
 }
 
 rmSync(carpeta, { recursive: true, force: true })
