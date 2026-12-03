@@ -3,6 +3,7 @@
  * con Postgres en memoria (PGlite):
  *   B. Guarda de la base: una vista previa nunca usa la base de producción.
  *   C. Copia externa del respaldo, restauración DESDE la copia externa y aviso de fallos.
+ *   D. Anti-filtración: con la sesión de la escuela A, nada de la escuela B se puede leer ni cambiar.
  */
 import { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -145,7 +146,7 @@ const silencio = <T,>(fn: () => Promise<T>): Promise<T> => {
 }
 
 /** Una escuela de prueba con datos marcados con su letra (alumnos, cargos, pagos, mensajes y un comprobante). */
-async function escuelaDePrueba(letra: string): Promise<{ token: string; id: string }> {
+async function escuelaDePrueba(letra: string): Promise<{ token: string; id: string; adjunto: string }> {
   const r = await silencio(() =>
     pedir('cuenta/registro', undefined, {
       escuela: { nombre: `Escuela ${letra} M30 DEMO`, niveles: ['primaria'], correoContacto: `contacto@${letra.toLowerCase()}.m30.demo` },
@@ -168,7 +169,7 @@ async function escuelaDePrueba(letra: string): Promise<{ token: string; id: stri
   assert.equal(lote.status, 200, JSON.stringify(lote.body))
   const adj = await pedir('cuenta/cobro-adjunto', s.token, { nombre: `ticket-${letra}.png`, tipo: 'image/png', datos: `data:image/png;base64,${Buffer.from(`PNG ${letra}`).toString('base64')}` })
   assert.equal(adj.status, 201, JSON.stringify(adj.body))
-  return { token: s.token, id: s.escuela.id }
+  return { token: s.token, id: s.escuela.id, adjunto: String(adj.body.id) }
 }
 
 const A = await escuelaDePrueba('A')
@@ -275,6 +276,67 @@ console.error = err
 assert.equal(r.body.aviso, 'log')
 assert.ok(errores.some((l) => l.startsWith('[edugrid-alerta]') && l.includes(B.id)))
 ok('un respaldo automático que falla (copia externa o el respaldo mismo) o que no corre en su horario queda registrado con su motivo y se avisa por correo (o en el log)')
+
+// ───────────── D. Anti-filtración entre escuelas (RLS) ─────────────
+// Corre en cada cambio (prueba:api en CI): si algún día una consulta o una política deja pasar datos
+// de otra escuela, esta prueba falla antes del despliegue.
+{
+  const respB = ((await pedir('cuenta/respaldo', B.token)).body as unknown as { historial: RegistroRespaldo[] }).historial[0]!
+  const marcaB = /SECRETO-B|B-students|B-charges|B-payments|B-chatMessages|Mensaje privado de B|ticket-B/
+  // 1. /api/datos con la sesión de A: ni una fila de B.
+  const deA = JSON.stringify(await datosDe(A.token))
+  assert.ok(!marcaB.test(deA) && !deA.includes(B.id), '/api/datos de A trae datos de B')
+  // 2. API directa con ids de B: alumnos, cargos, pagos y mensajes.
+  for (const [tabla, id] of [['students', 'B-students-0'], ['charges', 'B-charges-0'], ['payments', 'B-payments-0'], ['chatMessages', 'B-chatMessages-0']] as const) {
+    const u = await pedir('datos', A.token, { op: 'update', tabla, id, cambios: { intruso: 'A' } })
+    assert.equal(u.status, 404, `A pudo cambiar ${tabla} de B`)
+    assert.equal((await pedir('datos', A.token, { op: 'remove', tabla, id })).status, 200)
+  }
+  // Un «upsert» con el id de B crea la fila en A (su escuela), nunca toca la de B.
+  assert.equal((await pedir('datos', A.token, { op: 'upsert', tabla: 'students', filas: [{ id: 'B-students-1', firstName: 'Intruso de A' }] })).status, 200)
+  const deB = await datosDe(B.token)
+  assert.equal(deB.students.length, 5)
+  assert.equal(deB.charges.length, 5)
+  assert.equal(deB.payments.length, 3)
+  assert.equal(deB.chatMessages.length, 2)
+  assert.ok(deB.students.every((x) => x.firstName.startsWith('SECRETO-B') && !('intruso' in x)))
+  // 3. Comprobantes y respaldos de B por su id: 404.
+  assert.equal((await pedir(`cuenta/cobro-adjunto?id=${encodeURIComponent(B.adjunto)}` as `cuenta/${string}`, A.token)).status, 404)
+  assert.equal((await pedir(`cuenta/respaldo-descargar?id=${encodeURIComponent(respB.id)}` as `cuenta/${string}`, A.token)).status, 404)
+  assert.equal((await pedir('cuenta/respaldo-restaurar', A.token, { id: respB.id, confirmacion: 'RESTAURAR' })).status, 404)
+  // 4. Sin sesión válida: 401 (la app vuelve a pedir correo y contraseña).
+  assert.equal((await pedir('datos', 'token-inventado')).status, 401)
+  assert.equal((await pedir('cuenta/respaldo', 'token-inventado')).status, 401)
+  // 5. Directo en Postgres con el rol de la app, en TODAS las tablas con school_id (las futuras también):
+  //    sin escuela fijada no se ve nada, y con la escuela A no aparece ni una fila de B.
+  const tablas = (await pg.query<{ t: string; forzado: boolean }>(
+    `select c.relname as t, c.relforcerowsecurity and c.relrowsecurity as forzado from pg_class c
+     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+       and exists (select 1 from information_schema.columns k where k.table_schema = 'public' and k.table_name = c.relname and k.column_name = 'school_id')
+     order by 1`,
+  )).rows
+  assert.ok(tablas.length >= 45)
+  assert.deepEqual(tablas.filter((x) => !x.forzado).map((x) => x.t), [], 'tablas con school_id sin RLS forzado')
+  const contarComo = async (escuela: string | null, tabla: string, soloB: boolean) => {
+    const previas = escuela ? [{ text: `select set_config('edugrid.escuela', $1, true)`, params: [escuela] }] : []
+    const r = await ejecutor.transaccion([...previas, { text: 'set local role edugrid_app' }, { text: `select count(*)::int as n from "${tabla}"${soloB ? ' where school_id = $1' : ''}`, params: soloB ? [B.id] : [] }])
+    return Number(r.at(-1)?.[0]?.n)
+  }
+  const conDatosB: string[] = []
+  for (const { t } of tablas) {
+    assert.equal(await contarComo(null, t, false), 0, `sin escuela se ven filas de ${t}`)
+    assert.equal(await contarComo(A.id, t, true), 0, `A ve filas de B en ${t}`)
+    if ((await contarComo(B.id, t, true)) > 0) conDatosB.push(t)
+  }
+  // La prueba tiene sentido: B sí tiene filas en las tablas calientes (y RLS se las oculta a A).
+  for (const t of ['escuelas', 'students', 'charges', 'payments', 'chat_messages', 'adjuntos', 'respaldos', 'usuarios', 'sesiones']) assert.ok(conDatosB.includes(t), `B no tiene filas en ${t}`)
+  // Escribir en B con la escuela A fijada: Postgres lo rechaza.
+  await assert.rejects(
+    ejecutor.transaccion([{ text: `select set_config('edugrid.escuela', $1, true)`, params: [A.id] }, { text: 'set local role edugrid_app' }, { text: `insert into "students" (school_id, id, data) values ($1, 'x', '{}'::jsonb)`, params: [B.id] }]),
+    /row-level security/,
+  )
+  ok(`anti-filtración: con la sesión de A, nada de B por /api/datos, por id (alumnos, cargos, pagos, mensajes, comprobantes, respaldos) ni en ${tablas.length} tablas directo en Postgres; sin escuela, nada`)
+}
 
 rmSync(carpeta, { recursive: true, force: true })
 await pg.close()
