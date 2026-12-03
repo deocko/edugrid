@@ -20,12 +20,20 @@ import type { EnviadorPush } from '../api/_lib/push'
 import { CorreoDemo, type AdaptadorCorreo } from '../api/_lib/correo'
 import type { Database } from '../src/data/types'
 
-let ejecutor: Ejecutor
+let ejecutor: Ejecutor | null = null
+/** Si la guarda de la base rechaza DATABASE_URL, cada petición a la API responde 503 con este motivo. */
+let errorBase: Error | null = null
 if (process.env.DATABASE_URL) {
-  // Misma guarda que en Vercel: con VERCEL_ENV=preview no arranca contra la base de producción.
-  const base = elegirBase(process.env)
-  registrarBase(base)
-  ejecutor = ejecutorNeon(base.url)
+  // Misma guarda que en Vercel (Mensaje 30): un servidor de desarrollo o vista previa (EDUGRID_ENTORNO,
+  // por omisión «development») no usa la base de producción; la API responde 503 con el motivo.
+  try {
+    const base = elegirBase(process.env)
+    registrarBase(base)
+    ejecutor = ejecutorNeon(base.url)
+  } catch (e) {
+    errorBase = e instanceof Error ? e : new Error(String(e))
+    console.error(`[edugrid-base] ${errorBase.message}`)
+  }
 } else {
   const { PGlite } = await import('@electric-sql/pglite')
   const { ejecutorPglite } = await import('./pglite')
@@ -79,7 +87,10 @@ let semilla: Database | null = null
 const buzonPush = (process.env.EDUGRID_PUSH_BUZON ?? '').trim()
 const buzon = (process.env.EDUGRID_BUZON ?? '').trim()
 const entorno: Entorno = {
-  ejecutor: () => ejecutor,
+  ejecutor: () => {
+    if (errorBase) throw errorBase
+    return ejecutor!
+  },
   semilla: () => (semilla ??= JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database),
   variables: process.env,
   ...(buzon && !process.env.RESEND_API_KEY ? { correo: buzonEnArchivo(buzon) } : {}),

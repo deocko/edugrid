@@ -9,14 +9,15 @@
  */
 import { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { elegirBase, endpointDe } from '../api/_lib/base'
 import { FaltaConfiguracion } from '../api/_lib/db'
 import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, manejarSalud, type Entorno } from '../api/_lib/http'
-import { aDepurar, claveDe, CopiaCarpeta, CopiaS3, copiaExternaDe, descomprimir, firmarS3, sha256, type CopiaExterna } from '../api/_lib/copiaExterna'
+import { aDepurar, claveDe, comprimir, CopiaCarpeta, CopiaS3, copiaExternaDe, descomprimir, firmarS3, sha256, type CopiaExterna } from '../api/_lib/copiaExterna'
 import { leerMonitoreo, olvidarMediciones } from '../api/_lib/monitoreo'
 import type { AdaptadorCorreo, Mensaje } from '../api/_lib/correo'
 import type { PaqueteRespaldo } from '../api/_lib/respaldo'
@@ -45,7 +46,11 @@ assert.equal(prod.separacion, 'produccion')
 assert.notEqual(prev.huella, prod.huella)
 assert.equal(elegirBase({ VERCEL_ENV: 'production', DATABASE_URL: PREV, EDUGRID_BASE_PRODUCCION: 'ep-prod-123456' }).separacion, 'produccion-no-coincide')
 assert.equal(elegirBase({ VERCEL_ENV: 'preview', DATABASE_URL: PREV }).separacion, 'sin-comprobar')
-assert.equal(elegirBase({ DATABASE_URL: PREV }).separacion, 'local')
+// Fuera de Vercel (servidor propio) aplica la misma guarda: el entorno es EDUGRID_ENTORNO, por omisión «development».
+assert.equal(elegirBase({ DATABASE_URL: PREV }).entorno, 'development')
+assert.equal(elegirBase({ DATABASE_URL: PREV }).separacion, 'sin-comprobar')
+assert.throws(() => elegirBase({ DATABASE_URL: PROD, EDUGRID_BASE_PRODUCCION: 'ep-prod-123456' }), (e: unknown) => e instanceof FaltaConfiguracion && /EDUGRID_ENTORNO=production/.test(e.message))
+assert.equal(elegirBase({ DATABASE_URL: PROD, EDUGRID_BASE_PRODUCCION: 'ep-prod-123456', EDUGRID_ENTORNO: 'production' }).separacion, 'produccion')
 // Ni la contraseña ni la cadena completa salen en lo que se registra.
 for (const b of [prev, prod]) assert.ok(!JSON.stringify({ ...b, url: undefined }).includes('SECRETO'))
 const logs: string[] = []
@@ -59,7 +64,30 @@ assert.equal(logs.length, 2)
 assert.match(logs[0]!, /entorno=preview base=ep-prev-654321\/neondb huella=\w+ separacion=separada/)
 assert.match(logs[1]!, /EDUGRID_BASE_PRODUCCION/)
 assert.ok(logs.every((l) => !l.includes('SECRETO') && !l.includes('postgresql://')))
-ok('una vista previa con la base de producción no arranca; el log dice qué base usa cada entorno sin escribir la cadena')
+// El servidor local de verdad (npm run servidor) con la base de producción: la API responde 503 con el motivo.
+{
+  const salida = join('node_modules', '.tmp', `edugrid-m30-servidor-${process.pid}.mjs`)
+  execFileSync('npx', ['esbuild', 'servidor/index.ts', '--bundle', '--platform=node', '--format=esm', '--packages=external', `--outfile=${salida}`, '--log-level=warning'])
+  const puerto = 39_000 + (process.pid % 1000)
+  const hijo = spawn(process.execPath, [salida], { env: { ...process.env, PORT: String(puerto), DATABASE_URL: PROD, EDUGRID_BASE_PRODUCCION: 'ep-prod-123456', VERCEL_ENV: '', EDUGRID_ENTORNO: '' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  let log = ''
+  hijo.stdout.on('data', (d: Buffer) => (log += d.toString()))
+  hijo.stderr.on('data', (d: Buffer) => (log += d.toString()))
+  try {
+    for (let i = 0; i < 100 && !log.includes('EDUGRID en http'); i++) await new Promise((r) => setTimeout(r, 100))
+    for (const ruta of ['salud', 'datos']) {
+      const r = await fetch(`http://127.0.0.1:${puerto}/api/${ruta}`)
+      assert.equal(r.status, 503, `/api/${ruta} del servidor local con la base de producción`)
+      assert.match(((await r.json()) as { error: string }).error, /base de PRODUCCIÓN/)
+    }
+    assert.match(log, /\[edugrid-base\].*PRODUCCIÓN/)
+    assert.ok(!log.includes('SECRETO-PROD'))
+  } finally {
+    hijo.kill()
+    rmSync(salida, { force: true })
+  }
+}
+ok('una vista previa (o el servidor local sin EDUGRID_ENTORNO=production) con la base de producción responde 503; el log dice qué base usa cada entorno sin escribir la cadena')
 
 // ───────────── C. Copia externa del respaldo ─────────────
 
@@ -233,6 +261,47 @@ r = await pedir('cuenta/respaldo-restaurar-externa', B.token, { clave: `respaldo
 assert.equal(r.status, 404)
 assert.equal(((await datosDe(B.token)).students[0] as { firstName: string }).firstName, 'SECRETO-B-0')
 ok('la escuela B no puede restaurar ni leer la copia externa de A (ni con «..» en la clave)')
+
+// M1: la huella es OBLIGATORIA. Una copia alterada, o una sin huella de referencia, no se restaura.
+{
+  const clave = reg.externa!.clave!
+  const ruta = join(carpeta, clave)
+  const bueno = readFileSync(ruta)
+  assert.ok(existsSync(`${ruta}.sha256`), 'la huella también se guarda fuera, junto a la copia')
+  // Alterada (mismo formato, otro contenido): no coincide con la huella → 409, sin pedirle la huella a quien restaura.
+  const alterado = descomprimir<PaqueteRespaldo>(bueno)
+  ;(alterado.datos.students[0] as { firstName: string }).firstName = 'ALTERADO'
+  writeFileSync(ruta, comprimir(alterado))
+  r = await pedir('cuenta/respaldo-restaurar-externa', A.token, { clave, confirmacion: 'RESTAURAR' })
+  assert.equal(r.status, 409, JSON.stringify(r.body))
+  writeFileSync(ruta, bueno)
+  // Si se perdió el historial (la base), la huella de junto a la copia sigue sirviendo…
+  const historialA = (await pg.query(`select id, data from "respaldos" where school_id = $1`, [A.id])).rows
+  await pg.query(`update "respaldos" set data = data - 'externa' where school_id = $1`, [A.id])
+  r = await pedir('cuenta/respaldo-restaurar-externa', A.token, { clave, confirmacion: 'RESTAURAR' })
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  // …y sin ninguna huella de referencia, no se restaura.
+  rmSync(`${ruta}.sha256`)
+  r = await pedir('cuenta/respaldo-restaurar-externa', A.token, { clave, confirmacion: 'RESTAURAR' })
+  assert.equal(r.status, 409)
+  assert.match(String(r.body.error), /huella de referencia/)
+  writeFileSync(`${ruta}.sha256`, reg.externa!.sha256!)
+  for (const f of historialA) await pg.query(`update "respaldos" set data = $3::jsonb where school_id = $1 and id = $2`, [A.id, f.id, JSON.stringify(f.data)])
+  ok('M1: la huella sha-256 es obligatoria (historial o archivo .sha256 de junto); una copia alterada o sin huella no se restaura')
+}
+
+// M2: si falla la depuración de copias viejas, la copia que sí se guardó sigue «ok» con su clave y huella.
+{
+  const base = new CopiaCarpeta(carpeta)
+  const sinListar: CopiaExterna = { nombre: base.nombre, configurada: true, guardar: (c, b) => base.guardar(c, b), leer: (c) => base.leer(c), borrar: (c) => base.borrar(c), listar: () => Promise.reject(new Error('listar falló')) }
+  r = await silencio(() => pedir('cuenta/respaldo-ahora', A.token, {}, { ...entorno, copiaExterna: sinListar }))
+  const reg2 = r.body as unknown as RegistroRespaldo
+  assert.equal(reg2.externa?.estado, 'ok', JSON.stringify(reg2.externa))
+  assert.ok(reg2.externa?.clave && reg2.externa.sha256 && existsSync(join(carpeta, reg2.externa.clave)))
+  const enHistorial = ((await pedir('cuenta/respaldo', A.token)).body as unknown as { historial: RegistroRespaldo[] }).historial.find((x) => x.id === reg2.id)
+  assert.equal(enHistorial?.externa?.estado, 'ok')
+  ok('M2: un fallo al depurar copias viejas no marca como fallida la copia que sí se guardó (conserva clave y huella)')
+}
 
 // Sin destino externo: el respaldo funciona y queda «pendiente de configurar».
 r = await pedir('cuenta/respaldo-ahora', B.token, {}, { ...entorno, copiaExterna: copiaExternaDe({}) })

@@ -393,14 +393,20 @@ async function copiarFuera(db: Ejecutor, escuela: string, r: RegistroRespaldo, p
   else {
     const clave = claveDe(escuela, r.at, r.id)
     const cuerpo = comprimir(paquete)
+    const huellaCopia = sha256(cuerpo)
     try {
       await copia.guardar(clave, cuerpo)
-      externa = { estado: 'ok', destino: copia.nombre, clave, sha256: sha256(cuerpo) }
-      await depurarExterna(copia, escuela, ahora)
+      // La huella también queda fuera, junto a la copia: si se perdiera la base (y con ella el
+      // historial), la restauración sigue pudiendo comprobar que el archivo llegó íntegro.
+      await copia.guardar(`${clave}.sha256`, new TextEncoder().encode(huellaCopia))
+      externa = { estado: 'ok', destino: copia.nombre, clave, sha256: huellaCopia }
     } catch (e) {
       console.error('[edugrid-respaldo] copia externa', escuela, e instanceof Error ? e.message : e)
       externa = { estado: 'fallo', destino: copia.nombre, motivo: e instanceof Error ? e.message : 'No se pudo copiar fuera de Neon.' }
     }
+    // La depuración va aparte: si falla, la copia que SÍ se guardó conserva su estado, clave y huella.
+    if (externa.estado === 'ok')
+      await depurarExterna(copia, escuela, ahora).catch((e: unknown) => console.warn('[edugrid-respaldo] no se depuraron copias externas viejas', escuela, e instanceof Error ? e.message : e))
   }
   await enEscuela(db, escuela, [
     { text: `update "respaldos" set data = data || jsonb_build_object('externa', $3::jsonb) where school_id = $1 and id = $2`, params: [escuela, r.id, JSON.stringify(externa)] },
@@ -411,7 +417,19 @@ async function copiarFuera(db: Ejecutor, escuela: string, r: RegistroRespaldo, p
 /** Retención de la copia externa: al menos los últimos 10 paquetes y todos los de los últimos 30 días. */
 async function depurarExterna(copia: CopiaExterna, escuela: string, ahora: Date): Promise<void> {
   const claves = (await copia.listar(prefijoEscuela(escuela))).map((o) => o.clave)
-  for (const c of aDepurar(claves, ahora)) await copia.borrar(c)
+  for (const c of aDepurar(claves, ahora)) {
+    await copia.borrar(c)
+    await copia.borrar(`${c}.sha256`)
+  }
+}
+
+/** Huella esperada de una copia externa: del historial de la escuela o, si no está, del archivo .sha256 de junto. */
+async function huellaDeReferencia(db: Ejecutor, escuela: string, clave: string, copia: CopiaExterna): Promise<string | null> {
+  const [f] = await enEscuela(db, escuela, [{ text: `select data->'externa'->>'sha256' as h from "respaldos" where school_id = $1 and data->'externa'->>'clave' = $2 limit 1`, params: [escuela, clave] }])
+  const h = f?.[0]?.h
+  if (typeof h === 'string' && h) return h
+  const archivo = await copia.leer(`${clave}.sha256`).catch(() => null)
+  return archivo ? new TextDecoder().decode(archivo).trim() : null
 }
 
 export interface CopiaListada {
@@ -427,7 +445,7 @@ export async function listarExternas(q: QuienRespalda, copia: CopiaExterna): Pro
     destino: copia.nombre,
     configurada: copia.configurada,
     ...(copia.motivo ? { motivo: copia.motivo } : {}),
-    copias: objetos.reverse().map((o) => ({ clave: o.clave, fecha: fechaDeClave(o.clave)?.toISOString() ?? null, tamano: o.tamano })),
+    copias: objetos.filter((o) => fechaDeClave(o.clave)).reverse().map((o) => ({ clave: o.clave, fecha: fechaDeClave(o.clave)?.toISOString() ?? null, tamano: o.tamano })),
   }
 }
 
@@ -449,8 +467,13 @@ export async function restaurarExterna(
   if (!clave.startsWith(prefijoEscuela(q.escuela)) || clave.includes('..') || !fechaDeClave(clave)) throw new ErrorCuenta(404, 'No se encontró esa copia externa.')
   const cuerpoGz = await copia.leer(clave)
   if (!cuerpoGz) throw new ErrorCuenta(404, 'No se encontró esa copia externa.')
+  // Huella OBLIGATORIA: la del historial (en la base) o, si la base se perdió, la que se guardó junto a
+  // la copia. Sin huella de referencia, o si no coincide (ni con la que mande quien restaura), no se restaura.
   const huella = sha256(cuerpoGz)
-  if (typeof cuerpo.sha256 === 'string' && cuerpo.sha256 && cuerpo.sha256 !== huella) throw new ErrorCuenta(409, 'La copia externa no coincide con su huella: no se restauró.')
+  const esperada = (await huellaDeReferencia(db, q.escuela, clave, copia)) ?? ''
+  if (!/^[0-9a-f]{64}$/.test(esperada)) throw new ErrorCuenta(409, 'Esa copia externa no tiene huella de referencia: no se restauró.')
+  if (esperada !== huella || (typeof cuerpo.sha256 === 'string' && cuerpo.sha256 && cuerpo.sha256 !== huella))
+    throw new ErrorCuenta(409, 'La copia externa no coincide con su huella: no se restauró.')
   let paquete: PaqueteRespaldo
   try {
     paquete = descomprimir<PaqueteRespaldo>(cuerpoGz)

@@ -6,7 +6,7 @@
 # pendientes (en Hobby, el cron de Vercel solo corre una vez al día).
 #
 # Configuración (Settings → Secrets and variables → Actions):
-#   Variable  EDUGRID_URL_SALUD     p. ej. https://app.edugrid.mx/api/salud  (sin ella, el chequeo no corre)
+#   Variable  EDUGRID_URL_SALUD     p. ej. https://app.edugrid.mx/api/salud  (obligatoria: sin ella el flujo FALLA para que no parezca que se monitorea)
 #   Secreto   EDUGRID_TOKEN_SALUD   opcional: el mismo de Vercel, para ver el detalle por escuela en el log
 #   Secreto   EDUGRID_CRON_SECRET   opcional: el CRON_SECRET de Vercel
 name: Salud de producción
@@ -35,8 +35,9 @@ jobs:
       - name: Revisar /api/salud
         run: |
           if [ -z "$URL_SALUD" ]; then
-            echo "::notice::Falta la variable EDUGRID_URL_SALUD: el chequeo no corre."
-            exit 0
+            # Sin la dirección no se monitorea nada: el flujo falla (y GitHub avisa) en vez de salir en verde.
+            echo "::error::Falta la variable EDUGRID_URL_SALUD (Settings → Secrets and variables → Actions → Variables), por ejemplo https://app.edugrid.mx/api/salud. Sin ella no se está monitoreando producción."
+            exit 1
           fi
           auth=()
           if [ -n "$TOKEN_SALUD" ]; then auth=(-H "Authorization: Bearer $TOKEN_SALUD"); fi

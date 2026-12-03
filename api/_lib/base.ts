@@ -9,6 +9,9 @@
  *   producción, se niega a conectarse (503 en toda la API). Para comparar se usa
  *   EDUGRID_BASE_PRODUCCION: el identificador del endpoint de Neon de producción (ep-…), su host o la
  *   cadena completa (de la cadena solo se lee el host; la contraseña nunca se usa ni se escribe).
+ * - Fuera de Vercel (servidor propio, `npm run servidor`) aplica la MISMA guarda: el entorno sale de
+ *   EDUGRID_ENTORNO y, si no se dice, es «development». Un servidor propio de producción (VPS) debe
+ *   declarar EDUGRID_ENTORNO=production para poder usar la base de producción.
  * - Registro: en cada arranque se escribe en el log qué base se usa (host sin «-pooler» y nombre de
  *   la base) y una huella corta. Nunca la cadena completa ni la contraseña.
  * - /api/salud muestra la huella y el estado de la separación: la de la vista previa y la de
@@ -26,8 +29,6 @@ export type EstadoSeparacion =
   | 'produccion-no-coincide'
   /** Falta EDUGRID_BASE_PRODUCCION: no se puede comprobar. */
   | 'sin-comprobar'
-  /** Sin Vercel (servidor propio o pruebas): no aplica. */
-  | 'local'
 
 export interface BaseElegida {
   url: string
@@ -67,15 +68,14 @@ const huellaDe = (endpoint: string, base: string) => createHash('sha256').update
 export function elegirBase(v: Record<string, string | undefined>): BaseElegida {
   const url = (v.DATABASE_URL ?? '').trim()
   if (!url) throw new FaltaConfiguracion('Falta configurar DATABASE_URL en Vercel.')
-  const entorno = (v.VERCEL_ENV ?? '').trim() || 'local'
+  const entorno = (v.VERCEL_ENV ?? '').trim() || (v.EDUGRID_ENTORNO ?? '').trim().toLowerCase() || 'development'
   const actual = endpointDe(url)
   if (!actual) throw new FaltaConfiguracion('DATABASE_URL no es una cadena de conexión válida.')
   const descripcion = `${actual.endpoint}/${actual.base || '(base por omisión)'}`
   const huella = huellaDe(actual.endpoint, actual.base)
   const prod = endpointDe(v.EDUGRID_BASE_PRODUCCION ?? '')
   let separacion: EstadoSeparacion
-  if (entorno === 'local') separacion = 'local'
-  else if (!prod) separacion = 'sin-comprobar'
+  if (!prod) separacion = 'sin-comprobar'
   else {
     // Si EDUGRID_BASE_PRODUCCION trae nombre de base, también se compara; si solo trae el endpoint, basta el endpoint.
     const misma = prod.endpoint === actual.endpoint && (!prod.base || prod.base === actual.base)
@@ -83,7 +83,9 @@ export function elegirBase(v: Record<string, string | undefined>): BaseElegida {
     else if (misma)
       throw new FaltaConfiguracion(
         `Esta ${entorno === 'preview' ? 'vista previa' : 'copia de desarrollo'} apunta a la base de PRODUCCIÓN y se detuvo para no tocar datos reales. ` +
-          'En Vercel pon en DATABASE_URL (entorno Preview) la cadena de la base de pruebas.',
+          (v.VERCEL_ENV
+            ? 'En Vercel pon en DATABASE_URL (entorno Preview) la cadena de la base de pruebas.'
+            : 'Usa en DATABASE_URL la cadena de la base de pruebas; si este servidor ES producción, arráncalo con EDUGRID_ENTORNO=production.'),
       )
     else separacion = 'separada'
   }

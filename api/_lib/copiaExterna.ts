@@ -140,7 +140,7 @@ export class CopiaS3 implements CopiaExterna {
     return r
   }
   async guardar(clave: string, cuerpo: Uint8Array) {
-    await this.enviar('PUT', this.url(clave), cuerpo, { 'content-type': 'application/gzip' })
+    await this.enviar('PUT', this.url(clave), cuerpo, { 'content-type': clave.endsWith('.sha256') ? 'text/plain' : 'application/gzip' })
   }
   async listar(prefijo: string): Promise<ObjetoCopia[]> {
     const salida: ObjetoCopia[] = []
