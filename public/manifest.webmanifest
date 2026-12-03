@@ -1,7 +1,7 @@
 {
   "name": "EDUGRID — Administra tu Escuela",
   "short_name": "EDUGRID",
-  "description": "Una escuela. Todos conectados. Plataforma de gestión escolar (versión demo).",
+  "description": "La gestión escolar, en un solo lugar. Plataforma de gestión escolar (versión demo).",
   "lang": "es-MX",
   "start_url": "./",
   "scope": "./",

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "EDUGRID — Una escuela. Todos conectados. Plataforma web de gestión escolar.",
+  "description": "EDUGRID — La gestión escolar, en un solo lugar. Plataforma web de gestión escolar.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
