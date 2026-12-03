@@ -47,6 +47,13 @@ export interface BrandTokens {
   primaryHover: string
   nav: string
   accentOnNav: string
+  /**
+   * Acento para TEXTO sobre los fondos oscuros de la marca en las páginas públicas (login, demo, registro…):
+   * eyebrow, eslogan y enlaces del héroe. Pide 7:1 (AAA) contra el fondo, no solo 4.5:1: un acento brillante
+   * sobre un primario oscuro (naranja sobre violeta) pasa AA por poco y aun así se lee mal. Si el acento de la
+   * escuela no llega, se aclara hacia el blanco conservando su tono. Dentro de los módulos se usa accentOnNav.
+   */
+  accentOnHero: string
   linkDark: string
   /** true si se tuvo que ajustar el tono del color principal para que el texto blanco se lea. */
   adjusted: boolean
@@ -54,17 +61,44 @@ export interface BrandTokens {
 
 const SURFACE_DARK = '#101d32'
 
+/** Tonos de las tarjetas pastel por sección (`.subj-*` en index.css), en modo oscuro. */
+const TARJETAS_OSCURO = ['#6aa8f0', '#f07a7e', '#5fcf8f', '#f5a35e', '#b096f0', '#4fc9d9', '#ef86bb', '#e8bd45', '#8d9bea', '#a3b0c2']
+
+/** Fondos claros de la app sobre los que van enlaces y cifras con el color principal. */
+const SUPERFICIES_CLARAS = ['#f3f6fa', '#eef2f7']
+/** Fondos oscuros donde van enlaces: superficies de la app y tarjetas pastel (20 % del tono, como `.dark [class*='subj-']`). */
+const SUPERFICIES_OSCURAS = [SURFACE_DARK, '#0a1322', '#172742', ...TARJETAS_OSCURO.map((c) => mix(SURFACE_DARK, c, 0.2))]
+
+/** Ajusta el color (hacia `hacia`) hasta que se lea a `min`:1 sobre todas las superficies dadas. */
+function legibleSobre(color: string, superficies: string[], hacia: string, min = 4.5) {
+  const peor = (c: string) => Math.min(...superficies.map((s) => contrast(c, s)))
+  let c = color
+  for (let i = 1; i <= 20 && peor(c) < min; i++) c = mix(color, hacia, i * 0.05)
+  return c
+}
+
+/** Como ensureContrast, pero si ni así llega (fondos medios) termina en blanco o negro, el que más contraste dé. */
+function contrasteGarantizado(color: string, bg: string, min: number) {
+  const c = ensureContrast(color, bg, min)
+  if (contrast(c, bg) >= min) return c
+  return contrast('#ffffff', bg) >= contrast('#000000', bg) ? '#ffffff' : '#000000'
+}
+
 export function brandTokens(b: Branding): BrandTokens {
   const base = isHex(b.primary) ? b.primary : EDUGRID_PRIMARY
   const accent = isHex(b.accent) ? b.accent : EDUGRID_ACCENT
-  const primary = ensureContrast(base, '#ffffff', 4.6)
+  // Texto blanco sobre el principal (botones) a 4.6:1, y el principal como enlace sobre el fondo de la app
+  // y su fondo informativo a 4.5:1. Los colores de EDUGRID y de las escuelas de ejemplo ya cumplen: no cambian.
+  const blanco = ensureContrast(base, '#ffffff', 4.6)
+  const primary = legibleSobre(blanco, [...SUPERFICIES_CLARAS, mix(blanco, '#ffffff', 0.9)], '#000000')
   const nav = mix(primary, '#0a0f1a', 0.72)
   return {
     primary,
     primaryHover: mix(primary, '#000000', 0.15),
     nav,
     accentOnNav: ensureContrast(accent, nav, 4.6),
-    linkDark: ensureContrast(mix(primary, '#ffffff', 0.35), SURFACE_DARK, 4.8),
+    accentOnHero: contrasteGarantizado(accent, nav, 7),
+    linkDark: legibleSobre(ensureContrast(mix(primary, '#ffffff', 0.35), SURFACE_DARK, 4.8), [...SUPERFICIES_OSCURAS, mix(primary, SURFACE_DARK, 0.75)], '#ffffff'),
     adjusted: primary.toLowerCase() !== base.toLowerCase(),
   }
 }
@@ -77,7 +111,7 @@ export function brandCss(b: Branding) {
   const t = brandTokens(b)
   const infoBg = mix(t.primary, '#ffffff', 0.9)
   const infoBgDark = mix(t.primary, SURFACE_DARK, 0.75)
-  return `:root{--c-primary:${t.primary};--c-primary-hover:${t.primaryHover};--c-link:${t.primary};--c-info:${t.primary};--c-info-bg:${infoBg};--c-focus:${t.primary};--c-nav:${t.nav};--c-accent:${t.accentOnNav};--c-brand-navy:${t.nav};--c-brand-accent:${t.accentOnNav}}
+  return `:root{--c-primary:${t.primary};--c-primary-hover:${t.primaryHover};--c-link:${t.primary};--c-info:${t.primary};--c-info-bg:${infoBg};--c-focus:${t.primary};--c-nav:${t.nav};--c-accent:${t.accentOnNav};--c-brand-navy:${t.nav};--c-brand-accent:${t.accentOnNav};--c-acento-publico:${t.accentOnHero}}
 .dark{--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${mix(t.nav, '#000000', 0.25)}}`
 }
 

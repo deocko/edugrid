@@ -75,6 +75,8 @@
   /* Mensaje 29: el «eléctrico» sigue al color principal de la escuela (EDUGRID por omisión). */
   --color-electric: var(--c-primary);
   --color-cyan: var(--c-brand-accent, #35c5d9);
+  /* Acento de texto en los héroes de las páginas públicas: 7:1 contra el fondo de marca (ver brandTokens). */
+  --color-acento-publico: var(--c-acento-publico, #35c5d9);
   --color-cloud: #f3f6fa;
   --color-brand-text: #243247;
 
