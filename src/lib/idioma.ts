@@ -14,9 +14,9 @@ const CLAVE = 'edugrid.idioma'
 
 const es = {
   layout: {
-    eslogan: 'Una escuela. Todos conectados.',
-    /** Eslogan de las pantallas de acceso (Mensaje 17); ya lleva «EDUGRID». */
-    esloganAcceso: 'EDUGRID: La gestión escolar, en un solo lugar.',
+    eslogan: 'La gestión escolar, en un solo lugar.',
+    /** Eslogan de las pantallas de acceso (Mensaje 17; sin «EDUGRID: » desde el Mensaje 33). Mismo texto que `eslogan` a propósito. */
+    esloganAcceso: 'La gestión escolar, en un solo lugar.',
     irAIniciar: (escuela: string | null) => (escuela ? `${escuela}, ir a iniciar sesión` : 'EDUGRID, ir a iniciar sesión'),
     avisoPrivacidad: 'Aviso de privacidad',
     /** Nombre del interruptor claro/oscuro (M2). */
@@ -76,11 +76,11 @@ const es = {
     // Mensaje 17: identidad institucional (Colegio Demo sin logo propio)
     identificador: 'Plataforma integral de control escolar',
     titulo: 'Toda tu escuela. En una sola plataforma.',
-    descripcion: 'Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.',
-    complementarioAntes: 'Dirección, administración, docentes, estudiantes y familias conectados en un mismo entorno. Gestiona alumnos, grupos, calificaciones, asistencia, pagos, comunicación y seguimiento académico desde un solo lugar. Elige cómo quieres entrar a la demo del ',
+    descripcion: 'Conectamos la gestión académica y administrativa de tu escuela.',
+    complementarioAntes: 'Alumnos, grupos, calificaciones, asistencia, pagos y comunicación. Elige cómo entrar a la demo del ',
     complementarioDespues: '.',
     // Escuela con logo propio
-    introAntes: 'Dirección, docentes, familias y alumnos en un solo lugar. Elige cómo quieres entrar a la demo del ',
+    introAntes: 'Todo conectado. Elige cómo entrar a la demo del ',
     introDespues: '.',
     avisoEtiqueta: 'ENTORNO DEMO',
     aviso: 'Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y usuarios ficticios. No se requieren contraseñas.',
@@ -254,8 +254,8 @@ export type Textos = typeof es
 
 const en: Textos = {
   layout: {
-    eslogan: 'One school. Everyone connected.',
-    esloganAcceso: 'EDUGRID: School management, all in one place.',
+    eslogan: 'School management, all in one place.',
+    esloganAcceso: 'School management, all in one place.',
     irAIniciar: (escuela) => (escuela ? `${escuela}, go to sign in` : 'EDUGRID, go to sign in'),
     avisoPrivacidad: 'Privacy notice',
     modoOscuro: 'Dark mode',
@@ -313,10 +313,10 @@ const en: Textos = {
     portal: 'School portal',
     identificador: 'Comprehensive school management platform',
     titulo: 'Your whole school. On a single platform.',
-    descripcion: 'We connect academic and administrative management to make school life more efficient.',
-    complementarioAntes: 'Administration, office staff, teachers, students and families connected in one environment. Manage students, groups, grades, attendance, payments, communication and academic follow-up from a single place. Choose how you want to enter the demo of ',
+    descripcion: "We connect your school's academic and administrative management.",
+    complementarioAntes: 'Students, groups, grades, attendance, payments and communication. Choose how to enter the demo of ',
     complementarioDespues: '.',
-    introAntes: 'Administration, teachers, families and students in one place. Choose how you want to enter the demo of ',
+    introAntes: 'All connected. Choose how to enter the demo of ',
     introDespues: '.',
     avisoEtiqueta: 'DEMO ENVIRONMENT',
     aviso: 'This is a demo version of EDUGRID. Explore its features with fictitious data and users. No passwords required.',

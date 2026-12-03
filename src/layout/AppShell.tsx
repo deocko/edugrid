@@ -157,11 +157,10 @@ export function AppShell() {
           </div>
         ) : (
           <div className="px-5 pt-5 pb-4">
-            <div className="flex items-start gap-2">
-              <span className="min-w-0 flex-1">
-                <SchoolLogo height={34} onDark />
-              </span>
-              <button type="button" onClick={alternarCompacto} className="-mt-1 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
+            {/* Logo centrado en el bloque (Mensaje 34); el botón de contraer va en la esquina sin moverlo. */}
+            <div className="relative flex justify-center">
+              <SchoolLogo height={34} onDark />
+              <button type="button" onClick={alternarCompacto} className="absolute -top-1 -right-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
                 <Icon name="contraerMenu" />
               </button>
             </div>

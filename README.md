@@ -1,6 +1,6 @@
 # EDUGRID — Administra tu Escuela
 
-**Una escuela. Todos conectados.**
+**La gestión escolar, en un solo lugar.**
 
 EDUGRID es una plataforma web de gestión escolar para escuelas privadas en México (maternal, kinder, primaria, secundaria y preparatoria). Esta es la **primera versión demo**: funciona completa en el navegador con datos ficticios del **Colegio Demo EDUGRID**.
 

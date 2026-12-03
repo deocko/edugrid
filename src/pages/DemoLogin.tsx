@@ -91,7 +91,7 @@ export function DemoLogin() {
         <div className="relative mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
           <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm sm:top-6" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /></div>
           <Link to="/iniciar-sesion" className="w-fit text-sm font-semibold text-acento-publico underline">{D.volverACuenta}</Link>
-          <span className="flex flex-wrap items-center gap-4"><SchoolLogo height={48} onDark /><ByEdugrid onDark /></span>
+          <span className="flex flex-wrap items-center justify-center gap-4"><SchoolLogo height={48} onDark /><ByEdugrid onDark /></span>
           <div>
             <p className="text-sm font-semibold tracking-wide text-acento-publico uppercase">{branded ? D.portal : D.identificador}</p>
             <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : D.titulo}</h1>
@@ -105,10 +105,16 @@ export function DemoLogin() {
                 <p>
                   {D.complementarioAntes}<strong className="text-white">{db.meta.school.name}</strong>{D.complementarioDespues}
                 </p>
-                <p className="font-semibold text-white">{t.layout.esloganAcceso}</p>
               </div>
             )}
           </div>
+          {/* Lema centrado y un poco más abajo, como en el inicio de sesión (Mensaje 33). */}
+          {!branded && (
+            <p className="mt-2 flex items-center justify-center gap-2 text-center font-semibold text-white sm:mt-4" data-eslogan>
+              <Icon name="escudo" size={18} />
+              {t.layout.esloganAcceso}
+            </p>
+          )}
         </div>
       </div>
 

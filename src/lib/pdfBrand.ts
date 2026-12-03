@@ -97,5 +97,5 @@ export function drawBrandHeader(doc: jsPDF, brand?: PdfBrand, navHex?: string) {
   doc.setTextColor(255, 255, 255)
   doc.setFontSize(9)
   doc.setFont('helvetica', 'normal')
-  doc.text('Una escuela. Todos conectados.', 10, 25)
+  doc.text('La gestión escolar, en un solo lugar.', 10, 25)
 }

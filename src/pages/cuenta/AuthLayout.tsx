@@ -32,7 +32,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
             <IdiomaSwitch />
             <ThemeSwitch className="" />
           </div>
-          <Link to="/iniciar-sesion" className="inline-flex w-fit no-underline max-sm:self-center" aria-label={t.layout.irAIniciar(escuela?.nombre ?? null)}>
+          <Link to="/iniciar-sesion" className="inline-flex w-fit self-center no-underline" aria-label={t.layout.irAIniciar(escuela?.nombre ?? null)}>
             {marca.logo ? (
               // Los logos de escuela suelen venir para fondo blanco: van sobre una placa clara (patrón SchoolLogo).
               <span className="inline-flex items-center rounded-2xl bg-white px-3 py-2 shadow-sm">
@@ -49,7 +49,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
             <h1 className="text-2xl font-extrabold text-white sm:text-3xl lg:text-4xl" data-titulo-acceso>{title}</h1>
             {subtitle && <p className="mt-1.5 text-nav-ink lg:text-lg">{subtitle}</p>}
           </div>
-          <p className="hidden items-center gap-2 font-semibold text-acento-publico lg:flex" data-eslogan>
+          <p className="hidden items-center justify-center gap-2 text-center font-semibold text-acento-publico lg:mt-8 lg:flex" data-eslogan>
             <Icon name="escudo" size={18} />
             {t.layout.esloganAcceso}
           </p>
