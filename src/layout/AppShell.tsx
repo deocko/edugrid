@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cuentaApi } from '../data/cuenta'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../components/Icon'
@@ -11,7 +11,11 @@ import { PERFIL_DE_ROL } from '../data/cuentaTipos'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
-import { hubFor, inHub, moduleForPath, navFor } from './nav'
+import { barFor, esRutaActiva, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
+import { MenuAgrupado } from './MenuAgrupado'
+import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
+import { guardarCompacto, leerCompacto } from '../lib/preferenciasMenu'
+import { myThreads, unreadIn } from '../lib/chat'
 import { Logo } from '../brand/Logo'
 import { ByEdugrid, SchoolLogo } from '../brand/SchoolBrand'
 import { brandingOf } from '../lib/branding'
@@ -98,11 +102,34 @@ export function AppShell() {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [location.pathname])
   const items = navFor(session, tx)
+  const groups = navGroupsFor(session, tx)
   const moduleName = moduleForPath(location.pathname)
-  const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session))).length
-  const notes = db.notifications.filter((n) => n.userKey === userKey(session) && !n.readAt).length
-  const primary = items.slice(0, 4)
-  const rest = items.slice(4)
+  const usuario = userKey(session)
+  const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === usuario)).length
+  const notes = db.notifications.filter((n) => n.userKey === usuario && !n.readAt).length
+  // Mensaje 32: mensajes del chat sin leer (docente y familia) junto a «Chat», como el contador de avisos.
+  const chatSinLeer = session.role === 'docente' || session.role === 'familia' ? myThreads(db, session).reduce((n, th) => n + unreadIn(db, th.id, usuario), 0) : 0
+  const contadores: Partial<Record<string, number>> = {
+    ...(session.role !== 'admin' && unread > 0 ? { '/avisos': unread } : {}),
+    ...(chatSinLeer > 0 ? { [`/${session.role}/chat`]: chatSinLeer } : {}),
+  }
+  // Mensaje 32: accesos rápidos de la barra inferior por perfil; lo demás, en «Más»/«Configuración» y en el menú deslizable.
+  const primary = barFor(session, tx)
+  const rest = items.filter((i) => !primary.includes(i))
+  const enBarra = primary.some((i) => esRutaActiva(i, location.pathname))
+  // Pendientes que no tienen botón en la barra inferior: se avisan en el botón del menú deslizable.
+  const pendientesFuera = Object.entries(contadores).reduce((n, [to, c]) => n + (primary.some((i) => i.to === to) ? 0 : (c ?? 0)), 0)
+  // Modo compacto de la barra lateral (solo íconos), recordado por usuario en este navegador.
+  const [pref, setPref] = useState(() => ({ usuario, compacto: leerCompacto(usuario) }))
+  if (pref.usuario !== usuario) setPref({ usuario, compacto: leerCompacto(usuario) })
+  const compacto = pref.compacto
+  const alternarCompacto = () => {
+    guardarCompacto(usuario, !compacto)
+    setPref({ usuario, compacto: !compacto })
+  }
+  const cajon = useRef<HTMLDialogElement>(null)
+  const botonCajon = useRef<HTMLButtonElement>(null)
+  const cerrarCajon = () => cajon.current?.close()
   const hub = hubFor(session, tx)
   const hubName: BarName = { label: hub.label, narrow: hub.short }
   const barLabels: BarName[] = [...primary.map((it) => ({ label: it.short ?? it.label })), ...(rest.length ? [hubName] : [])]
@@ -115,44 +142,43 @@ export function AppShell() {
   const cardColor = cardColorFor(look, location.pathname)
   const menuColor = menuColorFor(look, location.pathname)
 
-  const badge = (to: string) =>
-    to === '/avisos' && unread > 0 && session.role !== 'admin' ? (
-      <span className="ml-auto rounded-full bg-cyan px-2 text-xs font-bold text-navy" aria-label={tx.sinLeer(unread)}>
-        {unread}
-      </span>
-    ) : null
-
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+    <div className={`min-h-dvh lg:grid ${compacto ? 'lg:grid-cols-[76px_1fr]' : 'lg:grid-cols-[264px_1fr]'}`} data-menu-compacto={compacto ? '' : undefined}>
       <a href="#contenido" className="sr-only z-50 rounded bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         {tx.saltarContenido}
       </a>
-      {/* Barra lateral (escritorio) */}
-      <aside className="sticky top-0 hidden h-dvh flex-col bg-nav text-nav-ink lg:flex" aria-label={tx.navegacion}>
-        <div className="px-5 pt-5 pb-4">
-          <SchoolLogo height={34} onDark />
-          <p className="mt-3 text-sm font-semibold text-white">{db.meta.school.name}</p>
-          {brandingOf(db.meta).logo ? <ByEdugrid onDark className="mt-1" /> : <p className="text-xs text-nav-ink/90">{t.layout.eslogan}</p>}
-        </div>
-        <nav className="flex-1 overflow-y-auto px-3">
-          <ul className="space-y-1">
-            {items.map((it) => (
-              <li key={it.to}>
-                <NavLink
-                  to={it.to}
-                  end={it.end}
-                  className={({ isActive }) =>
-                    `flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold no-underline ${isActive ? 'bg-primary text-nav-active' : 'text-nav-ink hover:bg-white/10 hover:text-white'}`
-                  }
-                >
-                  <Icon name={it.icon} />
-                  {it.label}
-                  {badge(it.to)}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+      {/* Barra lateral (escritorio): menú agrupado del Mensaje 32, con modo compacto (solo íconos) */}
+      <aside className="sticky top-0 z-40 hidden h-dvh flex-col bg-nav text-nav-ink lg:flex" aria-label={tx.navegacion}>
+        {compacto ? (
+          <div className="flex justify-center px-2 pt-4 pb-3">
+            <button type="button" onClick={alternarCompacto} className="group/tip relative inline-flex size-12 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.expandir} aria-pressed={false} data-alternar-compacto>
+              <Icon name="expandirMenu" size={22} />
+            </button>
+          </div>
+        ) : (
+          <div className="px-5 pt-5 pb-4">
+            <div className="flex items-start gap-2">
+              <span className="min-w-0 flex-1">
+                <SchoolLogo height={34} onDark />
+              </span>
+              <button type="button" onClick={alternarCompacto} className="-mt-1 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
+                <Icon name="contraerMenu" />
+              </button>
+            </div>
+            <p className="mt-3 text-sm font-semibold text-white">{db.meta.school.name}</p>
+            {brandingOf(db.meta).logo ? <ByEdugrid onDark className="mt-1" /> : <p className="text-xs text-nav-ink/90">{t.layout.eslogan}</p>}
+          </div>
+        )}
+        <nav className={`flex-1 px-3 ${compacto ? 'overflow-visible' : 'overflow-y-auto pb-3'}`} aria-label={tx.navegacion}>
+          <MenuAgrupado groups={groups} usuario={usuario} idBase="lateral" compacto={compacto} contadores={contadores} />
         </nav>
+        {compacto ? (
+          <div className="flex justify-center border-t border-white/10 p-3">
+            <Link to="/perfil" aria-label={tx.miPerfil(me.name)} aria-current={onProfile ? 'page' : undefined} className={`inline-flex rounded-full p-0.5 ${onProfile ? 'ring-2 ring-primary' : 'hover:ring-2 hover:ring-white/30'}`}>
+              <Avatar name={me.name} src={me.avatar} size={40} />
+            </Link>
+          </div>
+        ) : (
         <div className="border-t border-white/10 p-3">
           <Link
             to="/perfil"
@@ -171,6 +197,7 @@ export function AppShell() {
             <Link to="/privacidad" className="font-semibold text-nav-ink underline">{tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
           </p>
         </div>
+        )}
       </aside>
 
       <div className="flex min-w-0 flex-col">
@@ -180,32 +207,48 @@ export function AppShell() {
               {tx.franjaDemo(db.meta.school.name)}
             </p>
           )}
-          <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2">
-            <span className="lg:hidden">
+          <div className="mx-auto flex max-w-6xl items-center gap-1 px-3 py-2 sm:gap-1.5 sm:px-4">
+            {/* Mensaje 32: menú deslizable del celular y la tableta, con los mismos grupos que la barra lateral */}
+            <button
+              ref={botonCajon}
+              type="button"
+              onClick={() => cajon.current?.showModal()}
+              className={`${BOTON_BARRA} relative inline-flex lg:hidden`}
+              aria-label={pendientesFuera > 0 ? `${tx.menuUi.abrir}, ${tx.sinLeer(pendientesFuera)}` : tx.menuUi.abrir}
+              aria-haspopup="dialog"
+              data-abrir-menu
+            >
+              <Icon name="menu" />
+              {pendientesFuera > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-primary ring-2 ring-surface" />}
+            </button>
+            <span className="shrink-0 lg:hidden">
               <SchoolLogo height={28} />
             </span>
             <span className="hidden lg:inline">
               <DemoBadge label={tx.modoDemo} soloDemo />
             </span>
-            {/* Mensaje 27: con el interruptor de idioma no cabe en celulares angostos; ahí la franja de arriba ya dice DEMO. */}
-            <span className="hidden min-[400px]:inline lg:hidden">
-              <DemoBadge soloDemo />
-            </span>
-            <div className="ml-auto flex items-center gap-1">
-              <Link to="/notificaciones" className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-heading no-underline hover:bg-surface-2" aria-label={notes > 0 ? tx.notificacionesSinLeer(notes) : tx.notificaciones}>
+            {/* Buscador global con filtros (escritorio y tableta: campo; celular: lupa) */}
+            <span className="hidden flex-1 md:block lg:hidden" aria-hidden="true" />
+            <BuscadorGlobal />
+            <div className="ml-auto flex items-center gap-1 sm:gap-1.5 md:ml-0">
+              <Link to="/notificaciones" className={`${BOTON_BARRA} relative inline-flex`} aria-label={notes > 0 ? tx.notificacionesSinLeer(notes) : tx.notificaciones}>
                 <Icon name="campana" />
                 {notes > 0 && <span className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-on-primary">{notes}</span>}
               </Link>
-              <IdiomaSwitch className="px-1" />
-              <ThemeSwitch label={tx.modoOscuro} />
-              <Link to="/perfil" aria-label={tx.miPerfil(me.name)} className="hidden min-h-11 items-center gap-2 rounded-xl px-2 no-underline hover:bg-surface-2 sm:inline-flex">
-                <Avatar name={me.name} src={me.avatar} size={34} />
-                <span className="max-w-[12rem] leading-tight">
+              <span className="inline-flex h-11 items-center rounded-xl px-1">
+                <IdiomaSwitch />
+              </span>
+              <span className="hidden h-11 items-center rounded-xl px-1 sm:inline-flex">
+                <ThemeSwitch label={tx.modoOscuro} className="" />
+              </span>
+              <Link to="/perfil" aria-label={tx.miPerfil(me.name)} className={`${BOTON_BARRA} hidden sm:inline-flex`}>
+                <Avatar name={me.name} src={me.avatar} size={28} />
+                <span className="hidden max-w-[11rem] text-left leading-tight xl:block">
                   <span className="block truncate text-sm font-semibold text-heading">{me.name}</span>
                   <span className="block truncate text-xs text-muted" data-rol-encabezado>{rolEtiqueta}</span>
                 </span>
               </Link>
-              <button type="button" onClick={logout} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-heading hover:bg-surface-2" aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion}>
+              <button type="button" onClick={logout} className={`${BOTON_BARRA} hidden text-sm font-semibold min-[380px]:inline-flex`} aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-encabezado>
                 <Icon name="salir" />
                 <span className="hidden md:inline">{tx.salir}</span>
               </button>
@@ -240,6 +283,53 @@ export function AppShell() {
         </footer>
       </div>
 
+      {/* Mensaje 32: menú deslizable (celular y tableta). Mismos grupos y acordeón que la barra lateral. */}
+      <dialog
+        ref={cajon}
+        aria-label={tx.navegacion}
+        onClick={(e) => e.target === e.currentTarget && cerrarCajon()}
+        onClose={() => botonCajon.current?.focus()}
+        className="m-0 h-dvh max-h-none w-[min(86vw,20rem)] max-w-none overflow-hidden bg-nav p-0 text-nav-ink backdrop:bg-navy/55 lg:hidden"
+        data-menu-cajon
+      >
+        <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+          <div className="flex items-start gap-2 px-4 pt-4 pb-3">
+            <span className="min-w-0 flex-1">
+              <SchoolLogo height={30} onDark />
+              <span className="mt-2 block text-sm font-semibold text-white">{db.meta.school.name}</span>
+            </span>
+            <button type="button" onClick={cerrarCajon} className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.cerrar}>
+              <Icon name="cerrar" />
+            </button>
+          </div>
+          <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label={tx.navegacion}>
+            <MenuAgrupado groups={groups} usuario={usuario} idBase="cajon" contadores={contadores} alNavegar={cerrarCajon} />
+          </nav>
+          <div className="space-y-2 border-t border-white/10 p-3">
+            <Link to="/perfil" onClick={cerrarCajon} aria-current={onProfile ? 'page' : undefined} className={`flex items-center gap-3 rounded-2xl p-2 no-underline ${onProfile ? 'bg-primary text-nav-active' : 'text-white hover:bg-white/10'}`}>
+              <Avatar name={me.name} src={me.avatar} size={38} />
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate text-sm font-semibold">{me.name}</span>
+                <span className={`block truncate text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`}>{rolEtiqueta}</span>
+              </span>
+            </Link>
+            <div className="flex items-center gap-2">
+              {/* Interruptores sobre su superficie de siempre (mismo contraste que en la barra superior) */}
+              <span className="inline-flex h-11 items-center rounded-xl bg-surface px-2 sm:hidden">
+                <ThemeSwitch label={tx.modoOscuro} className="" />
+              </span>
+              <button type="button" onClick={logout} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/10" aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-menu>
+                <Icon name="salir" />
+                {tx.salir}
+              </button>
+            </div>
+            <p className="px-1 text-xs text-nav-ink">
+              <Link to="/privacidad" onClick={cerrarCajon} className="font-semibold text-nav-ink underline">{tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
+            </p>
+          </div>
+        </div>
+      </dialog>
+
       {/* Mensaje 25: burbuja para instalar la app (solo móvil, después de entrar) */}
       <InstalarApp />
 
@@ -253,14 +343,15 @@ export function AppShell() {
                   <>
                     <Icon name={it.icon} size={22} />
                     {isActive ? <ActiveLabel name={{ label: it.short ?? it.label }} all={barLabels} /> : <span className="sr-only">{it.short ?? it.label}</span>}
-                    {it.to === '/avisos' && unread > 0 && session.role !== 'admin' && <NavCount n={unread} active={isActive} />}
+                    {(contadores[it.to] ?? 0) > 0 && <NavCount n={contadores[it.to] ?? 0} active={isActive} />}
                   </>
                 )}
               </NavLink>
             </li>
           ))}
           {rest.length > 0 && (() => {
-            const active = inHub(session, location.pathname)
+            // Si la página ya tiene su botón en la barra, «Más»/«Configuración» no se marca también.
+            const active = inHub(session, location.pathname) && !enBarra
             return (
               <li className="flex justify-center">
                 <Link to={hub.to} aria-current={active ? 'page' : undefined} className={pillClass(active)}>
