@@ -7,6 +7,7 @@ import './lib/instalar'
 // Mensaje 28: al tocar un push con la app abierta, la app va a su liga.
 import './lib/push'
 import { StoreProvider } from './state/StoreProvider'
+import { AvisoVersion } from './components/AvisoVersion'
 
 // El navegador no debe recordar a media página la posición al regresar: cada página empieza arriba.
 try {
@@ -19,6 +20,8 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StoreProvider>
       <App />
+      {/* Mensaje 30: avisa cuando hay versión nueva publicada. */}
+      <AvisoVersion />
     </StoreProvider>
   </StrictMode>,
 )

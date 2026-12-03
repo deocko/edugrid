@@ -14,14 +14,26 @@ import { createServer } from 'node:http'
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { ejecutorNeon, type Ejecutor } from '../api/_lib/db'
+import { elegirBase, registrarBase } from '../api/_lib/base'
 import { manejarCuenta, manejarDatos, manejarPush, manejarSalud, type Entorno } from '../api/_lib/http'
 import type { EnviadorPush } from '../api/_lib/push'
 import { CorreoDemo, type AdaptadorCorreo } from '../api/_lib/correo'
 import type { Database } from '../src/data/types'
 
-let ejecutor: Ejecutor
+let ejecutor: Ejecutor | null = null
+/** Si la guarda de la base rechaza DATABASE_URL, cada petición a la API responde 503 con este motivo. */
+let errorBase: Error | null = null
 if (process.env.DATABASE_URL) {
-  ejecutor = ejecutorNeon(process.env.DATABASE_URL)
+  // Misma guarda que en Vercel (Mensaje 30): un servidor de desarrollo o vista previa (EDUGRID_ENTORNO,
+  // por omisión «development») no usa la base de producción; la API responde 503 con el motivo.
+  try {
+    const base = elegirBase(process.env)
+    registrarBase(base)
+    ejecutor = ejecutorNeon(base.url)
+  } catch (e) {
+    errorBase = e instanceof Error ? e : new Error(String(e))
+    console.error(`[edugrid-base] ${errorBase.message}`)
+  }
 } else {
   const { PGlite } = await import('@electric-sql/pglite')
   const { ejecutorPglite } = await import('./pglite')
@@ -47,6 +59,15 @@ const buzonEnArchivo = (ruta: string): AdaptadorCorreo => {
   }
 }
 
+// Mensaje 30: /api/salud informa la misma versión que la app compilada (dist/version.json).
+if (!process.env.EDUGRID_VERSION && existsSync('dist/version.json')) {
+  try {
+    process.env.EDUGRID_VERSION = String((JSON.parse(readFileSync('dist/version.json', 'utf8')) as { version?: string }).version ?? '')
+  } catch {
+    /* sin versión: /api/salud dice «local» */
+  }
+}
+
 /**
  * Solo para pruebas en la computadora (nunca en Vercel): con EDUGRID_PUSH_BUZON=archivo.jsonl, cada push
  * se escribe en ese archivo en lugar de mandarse a Google/Apple/Mozilla. Se aceptan endpoints de
@@ -66,7 +87,10 @@ let semilla: Database | null = null
 const buzonPush = (process.env.EDUGRID_PUSH_BUZON ?? '').trim()
 const buzon = (process.env.EDUGRID_BUZON ?? '').trim()
 const entorno: Entorno = {
-  ejecutor: () => ejecutor,
+  ejecutor: () => {
+    if (errorBase) throw errorBase
+    return ejecutor!
+  },
   semilla: () => (semilla ??= JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database),
   variables: process.env,
   ...(buzon && !process.env.RESEND_API_KEY ? { correo: buzonEnArchivo(buzon) } : {}),

@@ -1,5 +1,6 @@
 import type { Database } from '../../src/data/types'
 import { FaltaConfiguracion, type Ejecutor } from './db.js'
+import { baseParaSalud } from './base.js'
 import { MIGRACIONES } from './esquema.js'
 import { aislamiento, aplicar, asegurarEsquema, contar, leerTodo, NoEncontrado, prepararBase, type Cambio, type Operacion } from './servicio.js'
 import {
@@ -50,7 +51,9 @@ import { emitirRecibo, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type Quien
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
-import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, simularFalla, type QuienRespalda } from './respaldo.js'
+import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
+import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
+import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, leerMonitoreo, respaldosAtrasados, type Alerta } from './monitoreo.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -67,6 +70,8 @@ export interface Entorno {
   push?: EnviadorPush
   /** Solo pruebas: Conekta simulado (nunca llama a internet). */
   conekta?: ClienteConekta
+  /** Solo pruebas: destino de la copia externa de los respaldos (si no, sale de las variables). */
+  copiaExterna?: CopiaExterna
 }
 
 class Invalida extends Error {}
@@ -292,6 +297,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
     const db = entorno.ejecutor()
     let escuela = escuelaDe(entorno.variables)
     let demo = true
+    // Mensaje 30: ?ciclo=activo trae de las tablas que crecen por ciclo solo lo del ciclo activo.
+    const soloCicloActivo = new URL(req.url).searchParams.get('ciclo') === 'activo'
     if (tokenDe(req)) {
       const sesion = await sesionDe(req, db, opcionesDe(entorno.variables, entorno))
       if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
@@ -303,8 +310,9 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       // Roles del personal: cada consulta y cada cambio se revisan aquí, no solo en el menú.
       const permisos = permisosDe(sesion)
       if (!operacion) {
-        const todo = await leerTodo(db, escuela)
-        return responder(h, 200, permisos ? filtrarDatos(todo, permisos) : todo)
+        const inicio = Date.now()
+        const todo = await leerTodo(db, escuela, { soloCicloActivo })
+        return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
       }
       const motivo = await revisarOperacion(db, sesion, operacion)
       if (motivo) {
@@ -313,12 +321,29 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       }
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
-    if (!operacion) return responder(h, 200, await leerTodo(db, escuela))
+    if (!operacion) {
+      const inicio = Date.now()
+      return medido(db, h, escuela, inicio, await leerTodo(db, escuela, { soloCicloActivo }), soloCicloActivo)
+    }
     await aplicar(db, escuela, operacion, entorno.semilla)
     return responder(h, 200, { ok: true })
   } catch (e) {
     return fallo(h, e)
   }
+}
+
+/**
+ * Respuesta de /api/datos con su medición (Mensaje 30): «Server-Timing» para verla en el navegador
+ * y, cada 5 minutos por escuela, el tiempo y el tamaño en «monitoreo_escuelas» para /api/salud.
+ * Solo la descarga completa cuenta (la del ciclo activo es más chica y confundiría la tendencia).
+ */
+async function medido(db: Ejecutor, h: Headers, escuela: string, inicio: number, cuerpo: unknown, soloCicloActivo: boolean): Promise<Response> {
+  const texto = JSON.stringify(cuerpo)
+  const ms = Date.now() - inicio
+  const bytes = Buffer.byteLength(texto)
+  h.set('server-timing', `datos;dur=${ms};desc="${Math.round(bytes / 1024)} KB"`)
+  if (!soloCicloActivo) await anotarDatos(db, escuela, { at: new Date().toISOString(), ms, bytes })
+  return new Response(texto, { status: 200, headers: h })
 }
 
 /** Dirección de la app para las ligas de los correos. */
@@ -364,7 +389,9 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   GET  respaldo        (administrador) Destino, programación e historial de respaldos.
  *   POST respaldo-destino / respaldo-probar / respaldo-ahora / respaldo-programacion / respaldo-restaurar
  *   GET  respaldo-descargar  El paquete de un respaldo (?id=…; con ?pc=<código>, la PC vinculada lo marca descargado).
- *   GET|POST respaldo-automatico  Cron de Vercel (CRON_SECRET): respalda las escuelas cuyo horario llegó.
+ *   GET|POST respaldo-automatico  Cron de Vercel (CRON_SECRET): respalda las escuelas cuyo horario llegó y avisa los fallos.
+ *   GET  respaldo-externa    (administrador) Copias de la escuela fuera de Neon (R2/S3), de la más nueva a la más vieja.
+ *   POST respaldo-restaurar-externa  (administrador) Restaura desde una copia externa ({ clave, confirmacion: 'RESTAURAR' }).
  *   GET  conekta / POST conekta-guardar · conekta-probar · conekta-borrar   (administrador) Cuenta Conekta de la escuela.
  *   POST conekta-orden · conekta-confirmar   (familia o alumno) Pago en línea con la cuenta Conekta de la escuela.
  *   POST conekta-aviso?escuela=…   Aviso de pagos (webhook) de Conekta.
@@ -389,6 +416,8 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const op = opcionesDe(v, entorno)
     const db = entorno.ejecutor()
     const correo = entorno.correo ?? correoDe(v)
+    // Mensaje 30: cada respaldo se copia además fuera de Neon (R2/S3; «pendiente» si no está configurado).
+    const copia = entorno.copiaExterna ?? copiaExternaDe(v)
     // La liga de invitación se muestra en pantalla fuera de producción: con correo demo, y también en las
     // vistas previas y en desarrollo aunque haya RESEND_API_KEY (el correo de prueba no llega a nadie).
     // En producción nunca: ahí la liga solo viaja por correo.
@@ -415,15 +444,25 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (accion === 'respaldo-automatico' && (metodo === 'GET' || post)) {
       if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
       const c = post ? await leerCuerpo(req) : {}
-      return responder(h, 200, await respaldosAutomaticos(db, op.ahora(), c.forzar === true && v.VERCEL_ENV !== 'production'))
+      const ahora = op.ahora()
+      const r = await respaldosAutomaticos(db, ahora, c.forzar === true && v.VERCEL_ENV !== 'production', { copia, presupuestoMs: Number(v.EDUGRID_PRESUPUESTO_CRON_MS) || 20_000 })
+      // Nunca en silencio: cada fallo (y cada escuela atrasada) se avisa por correo o, sin correo, en el log y en /api/salud.
+      const alertas: Alerta[] = alertasDe(
+        r.resultados.map((x) => ({ escuela: x.escuela, respaldo: { at: ahora.toISOString(), estado: x.estado, motivo: x.motivo, ...(x.externa ? { externa: x.externa } : {}) }, datos: null })),
+        await respaldosAtrasados(db, ahora),
+        Number.POSITIVE_INFINITY,
+      ).filter((a) => a.nivel === 'critica')
+      const aviso = await avisarFallos(correo, destinatariosAlertas(v), alertas, ahora)
+      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso })
     }
     if (metodo === 'GET' && accion === 'respaldo') {
       const q = await quienRespalda(req, db, op, entorno)
-      await pendienteDeEscuela(db, q, op.ahora())
+      await pendienteDeEscuela(db, q, op.ahora(), { copia })
       return responder(h, 200, await estadoRespaldos(db, q.escuela, op.ahora()))
     }
     if (metodo === 'GET' && accion === 'respaldo-descargar')
       return responder(h, 200, await descargar(db, await quienRespalda(req, db, op, entorno), url.searchParams.get('id'), url.searchParams.get('pc'), op.ahora()))
+    if (metodo === 'GET' && accion === 'respaldo-externa') return responder(h, 200, await listarExternas(await quienRespalda(req, db, op, entorno), copia))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
@@ -480,9 +519,9 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await cambiarDestino(db, q.escuela, cuerpo, op.ahora()))
       }
       case 'respaldo-probar':
-        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora()))
+        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora(), { copia }))
       case 'respaldo-ahora':
-        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora()))
+        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora(), { copia }))
       case 'respaldo-programacion': {
         const q = await quienRespalda(req, db, op, entorno)
         return responder(h, 200, await cambiarPrograma(db, q.escuela, cuerpo, op.ahora()))
@@ -494,7 +533,9 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await simularFalla(db, q.escuela, cuerpo.falla, op.ahora()))
       }
       case 'respaldo-restaurar':
-        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora()))
+        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), { copia }))
+      case 'respaldo-restaurar-externa':
+        return responder(h, 200, await restaurarExterna(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), copia))
       case 'rol-asignar':
         return responder(h, 200, await asignarRol(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
       case 'rol-personal':
@@ -543,15 +584,47 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
   }
 }
 
-/** /api/salud — para revisar desde el celular que todo está conectado. */
+/** Versión desplegada: el commit (Vercel o GitHub) y el entorno. La app publica la misma en /version.json. */
+const versionDe = (v: Entorno['variables']) => ({
+  commit: (v.VERCEL_GIT_COMMIT_SHA || v.GITHUB_SHA || v.EDUGRID_VERSION || 'local').slice(0, 12),
+  entorno: v.VERCEL_ENV || 'local',
+  ...(v.VERCEL_DEPLOYMENT_ID ? { despliegue: v.VERCEL_DEPLOYMENT_ID } : {}),
+})
+
+/** /api/salud con detalle por escuela: «Authorization: Bearer <EDUGRID_TOKEN_SALUD>» (o ?token=). */
+function saludConDetalle(req: Request, v: Entorno['variables']): boolean {
+  const token = (v.EDUGRID_TOKEN_SALUD ?? '').trim()
+  if (token.length < 16) return false
+  return tokenDe(req) === token || new URL(req.url).searchParams.get('token') === token
+}
+
+/**
+ * /api/salud — para revisar desde el celular (y el monitor externo) que todo está conectado.
+ * Mensaje 30: además de la migración, trae la versión desplegada, la base de este entorno (huella),
+ * la copia externa de los respaldos y el monitoreo por escuela: último respaldo automático y su
+ * estado, último tiempo de /api/datos y las alertas. Sin datos personales. El detalle por escuela
+ * (su id) solo con el token de monitoreo; sin él, solo totales.
+ */
 export async function manejarSalud(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
+  const inicio = Date.now()
+  const v = entorno.variables
   try {
-    const escuela = escuelaDe(entorno.variables)
+    const escuela = escuelaDe(v)
     const db = entorno.ejecutor()
-    await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+    await prepararBase(db, escuela, entorno.semilla, cargarDemo(v))
     const conteos = await contar(db, escuela)
     const [ver] = await db.consulta('select max(version)::int as v from "edugrid_migraciones"')
+    const ahora = (entorno.ahora ?? (() => new Date()))()
+    const copia = entorno.copiaExterna ?? copiaExternaDe(v)
+    const filas = await leerMonitoreo(db)
+    const atrasados = await respaldosAtrasados(db, ahora)
+    const lentoMs = Number(v.EDUGRID_DATOS_LENTO_MS) || 3000
+    const alertas = alertasDe(filas, atrasados, lentoMs)
+    if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}` })
+    const tiempos = filas.flatMap((f) => (f.datos ? [f.datos.ms] : [])).sort((a, b) => a - b)
+    const respaldos = filas.flatMap((f) => (f.respaldo ? [f.respaldo] : []))
+    const detalle = saludConDetalle(req, v)
     return responder(h, 200, {
       ok: true,
       mensaje: 'EDUGRID está conectado a la base de datos.',
@@ -562,11 +635,30 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
       // Mensaje 28: si las llaves VAPID están completas (nunca se muestra ningún valor).
       push: entorno.push || pushActivo(entorno.variables) ? 'activo' : 'apagado (faltan llaves VAPID)',
       registros: conteos,
+      // Mensaje 30: qué base usa este entorno (solo una huella, nunca la dirección) y si la vista previa está separada de producción.
+      base: baseParaSalud(v),
+      version: versionDe(v),
+      copiaExterna: { destino: copia.nombre, configurada: copia.configurada },
+      monitoreo: {
+        escuelas: filas.length,
+        datos: tiempos.length ? { medidas: tiempos.length, msMediana: tiempos[Math.floor(tiempos.length / 2)], msMaximo: tiempos.at(-1), lentoMs } : null,
+        respaldos: {
+          conRespaldo: respaldos.length,
+          ultimo: respaldos.map((r) => r.at).sort().at(-1) ?? null,
+          masViejo: respaldos.map((r) => r.at).sort()[0] ?? null,
+          fallidos: respaldos.filter((r) => r.estado === 'fallo' || r.externa?.estado === 'fallo').length,
+          atrasados: atrasados.length,
+        },
+        ...(detalle ? { porEscuela: filas.map((f) => ({ ...f, atrasado: atrasados.find((a) => a.escuela === f.escuela)?.proximo ?? null })) } : {}),
+      },
+      alertasCriticas: alertas.filter((a) => a.nivel === 'critica').length,
+      alertas: detalle ? alertas : alertas.map(({ escuela: _e, ...a }) => (void _e, a)),
+      msRespuesta: Date.now() - inicio,
     })
   } catch (e) {
     const r = fallo(h, e)
     const cuerpo = (await r.json()) as { error: string }
-    return responder(h, r.status, { ok: false, ...cuerpo })
+    return responder(h, r.status, { ok: false, ...cuerpo, version: versionDe(v), msRespuesta: Date.now() - inicio })
   }
 }
 
