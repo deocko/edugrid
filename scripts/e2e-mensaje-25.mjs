@@ -179,7 +179,7 @@ step('Administrador, docente y alumno también la ven después de entrar')
 
 // ── 7. Manifiesto y service worker intactos (rutas relativas: se instala por origen)
 p = await contexto({ ...MOVIL, userAgent: ANDROID })
-await p.goto(`${BASE}#/`)
+await p.goto(`${BASE}#/iniciar-sesion`)
 const m = await p.evaluate(async () => {
   const link = document.querySelector('link[rel="manifest"]')
   const r = await fetch(link.href)

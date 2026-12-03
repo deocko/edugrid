@@ -148,7 +148,7 @@ if (!process.env.QA_URL) {
       const errores = []
       page.on('pageerror', (e) => errores.push(e.message))
       writeFileSync(versionJson, original)
-      await page.goto(`${BASE}#/`)
+      await page.goto(`${BASE}#/iniciar-sesion`)
       await page.getByLabel('Correo electrónico').waitFor()
       await page.waitForTimeout(800)
       if (await page.locator('[data-aviso-version]').count()) fail('aparece el aviso sin versión nueva')

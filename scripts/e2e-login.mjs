@@ -45,7 +45,7 @@ const abrirLiga = async (page, liga) => {
 
 // 1. Pantalla de inicio: login real, pestaña «Registrar escuela» y «Ver demo»
 const p = await nuevaPagina()
-await p.goto(`${BASE}#/`)
+await p.goto(`${BASE}#/iniciar-sesion`)
 await p.getByRole('heading', { name: 'Inicia sesión' }).waitFor()
 if (await p.getByRole('button', { name: /Entrar como/ }).count()) fail('El inicio de sesión todavía muestra «Entrar como»')
 await p.getByRole('link', { name: 'Ver demo' }).waitFor()
@@ -94,7 +94,7 @@ await p.getByLabel('Correo electrónico').fill(ADMIN.correo)
 await p.getByLabel('Contraseña').fill('no-es-esta')
 await p.getByRole('button', { name: 'Entrar' }).click()
 await p.getByRole('alert').getByText('El correo o la contraseña no son correctos.').waitFor()
-if (!/#\/$/.test(p.url())) fail('Con contraseña incorrecta no debe entrar')
+if (!/#\/(iniciar-sesion)?$/.test(p.url())) fail('Con contraseña incorrecta no debe entrar')
 await p.getByLabel('Contraseña').fill(ADMIN.contrasena)
 await p.getByRole('button', { name: 'Entrar' }).click()
 await p.waitForURL(/#\/admin$/)
@@ -226,7 +226,7 @@ if (regB.status !== 201) fail('No se pudo crear la escuela B')
 const datosB = (await api('datos', undefined, regB.body.token)).body
 if (datosB.students.length !== 0 || datosB.teachers.length !== 0 || datosB.meta.school.name.includes('Faro')) fail('La escuela B ve datos de la escuela A')
 const b = await nuevaPagina({ width: 1280, height: 900 })
-await b.goto(`${BASE}#/`)
+await b.goto(`${BASE}#/iniciar-sesion`)
 await b.getByLabel('Correo electrónico').fill(`dir.brisa.${sufijo}@demo.edugrid.mx`)
 await b.getByLabel('Contraseña').fill('Brisa-2026-ok')
 await b.getByRole('button', { name: 'Entrar' }).click()
@@ -252,7 +252,7 @@ step('Con la prueba vencida aparece «Tu prueba terminó» con el botón de cont
 
 // 10. «Ver demo» sigue entrando al Colegio Demo, marcado DEMO en toda la pantalla
 const demo = await nuevaPagina()
-await demo.goto(`${BASE}#/`)
+await demo.goto(`${BASE}#/iniciar-sesion`)
 await demo.getByRole('link', { name: 'Ver demo' }).click()
 await demo.getByRole('button', { name: 'Ingresar como administrador.' }).click()
 await demo.waitForURL(/#\/admin$/)

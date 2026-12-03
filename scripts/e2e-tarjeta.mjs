@@ -18,7 +18,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('edugrid.demo.db.v1')))
-await page.goto(`${BASE}#/`)
+await page.goto(`${BASE}#/iniciar-sesion`)
 await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('edugrid.demo.sesion', s) }, JSON.stringify(familia))
 await page.goto(`${BASE}?v=1#/familia/tarjetas`)
 await page.waitForLoadState('networkidle')

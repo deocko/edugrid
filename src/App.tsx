@@ -34,6 +34,8 @@ import { ReceiptPage } from './pages/pay/ReceiptPage'
 import { CobroSettings } from './pages/admin/CobroSettings'
 import { RecordatoriosAutomaticos } from './lib/cobroCliente'
 import { Login } from './pages/Login'
+import { Inicio } from './pages/Inicio'
+import { hayEscuelaEnDireccion } from './lib/direccion'
 import { DemoLogin } from './pages/DemoLogin'
 import { RegistroEscuela } from './pages/cuenta/RegistroEscuela'
 import { Invitacion } from './pages/cuenta/Invitacion'
@@ -96,7 +98,10 @@ export function App() {
       <BrandStyle />
       {session && <RecordatoriosAutomaticos />}
       <Routes>
-        <Route path="/" element={session ? <Navigate to={homeFor(session)} replace /> : <Login />} />
+        {/* Mensaje 35: sin sesión, edugrid.mx muestra la página de inicio pública; con escuela en la dirección
+            (<subdominio>.edugrid.mx o ?escuela=), su inicio de sesión como antes. */}
+        <Route path="/" element={session ? <Navigate to={homeFor(session)} replace /> : hayEscuelaEnDireccion() ? <Login /> : <Inicio />} />
+        <Route path="/iniciar-sesion" element={session ? <Navigate to={homeFor(session)} replace /> : <Login />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
         <Route path="/invitacion/:token" element={<Invitacion />} />
         <Route path="/restablecer/:token" element={<Restablecer />} />
@@ -108,7 +113,7 @@ export function App() {
         {!session && <Route path="/demo" element={<DemoLogin />} />}
         {!session && <Route path="/registro-escuela" element={<RegistroEscuela />} />}
         {!session && <Route path="/privacidad" element={<Privacy />} />}
-        <Route element={session ? <AppShell /> : <Navigate to="/" replace />}>
+        <Route element={session ? <AppShell /> : <Navigate to="/iniciar-sesion" replace />}>
           <Route path="/privacidad" element={<Privacy />} />
           <Route path="/perfil" element={<ProfilePage />} />
           <Route path="/ajustes/notificaciones" element={<PushSettings />} />

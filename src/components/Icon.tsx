@@ -63,6 +63,7 @@ import {
   UserCog,
   PanelLeftClose,
   PanelLeftOpen,
+  CirclePlay,
 } from 'lucide-react'
 
 const ICONS = {
@@ -126,6 +127,7 @@ const ICONS = {
   rol: UserCog,
   contraerMenu: PanelLeftClose,
   expandirMenu: PanelLeftOpen,
+  reproducir: CirclePlay,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

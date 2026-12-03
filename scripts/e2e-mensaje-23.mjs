@@ -185,7 +185,7 @@ if (CON_LLAVE) {
   await f.getByRole('button', { name: 'Crear mi escuela' }).click()
   await f.locator('[data-escuela-creada]').waitFor()
   if (cuerpos[0]?.recaptcha !== 'token-falso-registro' || cuerpos[0]?.aceptaTerminos !== true) fail(`El registro no llevó el token: ${JSON.stringify(cuerpos[0])}`)
-  await f.goto(`${BASE}#/`)
+  await f.goto(`${BASE}#/iniciar-sesion`)
   await f.getByRole('button', { name: 'Entrar' }).waitFor()
   if (await sello.isVisible()) fail('El sello sigue visible fuera del registro y la invitación')
   step('(f) con llave: se carga reCAPTCHA, el sello se ve abajo a la derecha en el registro (y se oculta al salir) y el registro lleva el token')
@@ -193,7 +193,7 @@ if (CON_LLAVE) {
 
 // (c) El switch ES/EN cambia los textos del acceso y se conserva al recargar
 const c = await nuevaPagina()
-await c.goto(`${BASE}#/`)
+await c.goto(`${BASE}#/iniciar-sesion`)
 await c.getByRole('button', { name: 'Entrar' }).waitFor()
 const sw = c.getByRole('switch', { name: 'English' })
 if ((await sw.getAttribute('aria-checked')) !== 'false') fail('El acceso debe abrir en español')
@@ -223,7 +223,7 @@ await c.getByRole('link', { name: 'Back to home' }).waitFor()
 await c.getByText('The legal text is available in Spanish only for now.').waitFor()
 await c.locator('[data-documento-legal]').getByText('Quiénes somos y aceptación').waitFor()
 // De vuelta a español: los textos son los de siempre.
-await c.goto(`${BASE}#/`)
+await c.goto(`${BASE}#/iniciar-sesion`)
 await c.getByRole('switch', { name: 'English' }).click()
 await c.getByRole('button', { name: 'Entrar' }).waitFor()
 await c.getByText('Bienvenido de nuevo').waitFor()

@@ -16,7 +16,7 @@ page.on('pageerror', (e) => errores.push(e.message))
 let lecturas = 0
 page.on('request', (r) => { if (r.url().includes('/api/datos') && r.method() === 'GET') lecturas++ })
 
-await page.goto(`${BASE}#/`)
+await page.goto(`${BASE}#/iniciar-sesion`)
 await page.evaluate(() => localStorage.setItem('edugrid.demo.sesion', JSON.stringify({ role: 'admin', personId: 'adm1', name: 'Mtra. Patricia Ruiz' })))
 await page.goto(`${BASE}?v=1#/perfil`)
 await page.getByRole('heading', { level: 1, name: 'Mi perfil' }).waitFor()

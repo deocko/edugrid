@@ -39,7 +39,7 @@ const as = async (who, path) => {
 }
 const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('edugrid.demo.db.v1')))
 
-await page.goto(`${BASE}#/`)
+await page.goto(`${BASE}#/iniciar-sesion`)
 await page.evaluate(() => localStorage.clear())
 
 // 1. La dirección sube la foto de Regina
