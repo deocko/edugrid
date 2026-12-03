@@ -130,7 +130,9 @@ export function AppShell() {
       {/* Barra lateral (escritorio) */}
       <aside className="sticky top-0 hidden h-dvh flex-col bg-nav text-nav-ink lg:flex" aria-label={tx.navegacion}>
         <div className="px-5 pt-5 pb-4">
-          <SchoolLogo height={34} onDark />
+          <div className="flex justify-center">
+            <SchoolLogo height={34} onDark />
+          </div>
           <p className="mt-3 text-sm font-semibold text-white">{db.meta.school.name}</p>
           {brandingOf(db.meta).logo ? <ByEdugrid onDark className="mt-1" /> : <p className="text-xs text-nav-ink/90">{t.layout.eslogan}</p>}
         </div>
