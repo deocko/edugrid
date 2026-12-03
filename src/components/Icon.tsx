@@ -61,6 +61,8 @@ import {
   Laptop,
   History,
   UserCog,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react'
 
 const ICONS = {
@@ -122,6 +124,8 @@ const ICONS = {
   pc: Laptop,
   historial: History,
   rol: UserCog,
+  contraerMenu: PanelLeftClose,
+  expandirMenu: PanelLeftOpen,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS
