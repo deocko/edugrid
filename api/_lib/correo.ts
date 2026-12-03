@@ -94,7 +94,7 @@ const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 
 /** Correo con un botón: invitación o recuperación de contraseña. */
 export function mensajeConLiga(o: { para: string; asunto: string; saludo: string; parrafos: string[]; boton: string; liga: string; pie: string }): Mensaje {
-  const texto = [o.saludo, '', ...o.parrafos, '', `${o.boton}: ${o.liga}`, '', o.pie, '', 'EDUGRID · Una escuela. Todos conectados.'].join('\n')
+  const texto = [o.saludo, '', ...o.parrafos, '', `${o.boton}: ${o.liga}`, '', o.pie, '', 'EDUGRID · La gestión escolar, en un solo lugar.'].join('\n')
   const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#243247">
 <div style="max-width:520px;margin:0 auto;padding:24px">
 <div style="background:#101d32;color:#fff;border-radius:16px 16px 0 0;padding:18px 24px;font-weight:bold;font-size:18px">EDU<span style="color:#35c5d9">GRID</span></div>
@@ -105,7 +105,7 @@ ${o.parrafos.map((p) => `<p style="margin:0 0 12px">${escapar(p)}</p>`).join('\n
 <p style="margin:0 0 12px;font-size:13px;color:#5b6b82">Si el botón no funciona, copia esta liga en tu navegador:<br><span style="word-break:break-all">${escapar(o.liga)}</span></p>
 <p style="margin:0;font-size:13px;color:#5b6b82">${escapar(o.pie)}</p>
 </div>
-<p style="text-align:center;font-size:12px;color:#5b6b82">EDUGRID · Una escuela. Todos conectados.</p>
+<p style="text-align:center;font-size:12px;color:#5b6b82">EDUGRID · La gestión escolar, en un solo lugar.</p>
 </div></body></html>`
   return { para: o.para, asunto: o.asunto, texto, html }
 }

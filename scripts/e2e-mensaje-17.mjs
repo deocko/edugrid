@@ -14,10 +14,10 @@ const fail = (m) => { throw new Error(m) }
 const ENCABEZADO = [
   'Plataforma integral de control escolar',
   'Toda tu escuela. En una sola plataforma.',
-  'Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.',
-  'Dirección, administración, docentes, estudiantes y familias conectados en un mismo entorno. Gestiona alumnos, grupos, calificaciones, asistencia, pagos, comunicación y seguimiento académico desde un solo lugar.',
-  'Elige cómo quieres entrar a la demo del',
-  'EDUGRID: La gestión escolar, en un solo lugar.',
+  'Conectamos la gestión académica y administrativa de tu escuela.',
+  'Alumnos, grupos, calificaciones, asistencia, pagos y comunicación.',
+  'Elige cómo entrar a la demo del',
+  'La gestión escolar, en un solo lugar.',
 ]
 const AVISO = 'Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y usuarios ficticios. No se requieren contraseñas.'
 const ADMIN = 'Gestión institucional y control escolar: alumnos, docentes, grupos, inscripciones, pagos, reportes y configuración de la plataforma.'
@@ -59,9 +59,9 @@ for (const [nombre, viewport] of [['movil', { width: 390, height: 844 }], ['escr
   step(`Demo (${nombre}): encabezado en orden, aviso «ENTORNO DEMO», textos de perfiles y botones nuevos, sin desbordes`)
 
   await p.goto(`${BASE}#/`)
-  await p.getByText('Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.', { exact: true }).waitFor()
+  await p.getByText('Conectamos la gestión académica y administrativa de tu escuela.', { exact: true }).waitFor()
   const pie = (await p.locator('main p').last().innerText()).replace(/\s+/g, ' ')
-  if (pie !== 'Aviso de privacidad · EDUGRID: La gestión escolar, en un solo lugar.') fail(`Pie del login: «${pie}»`)
+  if (pie !== 'Aviso de privacidad · La gestión escolar, en un solo lugar.') fail(`Pie del login: «${pie}»`)
   await sinDesborde(p, `Login ${nombre}`)
   await p.screenshot({ path: `${SALIDA}/login-${nombre}.png`, fullPage: true })
   step(`Login (${nombre}): subtítulo y pie nuevos`)
@@ -72,17 +72,17 @@ const en = await nuevaPagina({ width: 1280, height: 900 })
 await en.goto(`${BASE}#/demo`)
 await en.locator('[data-tema-acceso]').getByRole('switch', { name: 'English' }).click()
 await en.getByRole('heading', { name: 'Your whole school. On a single platform.' }).waitFor()
-for (const t of ['We connect academic and administrative management to make school life more efficient.', 'EDUGRID: School management, all in one place.', 'DEMO ENVIRONMENT'])
+for (const t of ['We connect your school\'s academic and administrative management.', 'School management, all in one place.', 'DEMO ENVIRONMENT'])
   await en.getByText(t, { exact: true }).first().waitFor()
 for (const [rol] of PERFILES) await en.getByRole('button', { name: `Sign in as ${({ administrador: 'administrator', docente: 'teacher', familia: 'family', alumno: 'student' })[rol]}.` }).waitFor()
 await en.screenshot({ path: `${SALIDA}/demo-en.png`, fullPage: true })
 await en.goto(`${BASE}#/`)
-await en.getByText('We connect academic and administrative management to make school life more efficient.', { exact: true }).waitFor()
+await en.getByText('We connect your school\'s academic and administrative management.', { exact: true }).waitFor()
 const pieEn = (await en.locator('main p').last().innerText()).replace(/\s+/g, ' ')
-if (pieEn !== 'Privacy notice · EDUGRID: School management, all in one place.') fail(`Pie del login en EN: «${pieEn}»`)
+if (pieEn !== 'Privacy notice · School management, all in one place.') fail(`Pie del login en EN: «${pieEn}»`)
 await en.screenshot({ path: `${SALIDA}/login-en.png`, fullPage: true })
 await en.locator('[data-tema-acceso]').getByRole('switch', { name: 'English' }).click()
-await en.getByText('Conectamos la gestión académica y administrativa para hacer más eficiente la vida escolar.', { exact: true }).waitFor()
+await en.getByText('Conectamos la gestión académica y administrativa de tu escuela.', { exact: true }).waitFor()
 await en.context().close()
 step('EN: demo y login traducidos (título, descripción, eslogan, «DEMO ENVIRONMENT», botones); al volver a ES regresan los textos exactos')
 
