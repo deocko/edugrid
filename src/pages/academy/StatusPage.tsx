@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Button, Card, EmptyState, Field, Notice, PageHeader, Select, Textarea } from '../../components/ui'
 import type { AppNotification, StudentUpdate, UpdateCategory } from '../../data/types'
 import { formatDateTime, nowISO, uid } from '../../lib/format'
+import { espejarEnPush } from '../../lib/push'
 import { compressPhoto, MAX_DEMO_PHOTOS } from '../../lib/photo'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { useApp } from '../../state/context'
@@ -22,7 +23,7 @@ const SUGGESTED: Record<UpdateCategory, string> = {
 
 /** La docente envía a la familia una novedad del día, con foto opcional. */
 export function StatusPage() {
-  const { db, session, act } = useApp()
+  const { db, session, act, cuenta } = useApp()
   const groups = useManagedGroups()
   const [groupId, setGroupId] = useState(groups[0]?.id ?? '')
   const students = visibleStudents(db, session).filter((s) => s.groupId === groupId).sort((a, b) => a.lastName.localeCompare(b.lastName))
@@ -71,6 +72,8 @@ export function StatusPage() {
       },
       { action: 'Envió novedad a la familia', detail: `${studentName(current)} · ${UPDATE_LABEL[category]}${photo ? ' · con foto' : ''}` },
     )
+    // Mensaje 28: la misma novedad llega como push al celular de cada tutor.
+    espejarEnPush(cuenta?.token, notes)
     setBusy(false)
     setPhoto(null)
     setText(SUGGESTED[category])
