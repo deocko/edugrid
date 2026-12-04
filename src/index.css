@@ -290,6 +290,30 @@ html.a11y-foco label:has(> input:focus-visible) {
     bottom: calc(env(safe-area-inset-bottom) + 5.25rem);
   }
 }
+/* Mensaje 42: diseño del botón. Degradado azul EDUGRID → marino, anillo cyan de 2 px, ícono blanco y un
+   crecimiento leve al pasar el cursor o enfocarlo. Sin crecimiento con movimiento reducido (sistema o panel). */
+.boton-a11y {
+  background-image: linear-gradient(180deg, #1769d2 0%, #101d32 100%);
+  border: 2px solid #35c5d9;
+  transition: transform 150ms ease-out;
+}
+.boton-a11y:hover,
+.boton-a11y:focus-visible {
+  transform: scale(1.06);
+}
+html.a11y-sin-movimiento .boton-a11y:hover,
+html.a11y-sin-movimiento .boton-a11y:focus-visible {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boton-a11y {
+    transition: none;
+  }
+  .boton-a11y:hover,
+  .boton-a11y:focus-visible {
+    transform: none;
+  }
+}
 @media print {
   .boton-accesibilidad {
     display: none !important;
