@@ -78,8 +78,8 @@ import {
 // vista 24×24, currentColor, puntas y uniones redondeadas, trazo de 2 (el resto de íconos usa 1.75).
 const PersonitaAccesibilidad = createLucideIcon('personita-accesibilidad', [
   ['circle', { cx: '12', cy: '5', r: '2', strokeWidth: '2', key: 'cabeza' }],
-  ['path', { d: 'M5 9.5 Q12 10.8 19 9.5', strokeWidth: '2', key: 'brazos' }],
-  ['path', { d: 'M12 10.2v2.3', strokeWidth: '2', key: 'cuerpo' }],
+  ['path', { d: 'M5 9.5 Q12 12 19 9.5', strokeWidth: '2', key: 'brazos' }],
+  ['path', { d: 'M12 10.75v1.75', strokeWidth: '2', key: 'cuerpo' }],
   ['path', { d: 'm12 12.5-3.2 7.5', strokeWidth: '2', key: 'pierna-izq' }],
   ['path', { d: 'm12 12.5 3.2 7.5', strokeWidth: '2', key: 'pierna-der' }],
 ])

@@ -46,7 +46,7 @@ for (const c of casos) {
   }))
   const cabeza = svg.circulos.find((x) => x.cx === '12' && x.cy === '5' && x.r === '2')
   if (!cabeza || (cabeza.fill && cabeza.fill !== 'none')) fail(`${c.nombre}: falta la cabeza de anillo (hueca) del pictograma`)
-  for (const d of ['M5 9.5 Q12 10.8 19 9.5', 'M12 10.2v2.3', 'm12 12.5-3.2 7.5', 'm12 12.5 3.2 7.5']) if (!svg.trazos.includes(d)) fail(`${c.nombre}: falta el trazo ${d}`)
+  for (const d of ['M5 9.5 Q12 12 19 9.5', 'M12 10.75v1.75', 'm12 12.5-3.2 7.5', 'm12 12.5 3.2 7.5']) if (!svg.trazos.includes(d)) fail(`${c.nombre}: falta el trazo ${d}`)
   if (svg.clases.includes('lucide-accessibility')) fail(`${c.nombre}: sigue el glifo abstracto de Lucide`)
   if (Math.round(svg.ancho) !== 26) fail(`${c.nombre}: el ícono mide ${svg.ancho}px, no 26`)
   const caja = await boton.boundingBox()
