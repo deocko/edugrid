@@ -26,7 +26,7 @@ const MARCAS = [
   { id: 'negro-amarillo', primary: '#111111', accent: '#facc15' },
   { id: 'verde-rojo', primary: '#15803d', accent: '#dc2626' },
 ]
-const PUBLICAS = ['/', '/iniciar-sesion', '/demo', '/registro-escuela', '/privacidad', '/terminos', '/aviso-privacidad']
+const PUBLICAS = ['/', '/iniciar-sesion', '/demo', '/registro-escuela', '/privacidad', '/terminos', '/aviso-privacidad', '/modulo/academico', '/modulo/alumnos', '/modulo/asistencia', '/modulo/administracion', '/modulo/academico/calificaciones', '/modulo/alumnos/credencial-qr', '/modulo/asistencia/alertas', '/modulo/administracion/procesos']
 const INTERNAS = [
   ['admin', '/admin'],
   ['familia', '/familia'],

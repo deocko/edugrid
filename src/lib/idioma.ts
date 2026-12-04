@@ -244,6 +244,57 @@ const es = {
     franjaAntes: 'En',
     franjaResaltado: '1 plataforma',
     tarjetas: { academico: 'Académico', alumnos: 'Alumnos', asistencia: 'Asistencia', administracion: 'Administración' },
+    /** Nombre accesible de cada tarjeta (enlace a su página de información, Mensaje 36). */
+    verModulo: (modulo: string) => `${modulo}: ver información del módulo`,
+    /** Páginas de información por módulo (/modulo/:id, Mensaje 36). Nombres en `tarjetas`. */
+    modulos: {
+      volverInicioAria: 'Volver a la página de inicio',
+      verFuncion: (funcion: string) => `${funcion}: ver cómo se ve en EDUGRID`,
+      otrasFunciones: 'Más funciones del módulo',
+      volverModulo: (modulo: string) => `Volver a ${modulo}`,
+      capturaDe: (que: string) => `Captura de la demostración de EDUGRID: ${que}`,
+      capturaNota: 'Captura de la demostración, con datos ficticios.',
+      academico: {
+        descripcion: 'Gestiona y da seguimiento al proceso educativo de forma integral.',
+        funciones: [
+          { nombre: 'Planeación', texto: 'Organiza el ciclo escolar en un calendario: eventos, trimestres y entregas de tareas de todos los grupos.', captura: 'Calendario escolar con eventos, trimestres y tareas' },
+          { nombre: 'Tareas', texto: 'Publica tareas por grupo y materia, con instrucciones y fecha de entrega. Alumnos y familias las ven al momento.', captura: 'Tareas publicadas por la docente y el formulario para crear una nueva' },
+          { nombre: 'Calificaciones', texto: 'Captura calificaciones por grupo, materia y periodo, y expórtalas cuando las necesites.', captura: 'Captura de calificaciones de 4° de primaria A en Español, primer trimestre' },
+          { nombre: 'Seguimiento', texto: 'Consulta la ficha de cada alumno: datos generales, familia, asistencia reciente y credencial.', captura: 'Ficha de una alumna con datos generales, familia y asistencia reciente' },
+        ],
+        imagen: 'Docente con lentes y tableta señalando una pantalla con un birrete y gráficas de avance',
+      },
+      alumnos: {
+        descripcion: 'Un espacio para la comunidad estudiantil donde pueden consultar, realizar y dar seguimiento a sus actividades.',
+        funciones: [
+          { nombre: 'Horario', texto: 'Cada alumno ve su horario de la semana con materias, docentes y recesos.', captura: 'Horario semanal de una alumna de 4° de primaria' },
+          { nombre: 'Tareas', texto: 'Sus tareas pendientes de entregar, con la materia y la fecha de entrega.', captura: 'Lista de tareas pendientes de una alumna' },
+          { nombre: 'Calificaciones', texto: 'Sus calificaciones por materia y trimestre, con promedio y boleta para descargar.', captura: 'Calificaciones de una alumna por materia y trimestre' },
+          { nombre: 'Credencial QR', texto: 'Su credencial digital con código QR: la primera lectura del día registra la entrada y la siguiente, la salida.', captura: 'Credencial QR de una alumna con su registro de entrada de hoy' },
+        ],
+        imagen: 'Dos estudiantes con mochila, uno con el pulgar arriba y otra con una tableta, frente a una pantalla con su perfil y calendario',
+      },
+      asistencia: {
+        descripcion: 'Control y registro de la asistencia escolar de alumnos y personal en tiempo real.',
+        funciones: [
+          { nombre: 'Registro', texto: 'Pase de lista por grupo y fecha: asistió, retardo, falta o justificada, con la entrada por QR ya marcada.', captura: 'Pase de lista de 4° de primaria A' },
+          { nombre: 'Reportes', texto: 'Quién está dentro, quién salió y quién no tiene registro hoy, por grupo y en tiempo real.', captura: 'Entradas y salidas del día con el escáner de credenciales' },
+          { nombre: 'Alertas', texto: 'La familia recibe un aviso en cuanto su hija o hijo entra o sale de la escuela.', captura: 'Notificaciones de entrada a la escuela que recibe una familia' },
+          { nombre: 'Bitácora', texto: 'Registro de accesos y cambios en la plataforma. Solo la dirección puede consultarlo.', captura: 'Bitácora de accesos y cambios' },
+        ],
+        imagen: 'Docente con lentes y tableta frente a una lista de asistencia con palomitas y un lector de huella',
+      },
+      administracion: {
+        descripcion: 'Centraliza la gestión institucional, recursos y procesos administrativos de tu escuela.',
+        funciones: [
+          { nombre: 'Usuarios', texto: 'Da de alta al personal y asigna a cada quien un rol con los permisos que necesita.', captura: 'Roles y permisos del personal' },
+          { nombre: 'Procesos', texto: 'Cobros, cuotas y pagos de las familias en un solo lugar, cada pago con su recibo.', captura: 'Pagos y cuotas: adeudos, cobranza del mes y alumnos con saldo vencido' },
+          { nombre: 'Recursos', texto: 'Administra las aulas y espacios de la escuela: su cupo y el grupo que los ocupa.', captura: 'Aulas y espacios de la escuela con su cupo' },
+          { nombre: 'Reportes', texto: 'Un tablero con alumnos activos, asistencia, cobranza y adeudos; cada cifra abre su detalle.', captura: 'Tablero de la dirección con alumnos, asistencia y cobranza' },
+        ],
+        imagen: 'Administradora en su escritorio con una laptop, frente a una pantalla con un engrane y gráficas',
+      },
+    },
     terminos: 'Términos y condiciones',
     avisoPrivacidad: 'Aviso de privacidad',
     derechos: (anio: number) => `© ${anio} EDUGRID`,
@@ -477,6 +528,55 @@ const en: Textos = {
     franjaAntes: 'In',
     franjaResaltado: '1 platform',
     tarjetas: { academico: 'Academics', alumnos: 'Students', asistencia: 'Attendance', administracion: 'Administration' },
+    verModulo: (modulo: string) => `${modulo}: see module information`,
+    modulos: {
+      volverInicioAria: 'Back to the home page',
+      verFuncion: (funcion: string) => `${funcion}: see how it looks in EDUGRID`,
+      otrasFunciones: 'More features in this module',
+      volverModulo: (modulo: string) => `Back to ${modulo}`,
+      capturaDe: (que: string) => `Screenshot of the EDUGRID demo: ${que}`,
+      capturaNota: 'Demo screenshot, with fictitious data.',
+      academico: {
+        descripcion: 'Manage and follow up on the whole learning process, end to end.',
+        funciones: [
+          { nombre: 'Planning', texto: 'Organize the school year on one calendar: events, terms and homework due dates for every group.', captura: 'School calendar with events, terms and homework' },
+          { nombre: 'Homework', texto: 'Post homework by group and subject, with instructions and a due date. Students and families see it right away.', captura: 'Homework posted by the teacher and the form to create a new one' },
+          { nombre: 'Grades', texto: 'Enter grades by group, subject and term, and export them whenever you need.', captura: 'Grade entry for 4th grade A, Spanish, first term' },
+          { nombre: 'Follow-up', texto: 'See each student’s record: general details, family, recent attendance and ID card.', captura: 'A student’s record with general details, family and recent attendance' },
+        ],
+        imagen: 'Teacher with glasses and a tablet pointing at a screen with a graduation cap and progress charts',
+      },
+      alumnos: {
+        descripcion: 'A space for the student community to check, complete and keep track of their activities.',
+        funciones: [
+          { nombre: 'Schedule', texto: 'Each student sees their weekly schedule with subjects, teachers and breaks.', captura: 'Weekly schedule of a 4th grade student' },
+          { nombre: 'Homework', texto: 'Their pending homework, with the subject and due date.', captura: 'A student’s pending homework list' },
+          { nombre: 'Grades', texto: 'Their grades by subject and term, with their average and a report card to download.', captura: 'A student’s grades by subject and term' },
+          { nombre: 'QR ID card', texto: 'Their digital ID card with a QR code: the first scan of the day records the arrival and the next one, the departure.', captura: 'A student’s QR ID card with today’s arrival' },
+        ],
+        imagen: 'Two students with backpacks, one giving a thumbs up and one holding a tablet, in front of a screen with their profile and calendar',
+      },
+      asistencia: {
+        descripcion: 'Real-time tracking and recording of school attendance for students and staff.',
+        funciones: [
+          { nombre: 'Check-in', texto: 'Take attendance by group and date: present, late, absent or excused, with QR arrivals already marked.', captura: 'Attendance for 4th grade A' },
+          { nombre: 'Reports', texto: 'Who is in, who has left and who has no record today, by group and in real time.', captura: 'The day’s arrivals and departures with the ID card scanner' },
+          { nombre: 'Alerts', texto: 'Families get a notice as soon as their child arrives at or leaves school.', captura: 'School arrival notifications a family receives' },
+          { nombre: 'Log', texto: 'A record of access and changes on the platform. Only the principal’s office can see it.', captura: 'Access and change log' },
+        ],
+        imagen: 'Teacher with glasses and a tablet in front of an attendance list with check marks and a fingerprint reader',
+      },
+      administracion: {
+        descripcion: 'Bring your school’s institutional management, resources and administrative processes together in one place.',
+        funciones: [
+          { nombre: 'Users', texto: 'Add your staff and give each person a role with the permissions they need.', captura: 'Staff roles and permissions' },
+          { nombre: 'Processes', texto: 'Family fees, charges and payments in one place, each payment with its receipt.', captura: 'Payments and fees: overdue balances, this month’s collections and students with overdue balances' },
+          { nombre: 'Resources', texto: 'Manage your school’s classrooms and spaces: their capacity and the group using them.', captura: 'School classrooms and spaces with their capacity' },
+          { nombre: 'Reports', texto: 'A dashboard with active students, attendance, collections and overdue balances; each figure opens its detail.', captura: 'Principal’s dashboard with students, attendance and collections' },
+        ],
+        imagen: 'Administrator at her desk with a laptop, in front of a screen with a gear and charts',
+      },
+    },
     terminos: 'Terms and conditions',
     avisoPrivacidad: 'Privacy notice',
     derechos: (anio: number) => `© ${anio} EDUGRID`,
