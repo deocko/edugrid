@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as KeyboardEventReact, type PointerEvent as PointerEventReact } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Isotipo } from '../brand/Logo'
 import { Icon } from '../components/Icon'
 import { useIdioma } from '../lib/idioma'
@@ -62,20 +62,139 @@ function BarraFunciones({ m, actual, etiqueta }: { m: ModuloDatos; actual?: stri
   )
 }
 
+const TOTAL = MODULOS_PUBLICOS.length
+const UMBRAL_PX = 50
+const DURACION_MS = 380
+const circular = (i: number) => (i + TOTAL) % TOTAL
+const sinMovimiento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+/** Destino de una animación: a qué módulo va y por qué lado entra (1 = desde la derecha, -1 = desde la izquierda). */
+type Destino = { indice: number; lado: 1 | -1 }
+
 /**
- * Página pública de un módulo (Mensaje 36): /modulo/academico, /alumnos, /asistencia y /administracion.
- * Solo la imagen principal (sin marco blanco) con sus botones dibujados hechos enlaces reales: el «Inicio» de
- * la esquina regresa a / y cada función de la barra abre su página (/modulo/:id/:funcion). Sin sesión ni
- * AppShell, con el encabezado, las acciones y el pie del inicio. Un módulo que no existe regresa al inicio.
+ * Página pública de un módulo (Mensajes 36–38): /modulo/academico, /alumnos, /asistencia y /administracion.
+ * La imagen es un carrusel circular (Académico → Alumnos → Asistencia → Administración): se desliza con el
+ * dedo o arrastrando con el mouse (solo el gesto horizontal; el desplazamiento vertical sigue siendo de la
+ * página), con flechas, puntos y las flechas del teclado. Al cambiar, navega a /modulo/:id (historial normal)
+ * y la barra de funciones, el título y la descripción siguen al módulo. Sin avance automático.
+ * Sin sesión ni AppShell. Un módulo que no existe regresa al inicio.
  */
 export function Modulo() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { idioma, t } = useIdioma()
   const I = t.inicio
-  const m = MODULOS_PUBLICOS.find((x) => x.id === id)
-  if (!m) return <Navigate to="/" replace />
+  const indice = MODULOS_PUBLICOS.findIndex((x) => x.id === id)
+
+  // Arrastre en px (mientras el dedo o el mouse se mueve) y animación en curso.
+  const [arrastre, setArrastre] = useState(0)
+  const [destino, setDestino] = useState<Destino | null>(null)
+  const [regresando, setRegresando] = useState(false)
+  const [anuncio, setAnuncio] = useState('')
+  const vista = useRef<HTMLDivElement>(null)
+  const gesto = useRef<{ x: number; y: number; id: number; eje: 'h' | 'v' | null } | null>(null)
+  const temporizador = useRef<number | undefined>(undefined)
+
+  const terminar = useCallback(
+    (d: Destino) => {
+      window.clearTimeout(temporizador.current)
+      const sig = MODULOS_PUBLICOS[d.indice]
+      if (!sig) return
+      setDestino(null)
+      setArrastre(0)
+      setAnuncio(I.modulos.posicion(I.tarjetas[sig.id], d.indice + 1, TOTAL))
+      navigate(rutaModulo(sig.id))
+    },
+    [I, navigate],
+  )
+
+  /** Cambia al módulo `nuevo` animando desde el lado indicado (o sin animación si se pidió menos movimiento). */
+  const ir = useCallback(
+    (nuevo: number, lado: 1 | -1) => {
+      if (indice < 0 || destino) return
+      const d: Destino = { indice: circular(nuevo), lado }
+      if (d.indice === indice) return
+      if (sinMovimiento()) return terminar(d)
+      setRegresando(false)
+      setDestino(d)
+      // Por si el navegador no dispara transitionend (pestaña oculta, etc.).
+      temporizador.current = window.setTimeout(() => terminar(d), DURACION_MS + 200)
+    },
+    [indice, destino, terminar],
+  )
+  const anterior = useCallback(() => ir(indice - 1, -1), [ir, indice])
+  const siguiente = useCallback(() => ir(indice + 1, 1), [ir, indice])
+
+  useEffect(() => () => window.clearTimeout(temporizador.current), [])
+
+  // Flechas del teclado en cualquier parte de la página (salvo dentro de un campo de texto).
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      const el = e.target as HTMLElement | null
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
+      if (e.key === 'ArrowLeft') { e.preventDefault(); anterior() }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); siguiente() }
+    }
+    document.addEventListener('keydown', alTeclear)
+    return () => document.removeEventListener('keydown', alTeclear)
+  }, [anterior, siguiente])
+
+  if (indice < 0) return <Navigate to="/" replace />
+  const m = MODULOS_PUBLICOS[indice]!
   const T = I.modulos[m.id]
   const nombre = I.tarjetas[m.id]
+
+  // Tres casillas: izquierda, actual y derecha. Durante una animación, la casilla del lado de entrada
+  // muestra el módulo destino (así funcionan igual los puntos que saltan a un módulo no contiguo).
+  const izq = destino?.lado === -1 ? destino.indice : circular(indice - 1)
+  const der = destino?.lado === 1 ? destino.indice : circular(indice + 1)
+  const casillas = [izq, indice, der]
+  const posicion = destino ? (destino.lado === 1 ? '-200%' : '0%') : `calc(-100% + ${arrastre}px)`
+  const animando = destino !== null || regresando
+
+  const alBajar = (e: PointerEventReact<HTMLDivElement>) => {
+    if (destino || (e.pointerType === 'mouse' && e.button !== 0)) return
+    gesto.current = { x: e.clientX, y: e.clientY, id: e.pointerId, eje: null }
+    setRegresando(false)
+  }
+  const alMover = (e: PointerEventReact<HTMLDivElement>) => {
+    const g = gesto.current
+    if (!g || g.id !== e.pointerId) return
+    const dx = e.clientX - g.x
+    const dy = e.clientY - g.y
+    if (!g.eje) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
+      g.eje = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v'
+      if (g.eje === 'h') e.currentTarget.setPointerCapture(e.pointerId)
+    }
+    if (g.eje === 'h') setArrastre(dx)
+  }
+  const alSoltar = (e: PointerEventReact<HTMLDivElement>) => {
+    const g = gesto.current
+    gesto.current = null
+    if (!g || g.id !== e.pointerId || g.eje !== 'h') return
+    const dx = e.clientX - g.x
+    const ancho = vista.current?.clientWidth ?? 1
+    if (Math.abs(dx) >= Math.min(UMBRAL_PX, ancho * 0.2)) {
+      if (dx < 0) siguiente()
+      else anterior()
+    } else {
+      // No llegó al mínimo: la imagen regresa a su lugar.
+      setRegresando(true)
+      setArrastre(0)
+    }
+  }
+  const alTeclaRegion = (e: KeyboardEventReact<HTMLElement>) => {
+    if (e.key === 'Home') { e.preventDefault(); ir(0, -1) }
+    if (e.key === 'End') { e.preventDefault(); ir(TOTAL - 1, 1) }
+  }
+
+  // Escritorio: flechas a los lados de la imagen, a media altura. Celular: pequeñas, junto a los puntos
+  // (debajo de la imagen) para no tapar el texto de la ilustración.
+  const flecha = 'absolute top-1/2 z-10 hidden size-12 -translate-y-1/2 place-items-center rounded-full border border-white/60 bg-[#101d32]/70 text-white shadow-lg backdrop-blur-sm transition hover:bg-[#101d32]/90 focus-visible:outline-white sm:grid'
+  const flechaCelular = 'grid size-9 place-items-center rounded-full border border-white/40 text-white/90 transition hover:bg-white/10 focus-visible:outline-white sm:hidden'
+
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className={`${m.color} acceso flex min-h-dvh flex-col bg-bg`} data-modulo-publico={m.id}>
       <EncabezadoPublico />
@@ -83,12 +202,106 @@ export function Modulo() {
       <main id="contenido" className="flex-1 bg-nav">
         <h1 className="sr-only">{nombre}</h1>
         <p className="sr-only">{T.descripcion}</p>
-        <section className="pb-2 sm:px-6 sm:pt-8" aria-label={nombre}>
-          <div className="mx-auto max-w-5xl overflow-hidden sm:rounded-2xl sm:shadow-xl">
-            <ImagenConRespaldo key={m.id} src={`${BASE}${m.imagen}`} alt={T.imagen} proporcion="aspect-[2/1]" dato="data-modulo-imagen" />
+        <section
+          className="pb-2 sm:px-6 sm:pt-8"
+          aria-roledescription="carrusel"
+          aria-label={I.modulos.carrusel}
+          aria-describedby="carrusel-ayuda"
+          onKeyDown={alTeclaRegion}
+          data-carrusel
+        >
+          <p id="carrusel-ayuda" className="sr-only">{I.modulos.carruselAyuda}</p>
+          <p className="sr-only" aria-live="polite" aria-atomic="true" data-carrusel-anuncio>{anuncio}</p>
+          <div className="relative mx-auto max-w-5xl">
+            <div
+              ref={vista}
+              className="cursor-grab touch-pan-y overflow-hidden select-none active:cursor-grabbing sm:rounded-2xl sm:shadow-xl"
+              onPointerDown={alBajar}
+              onPointerMove={alMover}
+              onPointerUp={alSoltar}
+              onPointerCancel={alSoltar}
+              data-carrusel-vista
+            >
+              <div
+                className="flex"
+                style={{
+                  transform: `translateX(${posicion})`,
+                  transition: animando ? `transform ${DURACION_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)` : 'none',
+                }}
+                onTransitionEnd={(e) => {
+                  if (e.target !== e.currentTarget) return
+                  if (destino) terminar(destino)
+                  else setRegresando(false)
+                }}
+                data-carrusel-pista
+              >
+                {casillas.map((i, k) => {
+                  const x = MODULOS_PUBLICOS[i]!
+                  const actual = k === 1
+                  return (
+                    <div
+                      key={x.id}
+                      className={`${x.color} w-full shrink-0`}
+                      role="group"
+                      aria-roledescription="diapositiva"
+                      aria-label={I.modulos.posicion(I.tarjetas[x.id], i + 1, TOTAL)}
+                      aria-hidden={actual ? undefined : true}
+                      data-carrusel-diapositiva={actual ? x.id : undefined}
+                    >
+                      <div className="aspect-[1.93] w-full overflow-hidden" draggable={false} onDragStart={(e) => e.preventDefault()}>
+                        <ImagenConRespaldo
+                          key={x.id}
+                          src={`${BASE}${x.imagen}`}
+                          alt={actual ? I.modulos[x.id].imagen : ''}
+                          proporcion="h-full"
+                          className="pointer-events-none h-full object-cover"
+                          dato={actual ? 'data-modulo-imagen' : 'data-carrusel-imagen'}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+            <button type="button" onClick={anterior} aria-label={I.modulos.anterior} className={`${flecha} -left-6`} data-carrusel-anterior>
+              <Icon name="izquierda" size={20} />
+            </button>
+            <button type="button" onClick={siguiente} aria-label={I.modulos.siguiente} className={`${flecha} -right-6`} data-carrusel-siguiente>
+              <Icon name="derecha" size={20} />
+            </button>
           </div>
-          {/* Las 4 funciones del módulo, en una barra real debajo de la imagen. */}
-          <div className="mx-auto mt-4 max-w-5xl px-4 sm:mt-5 sm:px-0">
+
+          {/* Puntos: uno por módulo, el actual marcado. */}
+          <div className="mt-3 flex items-center justify-center gap-3 px-4">
+            <button type="button" onClick={anterior} aria-label={I.modulos.anterior} className={flechaCelular} data-carrusel-anterior-celular>
+              <Icon name="izquierda" size={18} />
+            </button>
+            <ul className="flex justify-center gap-1" data-carrusel-puntos>
+              {MODULOS_PUBLICOS.map((x, i) => {
+                const esActual = i === indice
+                return (
+                  <li key={x.id}>
+                    <button
+                      type="button"
+                      onClick={() => ir(i, i > indice ? 1 : -1)}
+                      aria-label={I.modulos.irA(I.tarjetas[x.id])}
+                      aria-current={esActual ? 'true' : undefined}
+                      className="grid size-7 place-items-center rounded-full focus-visible:outline-white"
+                      data-carrusel-punto={x.id}
+                    >
+                      <span aria-hidden="true" className={`block h-2.5 rounded-full transition-all ${esActual ? 'w-7 bg-[var(--s-dk)]' : 'w-2.5 bg-white/55 hover:bg-white'}`} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            <button type="button" onClick={siguiente} aria-label={I.modulos.siguiente} className={flechaCelular} data-carrusel-siguiente-celular>
+              <Icon name="derecha" size={18} />
+            </button>
+          </div>
+
+          {/* Las 4 funciones del módulo actual, en una barra real debajo de la imagen. */}
+          <div className="mx-auto mt-3 max-w-5xl px-4 sm:px-0">
             <BarraFunciones m={m} etiqueta={nombre} />
           </div>
         </section>

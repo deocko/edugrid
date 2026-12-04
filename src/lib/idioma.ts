@@ -254,6 +254,13 @@ const es = {
       volverModulo: (modulo: string) => `Volver a ${modulo}`,
       capturaDe: (que: string) => `Captura de la demostración de EDUGRID: ${que}`,
       capturaNota: 'Captura de la demostración, con datos ficticios.',
+      /** Carrusel de módulos (/modulo/:id, Mensaje 38). */
+      carrusel: 'Módulos de EDUGRID',
+      carruselAyuda: 'Desliza la imagen, usa las flechas o los puntos para ver otro módulo.',
+      anterior: 'Módulo anterior',
+      siguiente: 'Módulo siguiente',
+      irA: (modulo: string) => `Ir a ${modulo}`,
+      posicion: (modulo: string, n: number, total: number) => `${modulo}, módulo ${n} de ${total}`,
       academico: {
         descripcion: 'Gestiona y da seguimiento al proceso educativo de forma integral.',
         funciones: [
@@ -536,6 +543,12 @@ const en: Textos = {
       volverModulo: (modulo: string) => `Back to ${modulo}`,
       capturaDe: (que: string) => `Screenshot of the EDUGRID demo: ${que}`,
       capturaNota: 'Demo screenshot, with fictitious data.',
+      carrusel: 'EDUGRID modules',
+      carruselAyuda: 'Swipe the image or use the arrows or dots to see another module.',
+      anterior: 'Previous module',
+      siguiente: 'Next module',
+      irA: (modulo: string) => `Go to ${modulo}`,
+      posicion: (modulo: string, n: number, total: number) => `${modulo}, module ${n} of ${total}`,
       academico: {
         descripcion: 'Manage and follow up on the whole learning process, end to end.',
         funciones: [
