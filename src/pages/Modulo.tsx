@@ -3,7 +3,7 @@ import { Link, Navigate, useParams } from 'react-router'
 import { Isotipo } from '../brand/Logo'
 import { Icon } from '../components/Icon'
 import { useIdioma } from '../lib/idioma'
-import { BARRA_IMAGEN, MODULOS_PUBLICOS, capturaFuncion, rutaFuncion, rutaModulo } from '../lib/modulosPublicos'
+import { MODULOS_PUBLICOS, capturaFuncion, rutaFuncion, rutaModulo } from '../lib/modulosPublicos'
 import { AccionesPublicas, EncabezadoPublico, PiePublico } from './publico/MarcoPublico'
 
 const BASE = import.meta.env.BASE_URL
@@ -23,6 +23,45 @@ function ImagenConRespaldo({ src, alt, proporcion, className, dato }: { src: str
   return <img src={src} alt={alt} onError={() => setFalla(true)} className={`block h-auto w-full ${className ?? ''}`} {...{ [dato]: 'imagen' }} />
 }
 
+type ModuloDatos = (typeof MODULOS_PUBLICOS)[number]
+
+/**
+ * Barra de las 4 funciones de un módulo (Mensaje 37): un solo renglón en forma de píldora, con divisores
+ * delgados y cada función (ícono + nombre) como enlace a /modulo/:id/:funcion. La función actual va
+ * destacada dentro de la barra. Si no caben en pantallas angostas, la barra se desplaza a lo ancho por dentro;
+ * nunca se parte en botones sueltos.
+ */
+function BarraFunciones({ m, actual, etiqueta }: { m: ModuloDatos; actual?: string; etiqueta: string }) {
+  const { t } = useIdioma()
+  const T = t.inicio.modulos[m.id]
+  return (
+    <nav aria-label={etiqueta} className="min-w-0" data-barra-funciones>
+      <ul className="flex w-full flex-nowrap items-stretch divide-x divide-white/20 overflow-x-auto rounded-3xl border border-white/25 bg-white/[0.06] p-1 sm:rounded-full shadow-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {m.funciones.map((f, i) => {
+          const nombre = T.funciones[i]?.nombre ?? f.slug
+          const esActual = f.slug === actual
+          return (
+            <li key={f.slug} className="flex flex-1 shrink-0 px-0.5">
+              <Link
+                to={rutaFuncion(m.id, f.slug)}
+                aria-label={esActual ? undefined : t.inicio.modulos.verFuncion(nombre)}
+                aria-current={esActual ? 'page' : undefined}
+                className={`inline-flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-[1.25rem] px-2 text-xs font-bold whitespace-nowrap no-underline transition sm:min-h-12 sm:flex-row sm:gap-2 sm:rounded-full sm:px-5 sm:text-base ${
+                  esActual ? 'bg-white text-[#101d32]' : 'text-white hover:bg-white/10'
+                }`}
+                data-barra-funcion={f.slug}
+              >
+                <Icon name={f.icon} size={20} className={esActual ? 'text-[#101d32]' : 'text-[var(--s-dk)]'} />
+                {nombre}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
 /**
  * Página pública de un módulo (Mensaje 36): /modulo/academico, /alumnos, /asistencia y /administracion.
  * Solo la imagen principal (sin marco blanco) con sus botones dibujados hechos enlaces reales: el «Inicio» de
@@ -37,8 +76,6 @@ export function Modulo() {
   if (!m) return <Navigate to="/" replace />
   const T = I.modulos[m.id]
   const nombre = I.tarjetas[m.id]
-  const { izquierda, derecha, arriba, alto } = BARRA_IMAGEN
-  const bordes = [izquierda, ...m.separadores, derecha]
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className={`${m.color} acceso flex min-h-dvh flex-col bg-bg`} data-modulo-publico={m.id}>
       <EncabezadoPublico />
@@ -46,36 +83,13 @@ export function Modulo() {
       <main id="contenido" className="flex-1 bg-nav">
         <h1 className="sr-only">{nombre}</h1>
         <p className="sr-only">{T.descripcion}</p>
-        <section className="sm:px-6 sm:py-8" aria-label={nombre}>
-          <div className="relative mx-auto max-w-5xl overflow-hidden sm:rounded-2xl sm:shadow-xl">
-            <ImagenConRespaldo key={m.id} src={`${BASE}${m.imagen}`} alt={T.imagen} proporcion="aspect-[3/2]" dato="data-modulo-imagen" />
-            {/* Botones dibujados en la ilustración, hechos enlaces reales encima de la imagen. */}
-            <Link
-              to="/"
-              aria-label={I.modulos.volverInicioAria}
-              className="absolute top-[2.5%] right-[2%] h-[11%] w-[19%] rounded-full transition hover:bg-white/10 focus-visible:outline-white"
-              data-modulo-inicio-imagen
-            />
-            <nav aria-label={nombre}>
-              <ul>
-                {m.funciones.map((f, i) => {
-                  const desde = bordes[i] ?? 0
-                  const hasta = bordes[i + 1] ?? 100
-                  const texto = T.funciones[i]
-                  return (
-                    <li key={f.slug}>
-                      <Link
-                        to={rutaFuncion(m.id, f.slug)}
-                        aria-label={I.modulos.verFuncion(texto?.nombre ?? f.slug)}
-                        className="absolute rounded-xl transition hover:bg-white/10 focus-visible:outline-white"
-                        style={{ left: `${desde}%`, width: `${hasta - desde}%`, top: `${arriba}%`, height: `${alto}%` }}
-                        data-modulo-funcion={f.slug}
-                      />
-                    </li>
-                  )
-                })}
-              </ul>
-            </nav>
+        <section className="pb-2 sm:px-6 sm:pt-8" aria-label={nombre}>
+          <div className="mx-auto max-w-5xl overflow-hidden sm:rounded-2xl sm:shadow-xl">
+            <ImagenConRespaldo key={m.id} src={`${BASE}${m.imagen}`} alt={T.imagen} proporcion="aspect-[2/1]" dato="data-modulo-imagen" />
+          </div>
+          {/* Las 4 funciones del módulo, en una barra real debajo de la imagen. */}
+          <div className="mx-auto mt-4 max-w-5xl px-4 sm:mt-5 sm:px-0">
+            <BarraFunciones m={m} etiqueta={nombre} />
           </div>
         </section>
         <AccionesPublicas />
@@ -111,42 +125,22 @@ export function FuncionModulo() {
         <section className="relative overflow-hidden text-white" aria-labelledby="funcion-titulo">
           {/* Resplandor en el color del módulo detrás de la pantalla. */}
           <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-[-10%] h-[36rem] w-[36rem] rounded-full bg-[var(--s-dk)] opacity-25 blur-3xl" />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-12 lg:py-14">
+          <div className="relative mx-auto max-w-7xl px-4 pt-3 sm:px-6">
+            <Link
+              to={rutaModulo(m.id)}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs font-semibold text-white/85 no-underline hover:bg-white/10 hover:text-white"
+              data-funcion-volver
+            >
+              <Icon name="izquierda" size={14} />
+              {I.modulos.volverModulo(nombreModulo)}
+            </Link>
+          </div>
+          <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 pt-3 pb-6 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-12 lg:pt-6 lg:pb-10">
             <div className="min-w-0">
-              <Link
-                to={rutaModulo(m.id)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-white/85 px-4 text-sm font-bold text-white no-underline hover:bg-white/10"
-                data-funcion-volver
-              >
-                <Icon name="izquierda" size={18} />
-                {I.modulos.volverModulo(nombreModulo)}
-              </Link>
-              <p className="mt-6 text-sm font-bold tracking-wide text-[var(--s-dk)] uppercase">{nombreModulo}</p>
+              <p className="text-sm font-bold tracking-wide text-[var(--s-dk)] uppercase">{nombreModulo}</p>
               <h1 id="funcion-titulo" className="mt-1 text-4xl font-extrabold break-words text-white sm:text-5xl">{texto.nombre}</h1>
               <span aria-hidden="true" className="mt-3 block h-1.5 w-24 rounded-full bg-[var(--s-dk)]" />
               <p className="mt-5 text-lg leading-relaxed text-white/90 sm:text-xl" data-funcion-texto>{texto.texto}</p>
-
-              <nav aria-label={I.modulos.otrasFunciones} className="mt-8">
-                <ul className="flex flex-wrap gap-2">
-                  {m.funciones.map((g, j) => {
-                    const actual = g.slug === f.slug
-                    return (
-                      <li key={g.slug}>
-                        <Link
-                          to={rutaFuncion(m.id, g.slug)}
-                          aria-current={actual ? 'page' : undefined}
-                          className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-bold no-underline transition ${
-                            actual ? 'border-white bg-white text-[#101d32]' : 'border-white/40 text-white hover:border-white hover:bg-white/10'
-                          }`}
-                        >
-                          <Icon name={g.icon} size={18} />
-                          {T.funciones[j]?.nombre}
-                        </Link>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </nav>
             </div>
 
             {/* Captura real de la demo en una pantalla en perspectiva. */}
@@ -170,6 +164,10 @@ export function FuncionModulo() {
               <div aria-hidden="true" className="mx-auto mt-4 h-4 w-3/4 rounded-[50%] bg-black/40 blur-md" />
               <figcaption className="mt-2 text-center text-sm text-white/80">{I.modulos.capturaNota}</figcaption>
             </figure>
+          </div>
+          {/* Las 4 funciones del módulo en una sola barra, con la actual destacada. */}
+          <div className="relative mx-auto max-w-5xl px-4 pb-10 sm:px-6">
+            <BarraFunciones m={m} actual={f.slug} etiqueta={I.modulos.otrasFunciones} />
           </div>
         </section>
         <AccionesPublicas />
