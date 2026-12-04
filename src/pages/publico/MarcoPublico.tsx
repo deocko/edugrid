@@ -61,6 +61,7 @@ export function PiePublico() {
         <nav aria-label={I.legal} className="flex flex-wrap justify-center gap-x-4 gap-y-1">
           <Link to="/aviso-privacidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.avisoPrivacidad}</Link>
           <Link to="/terminos" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.terminos}</Link>
+          <Link to="/accesibilidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>
         </nav>
       </div>
     </footer>

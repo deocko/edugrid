@@ -26,7 +26,7 @@ export function StatementPage() {
     void log({ action: 'Consultó estado de cuenta', detail: studentName(student), kind: 'acceso' })
   }, [allowed, student, id, log])
 
-  if (!student || !allowed) return <AccessDenied detail={`Estado de cuenta del alumno ${id}`} />
+  if (!student || !allowed) return <AccessDenied detail={`Estado de cuenta ${id}`} />
   const charges = studentCharges(db, id)
   const bal = studentBalance(db, id)
   const isAdmin = session.role === 'admin'

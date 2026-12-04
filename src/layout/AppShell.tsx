@@ -8,6 +8,7 @@ import { InstalarApp } from '../components/InstalarApp'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { IdiomaSwitch } from '../components/IdiomaSwitch'
 import { useIdioma } from '../lib/idioma'
+import { DialogoEntregaGlobal } from '../components/EntregaTarea'
 import { PERFIL_DE_ROL } from '../data/cuentaTipos'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
@@ -269,6 +270,10 @@ export function AppShell() {
             <Link to="/privacidad" className="font-semibold text-link underline">
               {tx.avisoPrivacidad}
             </Link>
+            {' · '}
+            <Link to="/accesibilidad" className="font-semibold text-link underline">
+              {t.accesibilidad.enlacePie}
+            </Link>
           </p>
           {/* Logo de EDUGRID fijo: no cambia con la marca de la escuela */}
           <div className="mt-3 flex justify-center lg:hidden" data-edugrid-footer>
@@ -277,6 +282,11 @@ export function AppShell() {
         </main>
         <footer className="mx-auto hidden w-full max-w-6xl px-4 pb-6 text-xs text-muted lg:block">
           <span className="block">{brandingOf(db.meta).logo || !esDemo ? db.meta.school.name : tx.pieEdugrid}{esDemo ? tx.pieDemoLargo : ''}</span>
+          <span className="mt-1 block">
+            <Link to="/privacidad" className="font-semibold text-link underline">{tx.avisoPrivacidad}</Link>
+            {' · '}
+            <Link to="/accesibilidad" className="font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>
+          </span>
           {/* Logo de EDUGRID fijo: no cambia con la marca de la escuela */}
           <span className="mt-2 flex" data-edugrid-footer>
             <Logo height={20} tone="auto" />
@@ -331,11 +341,14 @@ export function AppShell() {
         </div>
       </dialog>
 
+      {/* Mensaje 41: pantalla de entrega de tareas (alumna o alumno, y familia) */}
+      {(session.role === 'alumno' || session.role === 'familia') && <DialogoEntregaGlobal />}
+
       {/* Mensaje 25: burbuja para instalar la app (solo móvil, después de entrar) */}
       <InstalarApp />
 
       {/* Navegación inferior (móvil y tableta): barra flotante de íconos; la sección activa se muestra como botón con su nombre */}
-      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label={tx.navegacion}>
+      <nav data-barra-inferior className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label={tx.navegacion}>
         <ul className={`${menuColor ? `subj-${menuColor} bg-[var(--s-bg)] border-[color-mix(in_srgb,var(--s)_28%,var(--c-line))]` : 'border-line bg-surface/95'} pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-full border p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] backdrop-blur dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]`}>
           {primary.map((it) => (
             <li key={it.to} className="flex justify-center has-[[aria-current=page]]:min-w-0">

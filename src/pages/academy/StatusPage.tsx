@@ -96,7 +96,7 @@ export function StatusPage() {
                   </Select>
                 )}
               </Field>
-              <Field label="Alumno">
+              <Field label="Alumna o alumno">
                 {(id) => (
                   <Select id={id} value={current?.id ?? ''} onChange={(e) => setStudentId(e.target.value)}>
                     {students.map((s) => <option key={s.id} value={s.id}>{studentName(s)}</option>)}
@@ -129,7 +129,7 @@ export function StatusPage() {
                   <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void onPhoto(e)} />
                 </label>
               )}
-              <p className="mt-2 text-xs text-muted">Toma fotos solo de este alumno o donde no se reconozca a otros niños. La foto solo la ven su familia, sus docentes y la dirección.</p>
+              <p className="mt-2 text-xs text-muted">Toma fotos solo de esta alumna o alumno, o donde no se reconozca a otras niñas y niños. La foto solo la ven su familia, sus docentes y la dirección.</p>
             </div>
             {msg && <Notice tone={msg.tone} icon={msg.tone === 'exito' ? 'check' : 'alerta'}>{msg.text}</Notice>}
             <div className="flex justify-end">

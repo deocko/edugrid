@@ -31,7 +31,7 @@ export function ChatPage() {
     <>
       <PageHeader
         title="Chat"
-        subtitle={session.role === 'familia' ? 'Escribe directo a las maestras y maestros de tus hijos.' : 'Conversaciones con las familias de tus grupos.'}
+        subtitle={session.role === 'familia' ? 'Escribe directo a las maestras y maestros de tus hijas e hijos.' : 'Conversaciones con las familias de tus grupos.'}
         actions={<Button icon="chat" onClick={() => setCreating(true)}>Nueva conversación</Button>}
       />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">

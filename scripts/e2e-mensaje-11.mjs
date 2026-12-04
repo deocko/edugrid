@@ -88,7 +88,7 @@ await p.waitForURL(/#\/admin$/)
 
 // 1. Tablero y Ciclos y grupos: solo Primaria
 await p.getByText('6 grupos en Primaria').waitFor()
-const niveles = p.locator('section', { has: p.getByRole('heading', { name: 'Alumnos por nivel' }) })
+const niveles = p.locator('section', { has: p.getByRole('heading', { name: 'Alumnado por nivel' }) })
 for (const n of ['Maternal', 'Kinder', 'Secundaria', 'Preparatoria']) if (await niveles.getByText(n, { exact: true }).count()) fail(`«Alumnos por nivel» muestra ${n}`)
 await niveles.getByText('Primaria', { exact: true }).waitFor()
 await p.getByText('Aún no hay avisos publicados').waitFor()

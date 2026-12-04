@@ -195,3 +195,103 @@ body {
     border-color: color-mix(in srgb, var(--s, var(--c-line)) 22%, var(--c-line));
   }
 }
+
+/*
+  Mensaje 41 — opciones de accesibilidad (botón flotante). Las elige cada persona y se guardan en su
+  navegador; src/lib/accesibilidad.ts y public/tema.js ponen estas clases en <html>.
+*/
+/* Tamaño de letra: todo el texto usa rem, así que crece con la raíz. */
+html.a11y-letra-grande {
+  font-size: 112.5%;
+}
+html.a11y-letra-muy-grande {
+  font-size: 125%;
+}
+
+/* Contraste alto: fondo oscuro con texto claro y acentos amarillos (≥ 7:1). Gana sobre la marca de la escuela. */
+html.a11y-contraste {
+  --c-bg: #000000 !important;
+  --c-surface: #0a0a0a !important;
+  --c-surface-2: #1c1c1c !important;
+  --c-ink: #ffffff !important;
+  --c-heading: #ffffff !important;
+  --c-muted: #e6e6e6 !important;
+  --c-line: #9a9a9a !important;
+  --c-primary: #ffd23f !important;
+  --c-primary-hover: #ffe27a !important;
+  --c-on-primary: #000000 !important;
+  --c-link: #ffe066 !important;
+  --c-accent: #00e5ff !important;
+  --c-nav: #000000 !important;
+  --c-nav-ink: #ffffff !important;
+  --c-nav-active: #000000 !important;
+  --c-success: #7dffb0 !important;
+  --c-success-bg: #00240f !important;
+  --c-warning: #ffd23f !important;
+  --c-warning-bg: #241c00 !important;
+  --c-danger: #ff9b94 !important;
+  --c-danger-bg: #2a0000 !important;
+  --c-info: #a8d4ff !important;
+  --c-info-bg: #001a33 !important;
+  --c-focus: #ffd23f !important;
+  --c-control: #d0d0d0 !important;
+  --c-acento-publico: #ffe066 !important;
+}
+html.a11y-contraste [class*='subj-'] {
+  --s: #ffffff !important;
+  --s-ink: #ffffff !important;
+  --s-bg: var(--c-surface) !important;
+}
+html.a11y-contraste .card-tint {
+  border-color: var(--c-line);
+}
+
+/* Reducir movimiento: sin animaciones ni transiciones (también si el sistema lo pide). */
+html.a11y-sin-movimiento *:not(.eg-spin),
+html.a11y-sin-movimiento *::before,
+html.a11y-sin-movimiento *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *:not(.eg-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subrayar enlaces. */
+html.a11y-subrayar a {
+  text-decoration-line: underline !important;
+  text-underline-offset: 3px;
+}
+
+/* Resaltar el foco del teclado: contorno grueso y visible en cualquier fondo. */
+html.a11y-foco :focus-visible,
+html.a11y-foco label:has(> input:focus-visible) {
+  outline: 4px solid var(--c-focus) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--c-bg) 85%, transparent) !important;
+}
+
+/* Botón de accesibilidad: abajo a la derecha; en celular, encima de la barra inferior de la app. */
+.boton-accesibilidad {
+  bottom: calc(env(safe-area-inset-bottom) + 1rem);
+}
+@media (max-width: 1023.98px) {
+  body:has([data-barra-inferior]) .boton-accesibilidad {
+    bottom: calc(env(safe-area-inset-bottom) + 5.25rem);
+  }
+}
+@media print {
+  .boton-accesibilidad {
+    display: none !important;
+  }
+}

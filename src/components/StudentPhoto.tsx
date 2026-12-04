@@ -19,7 +19,7 @@ export function StudentPhoto({ student }: { student: Student }) {
     setBusy(true)
     try {
       const photo = await compressAvatar(file)
-      await act((repo) => repo.update('students', student.id, { photo }), { action: student.photo ? 'Cambió foto de alumno' : 'Agregó foto de alumno', detail: name })
+      await act((repo) => repo.update('students', student.id, { photo }), { action: student.photo ? 'Cambió foto institucional' : 'Agregó foto institucional', detail: name })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar la foto.')
     } finally {
@@ -36,7 +36,7 @@ export function StudentPhoto({ student }: { student: Student }) {
             {busy ? 'Guardando…' : student.photo ? 'Cambiar foto' : 'Agregar foto'}
           </FilePickButton>
           {student.photo && (
-            <Button variant="fantasma" icon="cerrar" onClick={() => void act((repo) => repo.update('students', student.id, { photo: null }), { action: 'Quitó foto de alumno', detail: name })}>
+            <Button variant="fantasma" icon="cerrar" onClick={() => void act((repo) => repo.update('students', student.id, { photo: null }), { action: 'Quitó foto institucional', detail: name })}>
               Quitar foto
             </Button>
           )}

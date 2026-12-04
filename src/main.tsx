@@ -8,6 +8,9 @@ import './lib/instalar'
 import './lib/push'
 import { StoreProvider } from './state/StoreProvider'
 import { AvisoVersion } from './components/AvisoVersion'
+// Mensaje 41: opciones de accesibilidad (se aplican antes del primer dibujo) y su botón en todas las páginas.
+import './lib/accesibilidad'
+import { BotonAccesibilidad } from './components/BotonAccesibilidad'
 
 // El navegador no debe recordar a media página la posición al regresar: cada página empieza arriba.
 try {
@@ -22,6 +25,7 @@ createRoot(document.getElementById('root')!).render(
       <App />
       {/* Mensaje 30: avisa cuando hay versión nueva publicada. */}
       <AvisoVersion />
+      <BotonAccesibilidad />
     </StoreProvider>
   </StrictMode>,
 )

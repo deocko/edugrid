@@ -22,6 +22,7 @@ export const TABLAS = {
   gradeRecords: 'grade_records',
   closures: 'closures',
   homework: 'homework',
+  homeworkSubmissions: 'entregas_tarea',
   announcements: 'announcements',
   receipts: 'receipts',
   events: 'events',

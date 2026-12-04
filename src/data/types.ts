@@ -196,6 +196,40 @@ export interface Homework {
   assignedDate: string
   dueDate: string
   teacherId: string
+  /** Mensaje 41: cómo se puede entregar en línea. Sin este campo (tareas de antes), la tarea se entrega en clase. */
+  formats?: FormatoEntrega[]
+  /** Mensaje 41: la maestra o el maestro cerró las entregas (ya no se reciben, ni fuera de tiempo). */
+  closed?: boolean
+}
+
+/** Mensaje 41: formatos con los que se puede entregar una tarea. */
+export type FormatoEntrega = 'texto' | 'foto' | 'audio' | 'video' | 'archivo'
+
+/**
+ * Mensaje 41: una entrega de tarea (tabla «entregas_tarea»). Cada entrega es una versión: volver a
+ * entregar agrega otra fila y la anterior queda en el historial. Nunca se borra desde la app (solo la
+ * administración de la escuela, y queda en la bitácora). El archivo vive en «adjuntos» (o en el
+ * navegador en la demo sin servidor).
+ */
+export interface HomeworkSubmission {
+  id: string
+  homeworkId: string
+  studentId: string
+  /** Quién entregó: la alumna o el alumno, o su familia en su nombre. */
+  submittedBy: { role: 'alumno' | 'familia'; personId: string; name: string }
+  kind: FormatoEntrega
+  text?: string
+  /** Archivo en «adjuntos» (o en este navegador en la demo sin servidor). */
+  file?: { attachmentId: string; name: string; mimeType: string; size: number; storage: 'db' | 'local' }
+  at: string
+  /** Número de versión para esta tarea y esta alumna o alumno (1, 2, 3…). */
+  version: number
+  /** Se entregó después de la fecha límite. */
+  late: boolean
+  status: 'entregada' | 'revisada'
+  reviewComment?: string
+  reviewedBy?: { personId: string; name: string }
+  reviewedAt?: string
 }
 
 export type Audience =
@@ -596,6 +630,7 @@ export interface Tables {
   gradeRecords: GradeRecord
   closures: PeriodClosure
   homework: Homework
+  homeworkSubmissions: HomeworkSubmission
   announcements: Announcement
   receipts: ReadReceipt
   events: SchoolEvent

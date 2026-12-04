@@ -44,7 +44,7 @@ export function AttendancePage() {
     }
     await act((repo) => repo.upsert('attendance', rows), { action: 'Guardó asistencia', detail: `${groupLabel(db, groupId)} · ${date} · ${plural(rows.filter((r) => r.status === 'falta').length, 'falta', 'faltas')}` })
     setDraft({})
-    setSaved(`Asistencia guardada para ${plural(students.length, 'alumno', 'alumnos')}.`)
+    setSaved(`Asistencia guardada para ${plural(students.length, 'estudiante', 'estudiantes')}.`)
   }
 
   if (groups.length === 0)
@@ -72,10 +72,10 @@ export function AttendancePage() {
       {!allowed ? (
         <Notice tone="peligro">Este grupo no está asignado a tu cuenta.</Notice>
       ) : students.length === 0 ? (
-        <EmptyState icon="alumnos" title="Este grupo aún no tiene alumnos">{session.role === 'admin' ? 'Inscribe alumnos o impórtalos desde Excel en Alumnos.' : 'Cuando la dirección inscriba alumnos en este grupo, aparecerán aquí.'}</EmptyState>
+        <EmptyState icon="alumnos" title="Este grupo aún no tiene alumnado">{session.role === 'admin' ? 'Inscribe al alumnado o impórtalo desde Excel en Alumnado.' : 'Cuando la dirección inscriba alumnas y alumnos en este grupo, aparecerán aquí.'}</EmptyState>
       ) : (
         <Card
-          title={plural(students.length, 'alumno', 'alumnos')}
+          title={plural(students.length, 'estudiante', 'estudiantes')}
           action={
             <Button variant="secundario" icon="check" onClick={() => setDraft(Object.fromEntries(students.map((s) => [s.id, 'presente'])))}>
               Todos presentes
@@ -86,7 +86,7 @@ export function AttendancePage() {
           <p className="mb-3 text-sm text-muted" role="status">
             {recorded === 0
               ? 'Aún no se ha pasado lista en esta fecha.'
-              : `${recorded} de ${plural(students.length, 'alumno', 'alumnos')} con asistencia registrada${fromQr.size ? `, ${fromQr.size} por su entrada con QR` : ''}. Puedes corregirla y guardar.`}
+              : `${recorded} de ${plural(students.length, 'estudiante', 'estudiantes')} con asistencia registrada${fromQr.size ? `, ${fromQr.size} por su entrada con QR` : ''}. Puedes corregirla y guardar.`}
           </p>
           <ul className="divide-y divide-line">
             {students.map((s) => (

@@ -24,7 +24,7 @@ export function GuardianPicker({ db, value, onChange }: { db: Database; value: s
           <Avatar name={`${selected.firstName} ${selected.lastName}`} size={36} />
           <div className="min-w-0">
             <p className="font-semibold text-heading">{selected.firstName} {selected.lastName} <span className="text-sm font-normal text-muted">· {selected.relation}</span></p>
-            {kids.length > 0 && <p className="text-xs text-muted">Hermanos: {kids.map((k) => `${k.firstName} (${groupLabel(db, k.groupId)})`).join(', ')}</p>}
+            {kids.length > 0 && <p className="text-xs text-muted">Hijas e hijos: {kids.map((k) => `${k.firstName} (${groupLabel(db, k.groupId)})`).join(', ')}</p>}
           </div>
         </div>
         <Button variant="fantasma" icon="cerrar" onClick={() => onChange('')}>Cambiar</Button>
@@ -44,10 +44,10 @@ export function GuardianPicker({ db, value, onChange }: { db: Database; value: s
 
   return (
     <div className="space-y-2">
-      <label htmlFor={inputId} className="block text-sm font-semibold text-heading">Buscar tutor registrado</label>
+      <label htmlFor={inputId} className="block text-sm font-semibold text-heading">Buscar madre, padre, tutora o tutor con registro</label>
       <Input id={inputId} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Escribe apellidos o nombre, por ejemplo «Ortega»" autoComplete="off" aria-controls={listId} />
       <p className="text-xs text-muted" role="status">
-        {terms.length === 0 ? 'Escribe al menos un apellido o nombre. También puedes buscar por el nombre de un hermano.' : results.length === 0 ? 'No encontramos a nadie con ese nombre. Revisa la escritura o registra un tutor nuevo.' : `${results.length} ${results.length === 1 ? 'resultado' : 'resultados'}${results.length > 8 ? ' (mostramos 8; escribe más para afinar)' : ''}`}
+        {terms.length === 0 ? 'Escribe al menos un apellido o nombre. También puedes buscar por el nombre de una hermana o un hermano.' : results.length === 0 ? 'No encontramos a nadie con ese nombre. Revisa la escritura o registra a una persona nueva.' : `${results.length} ${results.length === 1 ? 'resultado' : 'resultados'}${results.length > 8 ? ' (mostramos 8; escribe más para afinar)' : ''}`}
       </p>
       {results.length > 0 && (
         <ul id={listId} className="divide-y divide-line rounded-xl border border-line">
@@ -59,7 +59,7 @@ export function GuardianPicker({ db, value, onChange }: { db: Database; value: s
                   <Avatar name={`${g.firstName} ${g.lastName}`} size={32} />
                   <span className="min-w-0">
                     <span className="block font-semibold text-heading">{g.lastName}, {g.firstName} <span className="text-sm font-normal text-muted">· {g.relation}</span></span>
-                    <span className="block text-xs text-muted">{kids.length ? `Hijos inscritos: ${kids.map((k) => `${k.firstName} (${groupLabel(db, k.groupId)})`).join(', ')}` : 'Sin hijos activos'}</span>
+                    <span className="block text-xs text-muted">{kids.length ? `Hijas e hijos con inscripción: ${kids.map((k) => `${k.firstName} (${groupLabel(db, k.groupId)})`).join(', ')}` : 'Sin hijas ni hijos con inscripción activa'}</span>
                   </span>
                 </button>
               </li>

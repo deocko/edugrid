@@ -197,7 +197,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
           </ul>
         </Card>
       )}
-      {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnos vinculados">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
+      {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnado vinculado">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijas e hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
       <div className="grid gap-4 lg:grid-cols-2">
         {kids.map((k) => {
           const bal = studentBalance(db, k.id)
@@ -541,7 +541,7 @@ function PayBySpei({ charge, monto, error, onDone }: PanelProps) {
         <CopyRow label="Monto exacto" value={(monto || 0).toFixed(2)} shown={formatMoney(monto || 0)} />
         {orden && <CopyRow label="Referencia" value={orden.referencia} mono />}
         {bank.referencia && <CopyRow label="Concepto" value={bank.referencia} />}
-        {student?.enrollmentId && <CopyRow label="Matrícula del alumno" value={student.enrollmentId} />}
+        {student?.enrollmentId && <CopyRow label="Matrícula" value={student.enrollmentId} />}
       </dl>
       <p className="text-xs text-muted">Escribe la referencia en el concepto de la transferencia y manda el monto exacto. {real ? 'Conekta avisa cuando llega la transferencia y el pago se aplica solo, con su recibo.' : 'En producción, Conekta avisa cuando llega la transferencia y el pago se aplica solo, con su recibo.'}</p>
       {pendiente && <Notice tone="info">Todavía no llega tu transferencia. En cuanto Conekta la confirme, el pago se aplica solo y aparece tu recibo.</Notice>}

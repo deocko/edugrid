@@ -42,7 +42,7 @@ const registrar = async (page, admin, { esperado, escribir } = {}) => {
   await page.getByLabel('Primaria').check()
   await page.getByLabel('Correo de contacto de la escuela').fill(`contacto.${sufijo}@example.com`)
   await page.getByRole('button', { name: 'Siguiente' }).click()
-  await page.getByText('Paso 2 de 4 · Administrador').waitFor()
+  await page.getByText('Paso 2 de 4 · Administración').waitFor()
   await page.getByLabel('Tu nombre').fill(admin.nombre)
   await page.getByLabel('Tu correo').fill(admin.correo)
   await page.getByLabel('Contraseña', { exact: true }).fill(admin.contrasena)

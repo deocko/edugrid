@@ -23,20 +23,20 @@ export function Privacy() {
         <Card className="mt-5 space-y-4 text-ink">
           <section>
             <h2 className="font-bold text-heading">¿Quién cuida tus datos?</h2>
-            <p>El Colegio Demo EDUGRID (escuela ficticia) es responsable de los datos personales de alumnos, familias y personal. EDUGRID es la plataforma que la escuela usa para guardarlos de forma segura.</p>
+            <p>El Colegio Demo EDUGRID (escuela ficticia) es responsable de los datos personales del alumnado, las familias y el personal. EDUGRID es la plataforma que la escuela usa para guardarlos de forma segura.</p>
           </section>
           <section>
             <h2 className="font-bold text-heading">¿Qué datos usamos y para qué?</h2>
             <ul className="list-disc space-y-1 pl-5">
-              <li>Datos de identificación del alumno (nombre, fecha de nacimiento, CURP) para su inscripción.</li>
-              <li>Datos de contacto de madres, padres o tutores para avisos y emergencias.</li>
+              <li>Datos de identificación de cada alumna o alumno (nombre, fecha de nacimiento, CURP) para su inscripción.</li>
+              <li>Datos de contacto de madres, padres, tutoras y tutores para avisos y emergencias.</li>
               <li>Asistencia y calificaciones para dar seguimiento al aprendizaje.</li>
               <li>Datos de pago y fiscales para emitir recibos y facturas.</li>
             </ul>
           </section>
           <section>
             <h2 className="font-bold text-heading">Datos de menores de edad</h2>
-            <p>Solo tratamos datos de niñas, niños y adolescentes con el consentimiento de su madre, padre o tutor. Cada persona ve únicamente lo que le corresponde: la dirección ve todo, cada docente solo a sus grupos, cada familia solo a sus hijos y cada alumno solo lo suyo. Todos los accesos y cambios quedan registrados en una bitácora.</p>
+            <p>Solo tratamos datos de niñas, niños y adolescentes con el consentimiento de su madre, padre, tutora o tutor. Cada persona ve únicamente lo que le corresponde: la dirección ve todo, cada docente solo a sus grupos, cada familia solo a sus hijas e hijos y cada estudiante solo lo suyo. Todos los accesos y cambios quedan registrados en una bitácora.</p>
           </section>
           <section>
             <h2 className="font-bold text-heading">Tus derechos</h2>

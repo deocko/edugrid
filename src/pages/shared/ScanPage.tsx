@@ -49,7 +49,7 @@ export function ScanPage() {
         const r = evaluateScan(dbRef.current, session, raw, place)
         if (!r.ok) {
           setFeedback({ tone: 'error', title: r.reason === 'repetido' ? 'Ya quedó registrado' : 'No se registró', detail: r.message })
-          if (r.reason === 'sin-permiso' && r.student) await log({ action: 'Intentó registrar entrada de un alumno ajeno', detail: studentName(r.student), kind: 'denegado' })
+          if (r.reason === 'sin-permiso' && r.student) await log({ action: 'Intentó registrar la entrada de alumnado ajeno a sus grupos', detail: studentName(r.student), kind: 'denegado' })
           return
         }
         await act(
@@ -273,7 +273,7 @@ export function ScanPage() {
             </div>
           )}
           <Tabs
-            label="Filtrar alumnos"
+            label="Filtrar alumnado"
             value={filter}
             onChange={setFilter}
             options={[
@@ -284,7 +284,7 @@ export function ScanPage() {
             ]}
           />
           {shown.length === 0 ? (
-            <p className="text-sm text-muted">No hay alumnos en esta lista.</p>
+            <p className="text-sm text-muted">No hay alumnas ni alumnos en esta lista.</p>
           ) : (
             <ul className="divide-y divide-line">
               {shown.slice(0, 60).map(({ s, state, list }) => (
@@ -306,7 +306,7 @@ export function ScanPage() {
               ))}
             </ul>
           )}
-          {shown.length > 60 && <p className="mt-2 text-xs text-muted">Se muestran 60 de {plural(shown.length, 'alumno', 'alumnos')}. Elige un grupo para ver menos.</p>}
+          {shown.length > 60 && <p className="mt-2 text-xs text-muted">Se muestran 60 de {plural(shown.length, 'estudiante', 'estudiantes')}. Elige un grupo para ver menos.</p>}
         </Card>
       </div>
     </>

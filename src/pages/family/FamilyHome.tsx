@@ -33,7 +33,7 @@ export function FamilyHome() {
   const porPagar = kids.reduce((n, k) => n + Math.max(studentBalance(db, k.id).balance, 0), 0)
   const irAHijos = () => {
     const lista = document.getElementById('expedientes-hijos')
-    lista?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    lista?.scrollIntoView({ behavior: document.documentElement.classList.contains('a11y-sin-movimiento') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
     lista?.focus({ preventScroll: true })
   }
 
@@ -48,16 +48,16 @@ export function FamilyHome() {
         <Card className="mb-4 border-warning/60">
           <p className="font-semibold text-heading">Necesitamos tu consentimiento</p>
           <p className="mt-1 text-sm">
-            Para cuidar los datos de tus hijos, lee el{' '}
+            Para cuidar los datos de tus hijas e hijos, lee el{' '}
             <Link to="/privacidad" className="font-semibold text-link underline">aviso de privacidad</Link> y confirma que estás de acuerdo.
           </p>
           <Button className="mt-3" icon="check" onClick={() => void consent()}>Leí y acepto el aviso de privacidad</Button>
         </Card>
       )}
       {kids.length === 0 ? (
-        <EmptyState icon="hijo" title="No hay alumnos vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
+        <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
       ) : (
-        <ul id="expedientes-hijos" tabIndex={-1} className="scroll-mt-24 space-y-3 focus:outline-none" aria-label="Expedientes de tus hijos">
+        <ul id="expedientes-hijos" tabIndex={-1} className="scroll-mt-24 space-y-3 focus:outline-none" aria-label="Expedientes de tus hijas e hijos">
           {kids.map((k, idx) => {
             const level = levelOfGroup(db, k.groupId)
             const att = attendanceSummary(db, k.id)

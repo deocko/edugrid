@@ -11,7 +11,9 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as Keyboar
 /** Distancia mínima del gesto para cambiar (o el 20 % del ancho, lo que sea menor). */
 const UMBRAL_PX = 50
 export const DURACION_MS = 380
-const sinMovimiento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// Mensaje 41: también cuando la persona eligió «Reducir movimiento» en el botón de accesibilidad.
+const sinMovimiento = () =>
+  typeof window !== 'undefined' && (document.documentElement.classList.contains('a11y-sin-movimiento') || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 
 /** Destino de una animación: a qué elemento va y por qué lado entra (1 = desde la derecha, -1 = desde la izquierda). */
 type Destino = { indice: number; lado: 1 | -1 }

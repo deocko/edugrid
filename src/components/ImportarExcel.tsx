@@ -122,7 +122,7 @@ export function ReporteImportacion({ tipo, reporte }: { tipo: TipoImportacion; r
       {!!reporte.materiasAsignadas && (
         <div data-materias-asignadas>
           <Notice tone="info">
-            Se {reporte.materiasAsignadas === 1 ? 'asignó 1 materia' : `asignaron ${reporte.materiasAsignadas} materias`} a los docentes importados, en {plural(reporte.gruposConMateria ?? 0, 'grupo', 'grupos')}. Ya aparecen en su ficha, en la lista de Docentes y en Ciclos y grupos → Materias y docentes.
+            Se {reporte.materiasAsignadas === 1 ? 'asignó 1 materia' : `asignaron ${reporte.materiasAsignadas} materias`} al personal docente importado, en {plural(reporte.gruposConMateria ?? 0, 'grupo', 'grupos')}. Ya aparecen en su ficha, en la lista de Docentes y en Ciclos y grupos → Materias y docentes.
           </Notice>
         </div>
       )}
@@ -220,7 +220,7 @@ export function VistaPrevia({ filas }: { filas: FilaRevisada[] }) {
                     <Recortado texto={f.datos.correo} className="block text-xs text-muted" data-correo-vista-previa />
                   )}
                   {f.datos.tutorCorreo && (
-                    <Recortado texto={`Tutor: ${f.datos.tutorCorreo}`} className="block text-xs text-muted" data-correo-vista-previa />
+                    <Recortado texto={`Familia: ${f.datos.tutorCorreo}`} className="block text-xs text-muted" data-correo-vista-previa />
                   )}
                 </td>
                 <td className="px-3 py-2">
@@ -350,7 +350,7 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
           {filas && tipo === 'alumnos' && validas > 0 && (
             <label className="flex min-h-11 items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1 size-4" checked={consentimiento} onChange={(e) => setConsentimiento(e.target.checked)} />
-              <span>La escuela tiene el consentimiento de las madres, padres o tutores para registrar a estos menores (aviso de privacidad).</span>
+              <span>La escuela tiene el consentimiento de las madres, los padres, las tutoras o los tutores para registrar a estos menores (aviso de privacidad).</span>
             </label>
           )}
           {esDemo && filas && <Notice tone="info">En la demo los datos se importan, pero no se mandan invitaciones.</Notice>}

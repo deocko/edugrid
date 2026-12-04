@@ -32,14 +32,14 @@ export const NIVEL_LABEL: Record<Nivel, string> = { ninguno: 'Sin acceso', lectu
 
 export const AREA_INFO: Record<AreaId, { nombre: string; descripcion: string }> = {
   panel: { nombre: 'Panel e indicadores', descripcion: 'Resumen de la escuela (conviene darlo junto con las áreas que resume)' },
-  alumnos: { nombre: 'Alumnos y expedientes', descripcion: 'Alumnos, familias, inscripción y kárdex' },
-  docentes: { nombre: 'Docentes', descripcion: 'Catálogo de docentes' },
+  alumnos: { nombre: 'Alumnado y expedientes', descripcion: 'Alumnado, familias, inscripción y kárdex' },
+  docentes: { nombre: 'Docentes', descripcion: 'Catálogo del personal docente' },
   estructura: { nombre: 'Ciclos, grados, grupos y materias', descripcion: 'Estructura escolar' },
   asistencia: { nombre: 'Asistencia', descripcion: 'Pase de lista' },
   calificaciones: { nombre: 'Calificaciones y boletas', descripcion: 'Captura, cierre y boletas' },
   tareas: { nombre: 'Tareas y horarios', descripcion: 'Actividades y clases de cada grupo' },
   entradas: { nombre: 'Entradas y salidas (QR)', descripcion: 'Escanear credenciales y ver registros' },
-  novedades: { nombre: 'Novedades y fotos', descripcion: 'Lo que envían las docentes a las familias' },
+  novedades: { nombre: 'Novedades y fotos', descripcion: 'Lo que envían las maestras y los maestros a las familias' },
   aulas: { nombre: 'Aulas y clases', descripcion: 'Salones y cupo' },
   avisos: { nombre: 'Avisos y calendario', descripcion: 'Comunicación escolar y eventos' },
   pagos: { nombre: 'Pagos y estados de cuenta', descripcion: 'Cobros, depósitos por validar, recibos y adeudos' },
@@ -61,7 +61,7 @@ export const PLANTILLAS: Record<PlantillaId, { nombre: string; descripcion: stri
   },
   control: {
     nombre: 'Control Escolar',
-    descripcion: 'Alumnos y expedientes, grupos, inscripción, calificaciones, asistencia, kárdex y boletas.',
+    descripcion: 'Alumnado y expedientes, grupos, inscripción, calificaciones, asistencia, kárdex y boletas.',
     permisos: { alumnos: 'total', estructura: 'total', asistencia: 'total', calificaciones: 'total', tareas: 'total', aulas: 'lectura', avisos: 'lectura', docentes: 'lectura' },
   },
   direccion: {
@@ -186,6 +186,7 @@ const TABLA_AREAS: Record<TableName, { leer: AreaId[] | 'base' | 'admin'; escrib
   gradeRecords: { leer: ['calificaciones'], escribir: ['calificaciones'] },
   closures: { leer: ['calificaciones'], escribir: ['calificaciones'] },
   homework: { leer: ['tareas', 'avisos'], escribir: ['tareas'] },
+  homeworkSubmissions: { leer: ['tareas'], escribir: ['tareas'] },
   announcements: { leer: ['avisos'], escribir: ['avisos'] },
   receipts: { leer: ['avisos'], escribir: ['avisos'] },
   events: { leer: ['avisos', 'tareas'], escribir: ['avisos'] },
@@ -274,4 +275,4 @@ function soloCambia(nuevo: unknown, actual: unknown, campo: string): boolean {
 }
 
 export const nombreRol = (roles: StaffRole[], roleId: string | undefined): string =>
-  roleId === undefined || roleId === ROL_ADMIN ? 'Administrador' : roleId === ROL_SIN_ACCESO ? 'Sin acceso' : (roles.find((r) => r.id === roleId)?.nombre ?? 'Sin acceso')
+  roleId === undefined || roleId === ROL_ADMIN ? 'Administración' : roleId === ROL_SIN_ACCESO ? 'Sin acceso' : (roles.find((r) => r.id === roleId)?.nombre ?? 'Sin acceso')

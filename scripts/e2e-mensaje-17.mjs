@@ -15,7 +15,7 @@ const ENCABEZADO = [
   'Plataforma integral de control escolar',
   'Toda tu escuela. En una sola plataforma.',
   'Conectamos la gestión académica y administrativa de tu escuela.',
-  'Alumnos, grupos, calificaciones, asistencia, pagos y comunicación.',
+  'Alumnado, grupos, calificaciones, asistencia, pagos y comunicación.',
   'Elige cómo entrar a la demo del',
   'La gestión escolar, en un solo lugar.',
 ]

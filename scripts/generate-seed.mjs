@@ -233,6 +233,14 @@ const hwByLevel = {
   secundaria: { 'Español': ['Redacta una carta formal', 'Lectura de un cuento latinoamericano'], 'Matemáticas': ['Problemas de ecuaciones lineales', 'Repaso para examen del bloque'], 'Ciencias': ['Reporte de práctica de laboratorio'], 'Historia': ['Línea del tiempo de la Revolución Mexicana'], 'Inglés': ['Lista de vocabulario de la unidad 4'] },
   preparatoria: { 'Lectura y Redacción': ['Ensayo argumentativo de una cuartilla'], 'Matemáticas': ['Problemas de funciones cuadráticas'], 'Física': ['Problemas de movimiento rectilíneo'], 'Historia': ['Ensayo sobre el México contemporáneo'], 'Inglés': ['Presentación oral de la unidad 4'] },
 }
+/** Mensaje 41: formatos de entrega de la tarea DEMO según lo que pide (foto de un dibujo, audio de una lectura…). */
+function formatosDeTarea(titulo) {
+  const t = titulo.toLowerCase()
+  if (/voz alta|presentación oral|entrevista/.test(t)) return ['audio', 'video']
+  if (/dibuj|maqueta|cartel|traer|hoja de árbol|contar objetos/.test(t)) return ['foto']
+  if (/ensayo|resumen|reseña|carta|redacta|línea del tiempo|esquema|reporte/.test(t)) return ['texto', 'archivo', 'foto']
+  return ['foto', 'archivo']
+}
 // Días de entrega a partir del día simulado (sin fines de semana ni el viernes 27, día de Consejo Técnico)
 const dueDays = ['2026-11-25', '2026-11-26', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']
 for (const g of groups) {
@@ -247,7 +255,9 @@ for (const g of groups) {
   // Reparte: máximo 2 tareas por día para el grupo
   items.forEach((it, idx) => {
     const due = dueDays[(Math.floor(idx / 2) + (grade.order % 2)) % dueDays.length]
-    homework.push({ id: `ta${homework.length + 1}`, groupId: g.id, subjectId: it.sub.id, title: it.title, description: 'Entregar en clase. Cualquier duda, pregunta a tu maestra o maestro.', assignedDate: '2026-11-20', dueDate: due, teacherId: it.a.teacherId })
+    // Mensaje 41: cómo se entrega en línea, según lo que pide la actividad.
+    const formats = formatosDeTarea(it.title)
+    homework.push({ id: `ta${homework.length + 1}`, groupId: g.id, subjectId: it.sub.id, title: it.title, description: 'Cualquier duda, pregunta a tu maestra o maestro.', assignedDate: '2026-11-20', dueDate: due, teacherId: it.a.teacherId, formats })
   })
 }
 
@@ -406,14 +416,14 @@ for (let i = 1; i <= 10; i++) {
 
 const db = {
   meta: {
-    seedVersion: 8,
+    seedVersion: 9,
     school: { id: 'esc1', name: 'Colegio Demo EDUGRID', shortName: 'Colegio Demo', cct: 'DEMO-CCT-0000', rvoe: 'DEMO-RVOE-0000', address: 'Av. Ejemplo 123, Col. Demostración, Ciudad de México (DEMO)', phone: '55 0000 0000', email: 'contacto@demo.edugrid.mx', demo: true },
     cfdiConfig: { rfcEmisor: 'DEMO123456T78', razonSocial: 'COLEGIO DEMO EDUGRID S.A. DE C.V.', regimenFiscal: '601', codigoPostal: '03100', serie: 'CFDI-DEMO', nextFolio: 1, pacProvider: 'demo', demo: true },
     branding: { logo: null, primary: '#1769d2', accent: '#35c5d9' },
     checkinPlaces: ['Puerta principal', 'Puerta de preescolar', 'Salón'],
   },
   staff, cycles, periods, grades, groups, subjects, teachers, assignments, schedule, guardians, students,
-  attendance, gradeRecords, closures, homework, announcements, receipts, events, concepts, charges, payments, reminders, invoices: [], audit,
+  attendance, gradeRecords, closures, homework, announcements, receipts, events, concepts, charges, payments, reminders, invoices: [], audit, homeworkSubmissions: [],
   rooms, checkins, studentUpdates, chatThreads, chatMessages, notifications, cards: [], paymentReceipts: [], paymentReviews: [], staffRoles: [], roleAssignments: [], carreras,
 }
 writeFileSync(new URL('../src/data/seed.json', import.meta.url), JSON.stringify(db) + '\n')

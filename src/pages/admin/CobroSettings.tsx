@@ -71,12 +71,12 @@ export function CobroSettings() {
           )}
         </Card>
         <div className="space-y-4 lg:col-span-2">
-          <Card title={`Alumnos de ${quienes}`}>
+          <Card title={`Alumnado de ${quienes}`}>
             <Switch
               checked={cfg.alumnosPagan}
-              onChange={(v) => void guardar({ ...cfg, alumnosPagan: v }, `Alumnos de ${quienes} pagan sus cargos: ${v ? 'sí' : 'no'}`)}
-              label={`Los alumnos de ${quienes} pueden pagar sus cargos`}
-              description="Cada alumno ve solo sus propios cargos. El recibo sale a nombre de su responsable y la familia siempre lo ve. Apagado, el alumno solo consulta su estado de cuenta."
+              onChange={(v) => void guardar({ ...cfg, alumnosPagan: v }, `Alumnado de ${quienes} paga sus cargos: ${v ? 'sí' : 'no'}`)}
+              label={`El alumnado de ${quienes} puede pagar sus cargos`}
+              description="Cada estudiante ve solo sus propios cargos. El recibo sale a nombre de su familia, que siempre lo ve. Apagado, el alumnado solo consulta su estado de cuenta."
             />
           </Card>
           <CobroEnLinea />
@@ -109,7 +109,7 @@ function CobroEnLinea() {
     return (
       <Card title="Cobro en línea">
         {intro}
-        <p className="mt-2 text-xs text-muted">Las llaves de Conekta solo las ve y cambia el Administrador de la escuela.</p>
+        <p className="mt-2 text-xs text-muted">Las llaves de Conekta solo las ve y cambia la administración de la escuela.</p>
       </Card>
     )
   return (

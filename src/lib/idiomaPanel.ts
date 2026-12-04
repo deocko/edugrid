@@ -21,7 +21,7 @@ const menuEs = {
   // Dirección
   '/admin': { label: 'Inicio' },
   '/admin/entradas': { label: 'Entradas y salidas', short: 'Entradas' },
-  '/admin/alumnos': { label: 'Alumnos' },
+  '/admin/alumnos': { label: 'Alumnado' },
   '/avisos': { label: 'Avisos' },
   '/admin/familias': { label: 'Familias' },
   '/admin/docentes': { label: 'Docentes' },
@@ -45,7 +45,7 @@ const menuEs = {
   '/docente/tareas': { label: 'Tareas' },
   '/docente/horario': { label: 'Horario' },
   // Familia
-  '/familia': { label: 'Mis hijos' },
+  '/familia': { label: 'Mis hijas e hijos', short: 'Hijas e hijos' },
   '/familia/qr': { label: 'Credencial QR', short: 'QR' },
   '/familia/chat': { label: 'Chat' },
   '/familia/calendario': { label: 'Calendario' },
@@ -108,7 +108,7 @@ const menuEn: Record<RutaMenu, EtiquetaMenu> = {
 /** Mensaje 32: nombres de los grupos del menú (acordeón). Algunos se repiten entre perfiles con otro nombre. */
 const gruposEs = {
   inicio: 'Inicio',
-  hijos: 'Mis hijos',
+  hijos: 'Mis hijas e hijos',
   comunidad: 'Comunidad escolar',
   academica: 'Organización académica',
   comunicacionAgenda: 'Comunicación y agenda',
@@ -157,7 +157,7 @@ export type TipoBusqueda = 'alumnos' | 'familias' | 'docentes' | 'pagos' | 'avis
 const tarjetasEs = {
   admin: {
     '/perfil': { label: 'Perfil', description: 'Tu foto, correo y teléfono' },
-    '/admin/familias': { label: 'Familias', description: 'Tutores, datos fiscales y hermanos' },
+    '/admin/familias': { label: 'Familias', description: 'Madres, padres, tutoras, tutores y datos fiscales' },
     '/admin/docentes': { label: 'Docentes', description: 'Catálogo, grupos y materias' },
     '/admin/calificaciones': { label: 'Calificaciones', description: 'Captura y cierre por trimestre' },
     '/admin/calendario': { label: 'Calendario', description: 'Eventos, trimestres y tareas' },
@@ -276,11 +276,11 @@ export const panelEs = {
   },
   buscador: {
     etiqueta: 'Buscar en la escuela',
-    placeholder: 'Buscar alumnos, pagos, avisos…',
+    placeholder: 'Buscar alumnado, pagos, avisos…',
     abrir: 'Buscar',
     filtros: 'Filtrar por tipo',
     todo: 'Todo',
-    tipos: { alumnos: 'Alumnos', familias: 'Familias', docentes: 'Docentes', pagos: 'Pagos', avisos: 'Avisos', clases: 'Clases' } as Record<TipoBusqueda, string>,
+    tipos: { alumnos: 'Alumnado', familias: 'Familias', docentes: 'Docentes', pagos: 'Pagos', avisos: 'Avisos', clases: 'Clases' } as Record<TipoBusqueda, string>,
     escribe: 'Escribe un nombre, folio o título.',
     sinResultados: (q: string) => `Sin resultados para «${q}».`,
     resultados: (n: number) => (n === 1 ? '1 resultado' : `${n} resultados`),
@@ -288,7 +288,7 @@ export const panelEs = {
     matricula: (m: string) => `Matrícula ${m}`,
     folio: (f: string) => `Folio ${f}`,
     referencia: (r: string) => `Ref. ${r}`,
-    alumnosACargo: (n: number) => (n === 1 ? '1 alumno' : `${n} alumnos`),
+    alumnosACargo: (n: number) => (n === 1 ? '1 alumna o alumno' : `${n} alumnas y alumnos`),
     cancelado: 'Cancelado',
     imparte: (nombre: string) => `Imparte: ${nombre}`,
     deAlumno: (nombre: string) => `De ${nombre}`,
@@ -297,14 +297,14 @@ export const panelEs = {
     titulo: 'Accesos rápidos',
     docente: {
       horario: { label: 'Mi horario', description: 'Consultar clases' },
-      asistencia: { label: 'Asistencia', description: 'Registrar alumnos' },
-      calificaciones: { label: 'Calificaciones', description: 'Evaluar alumnos' },
+      asistencia: { label: 'Asistencia', description: 'Pasar lista al grupo' },
+      calificaciones: { label: 'Calificaciones', description: 'Evaluar al alumnado' },
       mensajes: { label: 'Mensajes', description: 'Consultar chat' },
     },
     familia: {
-      hijos: { label: 'Mis hijos', description: 'Consultar información' },
+      hijos: { label: 'Mis hijas e hijos', description: 'Consultar información' },
       qr: { label: 'Credencial QR', description: 'Acceso escolar' },
-      chat: { label: 'Chat', description: 'Contactar docentes' },
+      chat: { label: 'Chat', description: 'Escribir a sus maestras y maestros' },
       pagos: { label: 'Pagos', description: 'Consultar pendientes' },
     },
     alumno: {

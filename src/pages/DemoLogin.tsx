@@ -51,7 +51,7 @@ export function DemoLogin() {
   // Las primeras 20 familias de la semilla y las que se den de alta en la demo
   const familyOptions = db.guardians.filter((g, i) => i < 20 || g.id.startsWith('tu-')).map((g) => {
     const kids = db.students.filter((s) => s.guardianIds.includes(g.id)).length
-    return { id: g.id, label: `${g.firstName} ${g.lastName} · ${plural(kids, 'hijo', 'hijos')}` }
+    return { id: g.id, label: `${g.firstName} ${g.lastName} · ${plural(kids, 'hija o hijo', 'hijas e hijos')}` }
   })
   const studentOptions = db.students
     .filter((s) => !isPreschool(levelOfGroup(db, s.groupId)))

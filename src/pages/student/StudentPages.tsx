@@ -8,11 +8,14 @@ import { ATT_LABEL, attendanceSummary } from '../../lib/attendance'
 import { DAYS, demoDate, formatDate, formatMoney, todayISO } from '../../lib/format'
 import { averageFor, formatAverage, groupLabel, levelOfGroup, subjectName, userKey, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { useDatosAlDia } from '../../state/useAlDia'
 import { SubjectTag } from '../../components/Subject'
 import { subjectCard, subjectStripe } from '../../lib/subjects'
 import { AccesosRapidos } from '../../components/AccesosRapidos'
 import { useIdioma } from '../../lib/idioma'
 import { studentBalance } from '../../lib/finance'
+import { estadoTarea, tareasEntregadas, tareasPendientes } from '../../lib/entregas'
+import { EstadoEntrega, TareaConEntrega } from '../../components/EntregaTarea'
 
 /** El alumno solo ve lo suyo: la sesión apunta a su propio registro. */
 function useMe() {
@@ -28,16 +31,44 @@ function HomeworkList({ limit }: { limit?: number }) {
   const { db, me, simple } = useMe()
   if (!me) return null
   const today = todayISO()
-  const list = db.homework.filter((h) => h.groupId === me.groupId && h.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, limit)
-  if (list.length === 0) return <EmptyState icon="tareas" title="¡No tienes tareas pendientes!">Cuando tus docentes dejen una tarea, aparecerá aquí con su fecha de entrega.</EmptyState>
+  // Mensaje 41: lo que falta entregar (también lo vencido que aún se puede entregar fuera de tiempo).
+  const list = tareasPendientes(db, me.groupId, me.id, today).slice(0, limit)
+  if (list.length === 0) return <EmptyState icon="tareas" title="¡No tienes tareas pendientes!">Cuando tus maestras y maestros dejen una tarea, aparecerá aquí con su fecha de entrega.</EmptyState>
   return (
     <ul className={simple ? 'space-y-3' : 'divide-y divide-line'}>
       {list.map((h) => (
         <li key={h.id} className={simple ? `rounded-2xl p-4 ${subjectCard(db, h.subjectId)} border-l-8` : 'py-3'}>
           <div className={simple ? '' : subjectStripe(db, h.subjectId)}>
-            <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{h.title}</p>
-            <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}><SubjectTag db={db} id={h.subjectId} /> · entregar el {formatDate(h.dueDate)}</p>
-            {!simple && h.description && <p className="mt-1 text-sm">{h.description}</p>}
+            {limit ? (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{h.title}</p>
+                  <EstadoEntrega estado={estadoTarea(db, h, me.id, today)} />
+                </div>
+                <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}><SubjectTag db={db} id={h.subjectId} /> · entregar el {formatDate(h.dueDate)}</p>
+              </>
+            ) : (
+              <TareaConEntrega db={db} tarea={h} studentId={me.id} simple={simple} />
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Mensaje 41: tareas ya entregadas, con su estado y el comentario de la maestra o el maestro. */
+function DeliveredList() {
+  const { db, me, simple } = useMe()
+  if (!me) return null
+  const list = tareasEntregadas(db, me.groupId, me.id)
+  if (list.length === 0) return <EmptyState icon="tareas" title="Aún no entregas tareas en línea">Cuando entregues una tarea, aquí verás si ya la revisaron y su comentario.</EmptyState>
+  return (
+    <ul className="divide-y divide-line">
+      {list.map((h) => (
+        <li key={h.id} className="py-3">
+          <div className={subjectStripe(db, h.subjectId)}>
+            <TareaConEntrega db={db} tarea={h} studentId={me.id} simple={simple} />
           </div>
         </li>
       ))}
@@ -132,7 +163,7 @@ function TarjetasAlumno() {
       if (sig) titulo = ac.primeraClase(nombreDia(d, idioma))
     }
   const today = todayISO()
-  const tareas = db.homework.filter((h) => h.groupId === me.groupId && h.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const tareas = tareasPendientes(db, me.groupId, me.id, today)
   const fecha = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
   const avg = averageFor(db, me.id, 'p1')
   const evals = db.gradeRecords.filter((g) => g.studentId === me.id).length
@@ -225,11 +256,16 @@ export function StudentSchedule() {
 }
 
 export function StudentHomework() {
+  // Mensaje 41: la revisión y el comentario de la maestra o el maestro llegan sin recargar.
+  useDatosAlDia()
   return (
     <>
-      <PageHeader title="Mis tareas" subtitle="Tareas pendientes de entregar." />
-      <Card>
+      <PageHeader title="Mis tareas" subtitle="Entrega tus tareas en el formato que pidió tu maestra o tu maestro." />
+      <Card title="Por entregar">
         <HomeworkList />
+      </Card>
+      <Card title="Entregadas" className="mt-4">
+        <DeliveredList />
       </Card>
     </>
   )

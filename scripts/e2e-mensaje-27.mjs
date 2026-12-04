@@ -20,7 +20,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 // Menú lateral por perfil, en el orden de sus grupos (Mensaje 32: menú agrupado; las secciones son las mismas).
 const MENU = {
   admin: {
-    es: ['Inicio', 'Alumnos', 'Familias', 'Docentes', 'Ciclos y grupos', 'Clases', 'Aulas', 'Calificaciones', 'Avisos', 'Calendario', 'Pagos', 'Facturación', 'Entradas y salidas', 'Configuración', 'Roles y permisos', 'Bitácora'],
+    es: ['Inicio', 'Alumnado', 'Familias', 'Docentes', 'Ciclos y grupos', 'Clases', 'Aulas', 'Calificaciones', 'Avisos', 'Calendario', 'Pagos', 'Facturación', 'Entradas y salidas', 'Configuración', 'Roles y permisos', 'Bitácora'],
     en: ['Home', 'Students', 'Families', 'Teachers', 'School years and groups', 'Classes', 'Classrooms', 'Grades', 'Announcements', 'Calendar', 'Payments', 'Invoicing', 'Check-in and out', 'Settings', 'Roles and permissions', 'Activity log'],
   },
   docente: {
@@ -28,7 +28,7 @@ const MENU = {
     en: ['Home', 'Schedule', 'Attendance', 'Scan QR', 'Grades', 'Homework', 'Chat', 'Announcements', 'Updates'],
   },
   familia: {
-    es: ['Mis hijos', 'Credencial QR', 'Chat', 'Avisos', 'Calendario', 'Pagos', 'Mis tarjetas'],
+    es: ['Mis hijas e hijos', 'Credencial QR', 'Chat', 'Avisos', 'Calendario', 'Pagos', 'Mis tarjetas'],
     en: ['My children', 'QR ID card', 'Chat', 'Announcements', 'Calendar', 'Payments', 'My cards'],
   },
   alumno: {
@@ -38,10 +38,10 @@ const MENU = {
 }
 // Barra inferior del celular (nombre accesible de cada botón, sin el contador de avisos). Mensaje 32: accesos rápidos por perfil.
 const BARRA = {
-  admin: { es: ['Inicio', 'Alumnos', 'Pagos', 'Avisos', 'Configuración'], en: ['Home', 'Students', 'Payments', 'News', 'Settings'] },
-  familia: { es: ['Mis hijos', 'QR', 'Chat', 'Pagos', 'Más'], en: ['My children', 'QR', 'Chat', 'Payments', 'More'] },
+  admin: { es: ['Inicio', 'Alumnado', 'Pagos', 'Avisos', 'Configuración'], en: ['Home', 'Students', 'Payments', 'News', 'Settings'] },
+  familia: { es: ['Hijas e hijos', 'QR', 'Chat', 'Pagos', 'Más'], en: ['My children', 'QR', 'Chat', 'Payments', 'More'] },
 }
-const PERFIL = { admin: ['Administrador', 'Administrator'], docente: ['Docente', 'Teacher'], familia: ['Familia', 'Family'], alumno: ['Alumno', 'Student'] }
+const PERFIL = { admin: ['Administración', 'Administrator'], docente: ['Docente', 'Teacher'], familia: ['Familia', 'Family'], alumno: ['Estudiante', 'Student'] }
 const INICIO = { admin: /#\/admin$/, docente: /#\/docente$/, familia: /#\/familia$/, alumno: /#\/alumno$/ }
 
 const browser = await chromium.launch(process.env.QA_PROXY ? { proxy: { server: process.env.QA_PROXY } } : {})
@@ -134,7 +134,7 @@ if (!igual(await menuLateral(a), MENU.admin.es)) fail('Tras recargar el menú no
 if ((await switchPanel(a).getAttribute('aria-checked')) !== 'false') fail('Tras recargar el interruptor no quedó en ES')
 await a.locator('header.sticky').getByRole('button', { name: 'Salir de la cuenta demo' }).click()
 await a.waitForURL((u) => !/#\/admin/.test(u.href))
-await a.getByText('Bienvenido de nuevo').waitFor()
+await a.getByText('Qué gusto verte de nuevo').waitFor()
 if ((await switchAcceso(a).getAttribute('aria-checked')) !== 'false') fail('El acceso no quedó en español tras cambiar dentro del panel')
 step('(2) ES dentro del panel: el marco vuelve a español de inmediato, persiste tras recargar y el acceso también queda en español')
 

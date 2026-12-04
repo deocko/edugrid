@@ -62,7 +62,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
         </div>
         <footer className={`mx-auto mt-6 w-full ${ancho} text-center text-xs text-muted`}>
           <p>
-            <Link to="/privacidad" className="font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link> · {t.layout.esloganAcceso}
+            <Link to="/privacidad" className="font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link> · <Link to="/accesibilidad" className="font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link> · {t.layout.esloganAcceso}
           </p>
           {marca.logo && (
             <p className="mt-2 inline-flex items-center gap-1.5" data-by-edugrid>

@@ -14,7 +14,7 @@ export function SchedulePage() {
   const slots = view === 'mias' ? mine : db.schedule.filter((s) => s.groupId === view)
   return (
     <>
-      <PageHeader title="Horario" subtitle={view === 'mias' ? `${plural(mine.length, 'clase', 'clases')} a la semana` : 'El mismo horario que ven tus alumnos y sus familias'} />
+      <PageHeader title="Horario" subtitle={view === 'mias' ? `${plural(mine.length, 'clase', 'clases')} a la semana` : 'El mismo horario que ven tu alumnado y sus familias'} />
       {options.length > 1 && <Tabs label="Horario" value={view} onChange={setView} options={options} />}
       <ScheduleView db={db} slots={slots} show={view === 'mias' ? 'docente' : 'grupo'} />
     </>

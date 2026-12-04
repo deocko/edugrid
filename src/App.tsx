@@ -49,6 +49,7 @@ import { AcuerdoTratamiento, LicenciaUso, Terminos } from './pages/Terminos'
 import { Contratar } from './pages/cuenta/Contratar'
 import { SuscripcionPage } from './pages/admin/SuscripcionPage'
 import { AvisoPrivacidad } from './pages/AvisoPrivacidad'
+import { Accesibilidad } from './pages/Accesibilidad'
 import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './pages/student/StudentPages'
 import { useStore } from './state/context'
 import { BrandStyle } from './brand/SchoolBrand'
@@ -77,6 +78,7 @@ export function App() {
           <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
           <Route path="/acuerdo-tratamiento-datos" element={<AcuerdoTratamiento />} />
           <Route path="/licencia-uso" element={<LicenciaUso />} />
+          <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="*" element={<PruebaTerminada />} />
         </Routes>
       </HashRouter>
@@ -131,8 +133,11 @@ export function App() {
         {!session && <Route path="/demo" element={<DemoLogin />} />}
         {!session && <Route path="/registro-escuela" element={<RegistroEscuela />} />}
         {!session && <Route path="/privacidad" element={<Privacy />} />}
+        {/* Mensaje 41: declaración y ayuda de accesibilidad (sin sesión aquí; con sesión dentro del marco de la app). */}
+        {!session && <Route path="/accesibilidad" element={<Accesibilidad />} />}
         <Route element={session ? <AppShell /> : <Navigate to="/iniciar-sesion" replace />}>
           <Route path="/privacidad" element={<Privacy />} />
+          <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="/perfil" element={<ProfilePage />} />
           <Route path="/ajustes/notificaciones" element={<PushSettings />} />
           <Route path="/admin" element={<RequireRole roles={['admin']}><AdminHome /></RequireRole>} />
