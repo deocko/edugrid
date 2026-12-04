@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon'
 import { IdiomaSwitch } from '../../components/IdiomaSwitch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { useIdioma } from '../../lib/idioma'
+import { BOTON_PUBLICO } from '../../lib/modulosPublicos'
 
 /**
  * Encabezado de las páginas públicas de edugrid.mx (inicio, Mensaje 35, y páginas de módulo, Mensaje 36):
@@ -60,5 +61,29 @@ export function PiePublico() {
         </nav>
       </div>
     </footer>
+  )
+}
+
+/** Franja con las 3 acciones del inicio: «Iniciar sesión», «Explorar Plataforma» y «Acceder a Demostración». */
+export function AccionesPublicas() {
+  const { t } = useIdioma()
+  const I = t.inicio
+  return (
+    <section className="bg-nav px-4 py-8 sm:px-6" data-acciones-publicas>
+      <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
+        <Link to="/iniciar-sesion" className={`${BOTON_PUBLICO} border-2 border-white/85 text-white hover:bg-white/10`}>
+          <Icon name="persona" size={20} />
+          {I.iniciarSesion}
+        </Link>
+        <Link to="/registro-escuela" className={`${BOTON_PUBLICO} bg-[#35c5d9] text-[#101d32] hover:bg-[#5fd3e3]`}>
+          {I.explorar}
+          <Icon name="flecha" size={20} />
+        </Link>
+        <Link to="/demo" className={`${BOTON_PUBLICO} border-2 border-white bg-[#101d32] text-white hover:bg-[#1b2d4a]`}>
+          <Icon name="reproducir" size={22} />
+          {I.demo}
+        </Link>
+      </div>
+    </section>
   )
 }

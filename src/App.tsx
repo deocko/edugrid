@@ -35,7 +35,7 @@ import { CobroSettings } from './pages/admin/CobroSettings'
 import { RecordatoriosAutomaticos } from './lib/cobroCliente'
 import { Login } from './pages/Login'
 import { Inicio } from './pages/Inicio'
-import { Modulo } from './pages/Modulo'
+import { FuncionModulo, Modulo } from './pages/Modulo'
 import { hayEscuelaEnDireccion } from './lib/direccion'
 import { DemoLogin } from './pages/DemoLogin'
 import { RegistroEscuela } from './pages/cuenta/RegistroEscuela'
@@ -105,6 +105,7 @@ export function App() {
         <Route path="/iniciar-sesion" element={session ? <Navigate to={homeFor(session)} replace /> : <Login />} />
         {/* Mensaje 36: páginas públicas de información de cada módulo del inicio (con o sin sesión). */}
         <Route path="/modulo/:id" element={<Modulo />} />
+        <Route path="/modulo/:id/:funcion" element={<FuncionModulo />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
         <Route path="/invitacion/:token" element={<Invitacion />} />
         <Route path="/restablecer/:token" element={<Restablecer />} />

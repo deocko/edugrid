@@ -3,33 +3,31 @@ import { Link, Navigate, useParams } from 'react-router'
 import { Isotipo } from '../brand/Logo'
 import { Icon } from '../components/Icon'
 import { useIdioma } from '../lib/idioma'
-import { BOTON_PUBLICO, MODULOS_PUBLICOS } from '../lib/modulosPublicos'
-import { EncabezadoPublico, PiePublico } from './publico/MarcoPublico'
+import { BARRA_IMAGEN, MODULOS_PUBLICOS, capturaFuncion, rutaFuncion, rutaModulo } from '../lib/modulosPublicos'
+import { AccionesPublicas, EncabezadoPublico, PiePublico } from './publico/MarcoPublico'
+
+const BASE = import.meta.env.BASE_URL
 
 /**
- * Imagen principal del módulo (public/modulo-<id>.jpg, ilustración de Diego, recortada sin el marco blanco).
- * Mismo patrón que IlustracionHeroe del inicio: si el archivo falta o no carga, panel provisional en el
- * color del módulo con el isotipo, con la misma proporción.
+ * Imagen con respaldo: mismo patrón que IlustracionHeroe del inicio. Si el archivo falta o no carga, panel
+ * provisional en el color del módulo con el isotipo, con la proporción indicada.
  */
-function ImagenModulo({ src, alt }: { src: string; alt: string }) {
+function ImagenConRespaldo({ src, alt, proporcion, className, dato }: { src: string; alt: string; proporcion: string; className?: string; dato: string }) {
   const [falla, setFalla] = useState(false)
   if (falla)
     return (
-      <div
-        aria-hidden="true"
-        className="grid aspect-[3/2] w-full place-items-center bg-[linear-gradient(135deg,#101d32_0%,var(--s)_100%)]"
-        data-modulo-imagen="provisional"
-      >
-        <Isotipo size={110} tone="invertida" />
+      <div aria-hidden="true" className={`grid w-full place-items-center bg-[linear-gradient(135deg,#101d32_0%,var(--s)_100%)] ${proporcion}`} {...{ [dato]: 'provisional' }}>
+        <Isotipo size={96} tone="invertida" />
       </div>
     )
-  return <img src={src} alt={alt} onError={() => setFalla(true)} className="block h-auto w-full" data-modulo-imagen="imagen" />
+  return <img src={src} alt={alt} onError={() => setFalla(true)} className={`block h-auto w-full ${className ?? ''}`} {...{ [dato]: 'imagen' }} />
 }
 
 /**
- * Página pública de información de un módulo (Mensaje 36): /modulo/academico, /alumnos, /asistencia y
- * /administracion. Sin sesión ni AppShell, con el encabezado y el pie del inicio. Un módulo que no existe
- * regresa al inicio (/).
+ * Página pública de un módulo (Mensaje 36): /modulo/academico, /alumnos, /asistencia y /administracion.
+ * Solo la imagen principal (sin marco blanco) con sus botones dibujados hechos enlaces reales: el «Inicio» de
+ * la esquina regresa a / y cada función de la barra abre su página (/modulo/:id/:funcion). Sin sesión ni
+ * AppShell, con el encabezado, las acciones y el pie del inicio. Un módulo que no existe regresa al inicio.
  */
 export function Modulo() {
   const { id } = useParams()
@@ -39,77 +37,142 @@ export function Modulo() {
   if (!m) return <Navigate to="/" replace />
   const T = I.modulos[m.id]
   const nombre = I.tarjetas[m.id]
-  const volver = (
-    <Link
-      to="/"
-      aria-label={I.modulos.volverInicioAria}
-      className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-white/85 bg-[#101d32]/70 px-4 text-sm font-bold whitespace-nowrap text-white no-underline backdrop-blur-sm hover:bg-white/10"
-      data-modulo-inicio
-    >
-      <Icon name="inicio" size={18} />
-      {I.modulos.volverInicio}
-    </Link>
-  )
+  const { izquierda, derecha, arriba, alto } = BARRA_IMAGEN
+  const bordes = [izquierda, ...m.separadores, derecha]
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className={`${m.color} acceso flex min-h-dvh flex-col bg-bg`} data-modulo-publico={m.id}>
       <EncabezadoPublico />
 
-      <main id="contenido" className="flex-1">
-        {/* Imagen principal a todo lo ancho (en pantallas grandes, centrada sobre la franja azul marino). */}
-        <section className="bg-nav sm:px-6 sm:pt-5 sm:pb-8" aria-label={nombre}>
-          <div className="mx-auto max-w-5xl">
-            <div className="flex px-4 py-3 sm:px-0 sm:pt-0">{volver}</div>
-            <div className="relative overflow-hidden sm:rounded-2xl sm:shadow-xl">
-              <ImagenModulo key={m.id} src={`${import.meta.env.BASE_URL}${m.imagen}`} alt={T.imagen} />
-              {/* La ilustración trae dibujado un botón «Inicio» en su esquina: también lleva al inicio. */}
-              <Link to="/" tabIndex={-1} aria-hidden="true" className="absolute top-[2.5%] right-[2%] h-[11%] w-[19%] rounded-full" data-modulo-inicio-imagen />
-            </div>
+      <main id="contenido" className="flex-1 bg-nav">
+        <h1 className="sr-only">{nombre}</h1>
+        <p className="sr-only">{T.descripcion}</p>
+        <section className="sm:px-6 sm:py-8" aria-label={nombre}>
+          <div className="relative mx-auto max-w-5xl overflow-hidden sm:rounded-2xl sm:shadow-xl">
+            <ImagenConRespaldo key={m.id} src={`${BASE}${m.imagen}`} alt={T.imagen} proporcion="aspect-[3/2]" dato="data-modulo-imagen" />
+            {/* Botones dibujados en la ilustración, hechos enlaces reales encima de la imagen. */}
+            <Link
+              to="/"
+              aria-label={I.modulos.volverInicioAria}
+              className="absolute top-[2.5%] right-[2%] h-[11%] w-[19%] rounded-full transition hover:bg-white/10 focus-visible:outline-white"
+              data-modulo-inicio-imagen
+            />
+            <nav aria-label={nombre}>
+              <ul>
+                {m.funciones.map((f, i) => {
+                  const desde = bordes[i] ?? 0
+                  const hasta = bordes[i + 1] ?? 100
+                  const texto = T.funciones[i]
+                  return (
+                    <li key={f.slug}>
+                      <Link
+                        to={rutaFuncion(m.id, f.slug)}
+                        aria-label={I.modulos.verFuncion(texto?.nombre ?? f.slug)}
+                        className="absolute rounded-xl transition hover:bg-white/10 focus-visible:outline-white"
+                        style={{ left: `${desde}%`, width: `${hasta - desde}%`, top: `${arriba}%`, height: `${alto}%` }}
+                        data-modulo-funcion={f.slug}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            </nav>
           </div>
         </section>
+        <AccionesPublicas />
+      </main>
 
-        {/* Contenido real del módulo (no dentro de la imagen): título, descripción y funciones. */}
-        <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10" aria-labelledby="modulo-titulo">
-          <div className="flex items-center gap-4">
-            <span className="card-tint grid size-16 shrink-0 place-items-center rounded-2xl border shadow-sm">
-              <Icon name={m.icon} size={36} className="text-[var(--s-ink)]" />
-            </span>
+      <PiePublico />
+    </div>
+  )
+}
+
+/**
+ * Página de una función de un módulo (/modulo/:id/:funcion): nombre, para qué sirve y una captura real de la
+ * demo en una pantalla en perspectiva (3D), con enlaces a las otras funciones del módulo y de regreso a él.
+ * Una función que no existe regresa a la página del módulo.
+ */
+export function FuncionModulo() {
+  const { id, funcion } = useParams()
+  const { idioma, t } = useIdioma()
+  const I = t.inicio
+  const m = MODULOS_PUBLICOS.find((x) => x.id === id)
+  if (!m) return <Navigate to="/" replace />
+  const i = m.funciones.findIndex((f) => f.slug === funcion)
+  const f = m.funciones[i]
+  const T = I.modulos[m.id]
+  const texto = T.funciones[i]
+  if (!f || !texto) return <Navigate to={rutaModulo(m.id)} replace />
+  const nombreModulo = I.tarjetas[m.id]
+  return (
+    <div lang={idioma === 'en' ? 'en' : 'es-MX'} className={`${m.color} acceso flex min-h-dvh flex-col bg-bg`} data-funcion-publica={`${m.id}/${f.slug}`}>
+      <EncabezadoPublico />
+
+      <main id="contenido" className="flex-1 bg-nav">
+        <section className="relative overflow-hidden text-white" aria-labelledby="funcion-titulo">
+          {/* Resplandor en el color del módulo detrás de la pantalla. */}
+          <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-[-10%] h-[36rem] w-[36rem] rounded-full bg-[var(--s-dk)] opacity-25 blur-3xl" />
+          <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-12 lg:py-14">
             <div className="min-w-0">
-              <h1 id="modulo-titulo" className="text-3xl font-extrabold break-words text-heading sm:text-4xl">{nombre}</h1>
-              <span aria-hidden="true" className="mt-2 block h-1.5 w-28 rounded-full bg-[var(--s)]" />
+              <Link
+                to={rutaModulo(m.id)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-white/85 px-4 text-sm font-bold text-white no-underline hover:bg-white/10"
+                data-funcion-volver
+              >
+                <Icon name="izquierda" size={18} />
+                {I.modulos.volverModulo(nombreModulo)}
+              </Link>
+              <p className="mt-6 text-sm font-bold tracking-wide text-[var(--s-dk)] uppercase">{nombreModulo}</p>
+              <h1 id="funcion-titulo" className="mt-1 text-4xl font-extrabold break-words text-white sm:text-5xl">{texto.nombre}</h1>
+              <span aria-hidden="true" className="mt-3 block h-1.5 w-24 rounded-full bg-[var(--s-dk)]" />
+              <p className="mt-5 text-lg leading-relaxed text-white/90 sm:text-xl" data-funcion-texto>{texto.texto}</p>
+
+              <nav aria-label={I.modulos.otrasFunciones} className="mt-8">
+                <ul className="flex flex-wrap gap-2">
+                  {m.funciones.map((g, j) => {
+                    const actual = g.slug === f.slug
+                    return (
+                      <li key={g.slug}>
+                        <Link
+                          to={rutaFuncion(m.id, g.slug)}
+                          aria-current={actual ? 'page' : undefined}
+                          className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-sm font-bold no-underline transition ${
+                            actual ? 'border-white bg-white text-[#101d32]' : 'border-white/40 text-white hover:border-white hover:bg-white/10'
+                          }`}
+                        >
+                          <Icon name={g.icon} size={18} />
+                          {T.funciones[j]?.nombre}
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </nav>
             </div>
-          </div>
-          <p className="mt-5 max-w-3xl text-lg leading-relaxed text-ink sm:text-xl" data-modulo-descripcion>{T.descripcion}</p>
 
-          <h2 className="mt-8 mb-4 text-xl font-bold text-heading">{I.modulos.funciones}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-modulo-funciones>
-            {T.funciones.map((f, i) => (
-              <li key={f} className="card-tint flex min-w-0 items-center gap-3 rounded-2xl border p-4 shadow-sm">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface">
-                  <Icon name={m.funciones[i] ?? m.icon} size={24} className="text-[var(--s-ink)]" />
-                </span>
-                <span className="min-w-0 text-lg font-bold break-words text-heading">{f}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* Acciones: las mismas del inicio. */}
-        <section className="bg-nav px-4 py-8 sm:px-6">
-          <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
-            <Link to="/iniciar-sesion" className={`${BOTON_PUBLICO} border-2 border-white/85 text-white hover:bg-white/10`}>
-              <Icon name="persona" size={20} />
-              {I.iniciarSesion}
-            </Link>
-            <Link to="/registro-escuela" className={`${BOTON_PUBLICO} bg-[#35c5d9] text-[#101d32] hover:bg-[#5fd3e3]`}>
-              {I.explorar}
-              <Icon name="flecha" size={20} />
-            </Link>
-            <Link to="/demo" className={`${BOTON_PUBLICO} border-2 border-white bg-[#101d32] text-white hover:bg-[#1b2d4a]`}>
-              <Icon name="reproducir" size={22} />
-              {I.demo}
-            </Link>
+            {/* Captura real de la demo en una pantalla en perspectiva. */}
+            <figure className="min-w-0 [perspective:1800px]">
+              <div className="rounded-2xl border border-white/20 bg-[#0b1526] p-2 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)] transition-transform duration-500 [transform:rotateY(-7deg)_rotateX(4deg)] hover:[transform:rotateY(0deg)_rotateX(0deg)] sm:p-3 lg:[transform:rotateY(-14deg)_rotateX(6deg)]">
+                <div aria-hidden="true" className="flex gap-1.5 px-1 pb-2">
+                  <span className="size-2.5 rounded-full bg-[#35c5d9]" />
+                  <span className="size-2.5 rounded-full bg-[#5fcf8f]" />
+                  <span className="size-2.5 rounded-full bg-[#1769d2]" />
+                </div>
+                <div className="overflow-hidden rounded-lg">
+                  <ImagenConRespaldo
+                    key={`${m.id}/${f.slug}`}
+                    src={`${BASE}${capturaFuncion(m.id, f.slug)}`}
+                    alt={I.modulos.capturaDe(texto.captura)}
+                    proporcion="aspect-[16/10]"
+                    dato="data-funcion-captura"
+                  />
+                </div>
+              </div>
+              <div aria-hidden="true" className="mx-auto mt-4 h-4 w-3/4 rounded-[50%] bg-black/40 blur-md" />
+              <figcaption className="mt-2 text-center text-sm text-white/80">{I.modulos.capturaNota}</figcaption>
+            </figure>
           </div>
         </section>
+        <AccionesPublicas />
       </main>
 
       <PiePublico />
