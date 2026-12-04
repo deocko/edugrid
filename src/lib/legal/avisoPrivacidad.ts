@@ -42,8 +42,9 @@ export const AVISO_PRIVACIDAD: DocumentoDatos = {
       ],
     },
     {
-      titulo: 'Finalidades primarias (necesarias para el servicio)',
+      titulo: 'Para qué usamos tus datos',
       bloques: [
+        'Finalidades primarias (necesarias para el servicio):',
         {
           lista: [
             'Crear y administrar la cuenta de la escuela y de cada persona, y permitir el inicio de sesión.',
@@ -53,12 +54,7 @@ export const AVISO_PRIVACIDAD: DocumentoDatos = {
             'Cobrar la suscripción, emitir y enviar la licencia de uso, avisar vencimientos y conservar la evidencia de la aceptación de los documentos.',
           ],
         },
-      ],
-    },
-    {
-      titulo: 'Finalidades secundarias (puedes negarte)',
-      bloques: [
-        'Enviar novedades de la plataforma y encuestas de satisfacción. Puedes negarte en cualquier momento sin que afecte el servicio escribiendo a [CORREO DE CONTACTO].',
+        'Finalidades secundarias (puedes negarte sin que afecte el servicio): enviar novedades de la plataforma y encuestas de satisfacción. Para negarte en cualquier momento, escribe a [CORREO DE CONTACTO].',
       ],
     },
     {

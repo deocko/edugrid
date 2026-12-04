@@ -98,7 +98,7 @@ const reg = await cuenta<SesionPublica>('registro', {
   aceptaTerminos: true,
 })
 assert.equal(reg.status, 201, reg.body.error)
-let token = reg.body.token
+const token = reg.body.token
 assert.equal(reg.body.suscripcion, null)
 
 // Panel sin suscripción: alumnos 0, documentos vigentes con hash del texto canónico.

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Button, Notice } from '../../components/ui'
 import { cuentaApi } from '../../data/cuenta'
 import { formatDate } from '../../lib/format'
@@ -21,7 +22,13 @@ export function PruebaTerminada() {
     <AuthLayout title={P.titulo} subtitle={P.subtitulo(cuenta.escuela.nombre, cuenta.escuela.trialEndsAt ? formatDate(cuenta.escuela.trialEndsAt) : null)}>
       <div className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm">
         <p className="text-heading">{P.datos}</p>
-        <a href={contacto} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary no-underline hover:bg-primary-hover">
+        {/* Mensaje 40: la administración contrata ahí mismo; el contacto queda como segunda opción. */}
+        {cuenta.perfil?.tipo === 'administrador' && !cuenta.rol && (
+          <Link to="/contratar" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary no-underline hover:bg-primary-hover" data-contratar-ahora>
+            {t.suscripcion.pruebaContratar}
+          </Link>
+        )}
+        <a href={contacto} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold no-underline ${cuenta.perfil?.tipo === 'administrador' && !cuenta.rol ? 'border border-line text-heading hover:bg-bg' : 'bg-primary text-on-primary hover:bg-primary-hover'}`}>
           {P.contactar}
         </a>
         {cuenta.puedeSimularPrueba && cuenta.perfil?.tipo === 'administrador' && (
@@ -42,7 +49,8 @@ export function PruebaTerminada() {
 /** Aviso del tablero del administrador con los días de prueba que quedan. */
 export function BannerPrueba() {
   const { cuenta, actualizarCuenta } = useStore()
-  if (!cuenta || cuenta.escuela.diasRestantes === null || cuenta.perfil?.tipo !== 'administrador') return null
+  // Mensaje 40: con una suscripción pagada la prueba ya no cuenta.
+  if (!cuenta || cuenta.suscripcion || cuenta.escuela.diasRestantes === null || cuenta.perfil?.tipo !== 'administrador') return null
   const dias = cuenta.escuela.diasRestantes
   const progreso = Math.min(1, Math.max(0, (30 - dias) / 30))
   return (

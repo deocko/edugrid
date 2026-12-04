@@ -25,6 +25,7 @@ const ART: [prefix: string, art: HeaderArt][] = [
   ['/admin/ajustes', { icon: 'ajustes', accent: 'estructura', color: 'morado' }],
   ['/admin/permisos', { icon: 'escudo', accent: 'rol', color: 'gris' }],
   ['/admin/respaldo', { icon: 'respaldo', accent: 'nube', color: 'turquesa' }],
+  ['/admin/suscripcion', { icon: 'tarjeta', accent: 'escudo', color: 'indigo' }],
   ['/admin/bitacora', { icon: 'bitacora', accent: 'ojo', color: 'gris' }],
   ['/admin/entradas', { icon: 'qr', accent: 'check', color: 'turquesa' }],
   ['/admin/calificaciones', { icon: 'calificaciones', accent: 'docente', color: 'morado' }],

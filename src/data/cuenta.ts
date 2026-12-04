@@ -2,6 +2,9 @@ import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
 import type { Branding, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
+import type { PanelSuscripcion, ResultadoContratacion } from './suscripcionTipos'
+import type { Cotizacion, Periodicidad } from '../lib/planes'
+import type { DocumentoAceptacion } from '../lib/legal'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
@@ -98,6 +101,19 @@ export const cuentaApi = {
   plataformaGuardar: (token: string, llavePublica: string, llavePrivada: string) => pedir<ConektaPlataforma>('plataforma-conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token }),
   plataformaProbar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-probar', { cuerpo: {}, token }),
   plataformaBorrar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-borrar', { cuerpo: {}, token }),
+  // Suscripción a EDUGRID (Mensaje 40). Solo el administrador de la escuela, con sesión.
+  suscripcion: (token: string) => pedir<PanelSuscripcion>('suscripcion', { token }),
+  suscripcionPdf: (token: string, tipo: 'licencia' | DocumentoAceptacion, folio?: string) =>
+    pedir<{ nombre: string; tipo: string; datos: string }>('suscripcion-pdf', { query: `?tipo=${encodeURIComponent(tipo)}${folio ? `&folio=${encodeURIComponent(folio)}` : ''}`, token }),
+  lecturaAbrir: (token: string, documento: DocumentoAceptacion) => pedir<{ lecturaId: string; version: string; hash: string }>('suscripcion-lectura', { cuerpo: { accion: 'abrir', documento }, token }),
+  lecturaTerminar: (token: string, lecturaId: string, metricas: { scrollTop: number; scrollHeight: number; clientHeight: number }) =>
+    pedir<{ ok: true; finalAt: string }>('suscripcion-lectura', { cuerpo: { accion: 'terminar', lecturaId, metricas }, token }),
+  suscripcionOrden: (token: string, o: { plan: Periodicidad; alumnosEstimados?: number; lecturas?: Partial<Record<DocumentoAceptacion, string>> }) =>
+    pedir<{ contratacionId: string; ordenId: string; urlPago: string; cotizacion: Cotizacion; inicioAt: string; finAt: string }>('suscripcion-orden', { cuerpo: o, token }),
+  suscripcionConfirmar: (token: string, contratacionId: string) => pedir<ResultadoContratacion>('suscripcion-confirmar', { cuerpo: { contratacionId }, token }),
+  suscripcionReenviar: (token: string, folio: string) => pedir<{ enviado: boolean; para: string; motivo?: string }>('suscripcion-reenviar', { cuerpo: { folio }, token }),
+  suscripcionCancelar: (token: string) => pedir<PanelSuscripcion>('suscripcion-cancelar', { cuerpo: {}, token }),
+  suscripcionSimular: (token: string, accion: 'activa' | 'vence-en-3' | 'en_gracia' | 'suspendida' | 'nueva-version') => pedir<PanelSuscripcion>('suscripcion-simular', { cuerpo: { accion }, token }),
   respaldoDescargar: (token: string | undefined, id: string, pc?: string) =>
     pedir<{ manifiesto: Manifiesto }>('respaldo-descargar', { query: `?id=${encodeURIComponent(id)}${pc ? `&pc=${encodeURIComponent(pc)}` : ''}`, token }),
 }
