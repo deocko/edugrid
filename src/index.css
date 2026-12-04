@@ -34,6 +34,8 @@
   --c-focus: #1769d2;
   /* Borde de campos del acceso: 3:1 contra la superficie (WCAG 1.4.11). */
   --c-control: #7b8798;
+  /* Acento de texto de las páginas públicas: 7:1 sobre blanco y #F3F6FA en claro (Mensaje 39), sobre marino en oscuro. */
+  --c-acento-publico: #185962;
   color-scheme: light;
   /* Sin internet (o mientras carga Google Fonts) se usa la letra del sistema. */
   --fuente-sistema: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
@@ -67,6 +69,7 @@
   --c-info-bg: #12304f;
   --c-focus: #35c5d9;
   --c-control: #6b7f9e;
+  --c-acento-publico: #35c5d9;
   color-scheme: dark;
 }
 
@@ -75,7 +78,7 @@
   /* Mensaje 29: el «eléctrico» sigue al color principal de la escuela (EDUGRID por omisión). */
   --color-electric: var(--c-primary);
   --color-cyan: var(--c-brand-accent, #35c5d9);
-  /* Acento de texto en los héroes de las páginas públicas: 7:1 contra el fondo de marca (ver brandTokens). */
+  /* Acento de texto en los héroes de las páginas públicas: 7:1 contra su fondo en claro y en oscuro (ver brandTokens). */
   --color-acento-publico: var(--c-acento-publico, #35c5d9);
   --color-cloud: #f3f6fa;
   --color-brand-text: #243247;

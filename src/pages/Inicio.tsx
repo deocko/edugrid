@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Isotipo } from '../brand/Logo'
 import { Icon } from '../components/Icon'
 import { useIdioma } from '../lib/idioma'
-import { BOTON_PUBLICO, MODULOS_PUBLICOS, rutaModulo } from '../lib/modulosPublicos'
+import { ANCHOS_HEROE, BOTON_PUBLICO, MODULOS_PUBLICOS, rutaModulo, srcsetWebp } from '../lib/modulosPublicos'
 import { EncabezadoPublico, PiePublico } from './publico/MarcoPublico'
 
 /** Las 4 tarjetas de «En 1 plataforma» (ícono y color de cada una); cada una abre su página de información (Mensaje 36). */
@@ -12,7 +12,8 @@ const TARJETAS = MODULOS_PUBLICOS
 const HEROE = `${import.meta.env.BASE_URL}inicio-hero.png`
 
 /**
- * Ilustración del héroe (public/inicio-hero.png, ilustración original de Diego, 2172×724).
+ * Ilustración del héroe (public/inicio-hero.png, ilustración original de Diego). Mensaje 39: WebP en alta
+ * calidad en varios anchos (el navegador elige según la pantalla) y el PNG como respaldo.
  * Si el archivo falta o no carga, queda un panel provisional con el degradado de la marca y el isotipo.
  */
 function IlustracionHeroe({ alt }: { alt: string }) {
@@ -23,7 +24,12 @@ function IlustracionHeroe({ alt }: { alt: string }) {
         <Isotipo size={110} tone="invertida" />
       </div>
     )
-  return <img src={HEROE} alt={alt} onError={() => setFalla(true)} className="h-full w-full object-cover object-[50%_40%]" data-heroe-ilustracion="imagen" />
+  return (
+    <picture className="contents">
+      <source type="image/webp" srcSet={srcsetWebp('inicio-hero.png', ANCHOS_HEROE)} sizes="(max-width: 639px) 768px, 100vw" />
+      <img src={HEROE} alt={alt} onError={() => setFalla(true)} className="h-full w-full object-cover object-[50%_40%]" data-heroe-ilustracion="imagen" />
+    </picture>
+  )
 }
 
 /**
@@ -45,12 +51,12 @@ export function Inicio() {
           <div className="h-64 w-full overflow-hidden bg-nav sm:h-auto sm:aspect-[2172/724] sm:max-h-[36rem] sm:min-h-80">
             <IlustracionHeroe alt={I.ilustracion} />
           </div>
-          <div className="relative z-20 flex flex-col gap-3 bg-nav px-4 py-5 sm:absolute sm:inset-x-0 sm:bottom-12 sm:flex-row sm:justify-center sm:bg-transparent sm:p-0">
+          <div className="relative z-20 flex flex-col gap-3 bg-bg px-4 py-5 dark:bg-nav sm:absolute sm:inset-x-0 sm:bottom-12 sm:flex-row sm:justify-center sm:bg-transparent sm:p-0">
             <Link to="/registro-escuela" className={`${boton} bg-[#35c5d9] text-[#101d32] hover:bg-[#5fd3e3]`}>
               {I.explorar}
               <Icon name="flecha" size={20} />
             </Link>
-            <Link to="/demo" className={`${boton} border-2 border-white bg-[#101d32] text-white hover:bg-[#1b2d4a]`}>
+            <Link to="/demo" className={`${boton} border-2 border-[#101d32] bg-[#101d32] text-white hover:bg-[#1b2d4a] dark:border-white sm:border-white`}>
               <Icon name="reproducir" size={22} />
               {I.demo}
             </Link>

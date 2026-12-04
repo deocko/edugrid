@@ -261,6 +261,12 @@ const es = {
       siguiente: 'Módulo siguiente',
       irA: (modulo: string) => `Ir a ${modulo}`,
       posicion: (modulo: string, n: number, total: number) => `${modulo}, módulo ${n} de ${total}`,
+      /** Deslizar entre las funciones de un módulo (/modulo/:id/:funcion, Mensaje 39). */
+      carruselFunciones: (modulo: string) => `Funciones de ${modulo}`,
+      carruselFuncionesAyuda: 'Desliza la captura o usa las flechas para ver otra función del módulo.',
+      funcionAnterior: 'Función anterior',
+      funcionSiguiente: 'Función siguiente',
+      posicionFuncion: (funcion: string, n: number, total: number) => `${funcion}, función ${n} de ${total}`,
       academico: {
         descripcion: 'Gestiona y da seguimiento al proceso educativo de forma integral.',
         funciones: [
@@ -549,6 +555,11 @@ const en: Textos = {
       siguiente: 'Next module',
       irA: (modulo: string) => `Go to ${modulo}`,
       posicion: (modulo: string, n: number, total: number) => `${modulo}, module ${n} of ${total}`,
+      carruselFunciones: (modulo: string) => `${modulo} features`,
+      carruselFuncionesAyuda: 'Swipe the screenshot or use the arrows to see another feature of the module.',
+      funcionAnterior: 'Previous feature',
+      funcionSiguiente: 'Next feature',
+      posicionFuncion: (funcion: string, n: number, total: number) => `${funcion}, feature ${n} of ${total}`,
       academico: {
         descripcion: 'Manage and follow up on the whole learning process, end to end.',
         funciones: [
