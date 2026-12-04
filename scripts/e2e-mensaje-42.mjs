@@ -1,5 +1,5 @@
-// Mensaje 42: el botón flotante de accesibilidad dibuja el símbolo universal (personita con los brazos abiertos)
-// y su panel sigue abriendo y cerrando con Escape. Toma capturas del botón en claro y oscuro, escritorio y celular.
+// Mensaje 42: el botón flotante de accesibilidad dibuja el símbolo universal (personita con los brazos abiertos),
+// tiene el diseño de la marca (degradado, anillo cyan, crecimiento leve sin movimiento reducido) y su panel sigue abriendo y cerrando con Escape. Toma capturas del botón en claro y oscuro, escritorio y celular.
 // Uso (sin servidor, la demo basta):
 //   npm run build && npx vite preview --port 4173
 //   QA_URL=http://localhost:4173/edugrid/ node scripts/e2e-mensaje-42.mjs
@@ -37,23 +37,41 @@ for (const c of casos) {
   const boton = p.locator('[data-boton-accesibilidad]')
   await boton.waitFor()
 
-  // El pictograma: cabeza (círculo relleno), brazos horizontales, cuerpo y dos piernas.
+  // El pictograma: cabeza de anillo, brazos en sonrisa, cuerpo corto y piernas en V invertida.
   const svg = await boton.locator('svg').evaluate((el) => ({
     clases: el.getAttribute('class') ?? '',
     circulos: [...el.querySelectorAll('circle')].map((x) => ({ cx: x.getAttribute('cx'), cy: x.getAttribute('cy'), r: x.getAttribute('r'), fill: x.getAttribute('fill') })),
     trazos: [...el.querySelectorAll('path')].map((x) => x.getAttribute('d')),
     ancho: el.getBoundingClientRect().width,
   }))
-  const cabeza = svg.circulos.find((x) => x.cx === '12' && x.cy === '4.5' && x.r === '1.8')
-  if (!cabeza || cabeza.fill !== 'currentColor') fail(`${c.nombre}: falta la cabeza rellena del pictograma`)
-  for (const d of ['M4 9H20', 'M12 9V15', 'M12 15L8 20', 'M12 15L16 20']) if (!svg.trazos.includes(d)) fail(`${c.nombre}: falta el trazo ${d}`)
+  const cabeza = svg.circulos.find((x) => x.cx === '12' && x.cy === '5' && x.r === '2')
+  if (!cabeza || (cabeza.fill && cabeza.fill !== 'none')) fail(`${c.nombre}: falta la cabeza de anillo (hueca) del pictograma`)
+  for (const d of ['M5 9.5 Q12 10.8 19 9.5', 'M12 10.2v2.3', 'm12 12.5-3.2 7.5', 'm12 12.5 3.2 7.5']) if (!svg.trazos.includes(d)) fail(`${c.nombre}: falta el trazo ${d}`)
   if (svg.clases.includes('lucide-accessibility')) fail(`${c.nombre}: sigue el glifo abstracto de Lucide`)
   if (Math.round(svg.ancho) !== 26) fail(`${c.nombre}: el ícono mide ${svg.ancho}px, no 26`)
   const caja = await boton.boundingBox()
   if (Math.round(caja.width) !== 48 || Math.round(caja.height) !== 48) fail(`${c.nombre}: el botón ya no mide 48 px`)
   if ((await boton.getAttribute('aria-label')) !== 'Opciones de accesibilidad') fail(`${c.nombre}: cambió la etiqueta del botón`)
   if ((await boton.innerText()).trim() !== '') fail(`${c.nombre}: el botón tiene texto dentro`)
+  // Diseño: degradado azul → marino, anillo cyan de 2 px, ícono blanco, sin transformación en reposo.
+  const estilo = await boton.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { fondo: cs.backgroundImage, borde: cs.borderTopColor, grosor: cs.borderTopWidth, color: cs.color, transform: cs.transform }
+  })
+  if (!estilo.fondo.includes('rgb(23, 105, 210)') || !estilo.fondo.includes('rgb(16, 29, 50)')) fail(`${c.nombre}: falta el degradado azul → marino (${estilo.fondo})`)
+  if (estilo.borde !== 'rgb(53, 197, 217)' || estilo.grosor !== '2px') fail(`${c.nombre}: falta el anillo cyan de 2 px (${estilo.borde} ${estilo.grosor})`)
+  if (estilo.color !== 'rgb(255, 255, 255)') fail(`${c.nombre}: el ícono no es blanco (${estilo.color})`)
   await boton.screenshot({ path: `${SALIDA}/boton-${c.nombre}.png` })
+
+  // Al pasar el cursor crece a 1.06; con «Reducir movimiento» del panel no crece.
+  await boton.hover()
+  await p.waitForTimeout(300)
+  const escala = () => boton.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)
+  if (Math.abs((await escala()) - 1.06) > 0.001) fail(`${c.nombre}: al pasar el cursor no crece a 1.06`)
+  await p.evaluate(() => document.documentElement.classList.add('a11y-sin-movimiento'))
+  if ((await escala()) !== 1) fail(`${c.nombre}: con «Reducir movimiento» el botón sigue creciendo`)
+  await p.evaluate(() => document.documentElement.classList.remove('a11y-sin-movimiento'))
+  await p.mouse.move(0, 0)
 
   // El panel sigue abriendo, y Escape lo cierra y devuelve el foco al botón.
   await boton.click()
@@ -63,7 +81,21 @@ for (const c of casos) {
   await p.keyboard.press('Escape')
   await panel.waitFor({ state: 'detached' })
   if (!(await boton.evaluate((el) => el === document.activeElement))) fail(`${c.nombre}: Escape no devolvió el foco al botón`)
-  step(`${c.nombre}: personita con los brazos abiertos en el botón de 48 px; el panel abre y Escape lo cierra`)
+  step(`${c.nombre}: personita en el botón de 48 px con degradado, anillo cyan y crecimiento al pasar; el panel abre y Escape lo cierra`)
+  await ctx.close()
+}
+
+// Con prefers-reduced-motion del sistema, el botón no crece ni anima.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+  const p = await ctx.newPage()
+  await p.goto(`${BASE}#/`)
+  const boton = p.locator('[data-boton-accesibilidad]')
+  await boton.hover()
+  await p.waitForTimeout(300)
+  const t = await boton.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)
+  if (t !== 1) fail('Con prefers-reduced-motion el botón sigue creciendo')
+  step('Con prefers-reduced-motion del sistema el botón no crece')
   await ctx.close()
 }
 

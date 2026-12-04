@@ -107,7 +107,7 @@ export function BotonAccesibilidad() {
         aria-controls={abierto ? `${id}-panel` : undefined}
         aria-label={A.boton}
         title={A.boton}
-        className="inline-flex size-12 items-center justify-center rounded-full border-2 border-white bg-primary text-on-primary shadow-[0_6px_20px_rgb(16_29_50/0.3)] hover:bg-primary-hover dark:border-surface"
+        className="boton-a11y inline-flex size-12 items-center justify-center rounded-full text-white shadow-[0_6px_20px_rgb(16_29_50/0.3)]"
         data-boton-accesibilidad
       >
         <Icon name="accesibilidad" size={26} />
