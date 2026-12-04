@@ -1,4 +1,5 @@
 import type { Level, Role } from './types'
+import type { SuscripcionSesion } from './suscripcionTipos'
 
 /** Perfiles de una cuenta, como se guardan en la tabla «perfiles». */
 export type TipoPerfil = 'administrador' | 'docente' | 'familia' | 'alumno'
@@ -38,6 +39,8 @@ export interface SesionPublica {
   rol?: { id: string; nombre: string; permisos: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>> } | null
   /** Mensaje 29: la cuenta administra la plataforma EDUGRID (EDUGRID_ADMINS_PLATAFORMA en el servidor). */
   plataforma?: boolean
+  /** Mensaje 40: suscripción pagada más reciente (null: todavía no contrata; sigue la prueba gratis). */
+  suscripcion?: SuscripcionSesion | null
 }
 
 export interface DatosRegistro {

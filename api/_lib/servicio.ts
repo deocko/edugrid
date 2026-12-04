@@ -173,7 +173,7 @@ export async function leerTodo(db: Ejecutor, escuela: string, opciones: { soloCi
 
 /** Las consultas de un cambio. Si el registro no existe, `edugrid_exigir` cancela toda la transacción. */
 /** Claves de «escuelas».data que solo escribe el servidor (aceptaciones de términos y estado de Conekta). */
-export const CLAVES_DEL_SERVIDOR = [CLAVE_ACEPTACIONES, 'conekta']
+export const CLAVES_DEL_SERVIDOR = [CLAVE_ACEPTACIONES, 'conekta', 'legalSimulada']
 function sinAceptaciones(cambios: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(cambios).filter(([k]) => !CLAVES_DEL_SERVIDOR.includes(k)))
 }

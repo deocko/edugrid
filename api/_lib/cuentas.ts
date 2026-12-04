@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
 import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAceptacion, insertarFilas, type AceptacionTerminos } from './servicio.js'
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
+import { consultaUltima, sesionDeFila } from './suscripcion.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { mensajeConLiga, type AdaptadorCorreo } from './correo.js'
 import { datosEscuelaNueva } from '../../src/data/escuelaNueva.js'
@@ -168,7 +169,7 @@ export async function leerSesion(db: Ejecutor, token: string, op: Opciones): Pro
   if (!escuela) return null
   await asegurarEsquema(db)
   const h = huella(token)
-  const [s, perfiles, esc, rolFila, accesos] = await enEscuela(db, escuela, [
+  const [s, perfiles, esc, rolFila, accesos, sus] = await enEscuela(db, escuela, [
     {
       text: `select s.id, s.perfil_id, s.expira_at, u.id as usuario_id, u.nombre, u.correo from "sesiones" s
 join "usuarios" u on u.school_id = s.school_id and u.id = s.usuario_id
@@ -196,6 +197,8 @@ where s.school_id = $1 and s.token = $2`,
       text: PERFILES_CON_ACCESO.replace('p.usuario_id = $2', `p.usuario_id = (select usuario_id from "sesiones" where school_id = $1 and token = $2)`),
       params: [escuela, h],
     },
+    // Mensaje 40: la suscripción pagada más reciente (estado, vigencia y si la operación está bloqueada).
+    consultaUltima(escuela),
   ])
   const fila = s?.[0]
   const e = esc?.[0]
@@ -206,6 +209,8 @@ where s.school_id = $1 and s.token = $2`,
   const lista = (perfiles ?? []).map(aPerfil).filter((p) => conAcceso.has(p.id))
   const fin = e.trial_ends_at ? fecha(e.trial_ends_at) : null
   const restante = fin ? fin.getTime() - op.ahora().getTime() : null
+  // Con una suscripción pagada (aunque esté suspendida) la prueba ya no cuenta: los datos siempre se ven.
+  const suscripcion = sesionDeFila(sus?.[0], op.ahora())
   return {
     token,
     expiraAt: fecha(fila.expira_at).toISOString(),
@@ -218,8 +223,9 @@ where s.school_id = $1 and s.token = $2`,
       subdominio: String(e.subdominio ?? ''),
       trialEndsAt: fin ? fin.toISOString() : null,
       diasRestantes: restante === null ? null : Math.max(0, Math.ceil(restante / DIA)),
-      pruebaVencida: restante !== null && restante <= 0,
+      pruebaVencida: !suscripcion && restante !== null && restante <= 0,
     },
+    suscripcion,
     puedeSimularPrueba: op.puedeSimularPrueba,
     contacto: op.contacto,
     rol: rolDelPersonal(rolFila?.[0]),

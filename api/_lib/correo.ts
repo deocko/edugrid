@@ -13,11 +13,19 @@
  *   Resend. Las llaves nunca van en el código.
  */
 
+export interface Adjunto {
+  nombre: string
+  /** Contenido en base64. */
+  contenido: string
+}
+
 export interface Mensaje {
   para: string
   asunto: string
   texto: string
   html: string
+  /** Mensaje 40: PDF adjuntos (licencia y términos). Con adjuntos, Resend recibe el correo solo (no en lote). */
+  adjuntos?: Adjunto[]
 }
 
 export interface ResultadoEnvio {
@@ -60,9 +68,12 @@ export class CorreoResend implements AdaptadorCorreo {
 
   async enviar(mensajes: Mensaje[]): Promise<ResultadoEnvio[]> {
     const salida: ResultadoEnvio[] = []
+    // El lote de Resend no lleva adjuntos: esos correos van uno por uno a /emails.
+    for (const m of mensajes.filter((x) => x.adjuntos?.length)) salida.push(await this.unoConAdjuntos(m))
+    const sinAdjuntos = mensajes.filter((x) => !x.adjuntos?.length)
     // Resend acepta hasta 100 correos por petición en /emails/batch.
-    for (let i = 0; i < mensajes.length; i += 100) {
-      const parte = mensajes.slice(i, i + 100)
+    for (let i = 0; i < sinAdjuntos.length; i += 100) {
+      const parte = sinAdjuntos.slice(i, i + 100)
       try {
         const r = await fetch('https://api.resend.com/emails/batch', {
           method: 'POST',
@@ -80,6 +91,30 @@ export class CorreoResend implements AdaptadorCorreo {
       }
     }
     return salida
+  }
+
+  private async unoConAdjuntos(m: Mensaje): Promise<ResultadoEnvio> {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.llave}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          from: this.remitente,
+          to: [m.para],
+          subject: m.asunto,
+          text: m.texto,
+          html: m.html,
+          attachments: (m.adjuntos ?? []).map((a) => ({ filename: a.nombre, content: a.contenido })),
+        }),
+      })
+      if (r.ok) return { para: m.para, enviado: true }
+      const detalle = await r.text().catch(() => '')
+      console.error('[edugrid-correo] Resend respondió', r.status, detalle.slice(0, 300))
+      return { para: m.para, enviado: false, motivo: `El servicio de correo respondió con error ${r.status}.` }
+    } catch (e) {
+      console.error('[edugrid-correo] Sin conexión con Resend', e)
+      return { para: m.para, enviado: false, motivo: 'No se pudo conectar con el servicio de correo.' }
+    }
   }
 }
 

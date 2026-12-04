@@ -54,6 +54,20 @@ import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, p
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
 import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, leerMonitoreo, respaldosAtrasados, type Alerta } from './monitoreo.js'
+import {
+  avisosDelDia,
+  cancelar as cancelarSuscripcion,
+  confirmar as confirmarSuscripcion,
+  crearOrden as crearOrdenSuscripcion,
+  exigirNoSuspendida,
+  lectura as lecturaDocumento,
+  panel as panelSuscripcion,
+  pdf as pdfSuscripcion,
+  reenviar as reenviarLicencia,
+  revisarSuspension,
+  simular as simularSuscripcion,
+  type ContextoSuscripcion,
+} from './suscripcion.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -167,6 +181,9 @@ const tokenDe = (req: Request): string | null => {
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')
   return m ? m[1]! : null
 }
+
+/** IP de quien hace la petición, como la ve el servidor (Vercel y el servidor propio ponen x-forwarded-for). */
+const ipDe = (req: Request): string | null => req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip')?.trim() || null
 
 const opcionesDe = (v: Entorno['variables'], entorno: Entorno): Opciones => ({
   ahora: entorno.ahora ?? (() => new Date()),
@@ -319,6 +336,9 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
         await anotarDenegado(db, sesion, motivo, (entorno.ahora ?? (() => new Date()))())
         return responder(h, 403, { error: 'Tu rol no permite este cambio. El intento quedó en la bitácora.' })
       }
+      // Mensaje 40: suspendida por falta de pago, no se registran alumnos nuevos, cargos nuevos ni cobros
+      // de familias (402). Ver y exportar (GET) nunca se bloquea.
+      await revisarSuspension(db, sesion, operacion)
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
     if (!operacion) {
@@ -396,6 +416,9 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST conekta-orden · conekta-confirmar   (familia o alumno) Pago en línea con la cuenta Conekta de la escuela.
  *   POST conekta-aviso?escuela=…   Aviso de pagos (webhook) de Conekta.
  *   GET  plataforma-conekta / POST plataforma-conekta-guardar · -probar · -borrar   (administrador de la plataforma)
+ *   GET  suscripcion · suscripcion-pdf?tipo=…   (administrador) Panel de la suscripción a EDUGRID y PDF de licencia y acuerdos.
+ *   POST suscripcion-lectura · -orden · -confirmar · -reenviar · -cancelar · -simular   (administrador) Contratación (Mensaje 40).
+ *   GET|POST suscripcion-avisos   Cron: avisos de vencimiento y suspensión (también corren con respaldo-automatico).
  */
 async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown, req: Request, accion: string): Promise<void> {
   if (verificador.demo) return
@@ -426,6 +449,24 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const post = metodo === 'POST'
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, conPlataforma(await sesionDe(req, db, op), v))
     const conekta = (): ContextoConekta => ({ variables: v, cliente: clienteDe(v, entorno.conekta), ahora: op.ahora(), app: ligas.app })
+    const suscripcion = (): ContextoSuscripcion => ({
+      variables: v,
+      cliente: clienteDe(v, entorno.conekta),
+      correo,
+      app: ligas.app,
+      op,
+      ip: ipDe(req),
+      userAgent: req.headers.get('user-agent')?.slice(0, 300) ?? null,
+    })
+    // Mensaje 40: suscripción de la escuela a EDUGRID (solo el administrador; funciona aunque la prueba haya terminado).
+    if (metodo === 'GET' && accion === 'suscripcion') return responder(h, 200, await panelSuscripcion(db, await sesionDe(req, db, op), suscripcion()))
+    if (metodo === 'GET' && accion === 'suscripcion-pdf')
+      return responder(h, 200, await pdfSuscripcion(db, await sesionDe(req, db, op), url.searchParams.get('tipo'), url.searchParams.get('folio')))
+    if (accion === 'suscripcion-avisos' && (metodo === 'GET' || post)) {
+      if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
+      await asegurarEsquema(db)
+      return responder(h, 200, await avisosDelDia(db, op.ahora(), { correo, app: ligas.app }))
+    }
     if (accion.startsWith('conekta') || accion.startsWith('plataforma-')) await asegurarEsquema(db)
     if (metodo === 'GET' && accion === 'conekta') return responder(h, 200, await estadoEscuela(db, await quienConecta(req, db, op)))
     if (metodo === 'GET' && accion === 'plataforma-conekta') {
@@ -453,7 +494,12 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         Number.POSITIVE_INFINITY,
       ).filter((a) => a.nivel === 'critica')
       const aviso = await avisarFallos(correo, destinatariosAlertas(v), alertas, ahora)
-      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso })
+      // Mensaje 40: en el mismo cron diario, los avisos de vencimiento y suspensión de la suscripción.
+      const suscripciones = await avisosDelDia(db, ahora, { correo, app: ligas.app }).catch((e: unknown) => {
+        console.error('[edugrid-suscripcion] cron de avisos', e)
+        return null
+      })
+      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso, suscripciones })
     }
     if (metodo === 'GET' && accion === 'respaldo') {
       const q = await quienRespalda(req, db, op, entorno)
@@ -551,6 +597,7 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         }
         return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, { correo, app: ligas.app, ahora: op.ahora() }))
       case 'cobro-adjunto':
+        if (tokenDe(req)) exigirNoSuspendida(await sesionDe(req, db, op))
         return responder(h, 201, await subirAdjunto(db, await quienCobra(req, db, op, entorno), cuerpo, op.ahora()))
       // Mensaje 29: cuenta Conekta de la escuela (la llave privada nunca sale del servidor).
       case 'conekta-guardar':
@@ -560,12 +607,27 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       case 'conekta-borrar':
         return responder(h, 200, await borrarEscuela(db, await quienConecta(req, db, op), op.ahora()))
       case 'conekta-orden':
+        // Mensaje 40: suspendida, la plataforma deja de recibir pagos de las familias.
+        if (tokenDe(req)) exigirNoSuspendida(await sesionDe(req, db, op))
         return responder(h, 201, await crearOrden(db, await quienCobra(req, db, op, entorno, 'lectura'), cuerpo, conekta()))
       case 'conekta-confirmar':
         return responder(h, 200, await confirmarOrden(db, await quienCobra(req, db, op, entorno, 'lectura'), cuerpo.ordenId, { ...conekta(), cobro: { correo, app: ligas.app, ahora: op.ahora() } }))
       case 'conekta-aviso':
         // Aviso (webhook) de Conekta: sin sesión; el servidor vuelve a consultar la orden con la llave de la escuela.
         return responder(h, 200, await avisoConekta(db, url.searchParams.get('escuela'), cuerpo, { ...conekta(), cobro: { correo, app: ligas.app, ahora: op.ahora() } }))
+      // Mensaje 40: contratación de la suscripción (lectura con scroll, pago, licencia, cancelación).
+      case 'suscripcion-lectura':
+        return responder(h, 200, await lecturaDocumento(db, await sesionDe(req, db, op), cuerpo, suscripcion()))
+      case 'suscripcion-orden':
+        return responder(h, 201, await crearOrdenSuscripcion(db, await sesionDe(req, db, op), cuerpo, suscripcion()))
+      case 'suscripcion-confirmar':
+        return responder(h, 200, await confirmarSuscripcion(db, await sesionDe(req, db, op), cuerpo, suscripcion()))
+      case 'suscripcion-reenviar':
+        return responder(h, 200, await reenviarLicencia(db, await sesionDe(req, db, op), cuerpo.folio, suscripcion()))
+      case 'suscripcion-cancelar':
+        return responder(h, 200, await cancelarSuscripcion(db, await sesionDe(req, db, op), suscripcion()))
+      case 'suscripcion-simular':
+        return responder(h, 200, await simularSuscripcion(db, await sesionDe(req, db, op), cuerpo, suscripcion()))
       // Mensaje 29: cuenta Conekta de EDUGRID (solo el administrador de la plataforma).
       case 'plataforma-conekta-guardar':
         await exigirPlataforma(req, db, op, v)

@@ -404,6 +404,137 @@ from num where num.school_id = e.school_id`,
       `create index if not exists "perfiles_usuario" on "perfiles" (school_id, usuario_id)`,
     ],
   },
+  {
+    version: 14,
+    nombre: 'Suscripción a EDUGRID: contrataciones, lecturas y aceptaciones de documentos (evidencia), licencias con folio y avisos',
+    sql: [
+      // La escuela puede ser del Piloto Fundador (50 % el primer año, precio congelado 24 meses). Hoy ninguna lo es.
+      `alter table "escuelas" add column if not exists fundadora boolean not null default false`,
+      // Cada intento de pago (una orden de Conekta de la cuenta de EDUGRID) con el plan, el precio y las lecturas.
+      `create table if not exists "contrataciones" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  usuario_id text not null,
+  estado text not null default 'pendiente' check (estado in ('pendiente', 'procesando', 'pagada')),
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"contrataciones"'),
+      // Lectura de cada documento en /contratar: el servidor anota cuándo se abrió y cuándo el scroll llegó al final.
+      `create table if not exists "lecturas_documentos" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  usuario_id text not null,
+  documento text not null,
+  version text not null,
+  hash text not null,
+  abierta_at timestamptz not null default now(),
+  final_at timestamptz,
+  metricas jsonb,
+  primary key (school_id, id)
+)`,
+      ...rls('"lecturas_documentos"'),
+      // EVIDENCIA de la aceptación de cada documento: quién, qué versión, huella del texto, cuándo, scroll
+      // confirmado e IP que vio el servidor. «documento_json» es el texto aceptado tal cual (para su PDF).
+      `create table if not exists "aceptaciones_documentos" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  usuario_id text not null,
+  nombre text not null,
+  correo text not null,
+  documento text not null,
+  version text not null,
+  hash text not null check (hash ~ '^[0-9a-f]{64}$'),
+  scroll_confirmado boolean not null check (scroll_confirmado),
+  lectura_id text not null,
+  lectura jsonb not null,
+  ip text,
+  user_agent text,
+  contratacion_id text not null,
+  documento_json jsonb not null,
+  aceptada_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"aceptaciones_documentos"'),
+      `create index if not exists "aceptaciones_escuela_documento" on "aceptaciones_documentos" (school_id, documento, aceptada_at desc)`,
+      // Nunca se edita ni se borra desde la app: solo la eliminación de la escuela al terminar la retención
+      // (que fija «edugrid.eliminacion»). Así la evidencia aguanta un error de código o una consulta equivocada.
+      `create or replace function edugrid_evidencia_inmutable() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'DELETE' and current_setting('edugrid.eliminacion', true) = 'si' then
+    return old;
+  end if;
+  raise exception using errcode = '42501', message = 'La evidencia de aceptación no se puede editar ni borrar.';
+end $$`,
+      `drop trigger if exists aceptaciones_inmutables on "aceptaciones_documentos"`,
+      `create trigger aceptaciones_inmutables before update or delete on "aceptaciones_documentos" for each row execute function edugrid_evidencia_inmutable()`,
+      // Consecutivo de folios de licencia por año (EDU-AAAA-NNNN), compartido por todas las escuelas. Sin datos personales.
+      `create table if not exists "folios_licencia" (
+  anio integer primary key,
+  ultimo integer not null
+)`,
+      `alter table "folios_licencia" enable row level security`,
+      `alter table "folios_licencia" force row level security`,
+      `drop policy if exists con_escuela on "folios_licencia"`,
+      `create policy con_escuela on "folios_licencia"
+  using (coalesce(current_setting('edugrid.escuela', true), '') <> '')
+  with check (coalesce(current_setting('edugrid.escuela', true), '') <> '')`,
+      // Periodos pagados. El estado (activa, en_gracia, suspendida, cancelada) sale de las fechas.
+      `create table if not exists "suscripciones" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  folio text not null,
+  plan text not null check (plan in ('mensual', 'anual')),
+  alumnos integer not null check (alumnos > 0),
+  inicio_at timestamptz not null,
+  fin_at timestamptz not null,
+  monto numeric(12, 2) not null,
+  iva numeric(12, 2) not null,
+  total numeric(12, 2) not null,
+  metodo text not null,
+  contratacion_id text not null,
+  cancelada_at timestamptz,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id),
+  unique (school_id, contratacion_id)
+)`,
+      ...rls('"suscripciones"'),
+      `create index if not exists "suscripciones_escuela_fin" on "suscripciones" (school_id, fin_at desc)`,
+      // El cron de avisos (sin sesión) necesita saber qué escuelas tienen suscripción: solo lectura con «edugrid.cron».
+      `drop policy if exists para_cron on "suscripciones"`,
+      `create policy para_cron on "suscripciones" for select using (current_setting('edugrid.cron', true) = 'si')`,
+      `create table if not exists "licencias" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  folio text not null unique,
+  suscripcion_id text not null,
+  hash text not null,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"licencias"'),
+      // Correos de la suscripción (licencia, vencimiento, suspensión, eliminación). Si no salen, quedan
+      // pendientes y se ven en el panel para reenviarlos.
+      `create table if not exists "avisos_suscripcion" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  tipo text not null,
+  para text,
+  enviado boolean not null default false,
+  motivo text,
+  data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  enviado_at timestamptz,
+  primary key (school_id, id)
+)`,
+      ...rls('"avisos_suscripcion"'),
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (
