@@ -54,6 +54,11 @@ export interface BrandTokens {
    * escuela no llega, se aclara hacia el blanco conservando su tono. Dentro de los módulos se usa accentOnNav.
    */
   accentOnHero: string
+  /**
+   * Mensaje 39: el mismo acento de texto, pero para las páginas públicas en modo claro (fondo blanco o
+   * #F3F6FA). También a 7:1; si no llega, se oscurece conservando el tono.
+   */
+  accentOnLight: string
   linkDark: string
   /** true si se tuvo que ajustar el tono del color principal para que el texto blanco se lea. */
   adjusted: boolean
@@ -66,6 +71,8 @@ const TARJETAS_OSCURO = ['#6aa8f0', '#f07a7e', '#5fcf8f', '#f5a35e', '#b096f0', 
 
 /** Fondos claros de la app sobre los que van enlaces y cifras con el color principal. */
 const SUPERFICIES_CLARAS = ['#f3f6fa', '#eef2f7']
+/** Fondos de las páginas públicas en modo claro (Mensaje 39). */
+const FONDOS_PUBLICOS_CLAROS = ['#ffffff', '#f3f6fa']
 /** Fondos oscuros donde van enlaces: superficies de la app y tarjetas pastel (20 % del tono, como `.dark [class*='subj-']`). */
 const SUPERFICIES_OSCURAS = [SURFACE_DARK, '#0a1322', '#172742', ...TARJETAS_OSCURO.map((c) => mix(SURFACE_DARK, c, 0.2))]
 
@@ -98,6 +105,7 @@ export function brandTokens(b: Branding): BrandTokens {
     nav,
     accentOnNav: ensureContrast(accent, nav, 4.6),
     accentOnHero: contrasteGarantizado(accent, nav, 7),
+    accentOnLight: legibleSobre(accent, FONDOS_PUBLICOS_CLAROS, '#000000', 7),
     linkDark: legibleSobre(ensureContrast(mix(primary, '#ffffff', 0.35), SURFACE_DARK, 4.8), [...SUPERFICIES_OSCURAS, mix(primary, SURFACE_DARK, 0.75)], '#ffffff'),
     adjusted: primary.toLowerCase() !== base.toLowerCase(),
   }
@@ -111,8 +119,8 @@ export function brandCss(b: Branding) {
   const t = brandTokens(b)
   const infoBg = mix(t.primary, '#ffffff', 0.9)
   const infoBgDark = mix(t.primary, SURFACE_DARK, 0.75)
-  return `:root{--c-primary:${t.primary};--c-primary-hover:${t.primaryHover};--c-link:${t.primary};--c-info:${t.primary};--c-info-bg:${infoBg};--c-focus:${t.primary};--c-nav:${t.nav};--c-accent:${t.accentOnNav};--c-brand-navy:${t.nav};--c-brand-accent:${t.accentOnNav};--c-acento-publico:${t.accentOnHero}}
-.dark{--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${mix(t.nav, '#000000', 0.25)}}`
+  return `:root{--c-primary:${t.primary};--c-primary-hover:${t.primaryHover};--c-link:${t.primary};--c-info:${t.primary};--c-info-bg:${infoBg};--c-focus:${t.primary};--c-nav:${t.nav};--c-accent:${t.accentOnNav};--c-brand-navy:${t.nav};--c-brand-accent:${t.accentOnNav};--c-acento-publico:${t.accentOnLight}}
+.dark{--c-acento-publico:${t.accentOnHero};--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${mix(t.nav, '#000000', 0.25)}}`
 }
 
 /** Convierte cualquier imagen (PNG, JPG, SVG) en PNG de máximo 480×240 px, conservando transparencia. */
