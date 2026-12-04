@@ -53,7 +53,7 @@ const buzonEnArchivo = (ruta: string): AdaptadorCorreo => {
     nombre: `Buzón local (${ruta})`,
     demo: true,
     enviar: async (mensajes) => {
-      for (const m of mensajes) appendFileSync(ruta, `${JSON.stringify({ para: m.para, asunto: m.asunto, texto: m.texto })}\n`)
+      for (const m of mensajes) appendFileSync(ruta, `${JSON.stringify({ para: m.para, asunto: m.asunto, texto: m.texto, adjuntos: m.adjuntos?.map((a) => ({ nombre: a.nombre, bytes: Buffer.from(a.base64, 'base64').length })) })}\n`)
       return demo.enviar(mensajes)
     },
   }
@@ -119,6 +119,8 @@ createServer(async (req, res) => {
       const sinCuerpo = req.method === 'GET' || req.method === 'HEAD' || trozos.length === 0
       const headers = new Headers()
       for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
+      // Como hace Vercel: la IP de quien llama (evidencia de la aceptación de los términos, Mensaje 40).
+      if (!headers.has('x-forwarded-for') && req.socket.remoteAddress) headers.set('x-forwarded-for', req.socket.remoteAddress)
       const r = await api(new Request(url, { method: req.method, headers, body: sinCuerpo ? undefined : Buffer.concat(trozos) }), entorno)
       res.writeHead(r.status, Object.fromEntries(r.headers))
       res.end(Buffer.from(await r.arrayBuffer()))

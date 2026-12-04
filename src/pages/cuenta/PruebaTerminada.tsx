@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Notice } from '../../components/ui'
+import { Button, LinkButton, Notice } from '../../components/ui'
 import { cuentaApi } from '../../data/cuenta'
 import { formatDate } from '../../lib/format'
 import { useIdioma } from '../../lib/idioma'
@@ -21,6 +21,8 @@ export function PruebaTerminada() {
     <AuthLayout title={P.titulo} subtitle={P.subtitulo(cuenta.escuela.nombre, cuenta.escuela.trialEndsAt ? formatDate(cuenta.escuela.trialEndsAt) : null)}>
       <div className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm">
         <p className="text-heading">{P.datos}</p>
+        {/* Mensaje 40: la administradora contrata en línea; el contacto queda como alternativa. */}
+        {cuenta.perfil?.tipo === 'administrador' && !cuenta.rol && <LinkButton to="/contratar" icon="tarjeta">{t.contratacion.contratarAhora}</LinkButton>}
         <a href={contacto} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary no-underline hover:bg-primary-hover">
           {P.contactar}
         </a>
@@ -42,6 +44,7 @@ export function PruebaTerminada() {
 /** Aviso del tablero del administrador con los días de prueba que quedan. */
 export function BannerPrueba() {
   const { cuenta, actualizarCuenta } = useStore()
+  const { t } = useIdioma()
   if (!cuenta || cuenta.escuela.diasRestantes === null || cuenta.perfil?.tipo !== 'administrador') return null
   const dias = cuenta.escuela.diasRestantes
   const progreso = Math.min(1, Math.max(0, (30 - dias) / 30))
@@ -52,6 +55,7 @@ export function BannerPrueba() {
           Prueba gratis: {dias === 1 ? 'te queda 1 día' : `te quedan ${dias} días`}
           <span className="block text-sm font-normal text-muted">Termina el {cuenta.escuela.trialEndsAt ? formatDate(cuenta.escuela.trialEndsAt) : ''}. Tus datos se conservan al contratar.</span>
         </p>
+        <LinkButton to="/contratar" variant="secundario" icon="tarjeta">{t.contratacion.contratarAhora}</LinkButton>
         {cuenta.puedeSimularPrueba && (
           <Button variant="fantasma" onClick={() => void cuentaApi.prueba(cuenta.token, 'vencer').then(actualizarCuenta)}>
             Solo pruebas: terminar la prueba

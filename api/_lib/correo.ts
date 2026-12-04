@@ -18,6 +18,8 @@ export interface Mensaje {
   asunto: string
   texto: string
   html: string
+  /** Mensaje 40: archivos adjuntos (PDF de la licencia y de los términos), en base64. */
+  adjuntos?: { nombre: string; base64: string }[]
 }
 
 export interface ResultadoEnvio {
@@ -60,9 +62,12 @@ export class CorreoResend implements AdaptadorCorreo {
 
   async enviar(mensajes: Mensaje[]): Promise<ResultadoEnvio[]> {
     const salida: ResultadoEnvio[] = []
+    // Con adjuntos va uno por uno a /emails (el envío por lotes de Resend no acepta adjuntos).
+    for (const m of mensajes.filter((x) => x.adjuntos?.length)) salida.push(await this.enviarUno(m))
+    const sinAdjuntos = mensajes.filter((x) => !x.adjuntos?.length)
     // Resend acepta hasta 100 correos por petición en /emails/batch.
-    for (let i = 0; i < mensajes.length; i += 100) {
-      const parte = mensajes.slice(i, i + 100)
+    for (let i = 0; i < sinAdjuntos.length; i += 100) {
+      const parte = sinAdjuntos.slice(i, i + 100)
       try {
         const r = await fetch('https://api.resend.com/emails/batch', {
           method: 'POST',
@@ -80,6 +85,23 @@ export class CorreoResend implements AdaptadorCorreo {
       }
     }
     return salida
+  }
+
+  private async enviarUno(m: Mensaje): Promise<ResultadoEnvio> {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.llave}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ from: this.remitente, to: [m.para], subject: m.asunto, text: m.texto, html: m.html, attachments: (m.adjuntos ?? []).map((a) => ({ filename: a.nombre, content: a.base64 })) }),
+      })
+      if (r.ok) return { para: m.para, enviado: true }
+      const detalle = await r.text().catch(() => '')
+      console.error('[edugrid-correo] Resend respondió', r.status, detalle.slice(0, 300))
+      return { para: m.para, enviado: false, motivo: `El servicio de correo respondió con error ${r.status}.` }
+    } catch (e) {
+      console.error('[edugrid-correo] Sin conexión con Resend', e)
+      return { para: m.para, enviado: false, motivo: 'No se pudo conectar con el servicio de correo.' }
+    }
   }
 }
 

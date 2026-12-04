@@ -134,6 +134,7 @@ const RUTAS: [prefijo: string, regla: Regla, exacta?: boolean][] = [
   ['/admin/cobro', 'soloAdmin'],
   ['/admin/permisos', 'soloAdmin'],
   ['/admin/respaldo', 'soloAdmin'],
+  ['/admin/suscripcion', 'soloAdmin'],
 ]
 
 export function reglaDeRuta(pathname: string): Regla {
