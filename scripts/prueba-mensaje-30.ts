@@ -467,7 +467,7 @@ ok('un respaldo automático que falla (copia externa o el respaldo mismo) o que 
   const publica = await salud()
   assert.equal(publica.ok, true)
   assert.deepEqual(publica.version, { commit: 'abc123def456', entorno: 'preview' })
-  assert.equal(publica.migracion, 13)
+  assert.equal(publica.migracion, 14)
   assert.ok(publica.monitoreo.escuelas >= 2 && (publica.monitoreo.datos?.medidas ?? 0) >= 1)
   assert.ok(publica.monitoreo.respaldos.conRespaldo >= 2 && publica.monitoreo.respaldos.ultimo)
   assert.equal(publica.monitoreo.porEscuela, undefined)

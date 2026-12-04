@@ -109,6 +109,7 @@ const ADMIN_SETTINGS: SettingsDef[] = [
   { to: '/admin/lugares-qr', icon: 'qr', color: 'verde' },
   { to: '/admin/permisos', icon: 'escudo', color: 'morado' },
   { to: '/admin/respaldo', icon: 'nube', color: 'turquesa' },
+  { to: '/admin/suscripcion', icon: 'tarjeta', color: 'azul' },
   { to: '/admin/bitacora', icon: 'bitacora', color: 'gris' },
   { to: '/privacidad', icon: 'candado', color: 'turquesa' },
 ]

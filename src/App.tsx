@@ -45,7 +45,9 @@ import { PruebaTerminada } from './pages/cuenta/PruebaTerminada'
 import { PayPage } from './pages/pay/PayPage'
 import { StatementPage } from './pages/pay/StatementPage'
 import { Privacy } from './pages/Privacy'
-import { Terminos } from './pages/Terminos'
+import { AcuerdoTratamiento, LicenciaUso, Terminos } from './pages/Terminos'
+import { Contratar } from './pages/cuenta/Contratar'
+import { SuscripcionPage } from './pages/admin/SuscripcionPage'
 import { AvisoPrivacidad } from './pages/AvisoPrivacidad'
 import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './pages/student/StudentPages'
 import { useStore } from './state/context'
@@ -68,7 +70,15 @@ export function App() {
   if (cuenta?.escuela.pruebaVencida)
     return (
       <HashRouter>
-        <PruebaTerminada />
+        <Routes>
+          {/* Mensaje 40: con la prueba terminada se puede contratar (y leer los documentos). */}
+          <Route path="/contratar" element={<Contratar />} />
+          <Route path="/terminos" element={<Terminos />} />
+          <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
+          <Route path="/acuerdo-tratamiento-datos" element={<AcuerdoTratamiento />} />
+          <Route path="/licencia-uso" element={<LicenciaUso />} />
+          <Route path="*" element={<PruebaTerminada />} />
+        </Routes>
       </HashRouter>
     )
   if (session && (status === 'cargando' || status === 'sin-datos')) return <LoadingState label="Cargando EDUGRID…" />
@@ -112,6 +122,10 @@ export function App() {
         {/* Documentos legales de la plataforma (Mensaje 23): públicos, con o sin sesión. */}
         <Route path="/terminos" element={<Terminos />} />
         <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
+        {/* Mensaje 40: acuerdo de tratamiento, licencia de uso y contratación (la pantalla pide sesión de administradora). */}
+        <Route path="/acuerdo-tratamiento-datos" element={<AcuerdoTratamiento />} />
+        <Route path="/licencia-uso" element={<LicenciaUso />} />
+        <Route path="/contratar" element={<Contratar />} />
         {/* Mensaje 29: administración de la plataforma (fuera de cualquier escuela; la API exige EDUGRID_ADMINS_PLATAFORMA). */}
         <Route path="/plataforma" element={<PlataformaPage />} />
         {!session && <Route path="/demo" element={<DemoLogin />} />}
@@ -140,6 +154,7 @@ export function App() {
           <Route path="/admin/cobro" element={<RequireRole roles={['admin']}><CobroSettings /></RequireRole>} />
           <Route path="/admin/permisos" element={<RequireRole roles={['admin']}><Permissions /></RequireRole>} />
           <Route path="/admin/respaldo" element={<RequireRole roles={['admin']}><RespaldoPage /></RequireRole>} />
+          <Route path="/admin/suscripcion" element={<RequireRole roles={['admin']}><SuscripcionPage /></RequireRole>} />
           <Route path="/admin/bitacora" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
 
           <Route path="/docente" element={<RequireRole roles={['docente']}><TeacherHome /></RequireRole>} />

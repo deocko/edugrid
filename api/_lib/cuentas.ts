@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
+import { consultasResumen, resumenDe } from './suscripcion.js'
 import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAceptacion, insertarFilas, type AceptacionTerminos } from './servicio.js'
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
@@ -168,7 +169,7 @@ export async function leerSesion(db: Ejecutor, token: string, op: Opciones): Pro
   if (!escuela) return null
   await asegurarEsquema(db)
   const h = huella(token)
-  const [s, perfiles, esc, rolFila, accesos] = await enEscuela(db, escuela, [
+  const [s, perfiles, esc, rolFila, accesos, susFilas, susEstado] = await enEscuela(db, escuela, [
     {
       text: `select s.id, s.perfil_id, s.expira_at, u.id as usuario_id, u.nombre, u.correo from "sesiones" s
 join "usuarios" u on u.school_id = s.school_id and u.id = s.usuario_id
@@ -196,6 +197,8 @@ where s.school_id = $1 and s.token = $2`,
       text: PERFILES_CON_ACCESO.replace('p.usuario_id = $2', `p.usuario_id = (select usuario_id from "sesiones" where school_id = $1 and token = $2)`),
       params: [escuela, h],
     },
+    // Mensaje 40: suscripción pagada (estado, vigencia). Con suscripción ya no cuenta la prueba gratis.
+    ...consultasResumen(escuela),
   ])
   const fila = s?.[0]
   const e = esc?.[0]
@@ -204,7 +207,8 @@ where s.school_id = $1 and s.token = $2`,
   const conAcceso = new Set((accesos ?? []).map((f) => String(f.id)))
   if (fila.perfil_id && !conAcceso.has(String(fila.perfil_id))) return null
   const lista = (perfiles ?? []).map(aPerfil).filter((p) => conAcceso.has(p.id))
-  const fin = e.trial_ends_at ? fecha(e.trial_ends_at) : null
+  const suscripcion = resumenDe(susFilas ?? [], susEstado?.[0], op.ahora())
+  const fin = e.trial_ends_at && !suscripcion ? fecha(e.trial_ends_at) : null
   const restante = fin ? fin.getTime() - op.ahora().getTime() : null
   return {
     token,
@@ -219,6 +223,7 @@ where s.school_id = $1 and s.token = $2`,
       trialEndsAt: fin ? fin.toISOString() : null,
       diasRestantes: restante === null ? null : Math.max(0, Math.ceil(restante / DIA)),
       pruebaVencida: restante !== null && restante <= 0,
+      suscripcion,
     },
     puedeSimularPrueba: op.puedeSimularPrueba,
     contacto: op.contacto,

@@ -1,4 +1,7 @@
-// Documentos legales de la plataforma EDUGRID (Mensaje 23). La versión la usan la página de
-// términos, la casilla de aceptación y el servidor al guardar la aceptación de cada cuenta.
-// Al cambiar el texto de los términos o del aviso, sube esta versión.
-export const TERMINOS_VERSION = '2026-12-01-borrador'
+// BORRADOR — pendiente de revisión de abogado antes de la primera venta real.
+// Documentos legales de la plataforma EDUGRID (Mensaje 23; paquete ampliado en el Mensaje 40).
+// La versión la usan las páginas legales, la casilla de aceptación, la contratación (/contratar) y
+// el servidor al guardar cada aceptación. El texto de cada documento vive en src/data/legal/.
+// Al cambiar el texto de cualquier documento (términos, aviso, acuerdo de tratamiento o licencia),
+// sube esta versión: una Escuela que ya aceptó otra versión tendrá que volver a leer y aceptar.
+export const TERMINOS_VERSION = '2026-12-04-borrador'

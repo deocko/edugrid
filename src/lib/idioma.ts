@@ -6,6 +6,7 @@
 // Mensaje 27: la sección `panel` (en idiomaPanel.ts) cubre además el marco del área con sesión.
 import { useSyncExternalStore } from 'react'
 import { panelEn, panelEs } from './idiomaPanel'
+import { contratacionEn, contratacionEs } from './idiomaContratacion'
 import type { TipoPerfil } from '../data/cuentaTipos'
 import type { Level } from '../data/types'
 
@@ -225,11 +226,17 @@ const es = {
     terminosSub: 'Uso de la plataforma EDUGRID',
     avisoTitulo: 'Aviso de privacidad',
     avisoSub: 'Plataforma EDUGRID (LFPDPPP)',
+    acuerdoTitulo: 'Acuerdo de Tratamiento de Datos',
+    acuerdoSub: 'La Escuela es responsable; EDUGRID, encargado',
+    licenciaTitulo: 'Licencia de Uso',
+    licenciaSub: 'Se emite con folio tras cada pago',
     version: (v: string) => `Versión ${v}`,
-    borrador: 'Borrador pendiente de revisión legal. Los datos entre corchetes ([RAZÓN SOCIAL], [DOMICILIO], [CORREO DE CONTACTO], [TELÉFONO]) se completarán antes de publicarse.',
+    borrador: 'BORRADOR — pendiente de revisión de abogado antes de la primera venta real. Los datos entre corchetes ([RAZÓN SOCIAL], [DOMICILIO], [CORREO], [TELÉFONO]) se completarán antes de publicarse.',
     soloEspanol: '',
   },
   panel: panelEs,
+  /** Mensaje 40: contratación (/contratar), suscripción y banner de suspensión. */
+  contratacion: contratacionEs,
   recaptcha: {
     errNoDisponible: 'No se pudo cargar la verificación de seguridad (reCAPTCHA). Revisa tu conexión e intenta de nuevo.',
   },
@@ -523,11 +530,16 @@ const en: Textos = {
     terminosSub: 'Use of the EDUGRID platform',
     avisoTitulo: 'Privacy notice',
     avisoSub: 'EDUGRID platform (Mexican LFPDPPP)',
+    acuerdoTitulo: 'Data Processing Agreement',
+    acuerdoSub: 'The School is the controller; EDUGRID, the processor',
+    licenciaTitulo: 'License of Use',
+    licenciaSub: 'Issued with a folio after each payment',
     version: (v) => `Version ${v}`,
-    borrador: 'Draft pending legal review. The data in brackets ([RAZÓN SOCIAL], [DOMICILIO], [CORREO DE CONTACTO], [TELÉFONO]) will be completed before publication.',
+    borrador: 'DRAFT — pending review by a lawyer before the first real sale. The data in brackets ([RAZÓN SOCIAL], [DOMICILIO], [CORREO], [TELÉFONO]) will be completed before publication.',
     soloEspanol: 'The legal text is available in Spanish only for now.',
   },
   panel: panelEn,
+  contratacion: contratacionEn,
   recaptcha: {
     errNoDisponible: 'The security check (reCAPTCHA) could not load. Check your connection and try again.',
   },

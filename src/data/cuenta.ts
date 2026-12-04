@@ -2,6 +2,8 @@ import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
 import type { Branding, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
+import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
+import type { PlanPago } from '../lib/planes'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
@@ -98,6 +100,16 @@ export const cuentaApi = {
   plataformaGuardar: (token: string, llavePublica: string, llavePrivada: string) => pedir<ConektaPlataforma>('plataforma-conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token }),
   plataformaProbar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-probar', { cuerpo: {}, token }),
   plataformaBorrar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-borrar', { cuerpo: {}, token }),
+  // Mensaje 40: contratación de EDUGRID y suscripción (solo la administradora de la escuela).
+  contratar: (token: string) => pedir<EstadoContratacion>('contratar', { token }),
+  contratarOrden: (token: string, c: { plan: PlanPago; alumnosEstimados?: number; lectura: string; aceptaciones?: AceptacionEnviada[] }) =>
+    pedir<{ ordenId: string; urlPago: string; modo: string }>('contratar-orden', { cuerpo: c, token }),
+  contratarConfirmar: (token: string, ordenId: string) => pedir<ResultadoContratacion>('contratar-confirmar', { cuerpo: { ordenId }, token }),
+  suscripcion: (token: string) => pedir<PanelSuscripcion>('suscripcion', { token }),
+  suscripcionCancelar: (token: string) => pedir<ResumenSuscripcion>('suscripcion-cancelar', { cuerpo: {}, token }),
+  suscripcionReanudar: (token: string) => pedir<ResumenSuscripcion>('suscripcion-reanudar', { cuerpo: {}, token }),
+  suscripcionReenviar: (token: string, pagoId?: string) => pedir<{ enviado: boolean; motivo?: string }>('suscripcion-reenviar', { cuerpo: { pagoId }, token }),
+  suscripcionSimular: (token: string, accion: string) => pedir<ResumenSuscripcion>('suscripcion-simular', { cuerpo: { accion }, token }),
   respaldoDescargar: (token: string | undefined, id: string, pc?: string) =>
     pedir<{ manifiesto: Manifiesto }>('respaldo-descargar', { query: `?id=${encodeURIComponent(id)}${pc ? `&pc=${encodeURIComponent(pc)}` : ''}`, token }),
 }

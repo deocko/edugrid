@@ -404,6 +404,95 @@ from num where num.school_id = e.school_id`,
       `create index if not exists "perfiles_usuario" on "perfiles" (school_id, usuario_id)`,
     ],
   },
+  {
+    version: 14,
+    nombre: 'Contratación de EDUGRID: suscripciones con licencia, aceptaciones con evidencia (inmutables) y avisos',
+    sql: [
+      // Un periodo pagado por fila (historial de pagos). La licencia lleva folio EDU-AAAA-NNNN único y la
+      // orden de Conekta es única: confirmar dos veces el mismo pago nunca crea dos licencias.
+      `create table if not exists "suscripciones" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden_id text not null unique,
+  plan text not null check (plan in ('mensual', 'anual')),
+  alumnos integer not null check (alumnos > 0),
+  tramo text not null,
+  periodo_inicio timestamptz not null,
+  periodo_fin timestamptz not null check (periodo_fin > periodo_inicio),
+  subtotal numeric(12, 2) not null,
+  descuento numeric(12, 2) not null default 0,
+  iva numeric(12, 2) not null,
+  total numeric(12, 2) not null,
+  metodo text not null default 'tarjeta',
+  modo text not null check (modo in ('pruebas', 'real')),
+  licencia_folio text not null unique,
+  usuario_id text not null,
+  nombre text not null,
+  correo text not null,
+  version_terminos text not null,
+  aceptaciones text[] not null default '{}',
+  correo_estado text not null default 'pendiente' check (correo_estado in ('enviado', 'pendiente')),
+  correo_motivo text,
+  correo_intentos integer not null default 0,
+  correo_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      `create index if not exists "suscripciones_escuela_fin" on "suscripciones" (school_id, periodo_fin desc)`,
+      ...rls('"suscripciones"'),
+      // Estado de la Escuela frente a EDUGRID: fundadora (Piloto Fundador; hoy ninguna), cancelación pedida y
+      // los avisos ya mandados (por periodo), para no repetirlos.
+      `create table if not exists "suscripcion_estado" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  fundadora boolean not null default false,
+  cancelada_at timestamptz,
+  avisos jsonb not null default '{}'::jsonb,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"suscripcion_estado"'),
+      // El cron de avisos (sin sesión) solo puede LEER qué escuelas tienen suscripción y sus fechas.
+      `drop policy if exists para_cron on "suscripciones"`,
+      `create policy para_cron on "suscripciones" for select using (current_setting('edugrid.cron', true) = 'si')`,
+      `drop policy if exists para_cron on "suscripcion_estado"`,
+      `create policy para_cron on "suscripcion_estado" for select using (current_setting('edugrid.cron', true) = 'si')`,
+      // Evidencia de aceptación: quién (nombre y correo), qué documento, qué versión, el hash del texto,
+      // cuándo, la confirmación de lectura hasta abajo y la IP que vio el servidor. Sin llave foránea a la
+      // escuela a propósito: la evidencia no se borra aunque se eliminen los datos de la escuela.
+      `create table if not exists "aceptaciones_contrato" (
+  school_id text not null,
+  id text not null,
+  usuario_id text not null,
+  nombre text not null,
+  correo text not null,
+  documento text not null check (documento in ('terminos', 'aviso-privacidad', 'acuerdo-tratamiento')),
+  version text not null,
+  hash text not null check (hash ~ '^[0-9a-f]{64}$'),
+  scroll_confirmado boolean not null check (scroll_confirmado),
+  scroll jsonb not null,
+  ip text,
+  agente text,
+  orden_id text,
+  aceptada_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      `create index if not exists "aceptaciones_escuela_version" on "aceptaciones_contrato" (school_id, version, documento)`,
+      ...rls('"aceptaciones_contrato"'),
+      // Nunca se edita ni se borra (ni la app ni el dueño de la base sin quitar antes este candado).
+      `create or replace function edugrid_inmutable() returns trigger language plpgsql as $$
+begin
+  raise exception using errcode = '42501', message = 'El registro de aceptación es evidencia: no se puede editar ni borrar.';
+end $$`,
+      `drop trigger if exists aceptaciones_inmutables on "aceptaciones_contrato"`,
+      `create trigger aceptaciones_inmutables before update or delete on "aceptaciones_contrato" for each row execute function edugrid_inmutable()`,
+      `drop trigger if exists aceptaciones_sin_truncate on "aceptaciones_contrato"`,
+      `create trigger aceptaciones_sin_truncate before truncate on "aceptaciones_contrato" for each statement execute function edugrid_inmutable()`,
+      // Consecutivo de licencias por año (EDU-2026-0001…). Solo números: no lleva datos de ninguna escuela.
+      `create table if not exists "licencia_consecutivos" (
+  anio integer primary key,
+  ultimo integer not null
+)`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (
