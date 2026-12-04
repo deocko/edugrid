@@ -27,7 +27,7 @@ export function NotificationsPage() {
 
   return (
     <>
-      <PageHeader title="Notificaciones" subtitle={session.role === 'familia' ? 'Lo que pasa con tus hijos en la escuela, al momento.' : 'Lo que pasa en tu escuela, al momento.'} actions={unread.length > 0 ? <Button variant="secundario" icon="check" onClick={() => void readAll()}>Marcar todas como leídas</Button> : undefined} />
+      <PageHeader title="Notificaciones" subtitle={session.role === 'familia' ? 'Lo que pasa con tus hijas e hijos en la escuela, al momento.' : 'Lo que pasa en tu escuela, al momento.'} actions={unread.length > 0 ? <Button variant="secundario" icon="check" onClick={() => void readAll()}>Marcar todas como leídas</Button> : undefined} />
       {/* Mensaje 28: las mismas notificaciones pueden llegar al celular (push) */}
       <p className="mb-3 text-sm">
         <Link to="/ajustes/notificaciones" className="inline-flex items-center gap-1.5 font-semibold">

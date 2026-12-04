@@ -64,6 +64,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   CirclePlay,
+  Accessibility,
+  FileText,
+  Mic,
+  Square,
+  Type,
+  Video,
 } from 'lucide-react'
 
 const ICONS = {
@@ -128,6 +134,13 @@ const ICONS = {
   contraerMenu: PanelLeftClose,
   expandirMenu: PanelLeftOpen,
   reproducir: CirclePlay,
+  // Mensaje 41: entregas de tareas y accesibilidad.
+  accesibilidad: Accessibility,
+  archivo: FileText,
+  microfono: Mic,
+  detener: Square,
+  texto: Type,
+  video: Video,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

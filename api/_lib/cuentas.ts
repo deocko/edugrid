@@ -364,8 +364,8 @@ export function leerRegistro(cuerpo: unknown): DatosRegistro {
   if (nombre.length < 3 || nombre.length > 120) throw new ErrorCuenta(400, 'Escribe el nombre de la escuela (de 3 a 120 caracteres).')
   if (niveles.length === 0) throw new ErrorCuenta(400, 'Elige al menos un nivel que atiende la escuela.')
   if (!correoValido(correoContacto)) throw new ErrorCuenta(400, 'El correo de contacto de la escuela no tiene un formato válido.')
-  if (adminNombre.length < 3 || adminNombre.length > 120) throw new ErrorCuenta(400, 'Escribe el nombre del administrador.')
-  if (!correoValido(adminCorreo)) throw new ErrorCuenta(400, 'El correo del administrador no tiene un formato válido.')
+  if (adminNombre.length < 3 || adminNombre.length > 120) throw new ErrorCuenta(400, 'Escribe el nombre de la persona que administra la escuela.')
+  if (!correoValido(adminCorreo)) throw new ErrorCuenta(400, 'El correo de la persona que administra la escuela no tiene un formato válido.')
   if (subdominio && errorSubdominio(subdominio)) throw new ErrorCuenta(400, errorSubdominio(subdominio))
   // Mensaje 23: sin la casilla de términos marcada no se crea nada.
   if (c.aceptaTerminos !== true) throw new ErrorCuenta(400, MENSAJE_SIN_TERMINOS)
@@ -498,7 +498,7 @@ async function idPorSubdominio(db: Ejecutor, subdominio: string): Promise<string
 
 /** Configuración → General: el administrador cambia el subdominio. La dirección anterior deja de funcionar. */
 export async function cambiarSubdominio(db: Ejecutor, sesion: SesionPublica, valor: unknown, op: Opciones): Promise<SesionPublica> {
-  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el administrador puede cambiar la dirección de la escuela.')
+  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede cambiar la dirección de la escuela.')
   const subdominio = typeof valor === 'string' ? limpiarSubdominio(valor) : ''
   await exigirLibre(db, subdominio, sesion.escuela.subdominio)
   try {
@@ -513,7 +513,7 @@ export async function cambiarSubdominio(db: Ejecutor, sesion: SesionPublica, val
 /** Solo desarrollo y vista previa: vence la prueba ahora o la regresa a 30 días. */
 export async function simularPrueba(db: Ejecutor, sesion: SesionPublica, accion: unknown, op: Opciones): Promise<SesionPublica> {
   if (!op.puedeSimularPrueba) throw new ErrorCuenta(403, 'Simular la prueba solo se puede en desarrollo o en la vista previa.')
-  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el administrador puede hacerlo.')
+  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede hacerlo.')
   if (accion !== 'vencer' && accion !== 'reiniciar') throw new ErrorCuenta(400, 'Acción desconocida.')
   const ahora = op.ahora().getTime()
   const fin = accion === 'vencer' ? new Date(ahora - 60_000) : new Date(ahora + DIAS_PRUEBA * DIA)
@@ -564,11 +564,11 @@ function mensajeInvitacion(escuelaNombre: string, correo: string, nombre: string
   const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : nombres[0]
   const alumnos = perfiles.filter((p) => p.tipo === 'alumno').length
   const extra = [
-    ...(tipos.includes('familia') ? ['Con tu cuenta de familia verás a todos tus hijos inscritos en la escuela.'] : []),
+    ...(tipos.includes('familia') ? ['Con tu cuenta de familia verás a todas tus hijas e hijos inscritos en la escuela.'] : []),
     ...(alumnos
       ? [alumnos > 1 || tipos.includes('familia')
-          ? 'La misma cuenta incluye el perfil de alumno de tus hijos: desde ahí ves su horario, tareas y calificaciones.'
-          : 'Es la cuenta de alumno de la persona inscrita. Si el alumno es menor de edad, la madre, padre o tutor puede abrirla y ver su horario, tareas y calificaciones.']
+          ? 'La misma cuenta incluye el perfil de estudiante de tus hijas e hijos: desde ahí ves su horario, tareas y calificaciones.'
+          : 'Es la cuenta de estudiante de la persona inscrita. Si es menor de edad, su madre, padre, tutora o tutor puede abrirla y ver su horario, tareas y calificaciones.']
       : []),
   ]
   return mensajeConLiga({
@@ -614,7 +614,7 @@ limit 1`,
  * Solo el administrador puede invitar, y solo a fichas que existen en SU escuela.
  */
 export async function invitar(db: Ejecutor, sesion: SesionPublica, personas: PersonaInvitada[], ligas: Ligas, op: Opciones): Promise<ResultadoInvitacion[]> {
-  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el administrador puede enviar invitaciones.')
+  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede enviar invitaciones.')
   const escuela = sesion.escuela.id
   const porTabla = new Map<string, string[]>()
   for (const p of personas) porTabla.set(REFERENCIA[p.tipo].tabla, [...(porTabla.get(REFERENCIA[p.tipo].tabla) ?? []), p.referencia])
@@ -672,7 +672,7 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
     // cuenta (es la misma persona que ya ve a ese hijo como familia), sin otra invitación.
     if (p.tipo === 'alumno' && (await agregarAlumnoAFamilia(db, escuela, p.correo, p.referencia))) {
       yaTiene.add(`${p.correo}|${p.tipo}|${p.referencia}`)
-      resultados.push({ ...p, estado: 'ya-tiene-perfil', motivo: 'Se agregó el perfil de alumno a la cuenta de la familia: ya puede entrar como alumno.' })
+      resultados.push({ ...p, estado: 'ya-tiene-perfil', motivo: 'Se agregó el perfil de estudiante a la cuenta de la familia: ya puede entrar como estudiante.' })
       continue
     }
     const perfil: PerfilInv = { tipo: p.tipo, ref: p.referencia }
@@ -744,7 +744,7 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
 
 /** Invitaciones de la escuela con su estado, para las listas de Alumnos, Docentes y Familias. */
 export async function listarInvitaciones(db: Ejecutor, sesion: SesionPublica, op: Opciones): Promise<InvitacionAdmin[]> {
-  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el administrador puede ver las invitaciones.')
+  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede ver las invitaciones.')
   const escuela = sesion.escuela.id
   const [filas] = await enEscuela(db, escuela, [
     { text: `select * from "invitaciones" where school_id = $1 order by created_at desc limit 2000`, params: [escuela] },
@@ -764,7 +764,7 @@ export async function listarInvitaciones(db: Ejecutor, sesion: SesionPublica, op
 
 /** Reenvía una invitación pendiente o vencida: liga nueva (la anterior deja de servir) y 7 días más. */
 export async function reenviarInvitacion(db: Ejecutor, sesion: SesionPublica, id: unknown, ligas: Ligas, op: Opciones): Promise<ResultadoInvitacion> {
-  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el administrador puede enviar invitaciones.')
+  if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede enviar invitaciones.')
   if (typeof id !== 'string' || !id) throw new ErrorCuenta(400, 'Falta la invitación.')
   const escuela = sesion.escuela.id
   const [filas] = await enEscuela(db, escuela, [{ text: `select * from "invitaciones" where school_id = $1 and id = $2`, params: [escuela, id] }])

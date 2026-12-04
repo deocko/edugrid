@@ -6,7 +6,7 @@ export type TipoPerfil = 'administrador' | 'docente' | 'familia' | 'alumno'
 
 export const ROL_DE_PERFIL: Record<TipoPerfil, Role> = { administrador: 'admin', docente: 'docente', familia: 'familia', alumno: 'alumno' }
 export const PERFIL_DE_ROL: Record<Role, TipoPerfil> = { admin: 'administrador', docente: 'docente', familia: 'familia', alumno: 'alumno' }
-export const NOMBRE_PERFIL: Record<TipoPerfil, string> = { administrador: 'Administrador', docente: 'Docente', familia: 'Familia', alumno: 'Alumno' }
+export const NOMBRE_PERFIL: Record<TipoPerfil, string> = { administrador: 'Administración', docente: 'Docente', familia: 'Familia', alumno: 'Estudiante' }
 
 export interface PerfilPublico {
   id: string

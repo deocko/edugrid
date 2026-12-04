@@ -14,7 +14,7 @@ const CORREO: Record<EmailStatus['estado'], string> = {
   enviado: 'Enviado por correo',
   demo: 'Correo registrado (modo demo: no se envía)',
   pendiente: 'Correo pendiente',
-  'sin-correo': 'El responsable no tiene correo registrado',
+  'sin-correo': 'La familia no tiene correo registrado',
   error: 'No se pudo enviar el correo',
 }
 

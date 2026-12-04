@@ -316,12 +316,12 @@ step('Notificaciones de la dirección: «Lo que te llega: Entradas, salidas, avi
 const subtitulo = async (page, texto, quien) => {
   await page.goto(`${BASE}#/notificaciones`)
   await page.getByText(texto, { exact: true }).waitFor()
-  const otro = texto.includes('hijos') ? 'Lo que pasa en tu escuela, al momento.' : 'Lo que pasa con tus hijos en la escuela, al momento.'
+  const otro = texto.includes('hijos') ? 'Lo que pasa en tu escuela, al momento.' : 'Lo que pasa con tus hijas e hijos en la escuela, al momento.'
   if (await page.getByText(otro, { exact: true }).count()) fail(`${quien} ve el subtítulo de otro perfil`)
 }
 await subtitulo(adm, 'Lo que pasa en tu escuela, al momento.', 'La dirección')
 await subtitulo(doc, 'Lo que pasa en tu escuela, al momento.', 'La docente')
-await subtitulo(sinPush, 'Lo que pasa con tus hijos en la escuela, al momento.', 'La familia')
+await subtitulo(sinPush, 'Lo que pasa con tus hijas e hijos en la escuela, al momento.', 'La familia')
 step('Campana: la familia ve «Lo que pasa con tus hijos…»; dirección y docente, «Lo que pasa en tu escuela, al momento.»')
 step('Configuración de la dirección: tarjeta «Notificaciones» con su interruptor')
 

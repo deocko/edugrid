@@ -32,7 +32,7 @@ const GRUPOS = {
     en: ['Home', 'School community', 'Academic organization', 'Communication and calendar', 'Finances', 'Access control', 'System administration'],
     prueba: ['Comunidad escolar', 'Familias', '/admin/familias'],
     otro: 'Finanzas',
-    opciones: { 'Comunidad escolar': ['Alumnos', 'Familias', 'Docentes'], 'Organización académica': ['Ciclos y grupos', 'Clases', 'Aulas', 'Calificaciones'], 'Comunicación y agenda': ['Avisos', 'Calendario'], Finanzas: ['Pagos', 'Facturación'], 'Control de acceso': ['Entradas y salidas'], 'Administración del sistema': ['Configuración', 'Roles y permisos', 'Bitácora'] },
+    opciones: { 'Comunidad escolar': ['Alumnado', 'Familias', 'Docentes'], 'Organización académica': ['Ciclos y grupos', 'Clases', 'Aulas', 'Calificaciones'], 'Comunicación y agenda': ['Avisos', 'Calendario'], Finanzas: ['Pagos', 'Facturación'], 'Control de acceso': ['Entradas y salidas'], 'Administración del sistema': ['Configuración', 'Roles y permisos', 'Bitácora'] },
   },
   docente: {
     es: ['Inicio', 'Mi jornada', 'Gestión académica', 'Comunicación', 'Actualizaciones'],
@@ -42,7 +42,7 @@ const GRUPOS = {
     opciones: { 'Mi jornada': ['Horario', 'Asistencia', 'Escanear QR'], 'Gestión académica': ['Calificaciones', 'Tareas'], Comunicación: ['Chat', 'Avisos'], Actualizaciones: ['Novedades'] },
   },
   familia: {
-    es: ['Mis hijos', 'Acceso escolar', 'Comunicación escolar', 'Agenda escolar', 'Finanzas familiares'],
+    es: ['Mis hijas e hijos', 'Acceso escolar', 'Comunicación escolar', 'Agenda escolar', 'Finanzas familiares'],
     en: ['My children', 'School access', 'School communication', 'School calendar', 'Family finances'],
     prueba: ['Finanzas familiares', 'Mis tarjetas', '/familia/tarjetas'],
     otro: 'Agenda escolar',
@@ -58,9 +58,9 @@ const GRUPOS = {
 }
 /** Barra inferior: 4 accesos rápidos + «Más»/«Configuración». */
 const BARRA = {
-  admin: ['Inicio', 'Alumnos', 'Pagos', 'Avisos', 'Configuración'],
+  admin: ['Inicio', 'Alumnado', 'Pagos', 'Avisos', 'Configuración'],
   docente: ['Inicio', 'Horario', 'Asistencia', 'Avisos', 'Más'],
-  familia: ['Mis hijos', 'QR', 'Chat', 'Pagos', 'Más'],
+  familia: ['Hijas e hijos', 'QR', 'Chat', 'Pagos', 'Más'],
   alumno: ['Inicio', 'Horario', 'Tareas', 'Avisos', 'Más'],
 }
 
@@ -180,7 +180,7 @@ for (const quien of ['admin', 'docente', 'familia', 'alumno']) {
   const nombres = await nombresGrupos(p, 'lateral')
   if (!igual(nombres, ['Finanzas', 'Administración del sistema'])) fail(`Caja ve ${JSON.stringify(nombres)}`)
   const ops = await p.locator('aside [data-menu-agrupado] a').evaluateAll((as) => as.map((a) => a.textContent.trim()))
-  if (ops.some((o) => /Alumnos|Familias|Docentes|Bitácora|Roles/.test(o))) fail(`Caja ve opciones de otros roles: ${ops}`)
+  if (ops.some((o) => /Alumnado|Familias|Docentes|Bitácora|Roles/.test(o))) fail(`Caja ve opciones de otros roles: ${ops}`)
   await grupo(p, 'lateral', 'Administración del sistema').click()
   if (!(await p.locator('aside').getByRole('link', { name: 'Mi perfil', exact: true }).isVisible())) fail('Caja: «Mi perfil» no está en Administración del sistema')
   // Buscador: solo pagos (un solo tipo, sin chips).
@@ -347,7 +347,7 @@ for (const quien of ['docente', 'familia', 'alumno']) {
   const t0 = await hijos.first().textContent()
   if (!/Asistencia de hoy:/.test(t0) || !/Próxima actividad|Sin actividades/.test(t0) || !/Información académica/.test(t0)) fail(`Familia: resumen incompleto «${t0}»`)
   const accesos = await p.locator('[data-accesos-rapidos] li > * > span.min-w-0 > span > span.min-w-0').allTextContents()
-  if (!igual(accesos, ['Mis hijos', 'Credencial QR', 'Chat', 'Pagos'])) fail(`Familia: accesos ${JSON.stringify(accesos)}`)
+  if (!igual(accesos, ['Mis hijas e hijos', 'Credencial QR', 'Chat', 'Pagos'])) fail(`Familia: accesos ${JSON.stringify(accesos)}`)
   await p.locator('[data-accesos-rapidos]').scrollIntoViewIfNeeded()
   await p.screenshot({ path: `${SALIDA}/07-familia-tablero-390.png`, fullPage: true })
   step('Familia: una tarjeta por hijo con foto, nombre, grupo, asistencia de hoy, próxima actividad e información académica; 4 accesos rápidos')

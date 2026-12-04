@@ -8,7 +8,7 @@ import { useApp } from '../../state/context'
 
 /** Lo que cada perfil ya recibe en la campana de la app (el push es su espejo, nada más). */
 const QUE_RECIBE: Record<Role, string> = {
-  familia: 'Entradas y salidas de tus hijos, avisos de la escuela, novedades de sus docentes y mensajes del chat.',
+  familia: 'Entradas y salidas de tus hijas e hijos, avisos de la escuela, novedades de sus docentes y mensajes del chat.',
   docente: 'Avisos de la escuela y mensajes del chat.',
   admin: 'Entradas, salidas, avisos, mensajes y novedades de la escuela.',
   alumno: 'Tus avisos y mensajes.',

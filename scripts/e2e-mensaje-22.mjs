@@ -147,7 +147,7 @@ if ((await caja.locator('[data-rol-lateral]').innerText()).trim() !== 'Caja / Co
 // Mensaje 32: menú agrupado; se leen todas las opciones, también las de grupos cerrados.
 const menu = async (p) => (await p.locator('[data-menu-agrupado="lateral"] a > span.min-w-0').allTextContents()).map((t) => t.trim()).filter(Boolean)
 const menuCaja = await menu(caja)
-if (!menuCaja.includes('Pagos') || menuCaja.includes('Calificaciones') || menuCaja.includes('Bitácora') || menuCaja.includes('Alumnos') || menuCaja.includes('Configuración')) fail(`Menú de Caja: ${menuCaja}`)
+if (!menuCaja.includes('Pagos') || menuCaja.includes('Calificaciones') || menuCaja.includes('Bitácora') || menuCaja.includes('Alumnado') || menuCaja.includes('Configuración')) fail(`Menú de Caja: ${menuCaja}`)
 await caja.screenshot({ path: `${SALIDA}/03-caja-inicio-pagos.png`, fullPage: true })
 await caja.goto(`${BASE}#/pagos?registrar=1&alumno=${mateo.id}`)
 await caja.getByRole('radio', { name: /Inscripción efectivo/ }).check()

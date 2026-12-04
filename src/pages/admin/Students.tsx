@@ -43,19 +43,19 @@ export function Students() {
   return (
     <>
       <PageHeader
-        title="Alumnos"
-        subtitle={`${plural(db.students.filter((s) => s.status === 'activo').length, 'alumno inscrito', 'alumnos inscritos')} en el ciclo actual`}
+        title="Alumnado"
+        subtitle={`${plural(db.students.filter((s) => s.status === 'activo').length, 'estudiante inscrito', 'estudiantes inscritos')} en el ciclo actual`}
         actions={
           <>
             <Button icon="mas" onClick={() => setParams({ alta: '1' })}>
-              Inscribir alumno
+              Inscribir alumna o alumno
             </Button>
             <ImportarExcel tipo="alumnos" />
             <BotonExportar
               datos={() => ({
                 archivo: showWithdrawn ? 'alumnos-dados-de-baja' : 'alumnos',
-                hoja: 'Alumnos',
-                columnas: ['Alumno', 'Matrícula', 'Grupo', 'Consentimiento', 'Saldo'],
+                hoja: 'Alumnado',
+                columnas: ['Alumna o alumno', 'Matrícula', 'Grupo', 'Consentimiento', 'Saldo'],
                 filas: list.map((s) => [
                   studentName(s),
                   s.enrollmentId,
@@ -71,7 +71,7 @@ export function Students() {
       {created && (
         <div className="mb-4">
           <Notice tone="exito" icon="check">
-            <strong>{studentName(created)}</strong> quedó inscrito en {groupLabel(db, created.groupId)}.{' '}
+            <strong>{studentName(created)}</strong> quedó con inscripción en {groupLabel(db, created.groupId)}.{' '}
             <Link to={`/alumnos/${created.id}`} className="font-semibold underline">
               Ver expediente
             </Link>{' '}
@@ -107,14 +107,14 @@ export function Students() {
             )}
           </Field>
         </div>
-        <Switch className="mb-3" checked={showWithdrawn} onChange={setShowWithdrawn} label={`Mostrar alumnos dados de baja (${db.students.filter((s) => s.status === 'baja').length})`} />
+        <Switch className="mb-3" checked={showWithdrawn} onChange={setShowWithdrawn} label={`Mostrar bajas del alumnado (${db.students.filter((s) => s.status === 'baja').length})`} />
         {list.length === 0 ? (
-          <EmptyState icon="buscar" title={showWithdrawn ? 'No hay alumnos dados de baja' : db.students.some((s) => s.status === 'activo') ? 'No encontramos alumnos' : 'Aún no hay alumnos inscritos'}>{showWithdrawn ? 'Cuando des de baja a un alumno, aparecerá aquí.' : db.students.some((s) => s.status === 'activo') ? 'Prueba con otro nombre o quita los filtros.' : 'Inscribe a tu primer alumno o impórtalos desde Excel.'}</EmptyState>
+          <EmptyState icon="buscar" title={showWithdrawn ? 'No hay bajas en el alumnado' : db.students.some((s) => s.status === 'activo') ? 'No encontramos a nadie con ese nombre' : 'Aún no hay alumnado inscrito'}>{showWithdrawn ? 'Cuando des de baja a una alumna o un alumno, aparecerá aquí.' : db.students.some((s) => s.status === 'activo') ? 'Prueba con otro nombre o quita los filtros.' : 'Inscribe a tu primera alumna o alumno, o importa al alumnado desde Excel.'}</EmptyState>
         ) : (
-          <Table caption="Lista de alumnos">
+          <Table caption="Lista del alumnado">
             <thead>
               <tr>
-                <th className={TH}>Alumno</th>
+                <th className={TH}>Alumna o alumno</th>
                 <th className={TH}>Grupo</th>
                 <th className={`${TH} hidden md:table-cell`}>Consentimiento</th>
                 <th className={`${TH} text-right`}>Saldo</th>
@@ -148,7 +148,7 @@ export function Students() {
         )}
       </Card>
       <InvitacionesModulo tipo="alumno" />
-      <Modal open={open} onClose={() => setParams({})} title="Inscribir alumno">
+      <Modal open={open} onClose={() => setParams({})} title="Inscribir alumna o alumno">
         <EnrollForm
           onDone={(s, r) => {
             setCreated(s)
@@ -192,9 +192,9 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
     const curp = form.curp.trim().toUpperCase()
     if (!form.firstName.trim() || !form.lastName.trim() || !form.birthDate || !form.groupId) return setError('Completa nombre, apellidos, fecha de nacimiento y grupo.')
     if (curp && !CURP_RE.test(curp)) return setError('La CURP no tiene el formato correcto (18 caracteres).')
-    if (form.guardianMode === 'nuevo' && (!form.gFirst.trim() || !form.gLast.trim() || !form.gPhone.trim())) return setError('Escribe nombre, apellidos y teléfono de la madre, padre o tutor.')
-    if (form.guardianMode === 'existente' && !form.guardianId) return setError('Elige a la madre, padre o tutor.')
-    if (!form.consent) return setError('Para inscribir a un menor se necesita el consentimiento de su madre, padre o tutor.')
+    if (form.guardianMode === 'nuevo' && (!form.gFirst.trim() || !form.gLast.trim() || !form.gPhone.trim())) return setError('Escribe nombre, apellidos y teléfono de la madre, padre, tutora o tutor.')
+    if (form.guardianMode === 'existente' && !form.guardianId) return setError('Elige a la madre, padre, tutora o tutor.')
+    if (!form.consent) return setError('Para inscribir a un menor se necesita el consentimiento de su madre, padre, tutora o tutor.')
 
     const now = nowISO()
     let guardianId = form.guardianId
@@ -211,7 +211,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
         else await repo.update('guardians', guardianId, { consentAt: db.guardians.find((g) => g.id === guardianId)?.consentAt ?? now })
         await repo.insert('students', [student])
       },
-      { action: 'Inscribió alumno', detail: `${studentName(student)} en ${groupLabel(db, student.groupId)}` },
+      { action: 'Inscribió a estudiante', detail: `${studentName(student)} en ${groupLabel(db, student.groupId)}` },
     )
     // La familia nueva con correo recibe su invitación; el alumno (desde primaria) también, al correo de su tutor.
     // E1: con un tutor ya registrado, el hijo nuevo también recibe su perfil de Alumno (si la familia ya
@@ -228,7 +228,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4" noValidate>
       <fieldset className="grid gap-3 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-bold text-heading">Datos del alumno</legend>
+        <legend className="mb-2 text-sm font-bold text-heading">Datos de la alumna o el alumno</legend>
         <Field label="Nombre(s)">{(id) => <Input id={id} value={form.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="off" />}</Field>
         <Field label="Apellidos">{(id) => <Input id={id} value={form.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="off" />}</Field>
         <Field label="Fecha de nacimiento">{(id) => <DateInput id={id} value={form.birthDate} onChange={(v) => set('birthDate', v)} />}</Field>
@@ -286,20 +286,20 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
           {db.groups.length === 0 && (
             <p className="mt-2 text-sm text-warning" role="status">
               Tu escuela todavía no tiene grupos. Créalos en{' '}
-              <Link to="/admin/escuela" className="font-semibold text-link underline">Ciclos y grupos</Link> o importa tus alumnos desde Excel (la vista previa te avisa antes de crear un grupo).
+              <Link to="/admin/escuela" className="font-semibold text-link underline">Ciclos y grupos</Link> o importa a tu alumnado desde Excel (la vista previa te avisa antes de crear un grupo).
             </p>
           )}
         </div>
       </fieldset>
 
       <fieldset className="space-y-3">
-        <legend className="mb-2 text-sm font-bold text-heading">Madre, padre o tutor</legend>
+        <legend className="mb-2 text-sm font-bold text-heading">Madre, padre, tutora o tutor</legend>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="inline-flex min-h-11 items-center gap-2">
             <input type="radio" name="gmode" checked={form.guardianMode === 'nuevo'} onChange={() => set('guardianMode', 'nuevo')} className="size-5 accent-[var(--c-primary)]" /> Registrar nuevo
           </label>
           <label className="inline-flex min-h-11 items-center gap-2">
-            <input type="radio" name="gmode" checked={form.guardianMode === 'existente'} onChange={() => set('guardianMode', 'existente')} className="size-5 accent-[var(--c-primary)]" /> Ya está registrado (hermanos)
+            <input type="radio" name="gmode" checked={form.guardianMode === 'existente'} onChange={() => set('guardianMode', 'existente')} className="size-5 accent-[var(--c-primary)]" /> Ya tiene registro (hermanas o hermanos)
           </label>
         </div>
         {form.guardianMode === 'existente' ? (
@@ -329,7 +329,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
       <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
         <input type="checkbox" checked={form.consent} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[var(--c-primary)]" />
         <span>
-          La madre, padre o tutor leyó el{' '}
+          La madre, padre, tutora o tutor leyó el{' '}
           <Link to="/privacidad" className="font-semibold text-link underline" target="_blank">
             aviso de privacidad
           </Link>{' '}
@@ -340,7 +340,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
       {error && <Notice tone="peligro">{error}</Notice>}
       <div className="flex justify-end">
         <Button type="submit" icon="check">
-          Inscribir alumno
+          Inscribir alumna o alumno
         </Button>
       </div>
     </form>

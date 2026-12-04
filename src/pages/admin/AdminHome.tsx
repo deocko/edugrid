@@ -50,7 +50,7 @@ export function AdminHome() {
               Escanear entradas
             </LinkButton>
             <LinkButton to="/admin/alumnos?alta=1" variant="secundario" icon="mas">
-              Inscribir alumno
+              Inscribir alumna o alumno
             </LinkButton>
             <LinkButton to="/pagos?registrar=1" variant="secundario" icon="pagos">
               Registrar pago
@@ -66,15 +66,15 @@ export function AdminHome() {
         </Card>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Alumnos activos" value={active.length} hint={`${plural(groupsCount, 'grupo', 'grupos')} en ${levels.length === 1 ? LEVEL_LABEL[levels[0]!] : plural(levels.length, 'nivel', 'niveles')}`} icon="alumnos" tone="info" to="/admin/alumnos" action="Ver alumnos" />
+        <Stat label="Alumnado activo" value={active.length} hint={`${plural(groupsCount, 'grupo', 'grupos')} en ${levels.length === 1 ? LEVEL_LABEL[levels[0]!] : plural(levels.length, 'nivel', 'niveles')}`} icon="alumnos" tone="info" to="/admin/alumnos" action="Ver alumnado" />
         <Stat label="Asistencia (5 días)" value={`${presentRate}%`} hint="Presentes y retardos" icon="asistencia" tone="exito" progress={presentRate / 100} to="/docente/asistencia" action="Ver listas" />
         <Stat label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="info" progress={expected ? Math.min(1, collected / expected) : 0} to="/pagos" action="Ver pagos" />
-        <Stat label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumno', 'alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos" action="Cobrar" />
+        <Stat label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumna o alumno', 'alumnas y alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos" action="Cobrar" />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Card title="Alumnos por nivel" className="lg:col-span-2">
-          {active.length === 0 && <p className="mb-3 text-sm text-muted">Aún no hay alumnos inscritos. Inscríbelos o impórtalos desde Excel en Alumnos.</p>}
+        <Card title="Alumnado por nivel" className="lg:col-span-2">
+          {active.length === 0 && <p className="mb-3 text-sm text-muted">Aún no hay alumnado inscrito. Inscríbelo o impórtalo desde Excel en Alumnado.</p>}
           <ul className="space-y-3">
             {byLevel.map((b) => (
               <li key={b.level} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-3 text-sm">
@@ -90,7 +90,7 @@ export function AdminHome() {
         <Card title="Pendientes">
           <ul className="space-y-3 text-sm">
             <li className="flex items-center justify-between gap-2">
-              <span>Consentimientos de tutores sin firmar</span>
+              <span>Consentimientos de las familias sin firmar</span>
               <Badge tone={pendingConsent.length ? 'aviso' : 'exito'}>{pendingConsent.length}</Badge>
             </li>
             <li className="flex items-center justify-between gap-2">
@@ -124,7 +124,7 @@ export function AdminHome() {
             ))}
           </ul>
         </Card>
-        <Card title="Inscripciones recientes" action={<Link to="/admin/alumnos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver alumnos</Link>}>
+        <Card title="Inscripciones recientes" action={<Link to="/admin/alumnos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver alumnado</Link>}>
           {newest.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay inscripciones en este ciclo.</p>}
           <ul className="divide-y divide-line">
             {newest.map((s) => (

@@ -167,7 +167,7 @@ await p.context().close()
 step('No aparece con la app instalada (display-mode: standalone y navigator.standalone de iOS) ni en escritorio')
 
 // ── 6. Otros perfiles también la ven (cualquier sesión)
-for (const [boton, ruta] of [['Ingresar como administrador.', /#\/admin$/], ['Ingresar como docente.', /#\/docente$/], ['Ingresar como alumno.', /#\/alumno$/]]) {
+for (const [boton, ruta] of [['Ingresar como administración.', /#\/admin$/], ['Ingresar como docente.', /#\/docente$/], ['Ingresar como estudiante.', /#\/alumno$/]]) {
   p = await contexto({ ...MOVIL, userAgent: ANDROID }, conEvento('accepted'))
   await p.goto(`${BASE}#/demo`)
   await p.getByRole('button', { name: boton }).click()

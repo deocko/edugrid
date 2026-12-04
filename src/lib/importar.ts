@@ -30,7 +30,7 @@ const NIVELES: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'prepa
 
 export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
   alumnos: [
-    { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres del alumno.', ejemplo: ['EJEMPLO Sofía', 'EJEMPLO Diego'] },
+    { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres de la alumna o el alumno.', ejemplo: ['EJEMPLO Sofía', 'EJEMPLO Diego'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Ramírez López (DEMO)', 'Ramírez López (DEMO)'] },
     { clave: 'fechaNacimiento', titulo: 'Fecha de nacimiento', obligatoria: true, ayuda: 'AAAA-MM-DD o DD/MM/AAAA.', ejemplo: ['2017-03-14', '2019-09-02'] },
     { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kinder, Primaria, Secundaria, Preparatoria o Universidad (también se entiende «Licenciatura»).', ejemplo: ['Primaria', 'Primaria'] },
@@ -38,24 +38,24 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
     { clave: 'grupo', titulo: 'Grupo', obligatoria: true, ayuda: 'Letra del grupo, por ejemplo A. Si no existe, se crea.', ejemplo: ['A', 'B'] },
     { clave: 'carrera', titulo: 'Carrera', obligatoria: false, ayuda: 'Solo universidad: nombre o clave de la carrera (por ejemplo ISC), como aparece en Ciclos y grupos → Carreras. Déjala vacía en los demás niveles.', ejemplo: ['', ''] },
     { clave: 'curp', titulo: 'CURP', obligatoria: false, ayuda: '18 caracteres. Se puede capturar después.', ejemplo: ['', ''] },
-    { clave: 'correo', titulo: 'Correo del alumno', obligatoria: false, ayuda: 'Si el alumno tiene correo propio, ahí le llega su invitación. Si no, le llega a su tutor.', ejemplo: ['', ''] },
-    { clave: 'tutorNombre', titulo: 'Nombre del tutor', obligatoria: false, ayuda: 'Madre, padre o tutor. Hermanos con el mismo correo de tutor quedan con la misma familia.', ejemplo: ['EJEMPLO Laura', 'EJEMPLO Laura'] },
-    { clave: 'tutorApellidos', titulo: 'Apellidos del tutor', obligatoria: false, ayuda: 'Obligatorio si escribiste el nombre del tutor.', ejemplo: ['López Ortega (DEMO)', 'López Ortega (DEMO)'] },
+    { clave: 'correo', titulo: 'Correo de la alumna o alumno', alias: ['Correo del alumno'], obligatoria: false, ayuda: 'Si tiene correo propio, ahí le llega su invitación. Si no, le llega a su familia.', ejemplo: ['', ''] },
+    { clave: 'tutorNombre', titulo: 'Nombre de la persona tutora', alias: ['Nombre del tutor'], obligatoria: false, ayuda: 'Madre, padre, tutora o tutor. Hermanas y hermanos con el mismo correo quedan con la misma familia.', ejemplo: ['EJEMPLO Laura', 'EJEMPLO Laura'] },
+    { clave: 'tutorApellidos', titulo: 'Apellidos de la persona tutora', alias: ['Apellidos del tutor'], obligatoria: false, ayuda: 'Obligatorio si escribiste el nombre de la persona tutora.', ejemplo: ['López Ortega (DEMO)', 'López Ortega (DEMO)'] },
     { clave: 'tutorParentesco', titulo: 'Parentesco', obligatoria: false, ayuda: 'Madre, Padre, Tutor o Tutora. Si se deja vacío: Tutor.', ejemplo: ['Madre', 'Madre'] },
-    { clave: 'tutorCorreo', titulo: 'Correo del tutor', obligatoria: false, ayuda: 'Ahí le llega la invitación a la familia.', ejemplo: ['laura.ejemplo@demo.edugrid.mx', 'laura.ejemplo@demo.edugrid.mx'] },
-    { clave: 'tutorTelefono', titulo: 'Teléfono del tutor', obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000000', '5500000000'] },
+    { clave: 'tutorCorreo', titulo: 'Correo de la persona tutora', alias: ['Correo del tutor'], obligatoria: false, ayuda: 'Ahí le llega la invitación a la familia.', ejemplo: ['laura.ejemplo@demo.edugrid.mx', 'laura.ejemplo@demo.edugrid.mx'] },
+    { clave: 'tutorTelefono', titulo: 'Teléfono de la persona tutora', alias: ['Teléfono del tutor'], obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000000', '5500000000'] },
   ],
   docentes: [
     { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres.', ejemplo: ['EJEMPLO Carmen', 'EJEMPLO Jorge'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Salinas Ruiz (DEMO)', 'Medina Paz (DEMO)'] },
     {
       clave: 'materias', titulo: 'Materia', alias: ['Materias', 'Materia(s)', 'Asignatura', 'Asignaturas'], obligatoria: false,
-      ayuda: 'Una o varias materias separadas por coma, escritas como aparecen en Ciclos y grupos → Materias. Se le ASIGNAN al docente: aparecen en su ficha, en Docentes y en Materias y docentes de cada grupo.',
+      ayuda: 'Una o varias materias separadas por coma, escritas como aparecen en Ciclos y grupos → Materias. Se le ASIGNAN a esa persona docente: aparecen en su ficha, en Docentes y en Materias y docentes de cada grupo.',
       ejemplo: ['Español, Matemáticas', 'Inglés'],
     },
     {
       clave: 'grupos', titulo: 'Grupos', alias: ['Grupo'], obligatoria: false,
-      ayuda: 'Opcional. Grupos donde imparte esas materias, separados por coma: 3° A, 4° B (o 3° de primaria A). Vacío: se le asignan los grupos que todavía no tienen docente para esa materia. Si el grupo ya tiene docente para esa materia, pasa a este docente (la vista previa lo avisa antes).',
+      ayuda: 'Opcional. Grupos donde imparte esas materias, separados por coma: 3° A, 4° B (o 3° de primaria A). Vacío: se le asignan los grupos que todavía no tienen docente para esa materia. Si el grupo ya tiene docente para esa materia, pasa a esta persona docente (la vista previa lo avisa antes).',
       ejemplo: ['3° A', ''],
     },
     { clave: 'especialidad', titulo: 'Especialidad', obligatoria: false, ayuda: 'Opcional. Dato complementario, por ejemplo: Licenciada en Educación Primaria. No asigna materias: para eso está la columna Materia.', ejemplo: ['Titular de primaria', 'Idiomas'] },
@@ -63,7 +63,7 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
     { clave: 'telefono', titulo: 'Teléfono', obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000001', '5500000002'] },
   ],
   familias: [
-    { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre de la madre, padre o tutor.', ejemplo: ['EJEMPLO Laura', 'EJEMPLO Ricardo'] },
+    { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre de la madre, padre, tutora o tutor.', ejemplo: ['EJEMPLO Laura', 'EJEMPLO Ricardo'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['López Ortega (DEMO)', 'Ramírez Soto (DEMO)'] },
     { clave: 'parentesco', titulo: 'Parentesco', obligatoria: true, ayuda: 'Madre, Padre, Tutor o Tutora.', ejemplo: ['Madre', 'Padre'] },
     { clave: 'correo', titulo: 'Correo', obligatoria: false, ayuda: 'Ahí le llega su invitación.', ejemplo: ['laura.ejemplo@demo.edugrid.mx', 'ricardo.ejemplo@demo.edugrid.mx'] },
@@ -72,7 +72,7 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
 }
 
 export const NOMBRE_TIPO: Record<TipoImportacion, { plural: string; singular: string }> = {
-  alumnos: { plural: 'alumnos', singular: 'alumno' },
+  alumnos: { plural: 'alumnas y alumnos', singular: 'alumna o alumno' },
   docentes: { plural: 'docentes', singular: 'docente' },
   familias: { plural: 'familias', singular: 'familia' },
 }
@@ -255,8 +255,8 @@ function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas:
     } else {
       const ejemplo = db.subjects.find((x) => schoolLevels(db).includes(x.level))?.name
       const texto = esp.length
-        ? `${sinColumna ? '' : 'Materia vacía. '}«${datos.especialidad}» no es una materia de la escuela: queda solo como Especialidad y el docente entra SIN materias asignadas. Escribe la materia en la columna «Materia»${ejemplo ? ` (por ejemplo «${ejemplo}»)` : ''} o asígnala después en su ficha.`
-        : `${sinColumna ? 'Sin columna «Materia»' : 'Materia vacía'}: el docente entra SIN materias asignadas. Escríbela en la columna «Materia» o asígnala después en su ficha.`
+        ? `${sinColumna ? '' : 'Materia vacía. '}«${datos.especialidad}» no es una materia de la escuela: queda solo como Especialidad y la persona docente entra SIN materias asignadas. Escribe la materia en la columna «Materia»${ejemplo ? ` (por ejemplo «${ejemplo}»)` : ''} o asígnala después en su ficha.`
+        : `${sinColumna ? 'Sin columna «Materia»' : 'Materia vacía'}: la persona docente entra SIN materias asignadas. Escríbela en la columna «Materia» o asígnala después en su ficha.`
       return { errores, materiaIds: [] as string[], asignaciones, aviso: errores.length ? '' : texto, tono: 'aviso' as const }
     }
   }
@@ -272,7 +272,7 @@ function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas:
       errores,
       materiaIds: [] as string[],
       asignaciones,
-      aviso: `${noExisten}: el docente entra sin materias asignadas${datos.especialidad ? ` (su Especialidad «${datos.especialidad}» queda como texto)` : ''}. Asígnalas después en su ficha o agrégalas en Ciclos y grupos → Materias.`,
+      aviso: `${noExisten}: la persona docente entra sin materias asignadas${datos.especialidad ? ` (su Especialidad «${datos.especialidad}» queda como texto)` : ''}. Asígnalas después en su ficha o agrégalas en Ciclos y grupos → Materias.`,
       tono: 'aviso' as const,
     }
   const materias = [...new Set(nombres.flatMap((m) => materiasPorNombre(db, m)))]
@@ -336,7 +336,7 @@ function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas:
 
 /** Por qué una fila válida queda sin cuenta (sin correo a dónde invitarla). Vacío si sí recibe invitación. */
 export function motivoSinCuenta(tipo: TipoImportacion, f: FilaRevisada): string {
-  if (tipo === 'alumnos') return !correoDe(f.datos.correo ?? '') && !correoDe(f.datos.tutorCorreo ?? '') ? 'sin correo del alumno ni del tutor' : ''
+  if (tipo === 'alumnos') return !correoDe(f.datos.correo ?? '') && !correoDe(f.datos.tutorCorreo ?? '') ? 'sin correo propio ni de su familia' : ''
   return correoDe(f.datos.correo ?? '') ? '' : 'sin correo'
 }
 
@@ -429,10 +429,10 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
       }
       if (datos.curp && !CURP_RE.test(datos.curp.toUpperCase())) e.push('La CURP no tiene el formato correcto (18 caracteres).')
       const conTutor = !!(datos.tutorNombre || datos.tutorApellidos || datos.tutorCorreo)
-      if (conTutor && (!datos.tutorNombre || !datos.tutorApellidos)) e.push('Escribe nombre y apellidos del tutor.')
+      if (conTutor && (!datos.tutorNombre || !datos.tutorApellidos)) e.push('Escribe nombre y apellidos de la persona tutora.')
       if (datos.tutorParentesco && !parentescoDe(datos.tutorParentesco)) e.push('El parentesco debe ser Madre, Padre, Tutor o Tutora.')
       const tc = correoDe(datos.tutorCorreo ?? '')
-      if (tc && !EMAIL_RE.test(tc)) e.push(`El correo del tutor «${datos.tutorCorreo}» no tiene un formato válido.`)
+      if (tc && !EMAIL_RE.test(tc)) e.push(`El correo de la persona tutora «${datos.tutorCorreo}» no tiene un formato válido.`)
       const avisos = [sinCarrera ? 'Sin carrera: queda en los semestres generales de universidad.' : '', fila.grupoNuevo ? `Se creará el grupo ${fila.grupoNuevo}.` : '', !correo && !tc ? 'Sin correo: invítalo después.' : ''].filter(Boolean)
       if (avisos.length) fila.aviso = avisos.join(' ')
     } else {

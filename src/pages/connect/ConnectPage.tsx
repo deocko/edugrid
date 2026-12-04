@@ -83,7 +83,7 @@ export function ConnectPage() {
               : 'Aquí aparecerán los avisos de la escuela. Te llegará una notificación cuando haya uno nuevo.'
             : canWrite
               ? 'Los mensajes de grupo llegan solo a las familias de ese grupo, con confirmación de lectura.'
-              : 'Aquí aparecerán los mensajes de los docentes para el grupo de tu hijo.'}
+              : 'Aquí aparecerán los mensajes de sus maestras y maestros para el grupo de tu hija o hijo.'}
         </EmptyState>
       ) : (
         <ul className="space-y-3">

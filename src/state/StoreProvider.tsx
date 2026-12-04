@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { contrasteAlto, suscribirAccesibilidad } from '../lib/accesibilidad'
 import { ApiRepository, apiUrl } from '../data/apiAdapter'
 import { cuentaApi, ErrorApi, guardarSesion, leerSesionGuardada, SESION_TERMINADA } from '../data/cuenta'
 import { ROL_DE_PERFIL, type SesionPublica } from '../data/cuentaTipos'
@@ -151,12 +152,17 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
-      const dark = theme === 'oscuro' || (theme === 'sistema' && media.matches)
+      // Mensaje 41: el contraste alto de accesibilidad siempre usa fondo oscuro con texto claro.
+      const dark = contrasteAlto() || theme === 'oscuro' || (theme === 'sistema' && media.matches)
       document.documentElement.classList.toggle('dark', dark)
     }
     apply()
     media.addEventListener('change', apply)
-    return () => media.removeEventListener('change', apply)
+    const quitar = suscribirAccesibilidad(apply)
+    return () => {
+      media.removeEventListener('change', apply)
+      quitar()
+    }
   }, [theme])
 
   const refresh = useCallback(async () => setDb(await repo.snapshot()), [repo])

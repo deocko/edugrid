@@ -493,6 +493,38 @@ end $$`,
 )`,
     ],
   },
+  {
+    version: 15,
+    nombre: 'Entregas de tareas (entregas_tarea) y archivos de entrega en «adjuntos» (foto, audio, video o archivo)',
+    sql: [
+      // Misma forma que todas las tablas de datos (en una base nueva ya la creó la migración 1), más columnas
+      // calculadas para buscar rápido por tarea, por alumna o alumno y por estado.
+      `create table if not exists "entregas_tarea" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      `alter table "entregas_tarea" add column if not exists tarea text generated always as (data->>'homeworkId') stored`,
+      `alter table "entregas_tarea" add column if not exists alumno text generated always as (data->>'studentId') stored`,
+      `alter table "entregas_tarea" add column if not exists tipo text generated always as (data->>'kind') stored`,
+      `alter table "entregas_tarea" add column if not exists estado text generated always as (data->>'status') stored`,
+      `alter table "entregas_tarea" add column if not exists adjunto text generated always as (data#>>'{file,attachmentId}') stored`,
+      `create index if not exists "entregas_tarea_tarea" on "entregas_tarea" (school_id, tarea, alumno)`,
+      ...rls('"entregas_tarea"'),
+      // Los archivos de entrega usan la misma tabla «adjuntos» que los comprobantes (lista para R2/S3).
+      // Tope por archivo: 25 MB (video); el tope de cada formato lo revisa la API (foto 5, audio 10, archivo 10).
+      // Un archivo grande llega en partes (una petición a Vercel no pasa de 4.5 MB): «completo» queda en false
+      // hasta que llega la última parte y se revisa el tipo real.
+      `alter table "adjuntos" drop constraint if exists adjuntos_tamano_check`,
+      `alter table "adjuntos" add constraint adjuntos_tamano_check check (tamano > 0 and tamano <= 26214400)`,
+      `alter table "adjuntos" add column if not exists uso text not null default 'comprobante'`,
+      `alter table "adjuntos" add column if not exists completo boolean not null default true`,
+      `alter table "adjuntos" add column if not exists partes integer not null default 0`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

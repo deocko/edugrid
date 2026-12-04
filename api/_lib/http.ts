@@ -47,7 +47,8 @@ import {
   type Opciones,
 } from './cuentas.js'
 import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js'
-import { emitirRecibo, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
+import { emitirRecibo, hoyEnMexico, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
+import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchivo, revisarEntrega, type QuienEntrega } from './entregas.js'
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
@@ -218,6 +219,36 @@ async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Ent
   return { escuela, demo: true, rol: 'demo', personaId: 'demo', usuarioId: null }
 }
 
+/**
+ * Quién entrega o revisa tareas (Mensaje 41). Con sesión, su perfil (el personal con rol necesita «Tareas»).
+ * Sin sesión es la demo pública: la app dice con qué persona del Colegio Demo entró (rol, persona y nombre),
+ * igual que en el resto de la demo, que no pide contraseña.
+ */
+async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno, como: Record<string, unknown>): Promise<QuienEntrega> {
+  if (tokenDe(req)) {
+    const s = await sesionDe(req, db, op)
+    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+    const p = permisosDe(s)
+    if (p && !puedeVer(p, 'tareas')) {
+      await anotarDenegado(db, s, 'Intentó ver o revisar entregas de tareas sin permiso de Tareas', op.ahora())
+      throw new ErrorCuenta(403, 'Tu rol no incluye Tareas.')
+    }
+    const rol = ROL_DE_PERFIL[s.perfil.tipo]
+    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p }
+  }
+  const escuela = escuelaDe(entorno.variables)
+  await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
+  const rol = como.rol
+  const personaId = typeof como.persona === 'string' ? como.persona.slice(0, 80) : ''
+  if ((rol !== 'admin' && rol !== 'docente' && rol !== 'familia' && rol !== 'alumno') || !personaId) throw new ErrorCuenta(400, 'Entra a la demo con una persona para entregar o revisar tareas.')
+  const nombre = typeof como.nombre === 'string' && como.nombre.trim() ? como.nombre.trim().slice(0, 120) : 'Colegio Demo'
+  return { escuela, demo: true, rol, personaId, nombre, usuarioId: null, administradora: rol === 'admin' }
+}
+
+/** Fecha de hoy para saber si una entrega va fuera de tiempo: la demo vive en su día simulado; las escuelas, en México. */
+const hoyDeEntrega = (q: QuienEntrega, hoyCliente: unknown, ahora: Date) => (q.demo && typeof hoyCliente === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(hoyCliente) ? hoyCliente : hoyEnMexico(ahora))
+
 /** Personal con rol: exige el área (consulta o «Todo»); si no, 403 y queda en la bitácora. */
 async function exigirArea(db: Ejecutor, s: SesionPublica, areas: AreaId[], nivel: 'lectura' | 'total', que: string, op: Opciones): Promise<void> {
   if (s.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo el personal de la escuela puede hacerlo.')
@@ -265,7 +296,7 @@ async function quienConecta(req: Request, db: Ejecutor, op: Opciones): Promise<s
 /** Cuenta Conekta de EDUGRID (Mensaje 29): solo los correos de EDUGRID_ADMINS_PLATAFORMA. */
 async function exigirPlataforma(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables']): Promise<void> {
   const s = await sesionDe(req, db, op)
-  if (!esAdminPlataforma(s.usuario.correo, v)) throw new ErrorCuenta(403, 'Solo el administrador de la plataforma EDUGRID puede ver esta sección.')
+  if (!esAdminPlataforma(s.usuario.correo, v)) throw new ErrorCuenta(403, 'Solo la administración de la plataforma EDUGRID puede ver esta sección.')
 }
 
 /** La sesión dice si la persona administra la plataforma (para mostrarle la sección de EDUGRID). */
@@ -305,6 +336,10 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
         throw new Invalida('El cuerpo no es JSON válido.')
       }
       operacion = leerOperacion(cuerpo)
+      // Mensaje 41: las entregas solo se crean, revisan o borran con /api/cuenta/tarea-* (ahí se revisa quién y qué).
+      const cambios = operacion.op === 'lote' ? operacion.operaciones : operacion.op === 'reiniciar' ? [] : [operacion]
+      if (cambios.some((c) => c.op !== 'meta' && c.tabla === 'homeworkSubmissions'))
+        return responder(h, 403, { error: 'Las entregas de tareas se guardan desde «Entregar tarea».' })
       if (operacion.op === 'reiniciar' && (entorno.variables.EDUGRID_PERMITIR_REINICIO ?? 'si').toLowerCase() === 'no')
         return responder(h, 403, { error: 'Restablecer los datos demo está desactivado en este servidor.' })
     }
@@ -400,6 +435,13 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST cobro-recordatorios  Crea los recordatorios automáticos de hoy (3 días antes) y los manda por correo.
  *   POST cobro-adjunto   Guarda el comprobante de un depósito (foto o PDF, hasta 2 MB).
  *   GET  cobro-adjunto   Entrega un comprobante (?id=…) a la escuela o a quien lo subió.
+ *   Mensaje 41 — entrega de tareas (sin sesión: la demo, con «como» = { rol, persona, nombre }):
+ *   POST tarea-archivo-iniciar  Revisa tarea, formato, tipo y tamaño y aparta el archivo (foto 5, audio 10, video 25, archivo 10 MB).
+ *   POST tarea-archivo-parte    Agrega una parte del archivo (base64, en orden; ninguna petición pasa de 4.5 MB).
+ *   POST tarea-entregar         Entrega (texto o archivo ya subido): revisa el tipo real y registra quién entregó y la versión.
+ *   POST tarea-revisar          (docente de la tarea o administración) Marca la entrega como revisada, con comentario.
+ *   POST tarea-entrega-borrar   (administración) Elimina una entrega y su archivo; queda en la bitácora.
+ *   GET  tarea-archivo          El archivo de una entrega por partes (?id=<entrega>&parte=n) a quien puede verlo.
  *   POST rol-asignar     (administrador) Cambia el rol de una persona del personal (nunca el propio).
  *   POST rol-personal    (administrador) Da de alta a una persona del personal con su rol.
  *   GET  respaldo        (administrador) Destino, programación e historial de respaldos.
@@ -505,6 +547,10 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
+    if (metodo === 'GET' && accion === 'tarea-archivo') {
+      const como = { rol: url.searchParams.get('rol'), persona: url.searchParams.get('persona'), nombre: url.searchParams.get('nombre') }
+      return responder(h, 200, await leerArchivoEntrega(db, await quienEntrega(req, db, op, entorno, como), url.searchParams.get('id'), Number(url.searchParams.get('parte') ?? 0)))
+    }
     if (metodo === 'GET' && accion === 'cobro-adjunto') return responder(h, 200, await leerAdjunto(db, await quienCobra(req, db, op, entorno, 'lectura'), url.searchParams.get('id')))
     if (accion === 'respaldo-automatico' && (metodo === 'GET' || post)) {
       if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
@@ -558,7 +604,7 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         // Personal: solo el administrador. Docentes: área Docentes. Familias y alumnos: Alumnos.
         if (personas.some((p) => p.tipo === 'administrador')) await exigirAdministrador(db, sesion, 'invitar personal administrativo', op.ahora())
         if (personas.some((p) => p.tipo === 'docente')) await exigirArea(db, sesion, ['docentes'], 'total', 'invitar docentes', op)
-        if (personas.some((p) => p.tipo === 'familia' || p.tipo === 'alumno')) await exigirArea(db, sesion, ['alumnos'], 'total', 'invitar familias o alumnos', op)
+        if (personas.some((p) => p.tipo === 'familia' || p.tipo === 'alumno')) await exigirArea(db, sesion, ['alumnos'], 'total', 'invitar familias o alumnado', op)
         return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados: await invitar(db, sesion, personas, ligas, op) })
       }
       case 'reenviar': {
@@ -617,6 +663,19 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, { correo, app: ligas.app, ahora: op.ahora() }))
       case 'cobro-adjunto':
         return responder(h, 201, await subirAdjunto(db, await quienCobra(req, db, op, entorno), cuerpo, op.ahora()))
+      // Mensaje 41: entrega de tareas (archivo en partes, entrega, revisión y borrado por la administración).
+      case 'tarea-archivo-iniciar':
+        return responder(h, 201, await iniciarArchivo(db, await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {}), cuerpo, op.ahora()))
+      case 'tarea-archivo-parte':
+        return responder(h, 200, await parteArchivo(db, await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {}), cuerpo))
+      case 'tarea-entregar': {
+        const q = await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {})
+        return responder(h, 201, await entregar(db, q, cuerpo, op.ahora(), hoyDeEntrega(q, cuerpo.hoy, op.ahora())))
+      }
+      case 'tarea-revisar':
+        return responder(h, 200, await revisarEntrega(db, await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {}), cuerpo, op.ahora()))
+      case 'tarea-entrega-borrar':
+        return responder(h, 200, await borrarEntrega(db, await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {}), cuerpo, op.ahora()))
       // Mensaje 29: cuenta Conekta de la escuela (la llave privada nunca sale del servidor).
       case 'conekta-guardar':
         return responder(h, 200, await guardarEscuela(db, await quienConecta(req, db, op), cuerpo, conekta()))

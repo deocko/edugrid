@@ -14,6 +14,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { elegirBase, endpointDe } from '../api/_lib/base'
+import { MIGRACIONES } from '../api/_lib/esquema'
 import { FaltaConfiguracion } from '../api/_lib/db'
 import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, manejarSalud, type Entorno } from '../api/_lib/http'
@@ -467,7 +468,7 @@ ok('un respaldo automático que falla (copia externa o el respaldo mismo) o que 
   const publica = await salud()
   assert.equal(publica.ok, true)
   assert.deepEqual(publica.version, { commit: 'abc123def456', entorno: 'preview' })
-  assert.equal(publica.migracion, 14)
+  assert.equal(publica.migracion, MIGRACIONES.at(-1)!.version)
   assert.ok(publica.monitoreo.escuelas >= 2 && (publica.monitoreo.datos?.medidas ?? 0) >= 1)
   assert.ok(publica.monitoreo.respaldos.conRespaldo >= 2 && publica.monitoreo.respaldos.ultimo)
   assert.equal(publica.monitoreo.porEscuela, undefined)

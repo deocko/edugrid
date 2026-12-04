@@ -28,9 +28,9 @@ export function evaluateScan(db: Database, session: Session, raw: string, place:
   const code = parseQrInput(raw)
   if (!code) return { ok: false, reason: 'codigo', message: 'Ese código no es una credencial de EDUGRID.' }
   const student = db.students.find((s) => s.qrCode === code)
-  if (!student) return { ok: false, reason: 'no-encontrado', message: 'No encontramos a ningún alumno con ese código.' }
-  if (student.status !== 'activo') return { ok: false, reason: 'baja', message: `${studentName(student)} está dado de baja.`, student }
-  if (!canSeeStudent(db, session, student.id)) return { ok: false, reason: 'sin-permiso', message: 'Este alumno no es de tus grupos. Pide a la dirección que registre su entrada.', student }
+  if (!student) return { ok: false, reason: 'no-encontrado', message: 'No encontramos a nadie del alumnado con ese código.' }
+  if (student.status !== 'activo') return { ok: false, reason: 'baja', message: `${studentName(student)} tiene la baja registrada.`, student }
+  if (!canSeeStudent(db, session, student.id)) return { ok: false, reason: 'sin-permiso', message: 'No es de tus grupos. Pide a la dirección que registre su entrada.', student }
   const now = nowISO()
   const today = checkinsOfDay(db, student.id)
   const last = today.at(-1)

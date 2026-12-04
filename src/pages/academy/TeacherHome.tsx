@@ -46,8 +46,8 @@ export function TeacherHome() {
         ]}
       />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Mis grupos" value={groups.length} hint="Grupos asignados" icon="alumnos" tone="info" action="Ver grupos" details={<StatList rows={groups.map((g) => ({ key: g.id, label: groupLabel(db, g), value: `${g.homeroomTeacherId === session.personId ? 'Titular · ' : ''}${db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length} alumnos`, to: `/docente/asistencia?grupo=${g.id}` }))} />} />
-        <Stat label="Alumnos" value={myStudents.length} hint="Alumnos activos" icon="hijo" tone="info" action="Ver alumnos" details={<StatList rows={myStudents.map((s) => ({ key: s.id, label: studentName(s), value: groupLabel(db, s.groupId), to: `/alumnos/${s.id}` }))} />} />
+        <Stat label="Mis grupos" value={groups.length} hint="Grupos asignados" icon="alumnos" tone="info" action="Ver grupos" details={<StatList rows={groups.map((g) => ({ key: g.id, label: groupLabel(db, g), value: `${g.homeroomTeacherId === session.personId ? 'Titular · ' : ''}${db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length} estudiantes`, to: `/docente/asistencia?grupo=${g.id}` }))} />} />
+        <Stat label="Alumnado" value={myStudents.length} hint="Estudiantes activos" icon="hijo" tone="info" action="Ver alumnado" details={<StatList rows={myStudents.map((s) => ({ key: s.id, label: studentName(s), value: groupLabel(db, s.groupId), to: `/alumnos/${s.id}` }))} />} />
         <Stat label="Listas de hoy" value={`${takenToday}/${groups.length}`} hint={takenToday === groups.length ? 'Asistencia completa' : 'Grupos con asistencia'} icon="asistencia" tone="exito" progress={groups.length ? takenToday / groups.length : 0} to="/docente/asistencia" action="Pasar lista" />
         <Stat label="Calificaciones abiertas" value={openGrades} hint="2º trimestre · por capturar" icon="calificaciones" tone="aviso" to="/docente/calificaciones" action="Capturar" />
       </div>

@@ -226,7 +226,7 @@ await c.locator('[data-documento-legal]').getByText('Quiénes somos y aceptació
 await c.goto(`${BASE}#/iniciar-sesion`)
 await c.getByRole('switch', { name: 'English' }).click()
 await c.getByRole('button', { name: 'Entrar' }).waitFor()
-await c.getByText('Bienvenido de nuevo').waitFor()
+await c.getByText('Qué gusto verte de nuevo').waitFor()
 await c.locator('[data-tema-acceso]').getByRole('switch', { name: 'Modo oscuro' }).waitFor()
 await c.reload()
 await c.getByRole('button', { name: 'Entrar' }).waitFor()
