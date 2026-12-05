@@ -132,8 +132,8 @@ for (let i = 0; i < 30 && (await leido('acuerdo-tratamiento')) !== 'si'; i++) {
 }
 await casilla(admin, 'acuerdo-tratamiento').check()
 const total = await admin.locator('[data-total]').getAttribute('data-total')
-if (total !== '31.32') fail(`total inesperado ${total} (3 alumnos × $9 + IVA = $31.32)`)
-if ((await admin.locator('[data-iva]').getAttribute('data-iva')) !== '4.32') fail('IVA no desglosado')
+if (total !== '59.7') fail(`total inesperado ${total} (3 alumnos × $19.90, IVA incluido = $59.70; Mensaje 43)`)
+if ((await admin.locator('[data-iva]').getAttribute('data-iva')) !== '8.23') fail('IVA no desglosado (59.70 − 59.70/1.16 = 8.23)')
 await admin.locator('[data-politica]').waitFor()
 await admin.screenshot({ path: `${SALIDA}/02-contratar-listo.png`, fullPage: true })
 // El servidor pide un tiempo mínimo real de lectura.

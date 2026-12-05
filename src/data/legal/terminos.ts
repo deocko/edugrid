@@ -47,18 +47,21 @@ export const TERMINOS: DocumentoLegalDatos = {
     {
       titulo: 'Planes y precios',
       bloques: [
-        'El precio mensual depende del número de alumnos de la Escuela. Todos los precios están en pesos mexicanos y no incluyen el IVA (16 %), que se desglosa antes de pagar:',
+        'El precio mensual depende del número de alumnos inscritos de la Escuela y es escalonado: cada alumno paga la tarifa del tramo en el que queda, así que cada alumno nuevo cuesta menos y, mientras más alumnos tiene la Escuela, menos paga por alumno. Todos los precios están en pesos mexicanos y ya incluyen el IVA (16 %); antes de pagar se muestra el desglose (subtotal e IVA) sin sumar nada encima:',
         {
           lista: [
-            'Por alumno: $9 por alumno al mes (conveniente hasta 60 alumnos).',
-            'Esencial: $990 al mes hasta 150 alumnos; cada alumno adicional, $7 al mes.',
-            'Profesional: $1,990 al mes hasta 400 alumnos; cada alumno adicional, $6 al mes.',
-            'Institucional: $3,990 al mes hasta 900 alumnos; cada alumno adicional, $5 al mes.',
+            'Alumnos 1 a 50: $19.90 al mes cada uno.',
+            'Alumnos 51 a 150: $14.00 al mes cada uno.',
+            'Alumnos 151 a 300: $10.00 al mes cada uno.',
+            'Alumnos 301 a 500: $7.00 al mes cada uno.',
+            'Alumnos 501 a 900: $5.00 al mes cada uno.',
+            'Alumnos 901 en adelante: $3.50 al mes cada uno.',
           ],
         },
-        'La plataforma aplica siempre el menor de esos precios para el número de alumnos de la Escuela. El plan anual se paga por adelantado y cuesta 9 mensualidades por 12 meses de servicio (equivale a un mes gratis o más).',
-        'Programa Piloto Fundador: las primeras 5 escuelas que EDUGRID marque como fundadoras pagan 50 % menos durante su primer año, con el precio congelado durante 24 meses.',
-        'No hay cargos ocultos, de alta ni de cancelación. El total que se muestra en la pantalla de contratación (precio, IVA y total) es lo único que se cobra por el periodo elegido.',
+        'Por ejemplo, una Escuela con 100 alumnos paga 50 × $19.90 + 50 × $14.00 = $1,695.00 al mes (IVA incluido). Al crecer nunca hay saltos: un alumno más sube el total solo la tarifa de su tramo. El precio se recalcula con el número real de alumnos inscritos en cada pago.',
+        'El plan anual se paga por adelantado y cuesta 10 mensualidades por 12 meses de servicio (2 meses de descuento).',
+        'Programa Piloto Fundador: las primeras 5 escuelas que EDUGRID marque como fundadoras pagan 50 % menos durante su primer año (12 meses desde la activación), con el precio congelado durante 24 meses.',
+        'No hay cargos ocultos, de alta ni de cancelación. El total que se muestra en la pantalla de contratación (precio con IVA incluido y su desglose) es lo único que se cobra por el periodo elegido.',
       ],
     },
     {

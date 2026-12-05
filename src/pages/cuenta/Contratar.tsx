@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { LecturaObligatoria } from '../../components/LecturaObligatoria'
+import { PrecioPlan } from '../../components/PrecioPlan'
 import { Button, Field, Input, LoadingState, Notice } from '../../components/ui'
 import { cuentaApi, hayServidor } from '../../data/cuenta'
 import { DOCUMENTOS, DOCUMENTOS_ACEPTABLES, hashDocumento, type DocumentoAceptable } from '../../data/legal'
 import { formatDate, formatMoney } from '../../lib/format'
 import { useIdioma } from '../../lib/idioma'
-import { cotizar, TRAMOS, type PlanPago } from '../../lib/planes'
+import { cotizar, type PlanPago } from '../../lib/planes'
 import type { EstadoContratacion, EvidenciaScroll, ResultadoContratacion } from '../../lib/suscripcion'
 import { CLAVE_ORDEN, descargarAcuerdos, descargarLicencia } from '../../lib/suscripcionCliente'
 import { useStore } from '../../state/context'
@@ -16,7 +17,7 @@ const msg = (e: unknown, def: string) => (e instanceof Error ? e.message : def)
 
 /**
  * /contratar (Mensaje 40): la administradora contrata EDUGRID en una sola pantalla.
- * (a) plan → (b) resumen con IVA → (c) 3 documentos con lectura obligatoria → (d) pago con tarjeta (Conekta).
+ * (a) plan (precio escalonado, Mensaje 43) → (b) resumen con IVA incluido → (c) 3 documentos con lectura obligatoria → (d) pago con tarjeta (Conekta).
  * Funciona también con la prueba terminada o la suscripción suspendida (justo para poder pagar).
  */
 export function Contratar() {
@@ -189,7 +190,7 @@ export function Contratar() {
     )
 
   const precioDe = (p: PlanPago) => cotizar(alumnosValidos ? alumnos : Math.max(1, est.alumnosRegistrados), p, est.fundadora)
-  const tramo = cot ? TRAMOS.find((x) => x.id === cot.tramo)?.nombre : null
+  const alumnosPrecio = alumnosValidos ? alumnos : Math.max(1, est.alumnosRegistrados)
   const PASOS = 4
   const caja = 'grid gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5'
   return (
@@ -217,13 +218,13 @@ export function Contratar() {
                   <input type="radio" name="plan" value={p} checked={plan === p} onChange={() => setPlan(p)} className="mt-1 size-4" data-plan={p} />
                   <span className="grid">
                     <span className="font-bold text-heading">{p === 'mensual' ? C.mensual : C.anual}</span>
-                    <span className="text-sm text-muted">{p === 'mensual' ? C.mensualDetalle(c.subtotal) : C.anualDetalle(c.subtotal)}</span>
+                    <span className="text-sm text-muted">{p === 'mensual' ? C.mensualDetalle(c.bruto) : C.anualDetalle(c.bruto)}</span>
                   </span>
                 </label>
               )
             })}
           </fieldset>
-          {tramo && <p className="text-sm text-muted">{C.tramo(tramo)}</p>}
+          {(est.alumnosRegistrados > 0 || alumnosValidos) && <PrecioPlan alumnos={alumnosPrecio} plan={plan} fundadora={est.fundadora} conEscala />}
           {est.fundadora && <Notice tone="exito">{C.fundador}</Notice>}
         </section>
 
@@ -235,19 +236,28 @@ export function Contratar() {
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm" data-resumen>
               <dt>{C.precioLista}</dt>
               <dd className="text-right">{formatMoney(cot.mensual)}</dd>
+              <dt>{C.porAlumno}</dt>
+              <dd className="text-right" data-resumen-por-alumno={cot.porAlumno}>{formatMoney(cot.porAlumno)}</dd>
               <dt className="col-span-2 text-muted">{C.meses(cot.plan)}</dt>
+              {cot.plan === 'anual' && (
+                <>
+                  <dt>{C.precioPeriodo}</dt>
+                  <dd className="text-right">{formatMoney(cot.bruto)}</dd>
+                </>
+              )}
               {cot.descuento > 0 && (
                 <>
                   <dt>{C.descuento}</dt>
                   <dd className="text-right">−{formatMoney(cot.descuento)}</dd>
                 </>
               )}
-              <dt>{C.subtotal}</dt>
-              <dd className="text-right" data-subtotal={cot.subtotal}>{formatMoney(cot.subtotal)}</dd>
-              <dt>{C.iva}</dt>
-              <dd className="text-right" data-iva={cot.iva}>{formatMoney(cot.iva)}</dd>
               <dt className="border-t border-line pt-1 font-bold text-heading">{C.total}</dt>
               <dd className="border-t border-line pt-1 text-right font-bold text-heading" data-total={cot.total}>{formatMoney(cot.total)}</dd>
+              <dt className="col-span-2 pt-2 text-xs font-semibold text-muted">{C.desglose}</dt>
+              <dt className="text-muted">{C.subtotal}</dt>
+              <dd className="text-right text-muted" data-subtotal={cot.subtotal}>{formatMoney(cot.subtotal)}</dd>
+              <dt className="text-muted">{C.iva}</dt>
+              <dd className="text-right text-muted" data-iva={cot.iva}>{formatMoney(cot.iva)}</dd>
             </dl>
           ) : (
             <p className="text-sm text-muted">{C.elegirPlanPrimero}</p>
