@@ -244,13 +244,21 @@ const es = {
   inicio: {
     legal: 'Documentos legales',
     iniciarSesion: 'Iniciar sesión',
-    titulo: 'EDUGRID: toda tu escuela, en una sola plataforma',
+    /** Titular del héroe (Mensaje 44): sin «en un solo lugar», que ya dice el lema de la barra. */
+    titulo: 'Todo tu entorno educativo',
     explorar: 'Explorar Plataforma',
     demo: 'Acceder a Demostración',
     ilustracion: 'Maestras, maestros, familias y estudiantes, con su perro y su gato, frente a su escuela',
     franjaAntes: 'En',
     franjaResaltado: '1 plataforma',
     tarjetas: { academico: 'Académico', alumnos: 'Alumnado', asistencia: 'Asistencia', administracion: 'Administración' },
+    /** Descripción de una línea de cada tarjeta del inicio (Mensaje 44); /modulo/:id conserva la larga. */
+    tarjetasDescripcion: {
+      academico: 'Gestiona cursos, materias y evaluación.',
+      alumnos: 'Consulta y administra la información del alumnado.',
+      asistencia: 'Controla y da seguimiento a la asistencia.',
+      administracion: 'Configura, organiza y gestiona la plataforma.',
+    },
     /** Nombre accesible de cada tarjeta (enlace a su página de información, Mensaje 36). */
     verModulo: (modulo: string) => `${modulo}: ver información del módulo`,
     /** Páginas de información por módulo (/modulo/:id, Mensaje 36). Nombres en `tarjetas`. */
@@ -601,13 +609,19 @@ const en: Textos = {
   inicio: {
     legal: 'Legal',
     iniciarSesion: 'Sign in',
-    titulo: 'EDUGRID: your whole school, on one platform',
+    titulo: 'Your whole educational environment',
     explorar: 'Explore the Platform',
     demo: 'Try the Demo',
     ilustracion: 'Teachers, families and students, with their dog and cat, in front of their school',
     franjaAntes: 'In',
     franjaResaltado: '1 platform',
     tarjetas: { academico: 'Academics', alumnos: 'Students', asistencia: 'Attendance', administracion: 'Administration' },
+    tarjetasDescripcion: {
+      academico: 'Manage courses, subjects and assessment.',
+      alumnos: 'View and manage student information.',
+      asistencia: 'Track and follow up on attendance.',
+      administracion: 'Set up, organize and manage the platform.',
+    },
     verModulo: (modulo: string) => `${modulo}: see module information`,
     modulos: {
       volverInicioAria: 'Back to the home page',
