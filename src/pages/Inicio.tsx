@@ -33,8 +33,8 @@ function IlustracionHeroe({ alt }: { alt: string }) {
 }
 
 /**
- * Página de inicio pública de edugrid.mx (Mensaje 35, captura de Diego). Solo en el dominio sin escuela y
- * sin sesión; «Iniciar sesión» → /iniciar-sesion, «Explorar Plataforma» → /registro-escuela y
+ * Página de inicio pública de edugrid.mx (Mensaje 35; rediseño del Mensaje 44: titular visible, tarjetas con
+ * descripción de una línea y flecha). Solo en el dominio sin escuela y sin sesión; «Iniciar sesión» → /iniciar-sesion, «Explorar Plataforma» → /registro-escuela y
  * «Acceder a Demostración» → /demo.
  */
 export function Inicio() {
@@ -47,23 +47,29 @@ export function Inicio() {
 
       <main id="contenido" className="flex-1">
         <section className="relative" aria-labelledby="inicio-titulo">
-          <h1 id="inicio-titulo" className="sr-only">{I.titulo}</h1>
-          <div className="h-64 w-full overflow-hidden bg-nav sm:h-auto sm:aspect-[2172/724] sm:max-h-[36rem] sm:min-h-80">
+          <div className="h-64 w-full overflow-hidden bg-nav sm:h-auto sm:aspect-[2172/724] sm:max-h-[32rem] sm:min-h-72">
             <IlustracionHeroe alt={I.ilustracion} />
           </div>
-          <div className="relative z-20 flex flex-col gap-3 bg-bg px-4 py-5 dark:bg-nav sm:absolute sm:inset-x-0 sm:bottom-12 sm:flex-row sm:justify-center sm:bg-transparent sm:p-0">
-            <Link to="/registro-escuela" className={`${boton} bg-[#35c5d9] text-[#101d32] hover:bg-[#5fd3e3]`}>
-              {I.explorar}
-              <Icon name="flecha" size={20} />
-            </Link>
-            <Link to="/demo" className={`${boton} border-2 border-[#101d32] bg-[#101d32] text-white hover:bg-[#1b2d4a] dark:border-white sm:border-white`}>
-              <Icon name="reproducir" size={22} />
-              {I.demo}
-            </Link>
+          {/* Mensaje 44: propuesta de valor visible con su rayita turquesa; los botones siguen debajo del titular. */}
+          <div className="relative z-10 bg-bg px-4 pt-6 pb-2 text-center sm:-mt-10 sm:rounded-t-[50%_2.5rem] sm:px-6 sm:pt-10" data-inicio-heroe>
+            <h1 id="inicio-titulo" className="text-3xl leading-tight font-extrabold text-balance text-heading sm:text-5xl">
+              {I.titulo}
+            </h1>
+            <span aria-hidden="true" className="mx-auto mt-3 block h-1.5 w-20 rounded-full bg-[#0e8fa0] dark:bg-[#35c5d9]" data-inicio-acento />
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+              <Link to="/registro-escuela" className={`${boton} bg-[#35c5d9] text-[#101d32] hover:bg-[#5fd3e3]`}>
+                {I.explorar}
+                <Icon name="flecha" size={20} />
+              </Link>
+              <Link to="/demo" className={`${boton} border-2 border-[#101d32] bg-[#101d32] text-white hover:bg-[#1b2d4a] dark:border-white`}>
+                <Icon name="reproducir" size={22} />
+                {I.demo}
+              </Link>
+            </div>
           </div>
         </section>
 
-        <section className="relative z-10 bg-bg sm:-mt-8 sm:rounded-t-[50%_2.5rem]" aria-labelledby="inicio-franja">
+        <section className="bg-bg" aria-labelledby="inicio-franja">
           <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:pt-10 sm:pb-14">
             <h2 id="inicio-franja" className="mb-6 flex items-center justify-center gap-4 text-center text-3xl font-extrabold text-heading sm:text-4xl">
               <span aria-hidden="true" className="h-1 w-10 rounded-full bg-[#0e8fa0] sm:w-24 dark:bg-[#35c5d9]" />
@@ -81,11 +87,14 @@ export function Inicio() {
                     className={`${c.color} card-tint flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-2xl border p-5 text-inherit no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}
                     data-inicio-tarjeta={c.id}
                   >
+                    {/* Ícono de línea en el color del módulo, sin pastilla (Mensaje 44). */}
                     <Icon name={c.icon} size={44} className="text-[var(--s-ink)]" />
                     <div className="min-w-0 flex-1">
                       <h3 className="text-xl font-bold text-heading">{I.tarjetas[c.id]}</h3>
-                      <span aria-hidden="true" className="mt-2 block h-1.5 w-full max-w-36 rounded-full bg-[var(--s)]" />
+                      <p className="mt-1 text-sm leading-snug text-ink" data-inicio-descripcion>{I.tarjetasDescripcion[c.id]}</p>
+                      <span aria-hidden="true" className="mt-3 block h-1.5 w-full max-w-24 rounded-full bg-[var(--s)]" />
                     </div>
+                    <Icon name="derecha" size={28} className="text-[var(--s-ink)]" />
                   </Link>
                 </li>
               ))}

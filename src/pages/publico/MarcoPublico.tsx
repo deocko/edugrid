@@ -37,7 +37,8 @@ export function EncabezadoPublico() {
         </div>
         <Link
           to="/iniciar-sesion"
-          className="order-2 ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-heading px-4 text-sm font-bold whitespace-nowrap text-heading no-underline hover:bg-surface-2 sm:order-4 sm:ml-0 dark:border-white/85 dark:text-white dark:hover:bg-white/10"
+          className="order-2 ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#101d32] bg-[#101d32] px-4 text-sm font-bold whitespace-nowrap text-white no-underline shadow-sm hover:border-[#1b2d4a] hover:bg-[#1b2d4a] sm:order-4 sm:ml-0 dark:border-white/85 dark:hover:bg-[#1b2d4a]"
+          data-iniciar-sesion
         >
           <Icon name="persona" size={18} />
           {t.inicio.iniciarSesion}
@@ -47,13 +48,17 @@ export function EncabezadoPublico() {
   )
 }
 
-/** Pie de las páginas públicas: derechos, aviso de privacidad y términos. */
+/**
+ * Pie de las páginas públicas: derechos, aviso de privacidad y términos. Mensaje 44: el padding inferior deja
+ * libre la esquina del botón flotante de accesibilidad (abajo a la derecha, 1rem + 3.5rem de alto), para que
+ * nunca tape los enlaces legales al llegar al final de la página.
+ */
 export function PiePublico() {
   const { t } = useIdioma()
   const I = t.inicio
   return (
-    <footer className="border-t border-line bg-surface">
-      <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 py-5 text-sm text-muted sm:flex-row sm:justify-between sm:px-6">
+    <footer className="border-t border-line bg-surface" data-pie-publico>
+      <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] text-sm text-muted sm:flex-row sm:justify-between sm:px-6">
         <span className="flex items-center gap-2">
           <Isotipo size={20} />
           {I.derechos(new Date().getFullYear())}
