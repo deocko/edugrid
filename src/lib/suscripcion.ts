@@ -181,4 +181,8 @@ export interface PanelSuscripcion {
   version: string
   aceptoVersionVigente: boolean
   puedeSimular: boolean
+  /** Alumnas y alumnos inscritos HOY (Mensaje 43): el precio se recalcula con este número. */
+  alumnosRegistrados: number
+  /** Piloto Fundador vigente (50 % el primer año). */
+  fundadora: boolean
 }

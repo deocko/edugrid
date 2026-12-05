@@ -503,7 +503,7 @@ export async function enviarLicencia(db: Ejecutor, escuela: string, nombreEscuel
         `Folio: ${p.licenciaFolio}`,
         `Plan: ${p.plan === 'anual' ? 'anual (12 meses)' : 'mensual'}, hasta ${p.alumnos} alumnos.`,
         `Periodo: del ${dia(p.inicioAt)} al ${dia(p.finAt)}. Tu licencia está vigente hasta el ${dia(p.finAt)}.`,
-        `Monto pagado: ${dinero(p.total)} (subtotal ${dinero(p.subtotal)} + IVA ${dinero(p.iva)}).`,
+        `Monto pagado: ${dinero(p.total)}, IVA incluido (subtotal ${dinero(p.subtotal)} e IVA ${dinero(p.iva)}).`,
         ...(p.modo === 'pruebas' ? ['MODO DE PRUEBA: este pago se hizo con la cuenta de pruebas de Conekta; no es un cargo real.'] : []),
         'Adjuntamos en PDF la licencia y los términos y acuerdos que aceptaste (con su versión). También los puedes descargar siempre en Configuración → Suscripción.',
       ],
@@ -635,8 +635,11 @@ export async function panelSuscripcion(db: Ejecutor, s: SesionPublica, ctx: Cont
     { text: `select * from "aceptaciones_contrato" where school_id = $1 order by aceptada_at desc`, params: [escuela] },
   ])
   const aceptaciones = (acs ?? []).map(aAceptacion)
+  const [alumnosRegistrados, fundadora] = await Promise.all([contarAlumnos(db, escuela), aplicaFundador(db, escuela, ctx.ahora)])
   return {
     escuela: { id: escuela, nombre: s.escuela.nombre },
+    alumnosRegistrados,
+    fundadora,
     suscripcion: resumenDe(filas ?? [], est?.[0], ctx.ahora),
     pagos: (filas ?? []).map(aPago),
     aceptaciones,

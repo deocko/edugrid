@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { PrecioPlan } from '../../components/PrecioPlan'
 import { Badge, Button, Card, LinkButton, LoadingState, Modal, Notice, PageHeader, Table, TD, TH, type Tone } from '../../components/ui'
 import { cuentaApi, hayServidor } from '../../data/cuenta'
 import { saveFile } from '../../lib/env'
 import { formatDate, formatDateTime, formatMoney, todayISO } from '../../lib/format'
 import { useIdioma } from '../../lib/idioma'
+import { crecimiento } from '../../lib/planes'
 import type { EstadoSuscripcion, PanelSuscripcion } from '../../lib/suscripcion'
 import { descargarAcuerdos, descargarLicencia } from '../../lib/suscripcionCliente'
 import { useApp } from '../../state/context'
@@ -86,6 +88,9 @@ export function SuscripcionPage() {
   const vigente = s ? panel.pagos.find((p) => p.licenciaFolio === s.licenciaFolio) ?? panel.pagos[0] : null
   const pendientes = panel.pagos.filter((p) => p.correoEstado === 'pendiente')
   const nombreDoc = C.nombreDoc
+  // Mensaje 43: el precio se adecua solo al conteo REAL de alumnos; si la escuela creció, se explica.
+  const hoy = panel.alumnosRegistrados
+  const creci = s && hoy > s.alumnos ? crecimiento(s.alumnos, hoy) : null
   return (
     <>
       <PageHeader title={C.panelTitulo} subtitle={C.panelSub} />
@@ -126,6 +131,25 @@ export function SuscripcionPage() {
               <LinkButton to="/contratar" icon="tarjeta" className="w-fit">{C.contratar}</LinkButton>
             </div>
           )}
+        </Card>
+
+        <Card title={C.hoyTitulo}>
+          <div className="grid gap-3" data-plan-hoy data-alumnos-hoy={hoy}>
+            {hoy > 0 ? (
+              <>
+                <p>{C.alumnosHoy(hoy)}</p>
+                {creci && (
+                  <div data-crecimiento={creci.bajo ? 'bajo' : 'igual'}>
+                    <Notice tone="exito">{creci.bajo ? C.creciste(s!.alumnos, hoy, creci.porAlumnoAntes, creci.porAlumnoAhora) : C.crecisteIgual(s!.alumnos, hoy)}</Notice>
+                  </div>
+                )}
+                <PrecioPlan alumnos={hoy} plan={s?.plan ?? null} fundadora={panel.fundadora} conEscala />
+                {s && <p className="text-sm text-muted">{C.siguientePago}</p>}
+              </>
+            ) : (
+              <p className="text-sm text-muted">{C.sinAlumnosHoy}</p>
+            )}
+          </div>
         </Card>
 
         {pendientes.map((p) => (

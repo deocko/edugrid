@@ -61,17 +61,13 @@ const datos = async (token: string, cuerpo?: unknown) => {
   return { status: r.status, body: (await r.json()) as Database & { error?: string } }
 }
 
-// ── Precios: la fórmula de Diego (+IVA), anual = 9 × mensual
-assert.equal(precioMensual(40).precio, 360)
-assert.equal(precioMensual(60).precio, 540)
-assert.equal(precioMensual(150).precio, 990)
-assert.equal(precioMensual(200).precio, 1340) // 990 + 7·50 (< 9·200 = 1800 y < 1990)
-assert.equal(precioMensual(400).precio, 1990)
-assert.equal(precioMensual(1000).precio, 4490) // 3990 + 5·100
+// ── Precios: escalonado proporcional con IVA incluido (Mensaje 43; la tabla completa está en prueba-mensaje-43.ts)
+assert.equal(precioMensual(50).precio, 995)
+assert.equal(precioMensual(200).precio, 2895)
 const c = cotizar(200, 'anual')
-assert.deepEqual([c.subtotal, c.iva, c.total], [12060, 1929.6, 13989.6])
-assert.equal(cotizar(200, 'anual', true).subtotal, 6030)
-ok('precios: min(9N, 990+7…, 1990+6…, 3990+5…) + IVA 16 %; anual = 9 mensualidades; fundador −50 %')
+assert.deepEqual([c.bruto, c.total, c.subtotal, c.iva], [28950, 28950, 24956.9, 3993.1])
+assert.equal(cotizar(200, 'anual', true).total, 14475)
+ok('precios: escalonado con IVA incluido; anual = 10 mensualidades; fundador −50 %')
 
 // ── Escuela de prueba con 2 alumnos
 let r = await cuenta<SesionPublica>('registro', {
@@ -170,7 +166,7 @@ assert.equal(m.para, 'dir.contrato@example.com')
 assert.equal(m.asunto, 'Tu licencia de EDUGRID — folio EDU-2026-0001')
 assert.match(m.texto, /Plan: mensual, hasta 2 alumnos/)
 assert.match(m.texto, /vigente hasta el/)
-assert.match(m.texto, /Monto pagado: \$20\.88/)
+assert.match(m.texto, /Monto pagado: \$39\.80, IVA incluido \(subtotal \$34\.31 e IVA \$5\.49\)/)
 assert.deepEqual(m.adjuntos?.map((a) => a.nombre), ['licencia-EDU-2026-0001.pdf', `terminos-edugrid-${TERMINOS_VERSION}.pdf`])
 for (const a of m.adjuntos!) assert.equal(Buffer.from(a.base64, 'base64').subarray(0, 5).toString(), '%PDF-')
 ok('correo «Tu licencia de EDUGRID — folio EDU-2026-0001» con plan, periodo, monto y los 2 PDF')
