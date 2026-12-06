@@ -1,7 +1,7 @@
 import type { IconName } from '../components/Icon'
 import type { Role, Session, SubjectColor } from '../data/types'
 import { textosDe, type Textos } from '../lib/idioma'
-import type { EtiquetaMenu, RutaMenu } from '../lib/idiomaPanel'
+import type { EtiquetaMenu, GrupoMenu, RutaMenu } from '../lib/idiomaPanel'
 import { inicioDe, puedeAbrir, puedeVer } from '../lib/roles'
 
 /** Textos del marco en el idioma elegido (Mensaje 27). Sin ellos, español. */
@@ -93,6 +93,7 @@ export interface SettingsItem extends SettingsDef {
  */
 const ADMIN_SETTINGS: SettingsDef[] = [
   { to: '/perfil', icon: 'persona', color: 'indigo' },
+  { to: '/ajustes/notificaciones', icon: 'campana', color: 'naranja' },
   { to: '/admin/familias', icon: 'hijo', color: 'rosa' },
   { to: '/admin/docentes', icon: 'docente', color: 'azul' },
   { to: '/admin/calificaciones', icon: 'calificaciones', color: 'morado' },
@@ -108,6 +109,7 @@ const ADMIN_SETTINGS: SettingsDef[] = [
   { to: '/admin/lugares-qr', icon: 'qr', color: 'verde' },
   { to: '/admin/permisos', icon: 'escudo', color: 'morado' },
   { to: '/admin/respaldo', icon: 'nube', color: 'turquesa' },
+  { to: '/admin/suscripcion', icon: 'tarjeta', color: 'azul' },
   { to: '/admin/bitacora', icon: 'bitacora', color: 'gris' },
   { to: '/privacidad', icon: 'candado', color: 'turquesa' },
 ]
@@ -121,6 +123,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
     { to: '/avisos', icon: 'avisos', color: 'naranja' },
     { to: '/docente/tareas', icon: 'tareas', color: 'rosa' },
     { to: '/docente/horario', icon: 'horario', color: 'turquesa' },
+    { to: '/ajustes/notificaciones', icon: 'campana', color: 'ambar' },
     { to: '/privacidad', icon: 'candado', color: 'gris' },
   ],
   familia: [
@@ -128,6 +131,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
     { to: '/familia/calendario', icon: 'calendario', color: 'naranja' },
     { to: '/familia/pagos', icon: 'pagos', color: 'ambar' },
     { to: '/familia/tarjetas', icon: 'tarjeta', color: 'morado' },
+    { to: '/ajustes/notificaciones', icon: 'campana', color: 'rosa' },
     { to: '/privacidad', icon: 'candado', color: 'turquesa' },
   ],
   alumno: [
@@ -135,6 +139,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
     { to: '/alumno/qr', icon: 'qr', color: 'azul' },
     { to: '/alumno/pagos', icon: 'pagos', color: 'ambar' },
     { to: '/avisos', icon: 'avisos', color: 'naranja' },
+    { to: '/ajustes/notificaciones', icon: 'campana', color: 'verde' },
     { to: '/privacidad', icon: 'candado', color: 'turquesa' },
   ],
 }
@@ -183,6 +188,109 @@ export const navFor = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
   const items = NAV.admin.filter((i) => puedeAbrir(who.permisos, i.to))
   // E2: un rol sin secciones de configuración (Caja, Control Escolar…) no ve «Configuración»; ve «Mi perfil».
   return (sinConfiguracion(who) ? items.map((i) => (i.to === '/admin/ajustes' ? PERFIL_ITEM : i)) : items).map((d) => etiquetar(d, tx))
+}
+
+/**
+ * Mensaje 32: grupos del menú (acordeón) por perfil. Solo reagrupan las secciones que `navFor` ya deja ver:
+ * no agregan rutas ni permisos. `suelto` = sin acordeón (Inicio / Mis hijos); `destacado` = módulo central,
+ * con el ícono más visible. El nombre de cada grupo sale del diccionario (`tx.grupos`).
+ */
+export type GrupoId = GrupoMenu
+
+interface GrupoDef {
+  id: GrupoId
+  icon: IconName
+  rutas: string[]
+  suelto?: boolean
+  destacado?: boolean
+}
+
+export interface NavGroup {
+  id: GrupoId
+  label: string
+  icon: IconName
+  suelto: boolean
+  destacado: boolean
+  items: NavItem[]
+}
+
+const GRUPOS: Record<Role, GrupoDef[]> = {
+  admin: [
+    { id: 'inicio', icon: 'inicio', rutas: ['/admin'], suelto: true },
+    { id: 'comunidad', icon: 'alumnos', rutas: ['/admin/alumnos', '/admin/familias', '/admin/docentes'], destacado: true },
+    { id: 'academica', icon: 'libro', rutas: ['/admin/escuela', '/admin/clases', '/admin/aulas', '/admin/calificaciones'], destacado: true },
+    { id: 'comunicacionAgenda', icon: 'avisos', rutas: ['/avisos', '/admin/calendario'] },
+    { id: 'finanzas', icon: 'cartera', rutas: ['/pagos', '/facturacion'] },
+    { id: 'controlAcceso', icon: 'qr', rutas: ['/admin/entradas'] },
+    // E2 (Mensaje 22): sin secciones de configuración, «Configuración» se vuelve «Mi perfil» en el mismo lugar.
+    { id: 'sistema', icon: 'ajustes', rutas: ['/admin/ajustes', '/perfil', '/admin/permisos', '/admin/bitacora'] },
+  ],
+  docente: [
+    { id: 'inicio', icon: 'inicio', rutas: ['/docente'], suelto: true },
+    { id: 'jornada', icon: 'horario', rutas: ['/docente/horario', '/docente/asistencia', '/docente/entradas'], destacado: true },
+    { id: 'gestion', icon: 'libro', rutas: ['/docente/calificaciones', '/docente/tareas'] },
+    { id: 'comunicacion', icon: 'chat', rutas: ['/docente/chat', '/avisos'] },
+    { id: 'actualizaciones', icon: 'camara', rutas: ['/docente/novedades'] },
+  ],
+  familia: [
+    { id: 'hijos', icon: 'hijo', rutas: ['/familia'], suelto: true },
+    { id: 'accesoEscolar', icon: 'qr', rutas: ['/familia/qr'], destacado: true },
+    { id: 'comunicacionEscolar', icon: 'chat', rutas: ['/familia/chat', '/avisos'] },
+    { id: 'agenda', icon: 'calendario', rutas: ['/familia/calendario'] },
+    { id: 'finanzasFamiliares', icon: 'cartera', rutas: ['/familia/pagos', '/familia/tarjetas'] },
+  ],
+  alumno: [
+    { id: 'inicio', icon: 'inicio', rutas: ['/alumno'], suelto: true },
+    { id: 'actividades', icon: 'libro', rutas: ['/alumno/horario', '/alumno/tareas', '/alumno/calificaciones'] },
+    { id: 'comunicacionEscolar', icon: 'avisos', rutas: ['/avisos'] },
+    { id: 'identidad', icon: 'qr', rutas: ['/alumno/qr'] },
+    { id: 'finanzas', icon: 'cartera', rutas: ['/alumno/pagos'] },
+  ],
+}
+
+/**
+ * Menú agrupado del perfil. Parte de `navFor` (mismo filtrado por `puedeAbrir`), así que agrupar no da ni quita
+ * acceso; un grupo sin opciones para el rol no aparece.
+ */
+export const navGroupsFor = (who: QuienNavega, tx: TextosPanel = ES): NavGroup[] => {
+  const items = navFor(who, tx)
+  const porRuta = new Map(items.map((i) => [i.to, i]))
+  return GRUPOS[who.role]
+    .map((g) => ({
+      id: g.id,
+      icon: g.icon,
+      suelto: !!g.suelto,
+      destacado: !!g.destacado,
+      label: tx.grupos[g.id],
+      items: g.rutas.map((r) => porRuta.get(r)).filter((i): i is NavItem => !!i),
+    }))
+    .filter((g) => g.items.length > 0)
+}
+
+/** ¿La página actual es esta opción del menú? (igual que NavLink: exacta con `end`, o la ruta y sus subrutas) */
+export const esRutaActiva = (item: Pick<NavItem, 'to' | 'end'>, pathname: string) =>
+  pathname === item.to || (!item.end && pathname.startsWith(`${item.to}/`))
+
+/** Grupo (acordeón) de la página actual, por la opción más específica que la contiene. Inicio no es acordeón: null. */
+export const grupoDeRuta = (groups: NavGroup[], pathname: string): GrupoId | null => {
+  let mejor: { id: GrupoId; largo: number } | null = null
+  for (const g of groups) for (const i of g.suelto ? [] : g.items) if (esRutaActiva(i, pathname) && (!mejor || i.to.length > mejor.largo)) mejor = { id: g.id, largo: i.to.length }
+  return mejor?.id ?? null
+}
+
+/** Accesos rápidos de la barra inferior del celular (Mensaje 32). Con rol, los que no puede abrir se cambian por los siguientes del menú. */
+const BARRA: Record<Role, string[]> = {
+  admin: ['/admin', '/admin/alumnos', '/pagos', '/avisos'],
+  docente: ['/docente', '/docente/horario', '/docente/asistencia', '/avisos'],
+  familia: ['/familia', '/familia/qr', '/familia/chat', '/familia/pagos'],
+  alumno: ['/alumno', '/alumno/horario', '/alumno/tareas', '/avisos'],
+}
+
+export const barFor = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
+  const items = navFor(who, tx)
+  const elegidos = BARRA[who.role].map((r) => items.find((i) => i.to === r)).filter((i): i is NavItem => !!i)
+  for (const i of items) if (elegidos.length < 4 && !elegidos.includes(i)) elegidos.push(i)
+  return elegidos
 }
 
 /** Inicio de cada sesión: el personal con rol entra a la primera sección que puede abrir. */

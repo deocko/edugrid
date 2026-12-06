@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BotonExportar } from '../../components/BotonExportar'
 import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Stat, Table, Tabs, Textarea, TD, TH } from '../../components/ui'
-import type { Charge, ConceptKind, Level, Payment, PaymentConcept, PaymentMethod, PaymentReceipt, PaymentReview, Reminder } from '../../data/types'
+import type { Charge, ConceptKind, Level, Payment, PaymentConcept, PaymentChannel, PaymentMethod, PaymentReceipt, PaymentReview, Reminder, TerminalProveedor } from '../../data/types'
 import { formatoTamano, useCobro } from '../../lib/cobroCliente'
-import { nombreDe } from '../../lib/cobro'
+import { conektaConectada, formaDePago, MENSAJE_FALTA_FOLIO, nombreDe, TERMINALES } from '../../lib/cobro'
 import { demoDate, formatDate, formatMoney, nowISO, todayISO, uid, plural } from '../../lib/format'
-import { METHOD_LABEL, chargeView, monthCollection, studentCharges } from '../../lib/finance'
+import { chargeView, monthCollection, studentCharges } from '../../lib/finance'
 import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
@@ -34,7 +34,7 @@ export function PayPage() {
     <>
       <PageHeader
         title="Pagos y cuotas"
-        subtitle={<>Cargos, cobros y adeudos. Las familias pagan en la app (tarjeta, SPEI y OXXO, hoy en modo demo), en la escuela o con depósito y comprobante; cada pago genera su recibo. <Link to="/admin/cobro" className="font-semibold text-link underline">Formas de cobro</Link></>}
+        subtitle={<>Cargos, cobros y adeudos. Las familias pagan en la app (tarjeta, SPEI y OXXO{conektaConectada(db.meta) ? ' con la cuenta Conekta de la escuela' : ', hoy en modo demo'}), en la escuela o con depósito y comprobante; cada pago genera su recibo. <Link to="/admin/cobro" className="font-semibold text-link underline">Formas de cobro</Link></>}
       />
       <Tabs
         label="Secciones de pagos"
@@ -75,26 +75,26 @@ function Debts() {
       r.student.guardianIds.map((gid) => ({ id: uid('rc'), studentId: r.student.id, guardianId: gid, amount: r.overdue, createdAt: nowISO(), createdBy: session.personId, message: `Te recordamos que ${r.student.firstName} tiene un saldo vencido de ${formatMoney(r.overdue)}. Si ya pagaste, por favor ignora este mensaje.` })),
     )
     if (reminders.length === 0) return
-    await act((repo) => repo.insert('reminders', reminders), { action: 'Envió recordatorios de pago', detail: plural(new Set(reminders.map((r) => r.studentId)).size, 'alumno', 'alumnos') })
+    await act((repo) => repo.insert('reminders', reminders), { action: 'Envió recordatorios de pago', detail: plural(new Set(reminders.map((r) => r.studentId)).size, 'estudiante', 'estudiantes') })
   }
 
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" action="Ver por alumno" details={<StatList rows={[...rows].sort((a, b) => b.overdue - a.overdue).map((r) => ({ key: r.student.id, label: studentName(r.student), value: formatMoney(r.overdue), to: `/pagos/estado/${r.student.id}` }))} empty="No hay adeudos vencidos." />} />
-        <Stat label="Alumnos con atraso" value={rows.length} hint={`de ${plural(db.students.filter((s) => s.status === 'activo').length, 'alumno', 'alumnos')}`} icon="alumnos" tone="aviso" progress={rows.length / Math.max(1, db.students.filter((s) => s.status === 'activo').length)} details={<StatList rows={rows.map((r) => ({ key: r.student.id, label: studentName(r.student), value: groupLabel(db, r.student.groupId), to: `/pagos/estado/${r.student.id}` }))} empty="Todas las familias están al corriente." />} />
+        <Stat label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" action="Ver por alumna o alumno" details={<StatList rows={[...rows].sort((a, b) => b.overdue - a.overdue).map((r) => ({ key: r.student.id, label: studentName(r.student), value: formatMoney(r.overdue), to: `/pagos/estado/${r.student.id}` }))} empty="No hay adeudos vencidos." />} />
+        <Stat label="Estudiantes con atraso" value={rows.length} hint={`de ${plural(db.students.filter((s) => s.status === 'activo').length, 'estudiante', 'estudiantes')}`} icon="alumnos" tone="aviso" progress={rows.length / Math.max(1, db.students.filter((s) => s.status === 'activo').length)} details={<StatList rows={rows.map((r) => ({ key: r.student.id, label: studentName(r.student), value: groupLabel(db, r.student.groupId), to: `/pagos/estado/${r.student.id}` }))} empty="Todas las familias están al corriente." />} />
         <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`de ${formatMoney(monthExpected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={monthPayments.map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: `/pagos/estado/${p.studentId}` }))} empty="Aún no hay pagos este mes." />} />
         <Stat label="Recordatorios enviados" value={db.reminders.length} icon="campana" tone="info" details={<StatList rows={[...db.reminders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50).map((r) => ({ key: r.id, label: studentName(db.students.find((s) => s.id === r.studentId)), value: `${formatMoney(r.amount)} · ${formatDate(r.createdAt)}`, to: `/pagos/estado/${r.studentId}` }))} empty="Aún no se han enviado recordatorios." />} />
       </div>
       <Card
-        title="Alumnos con saldo vencido"
+        title="Alumnado con saldo vencido"
         action={
           <span className="inline-flex flex-wrap items-center gap-2">
               <BotonExportar
                 datos={() => ({
                   archivo: 'pagos-adeudos-vencidos',
                   hoja: 'Adeudos vencidos',
-                  columnas: ['Alumno', 'Grupo', 'Vencido', 'Recordatorio'],
+                  columnas: ['Alumna o alumno', 'Grupo', 'Vencido', 'Recordatorio'],
                   filas: rows.map((r) => [studentName(r.student), groupLabel(db, r.student.groupId), r.overdue, remindedToday(r.student.id) ? 'Recordado hoy' : 'Sin recordar hoy']),
                 })}
               />
@@ -108,7 +108,7 @@ function Debts() {
           <Table caption="Adeudos vencidos">
             <thead>
               <tr>
-                <th className={TH}>Alumno</th>
+                <th className={TH}>Alumna o alumno</th>
                 <th className={`${TH} text-right`}>Vencido</th>
                 <th className={TH}>Último pago</th>
                 <th className={`${TH} text-right`}>Acciones</th>
@@ -122,7 +122,7 @@ function Debts() {
                     <p className="text-xs text-muted">{groupLabel(db, r.student.groupId)}</p>
                   </td>
                   <td className={`${TD} text-right font-bold whitespace-nowrap text-danger`}>{formatMoney(r.overdue)}</td>
-                  <td className={`${TD} text-sm whitespace-nowrap`}>{(() => { const u = ultimoPago(r.student.id); return u ? `${METHOD_LABEL[u.method]} · ${formatDate(u.paidAt)}` : 'Sin pagos' })()}</td>
+                  <td className={`${TD} text-sm whitespace-nowrap`}>{(() => { const u = ultimoPago(r.student.id); return u ? `${formaDePago(u)} · ${formatDate(u.paidAt)}` : 'Sin pagos' })()}</td>
                   <td className={`${TD} text-right`}>
                     {remindedToday(r.student.id) ? <Badge tone="exito">Recordado hoy</Badge> : <Button variant="fantasma" icon="campana" onClick={() => void remind([r])}>Recordar</Button>}
                   </td>
@@ -139,7 +139,7 @@ function Debts() {
           <Table caption="Cargos con pago parcial">
             <thead>
               <tr>
-                <th className={TH}>Alumno</th>
+                <th className={TH}>Alumna o alumno</th>
                 <th className={TH}>Cargo</th>
                 <th className={`${TH} text-right`}>Pagado</th>
                 <th className={`${TH} text-right`}>Saldo</th>
@@ -156,7 +156,7 @@ function Debts() {
                     <td className={TD}>{c.description}<p className="text-xs text-muted">Vence {formatDate(c.dueDate)}</p></td>
                     <td className={`${TD} text-right whitespace-nowrap`}>{formatMoney(c.paid)} de {formatMoney(c.amount)}</td>
                     <td className={`${TD} text-right font-bold whitespace-nowrap ${c.status === 'vencido' ? 'text-danger' : 'text-heading'}`}>{formatMoney(c.balance)}</td>
-                    <td className={`${TD} text-sm whitespace-nowrap`}>{u ? `${METHOD_LABEL[u.method]} · ${formatDate(u.paidAt)}` : ''}</td>
+                    <td className={`${TD} text-sm whitespace-nowrap`}>{u ? `${formaDePago(u)} · ${formatDate(u.paidAt)}` : ''}</td>
                   </tr>
                 )
               })}
@@ -317,7 +317,7 @@ function StudentSelect({ value, onChange, id }: { value: string; onChange: (v: s
   const { db } = useApp()
   return (
     <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Elige un alumno</option>
+      <option value="">Elige a la alumna o al alumno</option>
       {schoolLevels(db).map((l) => (
         <optgroup key={l} label={LEVEL_LABEL[l]}>
           {db.students.filter((s) => s.status === 'activo' && levelOfGroup(db, s.groupId) === l).sort((a, b) => a.lastName.localeCompare(b.lastName)).map((s) => (
@@ -338,8 +338,14 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
   const charge = pending.find((c) => c.id === chargeId) ?? pending[0]
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('transferencia')
+  // Mensaje 29: la tarjeta se cobra en la terminal física de la escuela o en línea (Conekta).
+  const [canalTarjeta, setCanalTarjeta] = useState<'terminal' | 'en-linea'>('terminal')
+  const [terminal, setTerminal] = useState<TerminalProveedor>('clip')
   const [date, setDate] = useState(todayISO())
   const [reference, setReference] = useState('')
+  const enTerminal = method === 'tarjeta' && canalTarjeta === 'terminal'
+  const channel: PaymentChannel = method === 'tarjeta' && canalTarjeta === 'en-linea' ? 'en-linea' : 'ventanilla'
+  const terminalProveedor = enTerminal ? terminal : undefined
   const [error, setError] = useState('')
   const [done, setDone] = useState<{ pago: Payment; recibo: PaymentReceipt | null } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -348,16 +354,30 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!charge) return setError('Elige un alumno con un cargo pendiente.')
+    if (!charge) return setError('Elige a una alumna o un alumno con un cargo pendiente.')
     const value = amount === '' ? charge.balance : Number(amount)
     if (!(value > 0)) return setError('Escribe un monto mayor a cero.')
     if (value > charge.balance + 0.001) return setError(`El monto no puede ser mayor al saldo del cargo (${formatMoney(charge.balance)}).`)
-    const p: Payment = { id: uid('pg'), chargeId: charge.id, studentId, amount: Math.round(value * 100) / 100, method, paidAt: date, reference: reference.trim() || nextReference(db.payments.map((x) => x.reference)), registeredBy: session.personId, invoiceId: null, channel: 'ventanilla' }
+    // Tarjeta en terminal: el folio de autorización del voucher es obligatorio (es la prueba del cobro).
+    if (enTerminal && !reference.trim()) return setError(MENSAJE_FALTA_FOLIO)
+    const p: Payment = {
+      id: uid('pg'),
+      chargeId: charge.id,
+      studentId,
+      amount: Math.round(value * 100) / 100,
+      method,
+      paidAt: date,
+      reference: reference.trim() || nextReference(db.payments.map((x) => x.reference)),
+      registeredBy: session.personId,
+      invoiceId: null,
+      channel,
+      ...(terminalProveedor ? { terminalProveedor } : {}),
+    }
     setBusy(true)
     // Cada pago genera su recibo (folio único) y se manda por correo al responsable.
     let recibo: PaymentReceipt | null = null
     try {
-      recibo = await registrarPago(p, { action: 'Registró pago', detail: `${studentName(db.students.find((s) => s.id === studentId))} · ${charge.description} · ${formatMoney(p.amount)} · ${METHOD_LABEL[method]}` })
+      recibo = await registrarPago(p, { action: 'Registró pago', detail: `${studentName(db.students.find((s) => s.id === studentId))} · ${charge.description} · ${formatMoney(p.amount)} · ${formaDePago({ method, channel, terminalProveedor })}` })
     } catch {
       /* el pago quedó; el recibo se puede emitir desde el estado de cuenta */
     } finally {
@@ -373,8 +393,8 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
     <div className="grid gap-4 lg:grid-cols-5">
       <Card title="Registrar pago" className="h-fit lg:col-span-3">
         <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
-          <Field label="Alumno">{(id) => <StudentSelect id={id} value={studentId} onChange={(v) => { setStudentId(v); setChargeId(''); setDone(null) }} />}</Field>
-          {studentId && pending.length === 0 && <Notice tone="exito" icon="check">Este alumno no tiene cargos pendientes.</Notice>}
+          <Field label="Alumna o alumno">{(id) => <StudentSelect id={id} value={studentId} onChange={(v) => { setStudentId(v); setChargeId(''); setDone(null) }} />}</Field>
+          {studentId && pending.length === 0 && <Notice tone="exito" icon="check">No tiene cargos pendientes.</Notice>}
           {pending.length > 0 && (
             <fieldset>
               <legend className="mb-1 text-sm font-semibold text-heading">Cargo a pagar</legend>
@@ -401,12 +421,40 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
                 <Select id={id} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
                   <option value="efectivo">Efectivo</option>
                   <option value="transferencia">Transferencia</option>
-                  <option value="tarjeta">Tarjeta (terminal de la escuela)</option>
+                  <option value="tarjeta">Tarjeta</option>
                 </Select>
               )}
             </Field>
+            {method === 'tarjeta' && (
+              <fieldset className="sm:col-span-2" data-canal-tarjeta>
+                <legend className="mb-1 text-sm font-semibold text-heading">¿Cómo se cobró la tarjeta?</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {([['terminal', 'En terminal física', 'Clip, Mercado Pago Point u otra terminal de la escuela.'], ['en-linea', 'En línea (Conekta)', 'La familia pagó en la app con Conekta.']] as const).map(([v, t, d]) => (
+                    <label key={v} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2 text-sm ${canalTarjeta === v ? 'border-primary bg-info-bg/50' : 'border-line'}`}>
+                      <input type="radio" name="canal-tarjeta" value={v} checked={canalTarjeta === v} onChange={() => setCanalTarjeta(v)} className="mt-0.5 size-5 accent-[var(--c-primary)]" />
+                      <span><span className="block font-semibold text-heading">{t}</span><span className="text-xs text-muted">{d}</span></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {enTerminal && (
+              <Field label="Terminal">
+                {(id) => (
+                  <Select id={id} value={terminal} onChange={(e) => setTerminal(e.target.value as TerminalProveedor)}>
+                    {TERMINALES.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                  </Select>
+                )}
+              </Field>
+            )}
             <Field label="Fecha de pago">{(id) => <DateInput id={id} max={todayISO()} value={date} onChange={(v) => setDate(v)} />}</Field>
-            <Field label="Referencia (opcional)">{(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Si la dejas vacía se asigna REF-DEMO" />}</Field>
+            {enTerminal ? (
+              <Field label="Folio de autorización" hint="El número de autorización que viene en el voucher de la terminal.">
+                {(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} required aria-required="true" autoComplete="off" inputMode="text" placeholder="Por ejemplo 123456" />}
+              </Field>
+            ) : (
+              <Field label="Referencia (opcional)">{(id) => <Input id={id} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Si la dejas vacía se asigna REF-DEMO" />}</Field>
+            )}
           </div>
           {error && <Notice tone="peligro">{error}</Notice>}
           {done && (
@@ -430,7 +478,7 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
             <li key={p.id} className="flex items-center justify-between gap-2 py-2 text-sm">
               <div className="min-w-0">
                 <Link to={`/pagos/estado/${p.studentId}`} className="font-semibold text-link no-underline hover:underline">{studentName(db.students.find((s) => s.id === p.studentId))}</Link>
-                <p className="text-xs text-muted">{formatDate(p.paidAt)} · {METHOD_LABEL[p.method]}{p.cancelledAt ? ' · Cancelado' : ''}</p>
+                <p className="text-xs text-muted" data-pago-reciente={p.id}>{formatDate(p.paidAt)} · {formaDePago(p)}{p.method === 'tarjeta' && p.channel !== 'en-linea' && p.reference ? ` · Folio ${p.reference}` : ''}{p.cancelledAt ? ' · Cancelado' : ''}</p>
               </div>
               <span className="font-semibold whitespace-nowrap text-heading">{formatMoney(p.amount)}</span>
             </li>
@@ -467,7 +515,7 @@ function Charges({ initialStudent }: { initialStudent: string }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!studentId || !concept || !dueDate) return setMsg({ tone: 'peligro', text: 'Elige alumno, concepto y fecha de vencimiento.' })
+    if (!studentId || !concept || !dueDate) return setMsg({ tone: 'peligro', text: 'Elige alumna o alumno, concepto y fecha de vencimiento.' })
     const value = amount === '' ? (suggested ?? 0) : Number(amount)
     if (!(value > 0)) return setMsg({ tone: 'peligro', text: 'El monto debe ser mayor a cero.' })
     const c: Charge = { id: uid('cg'), studentId, conceptId, description: description.trim() || concept.name, amount: value, dueDate, createdAt: nowISO() }
@@ -490,10 +538,10 @@ function Charges({ initialStudent }: { initialStudent: string }) {
       .filter((s) => Number(tarifa(s)) > 0)
       .map((s) => ({ id: uid('cg'), studentId: s.id, conceptId: col.id, description: bulkDesc, amount: tarifa(s)!, dueDate: bulkDue, createdAt: nowISO() }))
     const nivelesSin = [...new Set(sinTarifa.map((s) => levelOfGroup(db, s.groupId)).filter((l): l is Level => !!l))].map((l) => LEVEL_LABEL[l]).join(', ')
-    const avisoSin = sinTarifa.length ? ` ${plural(sinTarifa.length, 'alumno quedó', 'alumnos quedaron')} sin cargo porque «${col.name}» no tiene tarifa para ${nivelesSin || 'su nivel'}: ajústala en Conceptos.` : ''
-    if (rows.length === 0) return setMsg({ tone: sinTarifa.length ? 'peligro' : 'exito', text: sinTarifa.length ? avisoSin.trim() : `Todos los alumnos ya tienen la ${bulkDesc.toLowerCase()}.` })
-    await act((repo) => repo.insert('charges', rows), { action: 'Generó colegiaturas', detail: `${bulkDesc} · ${plural(rows.length, 'alumno', 'alumnos')}` })
-    setMsg({ tone: 'exito', text: `Se generó la ${bulkDesc.toLowerCase()} para ${plural(rows.length, 'alumno', 'alumnos')}.${avisoSin}` })
+    const avisoSin = sinTarifa.length ? ` ${plural(sinTarifa.length, 'alumna o alumno quedó', 'alumnas y alumnos quedaron')} sin cargo porque «${col.name}» no tiene tarifa para ${nivelesSin || 'su nivel'}: ajústala en Conceptos.` : ''
+    if (rows.length === 0) return setMsg({ tone: sinTarifa.length ? 'peligro' : 'exito', text: sinTarifa.length ? avisoSin.trim() : `Todo el alumnado ya tiene la ${bulkDesc.toLowerCase()}.` })
+    await act((repo) => repo.insert('charges', rows), { action: 'Generó colegiaturas', detail: `${bulkDesc} · ${plural(rows.length, 'estudiante', 'estudiantes')}` })
+    setMsg({ tone: 'exito', text: `Se generó la ${bulkDesc.toLowerCase()} para ${plural(rows.length, 'estudiante', 'estudiantes')}.${avisoSin}` })
   }
 
   const recent = [...db.charges].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8)
@@ -502,7 +550,7 @@ function Charges({ initialStudent }: { initialStudent: string }) {
     <div className="grid gap-4 lg:grid-cols-5">
       <Card title="Nuevo cargo" className="h-fit lg:col-span-3">
         <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
-          <Field label="Alumno">{(id) => <StudentSelect id={id} value={studentId} onChange={setStudentId} />}</Field>
+          <Field label="Alumna o alumno">{(id) => <StudentSelect id={id} value={studentId} onChange={setStudentId} />}</Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Concepto">
               {(id) => (
@@ -511,7 +559,7 @@ function Charges({ initialStudent }: { initialStudent: string }) {
                 </Select>
               )}
             </Field>
-            <Field label="Monto" hint={suggested ? `Tarifa del nivel: ${formatMoney(suggested)}` : concept && level ? `«${concept.name}» no tiene tarifa para ${LEVEL_LABEL[level]}: escribe el monto o ajústala en Conceptos` : 'Elige un alumno para ver la tarifa'}>{(id) => <Input id={id} type="number" min={0} step={0.01} placeholder={suggested ? String(suggested) : '0.00'} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+            <Field label="Monto" hint={suggested ? `Tarifa del nivel: ${formatMoney(suggested)}` : concept && level ? `«${concept.name}» no tiene tarifa para ${LEVEL_LABEL[level]}: escribe el monto o ajústala en Conceptos` : 'Elige a una alumna o un alumno para ver la tarifa'}>{(id) => <Input id={id} type="number" min={0} step={0.01} placeholder={suggested ? String(suggested) : '0.00'} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
             <Field label="Descripción">{(id) => <Input id={id} placeholder={concept?.name} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
             <Field label="Vence el">{(id) => <DateInput id={id} value={dueDate} onChange={(v) => setDueDate(v)} />}</Field>
           </div>
@@ -521,7 +569,7 @@ function Charges({ initialStudent }: { initialStudent: string }) {
       </Card>
       <div className="space-y-4 lg:col-span-2">
         <Card title="Colegiatura del mes">
-          <p className="text-sm">Genera la <strong>{bulkDesc.toLowerCase()}</strong> para todos los alumnos activos con la tarifa de su nivel. Vence el {formatDate(bulkDue)}.</p>
+          <p className="text-sm">Genera la <strong>{bulkDesc.toLowerCase()}</strong> para todo el alumnado activo con la tarifa de su nivel. Vence el {formatDate(bulkDue)}.</p>
           <Button className="mt-3 w-full" variant="secundario" icon="mas" onClick={() => void bulk()}>Generar para todos</Button>
           {sinConcepto && (
             <div className="mt-3" role="alert" data-sin-concepto>

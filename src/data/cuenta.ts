@@ -1,6 +1,9 @@
 import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
-import type { Branding, PaymentReceipt, RoleAssignment, StaffMember } from './types'
+import type { Branding, HomeworkSubmission, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
+import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
+import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
+import type { PlanPago } from '../lib/planes'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
@@ -71,6 +74,14 @@ export const cuentaApi = {
     pedir<{ id: string; nombre: string; tipo: string; tamano: number }>('cobro-adjunto', { cuerpo: a, token }),
   verComprobante: (token: string | undefined, id: string) =>
     pedir<{ id: string; nombre: string; tipo: string; tamano: number; datos: string }>('cobro-adjunto', { query: `?id=${encodeURIComponent(id)}`, token }),
+  // Entrega de tareas (Mensaje 41). Sin token (demo pública), «como» dice con qué persona del Colegio Demo se entró.
+  tareaArchivoIniciar: (token: string | undefined, c: Record<string, unknown>) => pedir<{ id: string; parte: number }>('tarea-archivo-iniciar', { cuerpo: c, token }),
+  tareaArchivoParte: (token: string | undefined, c: Record<string, unknown>) => pedir<{ partes: number }>('tarea-archivo-parte', { cuerpo: c, token }),
+  tareaEntregar: (token: string | undefined, c: Record<string, unknown>) => pedir<HomeworkSubmission>('tarea-entregar', { cuerpo: c, token }),
+  tareaRevisar: (token: string | undefined, c: Record<string, unknown>) => pedir<HomeworkSubmission>('tarea-revisar', { cuerpo: c, token }),
+  tareaEntregaBorrar: (token: string | undefined, c: Record<string, unknown>) => pedir<{ ok: true }>('tarea-entrega-borrar', { cuerpo: c, token }),
+  tareaArchivo: (token: string | undefined, query: string) =>
+    pedir<{ nombre: string; tipo: string; tamano: number; partes: number; parte: number; datos: string }>('tarea-archivo', { query, token }),
   // Roles del personal (Mensaje 22). Solo el administrador; sin token, el Colegio Demo.
   rolAsignar: (token: string | undefined, staffId: string, roleId: string) => pedir<RoleAssignment>('rol-asignar', { cuerpo: { staffId, roleId }, token }),
   rolPersonal: (token: string | undefined, p: { nombre: string; correo: string; puesto: string; roleId: string }) =>
@@ -84,6 +95,29 @@ export const cuentaApi = {
   respaldoPrograma: (token: string | undefined, p: ProgramaRespaldo) => pedir<EstadoRespaldos>('respaldo-programacion', { cuerpo: p, token }),
   respaldoFalla: (token: string | undefined, falla: boolean) => pedir<RespaldoConfig>('respaldo-simular-falla', { cuerpo: { falla }, token }),
   respaldoRestaurar: (token: string | undefined, id: string, confirmacion: string) => pedir<{ ok: true }>('respaldo-restaurar', { cuerpo: { id, confirmacion }, token }),
+  // Conekta (Mensaje 29). La llave privada solo viaja AL servidor; las respuestas nunca la traen.
+  conekta: (token: string | undefined) => pedir<ConektaEstado>('conekta', { token }),
+  conektaGuardar: (token: string | undefined, llavePublica: string, llavePrivada: string) => pedir<ConektaEstado>('conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token }),
+  conektaProbar: (token: string | undefined) => pedir<ConektaEstado>('conekta-probar', { cuerpo: {}, token }),
+  conektaBorrar: (token: string | undefined) => pedir<ConektaEstado>('conekta-borrar', { cuerpo: {}, token }),
+  conektaOrden: (token: string | undefined, o: { cargoId: string; monto: number; metodo: 'tarjeta' | 'spei' | 'oxxo' }) =>
+    pedir<{ id: string; estado: 'pagado' | 'pendiente' | 'rechazado'; referencia: string; clabe?: string; codigoOxxo?: string; urlPago?: string; demo: false }>('conekta-orden', { cuerpo: o, token }),
+  conektaConfirmar: (token: string | undefined, ordenId: string) =>
+    pedir<{ estado: 'pagado' | 'pendiente' | 'rechazado'; pago?: Payment; recibo?: PaymentReceipt }>('conekta-confirmar', { cuerpo: { ordenId }, token }),
+  plataformaConekta: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta', { token }),
+  plataformaGuardar: (token: string, llavePublica: string, llavePrivada: string) => pedir<ConektaPlataforma>('plataforma-conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token }),
+  plataformaProbar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-probar', { cuerpo: {}, token }),
+  plataformaBorrar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-borrar', { cuerpo: {}, token }),
+  // Mensaje 40: contratación de EDUGRID y suscripción (solo la administradora de la escuela).
+  contratar: (token: string) => pedir<EstadoContratacion>('contratar', { token }),
+  contratarOrden: (token: string, c: { plan: PlanPago; alumnosEstimados?: number; lectura: string; aceptaciones?: AceptacionEnviada[] }) =>
+    pedir<{ ordenId: string; urlPago: string; modo: string }>('contratar-orden', { cuerpo: c, token }),
+  contratarConfirmar: (token: string, ordenId: string) => pedir<ResultadoContratacion>('contratar-confirmar', { cuerpo: { ordenId }, token }),
+  suscripcion: (token: string) => pedir<PanelSuscripcion>('suscripcion', { token }),
+  suscripcionCancelar: (token: string) => pedir<ResumenSuscripcion>('suscripcion-cancelar', { cuerpo: {}, token }),
+  suscripcionReanudar: (token: string) => pedir<ResumenSuscripcion>('suscripcion-reanudar', { cuerpo: {}, token }),
+  suscripcionReenviar: (token: string, pagoId?: string) => pedir<{ enviado: boolean; motivo?: string }>('suscripcion-reenviar', { cuerpo: { pagoId }, token }),
+  suscripcionSimular: (token: string, accion: string) => pedir<ResumenSuscripcion>('suscripcion-simular', { cuerpo: { accion }, token }),
   respaldoDescargar: (token: string | undefined, id: string, pc?: string) =>
     pedir<{ manifiesto: Manifiesto }>('respaldo-descargar', { query: `?id=${encodeURIComponent(id)}${pc ? `&pc=${encodeURIComponent(pc)}` : ''}`, token }),
 }

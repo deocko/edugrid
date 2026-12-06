@@ -34,6 +34,9 @@ import { ReceiptPage } from './pages/pay/ReceiptPage'
 import { CobroSettings } from './pages/admin/CobroSettings'
 import { RecordatoriosAutomaticos } from './lib/cobroCliente'
 import { Login } from './pages/Login'
+import { Inicio } from './pages/Inicio'
+import { FuncionModulo, Modulo } from './pages/Modulo'
+import { hayEscuelaEnDireccion } from './lib/direccion'
 import { DemoLogin } from './pages/DemoLogin'
 import { RegistroEscuela } from './pages/cuenta/RegistroEscuela'
 import { Invitacion } from './pages/cuenta/Invitacion'
@@ -42,11 +45,15 @@ import { PruebaTerminada } from './pages/cuenta/PruebaTerminada'
 import { PayPage } from './pages/pay/PayPage'
 import { StatementPage } from './pages/pay/StatementPage'
 import { Privacy } from './pages/Privacy'
-import { Terminos } from './pages/Terminos'
+import { AcuerdoTratamiento, LicenciaUso, Terminos } from './pages/Terminos'
+import { Contratar } from './pages/cuenta/Contratar'
+import { SuscripcionPage } from './pages/admin/SuscripcionPage'
 import { AvisoPrivacidad } from './pages/AvisoPrivacidad'
+import { Accesibilidad } from './pages/Accesibilidad'
 import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './pages/student/StudentPages'
 import { useStore } from './state/context'
 import { BrandStyle } from './brand/SchoolBrand'
+import { PlataformaPage } from './pages/PlataformaPage'
 import { SchoolSettings } from './pages/admin/SchoolSettings'
 import { FamilyCards } from './pages/family/FamilyCards'
 import { AdminCalendar } from './pages/admin/AdminCalendar'
@@ -55,6 +62,7 @@ import { CheckinPlaces } from './pages/admin/CheckinPlaces'
 import { BankSettings } from './pages/admin/BankSettings'
 import { RespaldoPage } from './pages/admin/RespaldoPage'
 import { ProfilePage } from './pages/shared/ProfilePage'
+import { PushSettings } from './pages/shared/PushSettings'
 
 export function App() {
   const { status, error, session, resetDemo, esDemo, cuenta, logout } = useStore()
@@ -63,7 +71,16 @@ export function App() {
   if (cuenta?.escuela.pruebaVencida)
     return (
       <HashRouter>
-        <PruebaTerminada />
+        <Routes>
+          {/* Mensaje 40: con la prueba terminada se puede contratar (y leer los documentos). */}
+          <Route path="/contratar" element={<Contratar />} />
+          <Route path="/terminos" element={<Terminos />} />
+          <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
+          <Route path="/acuerdo-tratamiento-datos" element={<AcuerdoTratamiento />} />
+          <Route path="/licencia-uso" element={<LicenciaUso />} />
+          <Route path="/accesibilidad" element={<Accesibilidad />} />
+          <Route path="*" element={<PruebaTerminada />} />
+        </Routes>
       </HashRouter>
     )
   if (session && (status === 'cargando' || status === 'sin-datos')) return <LoadingState label="Cargando EDUGRID…" />
@@ -94,19 +111,35 @@ export function App() {
       <BrandStyle />
       {session && <RecordatoriosAutomaticos />}
       <Routes>
-        <Route path="/" element={session ? <Navigate to={homeFor(session)} replace /> : <Login />} />
+        {/* Mensaje 35: sin sesión, edugrid.mx muestra la página de inicio pública; con escuela en la dirección
+            (<subdominio>.edugrid.mx o ?escuela=), su inicio de sesión como antes. */}
+        <Route path="/" element={session ? <Navigate to={homeFor(session)} replace /> : hayEscuelaEnDireccion() ? <Login /> : <Inicio />} />
+        <Route path="/iniciar-sesion" element={session ? <Navigate to={homeFor(session)} replace /> : <Login />} />
+        {/* Mensaje 36: páginas públicas de información de cada módulo del inicio (con o sin sesión). */}
+        <Route path="/modulo/:id" element={<Modulo />} />
+        <Route path="/modulo/:id/:funcion" element={<FuncionModulo />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
         <Route path="/invitacion/:token" element={<Invitacion />} />
         <Route path="/restablecer/:token" element={<Restablecer />} />
         {/* Documentos legales de la plataforma (Mensaje 23): públicos, con o sin sesión. */}
         <Route path="/terminos" element={<Terminos />} />
         <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
+        {/* Mensaje 40: acuerdo de tratamiento, licencia de uso y contratación (la pantalla pide sesión de administradora). */}
+        <Route path="/acuerdo-tratamiento-datos" element={<AcuerdoTratamiento />} />
+        <Route path="/licencia-uso" element={<LicenciaUso />} />
+        <Route path="/contratar" element={<Contratar />} />
+        {/* Mensaje 29: administración de la plataforma (fuera de cualquier escuela; la API exige EDUGRID_ADMINS_PLATAFORMA). */}
+        <Route path="/plataforma" element={<PlataformaPage />} />
         {!session && <Route path="/demo" element={<DemoLogin />} />}
         {!session && <Route path="/registro-escuela" element={<RegistroEscuela />} />}
         {!session && <Route path="/privacidad" element={<Privacy />} />}
-        <Route element={session ? <AppShell /> : <Navigate to="/" replace />}>
+        {/* Mensaje 41: declaración y ayuda de accesibilidad (sin sesión aquí; con sesión dentro del marco de la app). */}
+        {!session && <Route path="/accesibilidad" element={<Accesibilidad />} />}
+        <Route element={session ? <AppShell /> : <Navigate to="/iniciar-sesion" replace />}>
           <Route path="/privacidad" element={<Privacy />} />
+          <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="/perfil" element={<ProfilePage />} />
+          <Route path="/ajustes/notificaciones" element={<PushSettings />} />
           <Route path="/admin" element={<RequireRole roles={['admin']}><AdminHome /></RequireRole>} />
           <Route path="/admin/alumnos" element={<RequireRole roles={['admin']}><Students /></RequireRole>} />
           <Route path="/alumnos/:id" element={<RequireRole roles={['admin', 'docente']}><StudentDetail /></RequireRole>} />
@@ -126,6 +159,7 @@ export function App() {
           <Route path="/admin/cobro" element={<RequireRole roles={['admin']}><CobroSettings /></RequireRole>} />
           <Route path="/admin/permisos" element={<RequireRole roles={['admin']}><Permissions /></RequireRole>} />
           <Route path="/admin/respaldo" element={<RequireRole roles={['admin']}><RespaldoPage /></RequireRole>} />
+          <Route path="/admin/suscripcion" element={<RequireRole roles={['admin']}><SuscripcionPage /></RequireRole>} />
           <Route path="/admin/bitacora" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
 
           <Route path="/docente" element={<RequireRole roles={['docente']}><TeacherHome /></RequireRole>} />

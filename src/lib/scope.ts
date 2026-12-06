@@ -25,7 +25,7 @@ export const groupLabel = (db: Database, group: Group | string | undefined) => {
   return `${carrera ? `${carrera.nombre} · ` : ''}${grade?.name ?? ''} ${g.name}`.trim()
 }
 
-export const studentName = (s: Student | undefined) => (s ? `${s.firstName} ${s.lastName}` : 'Alumno')
+export const studentName = (s: Student | undefined) => (s ? `${s.firstName} ${s.lastName}` : 'Estudiante')
 
 export const teacherName = (db: Database, id: string) => {
   const t = db.teachers.find((x) => x.id === id)

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Tabs, Switch, Textarea } from '../../components/ui'
 import type { Announcement, AppNotification, Audience, Database, Level } from '../../data/types'
 import { formatDateTime, nowISO, uid, plural } from '../../lib/format'
+import { espejarEnPush } from '../../lib/push'
 import { LEVEL_LABEL, audienceLabel, groupLabel, familiesOf, levelOfGroup, schoolLevels, teacherGroupIds, type Family, userKey, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
@@ -82,7 +83,7 @@ export function ConnectPage() {
               : 'Aquí aparecerán los avisos de la escuela. Te llegará una notificación cuando haya uno nuevo.'
             : canWrite
               ? 'Los mensajes de grupo llegan solo a las familias de ese grupo, con confirmación de lectura.'
-              : 'Aquí aparecerán los mensajes de los docentes para el grupo de tu hijo.'}
+              : 'Aquí aparecerán los mensajes de sus maestras y maestros para el grupo de tu hija o hijo.'}
         </EmptyState>
       ) : (
         <ul className="space-y-3">
@@ -160,7 +161,7 @@ function Receipts({ a }: { a: Announcement }) {
 }
 
 function Composer({ onDone }: { onDone: (k: View) => void }) {
-  const { db, session, act } = useApp()
+  const { db, session, act, cuenta } = useApp()
   const isAdmin = session.role === 'admin'
   const myGroups = isAdmin ? db.groups : db.groups.filter((g) => teacherGroupIds(db, session.personId).has(g.id))
   const [kind, setKind] = useState<View>(isAdmin ? 'aviso' : 'mensaje')
@@ -198,6 +199,8 @@ function Composer({ onDone }: { onDone: (k: View) => void }) {
       },
       { action: k === 'aviso' ? 'Publicó un aviso' : 'Envió mensaje de grupo', detail: `${title} · ${audienceLabel(db, audience)}` },
     )
+    // Mensaje 28: el mismo aviso llega como push al celular de cada tutor.
+    espejarEnPush(cuenta?.token, notes)
     onDone(k)
   }
 

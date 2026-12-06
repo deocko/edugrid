@@ -47,5 +47,5 @@ function RequireArea({ children }: { children: ReactNode }) {
   const inicio = homeFor(session)
   if (pathname === '/admin' && inicio !== '/admin') return <Navigate to={inicio} replace />
   const regla = reglaDeRuta(pathname)
-  return <AccessDenied detail={`Intentó abrir ${pathname} (${regla === 'soloAdmin' ? 'solo administrador' : `área ${regla}`}) con el rol ${session.rolNombre ?? ''}`.trim()} />
+  return <AccessDenied detail={`Intentó abrir ${pathname} (${regla === 'soloAdmin' ? 'solo administración' : `área ${regla}`}) con el rol ${session.rolNombre ?? ''}`.trim()} />
 }

@@ -63,7 +63,7 @@ export function Invitacion() {
     return (
       <AuthLayout title={I.titulo}>
         <Notice tone="peligro">{cargaError}</Notice>
-        <p className="mt-4 text-sm"><Link to="/" className="font-semibold text-link underline">{I.irAIniciar}</Link></p>
+        <p className="mt-4 text-sm"><Link to="/iniciar-sesion" className="font-semibold text-link underline">{I.irAIniciar}</Link></p>
       </AuthLayout>
     )
   if (!inv) return <LoadingState label={I.abriendo} />
@@ -76,7 +76,7 @@ export function Invitacion() {
       {inv.estado !== 'vigente' ? (
         <div className="grid gap-3">
           <Notice tone="aviso">{inv.estado === 'usada' ? I.usada : I.vencida}</Notice>
-          <Link to="/" className="font-semibold text-link underline">{I.irAIniciar}</Link>
+          <Link to="/iniciar-sesion" className="font-semibold text-link underline">{I.irAIniciar}</Link>
         </div>
       ) : (
         <form onSubmit={(e) => void enviar(e)} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm" noValidate>

@@ -33,7 +33,7 @@ export function Families() {
 
   return (
     <>
-      <PageHeader title="Familias" subtitle="Mamás, papás y tutores. Una misma persona puede tener varios hijos en la escuela." actions={<><Button icon="mas" onClick={() => setEditing('nuevo')}>Dar de alta familia</Button><ImportarExcel tipo="familias" />
+      <PageHeader title="Familias" subtitle="Madres, padres, tutoras y tutores. Una misma persona puede tener varias hijas e hijos en la escuela." actions={<><Button icon="mas" onClick={() => setEditing('nuevo')}>Dar de alta familia</Button><ImportarExcel tipo="familias" />
         <BotonExportar
           datos={() => ({
             archivo: 'familias',
@@ -44,7 +44,7 @@ export function Families() {
               g.relation,
               g.phone,
               g.email,
-              kids.length ? kids.map((k) => `${k.firstName} · ${groupLabel(db, k.groupId)}`).join(', ') : 'Sin hijos vinculados',
+              kids.length ? kids.map((k) => `${k.firstName} · ${groupLabel(db, k.groupId)}`).join(', ') : 'Sin hijas ni hijos vinculados',
               g.consentAt ? 'Firmado' : 'Falta consentimiento',
             ]),
           })}
@@ -53,11 +53,11 @@ export function Families() {
       {invitadas.length > 0 && <Card className="mb-4"><ListaInvitaciones resultados={invitadas} /></Card>}
       <Card>
         <div className="mb-3 max-w-sm">
-          <Field label="Buscar por nombre, teléfono o hijo">{(id) => <Input id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} />}</Field>
+          <Field label="Buscar por nombre, teléfono o hija o hijo">{(id) => <Input id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} />}</Field>
         </div>
         <p className="mb-2 text-sm text-muted">{plural(list.length, 'familia', 'familias')}{list.length > 80 ? ' · se muestran las primeras 80; Exportar incluye todas' : ''}</p>
         {list.length === 0 ? (
-          <EmptyState icon="hijo" title={q.trim() ? 'No encontramos familias con esa búsqueda' : 'Aún no hay familias registradas'}>{q.trim() ? 'Prueba con otro nombre, teléfono o hijo.' : 'Da de alta a la madre, padre o tutor, o impórtalos desde Excel.'}</EmptyState>
+          <EmptyState icon="hijo" title={q.trim() ? 'No encontramos familias con esa búsqueda' : 'Aún no hay familias registradas'}>{q.trim() ? 'Prueba con otro nombre, teléfono o el nombre de su hija o hijo.' : 'Da de alta a la madre, padre, tutora o tutor, o impórtalos desde Excel.'}</EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {list.slice(0, 80).map(({ g, kids }) => (
@@ -67,18 +67,18 @@ export function Families() {
                   <p className="font-semibold text-heading">{g.firstName} {g.lastName} <span className="font-normal text-muted">· {g.relation}</span></p>
                   <p className="text-sm text-muted">{g.phone}{g.email ? ` · ${g.email}` : ''}</p>
                   <p className="mt-1 flex flex-wrap gap-1">
-                    {kids.length === 0 ? <Badge tone="aviso">Sin hijos vinculados</Badge> : kids.map((k) => <Link key={k.id} to={`/alumnos/${k.id}`} className="no-underline"><Badge tone="info">{k.firstName} · {groupLabel(db, k.groupId)}</Badge></Link>)}
+                    {kids.length === 0 ? <Badge tone="aviso">Sin hijas ni hijos vinculados</Badge> : kids.map((k) => <Link key={k.id} to={`/alumnos/${k.id}`} className="no-underline"><Badge tone="info">{k.firstName} · {groupLabel(db, k.groupId)}</Badge></Link>)}
                     {!g.consentAt && <Badge tone="aviso">Falta consentimiento</Badge>}
                   </p>
                 </div>
-                <Button variant="secundario" icon="hijo" onClick={() => setEditing(g)}>Editar e hijos</Button>
+                <Button variant="secundario" icon="hijo" onClick={() => setEditing(g)}>Editar familia</Button>
               </li>
             ))}
           </ul>
         )}
       </Card>
       <InvitacionesModulo tipo="familia" />
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'nuevo' ? 'Dar de alta familia' : 'Editar familia e hijos'}>
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'nuevo' ? 'Dar de alta familia' : 'Editar familia, hijas e hijos'}>
         {editing !== null && <FamilyForm guardian={editing === 'nuevo' ? null : editing} onDone={(text, r) => { setEditing(null); setDone(text); setInvitadas(r ?? []) }} />}
       </Modal>
     </>
@@ -118,12 +118,12 @@ function FamilyForm({ guardian, onDone }: { guardian: Guardian | null; onDone: (
     if (!form.firstName.trim() || !form.lastName.trim()) return setError('Escribe nombre y apellidos.')
     if (!PHONE_RE.test(form.phone.trim())) return setError('Escribe un teléfono de al menos 10 dígitos.')
     if (form.email.trim() && !EMAIL_RE.test(form.email.trim())) return setError('El correo no tiene un formato válido.')
-    if (kids.length === 0) return setError('Elige al menos un hijo o hija.')
+    if (kids.length === 0) return setError('Elige al menos una hija o un hijo.')
     if (!form.consent) return setError('Se necesita el consentimiento del aviso de privacidad para registrar a la familia.')
     // Nadie se queda sin tutor: no se puede quitar al único tutor de un alumno.
     const removed = initial.filter((id) => !kids.includes(id))
     const orphan = removed.map((id) => db.students.find((s) => s.id === id)).find((s) => s && s.guardianIds.length <= 1)
-    if (orphan) return setError(`${studentName(orphan)} se quedaría sin tutor. Primero registra a otra persona para ese alumno.`)
+    if (orphan) return setError(`${studentName(orphan)} se quedaría sin madre, padre, tutora o tutor. Primero registra a otra persona responsable.`)
 
     const id = guardian?.id ?? uid('tu')
     const now = nowISO()
@@ -141,11 +141,11 @@ function FamilyForm({ guardian, onDone }: { guardian: Guardian | null; onDone: (
           if (s) await repo.update('students', sid, { guardianIds: s.guardianIds.filter((g) => g !== id) })
         }
       },
-      { action: guardian ? 'Actualizó familia' : 'Dio de alta familia', detail: `${data.firstName} ${data.lastName} · ${plural(kids.length, 'hijo', 'hijos')}` },
+      { action: guardian ? 'Actualizó familia' : 'Dio de alta familia', detail: `${data.firstName} ${data.lastName} · ${plural(kids.length, 'hija o hijo', 'hijas e hijos')}` },
     )
     const invitadas = guardian ? [] : await invitar([{ tipo: 'familia', referencia: id, correo: data.email.toLowerCase(), nombre: `${data.firstName} ${data.lastName}` }])
     onDone(
-      `${data.firstName} ${data.lastName} quedó ${guardian ? 'actualizada' : 'registrada'} con ${plural(kids.length, 'hijo', 'hijos')}.${esDemo ? ' Ya puede entrar como Familia y ver la credencial QR de cada uno.' : data.email ? '' : ' Sin correo: invítala después.'}`,
+      `${data.firstName} ${data.lastName} quedó ${guardian ? 'actualizada' : 'registrada'} con ${plural(kids.length, 'hija o hijo', 'hijas e hijos')}.${esDemo ? ' Ya puede entrar como Familia y ver la credencial QR de cada uno.' : data.email ? '' : ' Sin correo: invítala después.'}`,
       invitadas,
     )
   }
@@ -166,7 +166,7 @@ function FamilyForm({ guardian, onDone }: { guardian: Guardian | null; onDone: (
       </div>
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-heading">Hijas e hijos ({kids.length})</legend>
-        <Field label="Buscar alumno para agregar">{(id) => <Input id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Escribe al menos 2 letras" />}</Field>
+        <Field label="Buscar alumna o alumno para agregar">{(id) => <Input id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Escribe al menos 2 letras" />}</Field>
         <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
           {options.map((s) => (
             <li key={s.id}>
@@ -176,12 +176,12 @@ function FamilyForm({ guardian, onDone }: { guardian: Guardian | null; onDone: (
               </label>
             </li>
           ))}
-          {options.length === 0 && <li className="px-2 text-sm text-muted">Busca a los alumnos por nombre para vincularlos.</li>}
+          {options.length === 0 && <li className="px-2 text-sm text-muted">Busca al alumnado por nombre para vincularlo.</li>}
         </ul>
       </fieldset>
       <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
         <input type="checkbox" checked={form.consent} disabled={!!guardian?.consentAt} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 accent-[var(--c-primary)]" />
-        <span>La madre, padre o tutor leyó el <Link to="/privacidad" className="font-semibold text-link underline" target="_blank">aviso de privacidad</Link> y da su consentimiento.</span>
+        <span>La madre, padre, tutora o tutor leyó el <Link to="/privacidad" className="font-semibold text-link underline" target="_blank">aviso de privacidad</Link> y da su consentimiento.</span>
       </label>
       {error && <Notice tone="peligro">{error}</Notice>}
       <div className="flex flex-wrap justify-end gap-2">

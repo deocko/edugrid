@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
 import { Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
 import type { MetodoCobro, Payment, PaymentReceipt, PaymentReview, Student } from '../../data/types'
 import { BRAND_LABEL, formatExpiry, isExpired } from '../../lib/cards'
 import { bankOf, formatClabe } from '../../lib/banco'
-import { alumnoPuedePagar, formatoOxxo, METODO_COBRO_LABEL, metodosDisponibles } from '../../lib/cobro'
+import { alumnoPuedePagar, conektaConectada, formatoOxxo, METODO_COBRO_LABEL, metodosDisponibles } from '../../lib/cobro'
 import { formatoTamano, prepararComprobante, useCobro, type Comprobante } from '../../lib/cobroCliente'
 import { ahoraReal, formatDate, formatMoney, hoyReal, todayISO, uid } from '../../lib/format'
 import { studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
-import { pasarelaDeEscuela, type ResultadoCobro } from '../../cobro/pasarela'
+import { pasarelaDeEscuela, type PasarelaCobro, type ResultadoCobro } from '../../cobro/pasarela'
+import { hayServidor } from '../../data/cuenta'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 
@@ -26,6 +27,32 @@ function listaMetodos(metodos: MetodoCobro[]): string {
 }
 
 type Resultado = { tipo: 'pago'; pago: Payment; recibo: PaymentReceipt | null } | { tipo: 'revision'; review: PaymentReview }
+
+/** Pasarela de la escuela: su cuenta Conekta si ya la conectó; si no, la demo (Mensaje 29). */
+function usePasarela(): PasarelaCobro {
+  const { db, cuenta } = useApp()
+  return pasarelaDeEscuela(db.meta, cuenta?.token, hayServidor())
+}
+
+/** Orden con tarjeta que se mandó a la página de Conekta: al volver se confirma con el servidor. */
+const CLAVE_ORDEN = 'edugrid.conekta.orden'
+interface OrdenPendiente { id: string; cargoId: string; studentId: string; monto: number }
+const leerPendiente = (): OrdenPendiente | null => {
+  try {
+    const v = sessionStorage.getItem(CLAVE_ORDEN)
+    return v ? (JSON.parse(v) as OrdenPendiente) : null
+  } catch {
+    return null
+  }
+}
+const guardarPendiente = (o: OrdenPendiente | null) => {
+  try {
+    if (o) sessionStorage.setItem(CLAVE_ORDEN, JSON.stringify(o))
+    else sessionStorage.removeItem(CLAVE_ORDEN)
+  } catch {
+    /* sin almacenamiento: la familia verá el pago cuando Conekta avise */
+  }
+}
 
 /** Pagos de la familia (/familia/pagos). */
 export function FamilyPayments() {
@@ -47,7 +74,31 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
   useDatosAlDia()
   const [paying, setPaying] = useState<{ charge: ChargeView; metodo?: MetodoCobro } | null>(null)
   const [hecho, setHecho] = useState<Resultado | null>(null)
+  const [vuelta, setVuelta] = useState<'' | 'revisando' | 'pendiente' | 'fallo'>('')
   const metodos = metodosDisponibles(db.meta)
+  const pasarela = usePasarela()
+  const aplicarVuelta = useAplicarPago()
+  const [params, setParams] = useSearchParams()
+  const conekta = params.get('conekta')
+  // Mensaje 29: la familia regresa de la página de Conekta (tarjeta). El servidor consulta la orden y, si se cobró, registra el pago.
+  useEffect(() => {
+    if (!conekta) return
+    const p = leerPendiente()
+    setParams((q) => (q.delete('conekta'), q), { replace: true })
+    if (conekta !== 'ok' || !p || pasarela.demo) return setVuelta(conekta === 'ok' ? '' : 'fallo')
+    setVuelta('revisando')
+    void pasarela
+      .simularConfirmacion({ id: p.id, estado: 'pendiente', referencia: p.id, demo: false })
+      .then(async (r) => {
+        if (r.estado !== 'pagado') return setVuelta(r.estado === 'rechazado' ? 'fallo' : 'pendiente')
+        guardarPendiente(null)
+        const c = studentCharges(db, p.studentId).find((x) => x.id === p.cargoId)
+        setVuelta('')
+        if (c) setHecho(await aplicarVuelta(c, p.monto, r, 'tarjeta', 'Conekta'))
+      })
+      .catch(() => setVuelta('pendiente'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conekta])
   const hasCards = db.cards.some((c) => c.guardianId === session.personId)
   const ids = new Set(kids.map((k) => k.id))
   const reminders = esAlumno ? [] : db.reminders.filter((r) => r.guardianId === session.personId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -90,12 +141,19 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
           </Notice>
         </div>
       )}
+      {vuelta && (
+        <div className="mb-4" role="status" data-vuelta-conekta={vuelta}>
+          <Notice tone={vuelta === 'fallo' ? 'peligro' : 'info'}>
+            {vuelta === 'revisando' ? 'Revisando tu pago con Conekta…' : vuelta === 'fallo' ? 'Conekta no hizo el cargo. Prueba con otra tarjeta u otra forma de pago.' : 'Conekta todavía no confirma tu pago. En cuanto lo haga, se aplica solo y aparece tu recibo.'}
+          </Notice>
+        </div>
+      )}
       {hecho?.tipo === 'revision' && (
         <div className="mb-4" role="status" data-deposito-enviado>
           <Notice tone="info" icon="check">Comprobante enviado: la escuela lo revisará. Mientras tanto el pago aparece «En revisión».</Notice>
         </div>
       )}
-      {!esAlumno && metodos.includes('tarjeta') && !hasCards && (
+      {!esAlumno && metodos.includes('tarjeta') && !hasCards && pasarela.demo && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint rounded-2xl border p-4 shadow-sm">
           <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso.</p>
           <LinkButton to="/familia/tarjetas" icon="tarjeta">Agregar tarjeta</LinkButton>
@@ -139,7 +197,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
           </ul>
         </Card>
       )}
-      {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnos vinculados">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
+      {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnado vinculado">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijas e hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
       <div className="grid gap-4 lg:grid-cols-2">
         {kids.map((k) => {
           const bal = studentBalance(db, k.id)
@@ -253,7 +311,7 @@ function PayDialog({ charge, inicial, esAlumno, onDone }: { charge: ChargeView; 
             </label>
           )}
           {activo === 'tarjeta' && (esAlumno ? <Notice tone="info">Las tarjetas guardadas son de tu familia. Paga por SPEI, OXXO o depósito, o pide a tu familia que pague desde su cuenta.</Notice> : <PayWithCard charge={charge} monto={monto} error={montoError} onDone={onDone} />)}
-          {activo === 'spei' && banco && <PayBySpei charge={charge} monto={monto} error={montoError} onDone={onDone} />}
+          {activo === 'spei' && (banco || conektaConectada(db.meta)) && <PayBySpei charge={charge} monto={monto} error={montoError} onDone={onDone} />}
           {activo === 'oxxo' && <PayAtOxxo charge={charge} monto={monto} error={montoError} onDone={onDone} />}
           {activo === 'deposito' && banco && <PayByDeposit charge={charge} monto={monto} error={montoError} onDone={onDone} />}
           {activo === 'efectivo' && (
@@ -301,10 +359,20 @@ interface PanelProps {
 /** Pago en línea (tarjeta, SPEI u OXXO) ya confirmado: se registra el pago y sale su recibo. */
 function useAplicarPago() {
   const { db, session } = useApp()
-  const { registrarPago } = useCobro()
+  const { registrarPago, emitirRecibo } = useCobro()
   return async (charge: ChargeView, monto: number, r: ResultadoCobro, metodo: 'tarjeta' | 'spei' | 'oxxo', detalle: string): Promise<Resultado> => {
     const student = db.students.find((s) => s.id === charge.studentId)
-    const pago: Payment = { id: uid('pg'), chargeId: charge.id, studentId: charge.studentId, amount: monto, method: metodo, paidAt: hoyReal(), reference: r.referencia, registeredBy: session.personId, invoiceId: null, channel: 'en-linea' }
+    const pago: Payment = { id: r.pagoId ?? uid('pg'), chargeId: charge.id, studentId: charge.studentId, amount: monto, method: metodo, paidAt: hoyReal(), reference: r.referencia, registeredBy: session.personId, invoiceId: null, channel: 'en-linea' }
+    // Conekta real (Mensaje 29): el servidor ya registró el pago con lo que cobró Conekta; aquí solo se trae su recibo.
+    if (r.pagoId) {
+      let recibo: PaymentReceipt | null = null
+      try {
+        recibo = await emitirRecibo(r.pagoId)
+      } catch {
+        /* el recibo se puede volver a pedir desde el estado de cuenta */
+      }
+      return { tipo: 'pago', pago: recibo ? { ...pago, amount: recibo.amount, reference: recibo.reference } : pago, recibo }
+    }
     let recibo: PaymentReceipt | null = null
     try {
       recibo = await registrarPago(pago, { action: `Pagó en línea (${METODO_COBRO_LABEL[metodo]})`, detail: `${student ? studentName(student) : ''} · ${charge.description} · ${formatMoney(monto)} · ${detalle} · orden ${r.id}` })
@@ -316,12 +384,64 @@ function useAplicarPago() {
 }
 
 function DemoAviso() {
+  const { db } = useApp()
+  const pasarela = usePasarela()
+  if (!pasarela.demo)
+    return (
+      <p className="text-xs text-muted" data-conekta-real>
+        Pago con Conekta, a la cuenta de la escuela. El dinero de las colegiaturas va directo a la escuela.
+        {db.meta.conekta?.modo === 'pruebas' && ' Modo de pruebas: no se hacen cargos reales.'}
+      </p>
+    )
   return <p className="text-xs text-muted">Pago de demostración (Conekta en modo demo): no se hace ningún cargo real. El dinero de las colegiaturas va a la cuenta de la escuela.</p>
 }
 
-function PayWithCard({ charge, monto, error, onDone }: PanelProps) {
+/** Tarjeta con la cuenta Conekta de la escuela: la familia la escribe en la página segura de Conekta. */
+function PayWithCardConekta({ charge, monto, error }: PanelProps) {
+  const pasarela = usePasarela()
+  const { session } = useApp()
+  const [busy, setBusy] = useState(false)
+  const [fallo, setFallo] = useState('')
+  const ir = async () => {
+    if (error) return
+    setBusy(true)
+    setFallo('')
+    try {
+      const r = await pasarela.crearOrden({ monto, moneda: 'MXN', metodo: 'tarjeta', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, cargoId: charge.id })
+      if (!r.urlPago) throw new Error('Conekta no devolvió la página de pago.')
+      guardarPendiente({ id: r.id, cargoId: charge.id, studentId: charge.studentId, monto })
+      window.location.assign(r.urlPago)
+    } catch (e) {
+      setBusy(false)
+      setFallo(e instanceof Error ? e.message : 'No se pudo iniciar el pago.')
+    }
+  }
+  return (
+    <div className="space-y-4" data-pago-tarjeta data-pago-tarjeta-conekta>
+      <p className="text-sm">Escribe tu tarjeta en la página segura de Conekta. EDUGRID nunca ve ni guarda los datos de tu tarjeta. Al terminar regresas aquí con tu recibo.</p>
+      {fallo && <Notice tone="peligro">{fallo}</Notice>}
+      <DemoAviso />
+      <div className="flex justify-end">
+        <Button icon="candado" onClick={() => void ir()} disabled={busy || !!error}>{busy ? 'Abriendo Conekta…' : `Pagar ${formatMoney(monto || 0)} con tarjeta`}</Button>
+      </div>
+    </div>
+  )
+}
+
+/** Conekta real: «Ya pagué» pregunta al servidor; si aún no llega, se avisa (el aviso de Conekta lo aplicará solo). */
+function useConfirmarReal() {
+  const [pendiente, setPendiente] = useState(false)
+  return { pendiente, setPendiente }
+}
+
+function PayWithCard(props: PanelProps) {
+  return usePasarela().demo ? <PayWithCardDemo {...props} /> : <PayWithCardConekta {...props} />
+}
+
+function PayWithCardDemo({ charge, monto, error, onDone }: PanelProps) {
   const { db, session } = useApp()
   const aplicar = useAplicarPago()
+  const pasarela = usePasarela()
   const cards = db.cards.filter((c) => c.guardianId === session.personId && !isExpired(c.expMonth, c.expYear, todayISO()))
   const [cardId, setCardId] = useState(cards.find((c) => c.isDefault)?.id ?? cards[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
@@ -333,7 +453,7 @@ function PayWithCard({ charge, monto, error, onDone }: PanelProps) {
     setFallo('')
     const consecutivo = db.payments.filter((p) => p.reference.startsWith('DEMO-TAR-')).length + 1
     // A la pasarela solo viajan la marca y los últimos 4 (nunca el número completo ni el código de seguridad).
-    const r = await pasarelaDeEscuela().crearOrden({ monto, moneda: 'MXN', metodo: 'tarjeta', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, tarjeta: { marca: card.brand, ultimos4: card.last4, consecutivo } })
+    const r = await pasarela.crearOrden({ monto, moneda: 'MXN', metodo: 'tarjeta', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, tarjeta: { marca: card.brand, ultimos4: card.last4, consecutivo } })
     if (r.estado !== 'pagado') {
       setBusy(false)
       return setFallo('El banco rechazó el cargo. Prueba con otra tarjeta u otra forma de pago.')
@@ -379,24 +499,38 @@ function PayWithCard({ charge, monto, error, onDone }: PanelProps) {
 function PayBySpei({ charge, monto, error, onDone }: PanelProps) {
   const { db, session } = useApp()
   const aplicar = useAplicarPago()
-  const bank = bankOf(db.meta)!
+  const pasarela = usePasarela()
+  const real = !pasarela.demo
+  const bankEscuela = bankOf(db.meta)
   const student = db.students.find((s) => s.id === charge.studentId)
   const [orden, setOrden] = useState<ResultadoCobro | null>(null)
   const [busy, setBusy] = useState(false)
+  const [falloOrden, setFalloOrden] = useState('')
+  const { pendiente, setPendiente } = useConfirmarReal()
+  // Con Conekta real la CLABE es la que da Conekta para esta orden (llega a la cuenta Conekta de la escuela).
+  const bank = real ? { banco: 'STP (Conekta)', clabe: orden?.clabe ?? '', beneficiario: db.meta.school.name, referencia: '' } : bankEscuela!
   useEffect(() => {
     let vivo = true
-    void pasarelaDeEscuela()
-      .crearOrden({ monto: charge.balance, moneda: 'MXN', metodo: 'spei', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, clabeEscuela: bank.clabe })
+    void pasarela
+      .crearOrden({ monto: real ? monto || charge.balance : charge.balance, moneda: 'MXN', metodo: 'spei', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, clabeEscuela: bankEscuela?.clabe, cargoId: charge.id })
       .then((r) => vivo && setOrden(r))
+      .catch((e: unknown) => vivo && setFalloOrden(e instanceof Error ? e.message : 'No se pudo generar la referencia.'))
     return () => {
       vivo = false
     }
-  }, [charge.id, charge.balance, charge.description, session.name, bank.clabe])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [charge.id, charge.balance, charge.description, session.name, bankEscuela?.clabe, real])
   const confirmar = async () => {
     if (!orden || error) return
     setBusy(true)
-    onDone(await aplicar(charge, monto, await pasarelaDeEscuela().simularConfirmacion(orden), 'spei', `SPEI a CLABE terminación ${bank.clabe.slice(-4)}`))
+    const r = await pasarela.simularConfirmacion(orden).catch(() => ({ ...orden, estado: 'pendiente' as const }))
+    if (real && r.estado !== 'pagado') {
+      setBusy(false)
+      return setPendiente(true)
+    }
+    onDone(await aplicar(charge, monto, r, 'spei', `SPEI a CLABE terminación ${(r.clabe ?? bank.clabe).slice(-4)}`))
   }
+  if (falloOrden) return <Notice tone="peligro">{falloOrden}</Notice>
   return (
     <div className="space-y-3" data-pago-transferencia data-pago-spei>
       <p className="flex items-center gap-2 text-sm font-semibold text-heading"><Icon name="banco" size={18} /> Transfiere por SPEI a la cuenta de la escuela</p>
@@ -407,12 +541,13 @@ function PayBySpei({ charge, monto, error, onDone }: PanelProps) {
         <CopyRow label="Monto exacto" value={(monto || 0).toFixed(2)} shown={formatMoney(monto || 0)} />
         {orden && <CopyRow label="Referencia" value={orden.referencia} mono />}
         {bank.referencia && <CopyRow label="Concepto" value={bank.referencia} />}
-        {student?.enrollmentId && <CopyRow label="Matrícula del alumno" value={student.enrollmentId} />}
+        {student?.enrollmentId && <CopyRow label="Matrícula" value={student.enrollmentId} />}
       </dl>
-      <p className="text-xs text-muted">Escribe la referencia en el concepto de la transferencia y manda el monto exacto. En producción, Conekta avisa cuando llega la transferencia y el pago se aplica solo, con su recibo.</p>
+      <p className="text-xs text-muted">Escribe la referencia en el concepto de la transferencia y manda el monto exacto. {real ? 'Conekta avisa cuando llega la transferencia y el pago se aplica solo, con su recibo.' : 'En producción, Conekta avisa cuando llega la transferencia y el pago se aplica solo, con su recibo.'}</p>
+      {pendiente && <Notice tone="info">Todavía no llega tu transferencia. En cuanto Conekta la confirme, el pago se aplica solo y aparece tu recibo.</Notice>}
       <DemoAviso />
       <div className="flex justify-end">
-        <Button variant="secundario" icon="check" onClick={() => void confirmar()} disabled={busy || !orden || !!error}>{busy ? 'Aplicando…' : 'Simular pago recibido (DEMO)'}</Button>
+        <Button variant="secundario" icon="check" onClick={() => void confirmar()} disabled={busy || !orden || !!error}>{busy ? (real ? 'Revisando…' : 'Aplicando…') : real ? 'Ya transferí: revisar pago' : 'Simular pago recibido (DEMO)'}</Button>
       </div>
     </div>
   )
@@ -421,23 +556,38 @@ function PayBySpei({ charge, monto, error, onDone }: PanelProps) {
 function PayAtOxxo({ charge, monto, error, onDone }: PanelProps) {
   const { session } = useApp()
   const aplicar = useAplicarPago()
+  const pasarela = usePasarela()
+  const real = !pasarela.demo
   const [orden, setOrden] = useState<ResultadoCobro | null>(null)
   const [busy, setBusy] = useState(false)
+  const [fallo, setFallo] = useState('')
+  const { pendiente, setPendiente } = useConfirmarReal()
   const generar = async () => {
     if (error) return
     setBusy(true)
-    setOrden(await pasarelaDeEscuela().crearOrden({ monto, moneda: 'MXN', metodo: 'oxxo', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' } }))
+    setFallo('')
+    try {
+      setOrden(await pasarela.crearOrden({ monto, moneda: 'MXN', metodo: 'oxxo', descripcion: charge.description, fecha: hoyReal(), cliente: { nombre: session.name, correo: '' }, cargoId: charge.id }))
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : 'No se pudo generar la referencia.')
+    }
     setBusy(false)
   }
   const confirmar = async () => {
     if (!orden) return
     setBusy(true)
-    onDone(await aplicar(charge, monto, await pasarelaDeEscuela().simularConfirmacion(orden), 'oxxo', `OXXO ${orden.codigoOxxo ?? ''}`))
+    const r = await pasarela.simularConfirmacion(orden).catch(() => ({ ...orden, estado: 'pendiente' as const }))
+    if (real && r.estado !== 'pagado') {
+      setBusy(false)
+      return setPendiente(true)
+    }
+    onDone(await aplicar(charge, monto, r, 'oxxo', `OXXO ${orden.codigoOxxo ?? ''}`))
   }
   if (!orden)
     return (
       <div className="space-y-3" data-pago-oxxo>
         <p className="text-sm">Genera una referencia y paga {formatMoney(monto || 0)} en efectivo en cualquier OXXO. OXXO puede cobrar una comisión.</p>
+        {fallo && <Notice tone="peligro">{fallo}</Notice>}
         <DemoAviso />
         <div className="flex justify-end">
           <Button icon="pagos" onClick={() => void generar()} disabled={busy || !!error}>{busy ? 'Generando…' : 'Generar referencia OXXO'}</Button>
@@ -450,10 +600,11 @@ function PayAtOxxo({ charge, monto, error, onDone }: PanelProps) {
         <CopyRow label="Referencia OXXO" value={orden.codigoOxxo ?? ''} shown={formatoOxxo(orden.codigoOxxo ?? '')} mono />
         <CopyRow label="Monto" value={(monto || 0).toFixed(2)} shown={formatMoney(monto || 0)} />
       </dl>
-      <p className="text-xs text-muted">Muestra esta referencia en la caja de OXXO. En producción, Conekta avisa cuando pagas y el pago se aplica solo, con su recibo.</p>
+      <p className="text-xs text-muted">Muestra esta referencia en la caja de OXXO. {real ? 'Conekta avisa cuando pagas y el pago se aplica solo, con su recibo.' : 'En producción, Conekta avisa cuando pagas y el pago se aplica solo, con su recibo.'}</p>
+      {pendiente && <Notice tone="info">Todavía no llega tu pago en OXXO. En cuanto Conekta lo confirme, se aplica solo y aparece tu recibo.</Notice>}
       <DemoAviso />
       <div className="flex justify-end">
-        <Button variant="secundario" icon="check" onClick={() => void confirmar()} disabled={busy}>{busy ? 'Aplicando…' : 'Simular pago en OXXO (DEMO)'}</Button>
+        <Button variant="secundario" icon="check" onClick={() => void confirmar()} disabled={busy}>{busy ? (real ? 'Revisando…' : 'Aplicando…') : real ? 'Ya pagué: revisar pago' : 'Simular pago en OXXO (DEMO)'}</Button>
       </div>
     </div>
   )

@@ -87,7 +87,7 @@ export async function anotarDenegado(db: Ejecutor, s: SesionPublica, detalle: st
 export async function exigirAdministrador(db: Ejecutor, s: SesionPublica, que: string, ahora: Date): Promise<void> {
   if (esAdministrador(s)) return
   await anotarDenegado(db, s, `Intentó ${que}`, ahora)
-  throw new ErrorCuenta(403, 'Solo el administrador de la escuela puede hacerlo.')
+  throw new ErrorCuenta(403, 'Solo la administración de la escuela puede hacerlo.')
 }
 
 // ───────────── Asignar roles y dar de alta personal ─────────────

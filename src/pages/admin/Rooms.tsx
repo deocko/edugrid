@@ -40,7 +40,7 @@ export function Rooms() {
                 </div>
                 {over ? <Badge tone="peligro">Sobrecupo</Badge> : gs.length ? <Badge tone="exito">Ocupada</Badge> : <Badge>Libre</Badge>}
               </div>
-              <p className="mt-3 text-sm">{gs.length ? `${gs.map((g) => groupLabel(db, g)).join(', ')} · ${plural(n, 'alumno', 'alumnos')}` : 'Sin grupo asignado'}</p>
+              <p className="mt-3 text-sm">{gs.length ? `${gs.map((g) => groupLabel(db, g)).join(', ')} · ${plural(n, 'estudiante', 'estudiantes')}` : 'Sin grupo asignado'}</p>
               {r.notes && <p className="mt-1 text-xs text-muted">{r.notes}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="secundario" icon="alumnos" onClick={() => setAssign(r)}>Asignar grupo</Button>
@@ -112,7 +112,7 @@ function RoomForm({ room, onDone }: { room: Room | null; onDone: () => void }) {
     <form onSubmit={(e) => void submit(e)} className="grid gap-3 sm:grid-cols-2" noValidate>
       <div className="sm:col-span-2"><Field label="Nombre">{(id) => <Input id={id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ej. Salón 117" />}</Field></div>
       <Field label="Tipo">{(id) => <Select id={id} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Room['kind'] })}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Field>
-      <Field label="Cupo (alumnos)">{(id) => <Input id={id} type="number" inputMode="numeric" min={1} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />}</Field>
+      <Field label="Cupo (estudiantes)">{(id) => <Input id={id} type="number" inputMode="numeric" min={1} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />}</Field>
       <Field label="Piso o edificio">{(id) => <Input id={id} value={form.floor} onChange={(e) => setForm({ ...form, floor: e.target.value })} />}</Field>
       <Field label="Notas (opcional)">{(id) => <Input id={id} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />}</Field>
       {error && <div className="sm:col-span-2"><Notice tone="peligro">{error}</Notice></div>}

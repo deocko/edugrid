@@ -1,5 +1,9 @@
-import { useState } from 'react'
-import { Card, LinkButton, Notice, PageHeader, Switch } from '../../components/ui'
+import { useCallback, useEffect, useState } from 'react'
+import { ConektaLlaves } from '../../components/ConektaLlaves'
+import { cuentaApi, hayServidor } from '../../data/cuenta'
+import { conektaConectada } from '../../lib/cobro'
+import { SIN_CONFIGURAR, type ConektaEstado } from '../../lib/conekta'
+import { Card, LinkButton, LoadingState, Notice, PageHeader, Switch } from '../../components/ui'
 import type { CobroConfig, MetodoCobro } from '../../data/types'
 import { bankOf } from '../../lib/banco'
 import { cobroDe, METODO_COBRO_LABEL, METODOS_COBRO, requiereBanco } from '../../lib/cobro'
@@ -7,7 +11,7 @@ import { schoolLevels } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
 const DESCRIPCION: Record<MetodoCobro, string> = {
-  tarjeta: 'La familia paga en la app con su tarjeta guardada. Cobro en línea con Conekta (hoy en modo demo).',
+  tarjeta: 'Tarjeta en línea (Conekta) o en terminal física en ventanilla. En la app, la familia paga con Conekta; en la escuela, Caja registra el cobro de la terminal (Clip, Mercado Pago Point u otra) con el folio del voucher.',
   spei: 'La app muestra la CLABE de la escuela, una referencia única y el monto exacto para transferir.',
   oxxo: 'La app genera una referencia para pagar en efectivo en cualquier OXXO.',
   efectivo: 'La familia paga en la caja de la escuela; la escuela lo registra en Pagos y sale el recibo.',
@@ -67,22 +71,90 @@ export function CobroSettings() {
           )}
         </Card>
         <div className="space-y-4 lg:col-span-2">
-          <Card title={`Alumnos de ${quienes}`}>
+          <Card title={`Alumnado de ${quienes}`}>
             <Switch
               checked={cfg.alumnosPagan}
-              onChange={(v) => void guardar({ ...cfg, alumnosPagan: v }, `Alumnos de ${quienes} pagan sus cargos: ${v ? 'sí' : 'no'}`)}
-              label={`Los alumnos de ${quienes} pueden pagar sus cargos`}
-              description="Cada alumno ve solo sus propios cargos. El recibo sale a nombre de su responsable y la familia siempre lo ve. Apagado, el alumno solo consulta su estado de cuenta."
+              onChange={(v) => void guardar({ ...cfg, alumnosPagan: v }, `Alumnado de ${quienes} paga sus cargos: ${v ? 'sí' : 'no'}`)}
+              label={`El alumnado de ${quienes} puede pagar sus cargos`}
+              description="Cada estudiante ve solo sus propios cargos. El recibo sale a nombre de su familia, que siempre lo ve. Apagado, el alumnado solo consulta su estado de cuenta."
             />
           </Card>
-          <Card title="Cobro en línea">
-            <p className="text-sm">
-              Tarjeta, SPEI y OXXO se cobran con <strong>Conekta</strong>, con la cuenta de la escuela. Por ahora están en <strong>modo demo</strong>: no se hace ningún cargo real y el pago se confirma con un botón de simulación.
-            </p>
-            <p className="mt-2 text-xs text-muted">Para cobrar de verdad, la escuela conecta su propia cuenta de Conekta (sus llaves se guardan en el servidor, nunca en el navegador).</p>
-          </Card>
+          <CobroEnLinea />
         </div>
       </div>
     </>
+  )
+}
+
+/**
+ * Cobro en línea (Mensaje 29): la escuela conecta SU cuenta Conekta pegando sus dos llaves. El servidor
+ * cifra la privada, prueba la conexión y, si conecta, tarjeta, SPEI y OXXO dejan el modo demo solos.
+ * Solo el Administrador de la escuela ve y cambia las llaves.
+ */
+function CobroEnLinea() {
+  const { db, cuenta, session, repo } = useApp()
+  const conectada = conektaConectada(db.meta)
+  const esAdministrador = session.role === 'admin' && !cuenta?.rol
+  const intro = (
+    <p className="text-sm">
+      Tarjeta, SPEI y OXXO se cobran con <strong>Conekta</strong>, con la cuenta de la escuela: el dinero llega directo a ella.{' '}
+      {conectada ? (
+        <>La cuenta de la escuela está <strong>conectada</strong>.</>
+      ) : (
+        <>Por ahora están en <strong data-modo-demo>modo demo</strong>: no se hace ningún cargo real y el pago se confirma con un botón de simulación.</>
+      )}
+    </p>
+  )
+  if (!esAdministrador)
+    return (
+      <Card title="Cobro en línea">
+        {intro}
+        <p className="mt-2 text-xs text-muted">Las llaves de Conekta solo las ve y cambia la administración de la escuela.</p>
+      </Card>
+    )
+  return (
+    <Card title="Cobro en línea">
+      {intro}
+      <div className="mt-3">
+        {!hayServidor() || !cuenta ? (
+          <Notice tone="info" icon="candado">Para cobrar de verdad, la escuela conecta su propia cuenta de Conekta desde aquí, con la cuenta de la escuela (las llaves se guardan cifradas en el servidor, nunca en el navegador). En el Colegio Demo no se guardan llaves.</Notice>
+        ) : (
+          <LlavesEscuela onCambio={() => void repo.actualizar?.().catch(() => undefined)} />
+        )}
+      </div>
+    </Card>
+  )
+}
+
+function LlavesEscuela({ onCambio }: { onCambio: () => void }) {
+  const { cuenta } = useApp()
+  const token = cuenta?.token
+  const [estado, setEstado] = useState<ConektaEstado | null>(null)
+  const [error, setError] = useState('')
+  const cargar = useCallback(async () => {
+    try {
+      setEstado(await cuentaApi.conekta(token))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo cargar.')
+    }
+  }, [token])
+  useEffect(() => void cargar(), [cargar])
+  if (!estado) return error ? <Notice tone="peligro">{error}</Notice> : <LoadingState label="Cargando la cuenta de Conekta…" />
+  const tras = (p: Promise<ConektaEstado>) =>
+    p.then((e) => {
+      setEstado(e)
+      onCambio()
+      return e
+    })
+  return (
+    <ConektaLlaves
+      estado={estado ?? SIN_CONFIGURAR}
+      guardada={estado.estado !== 'sin-configurar'}
+      onGuardar={(pu, pr) => tras(cuentaApi.conektaGuardar(token, pu, pr))}
+      onProbar={() => tras(cuentaApi.conektaProbar(token))}
+      onBorrar={() => tras(cuentaApi.conektaBorrar(token))}
+      textoBorrar="Borrar llaves"
+      avisoBorrar="Llaves borradas. El cobro en línea volvió al modo demo."
+    />
   )
 }

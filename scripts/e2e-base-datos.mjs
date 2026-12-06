@@ -41,7 +41,7 @@ const nuevaPagina = async (viewport = { width: 1280, height: 900 }) => {
 }
 let v = 0
 const entrarComo = async (page, sesion, path) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.evaluate((s) => localStorage.setItem('edugrid.demo.sesion', s), JSON.stringify(sesion))
   await page.goto(`${BASE}?v=${++v}#${path}`)
   await page.waitForLoadState('networkidle')
@@ -61,7 +61,7 @@ if (await a.evaluate(() => localStorage.getItem('edugrid.demo.db.v1'))) fail('Co
 step('Restablecer datos demo carga la semilla en la base de datos (nada se guarda en el navegador)')
 
 // 2. Iniciar sesión desde la pantalla queda en la bitácora de la base
-await a.getByRole('button', { name: /Entrar como Administrador/ }).first().click()
+await a.getByRole('button', { name: /Ingresar como administrador/ }).first().click()
 await enLaBase((d) => d.audit.some((x) => x.action === 'Inició sesión' && x.role === 'admin'), 'El inicio de sesión no llegó a la bitácora de la base')
 step('El inicio de sesión del administrador se guardó en la bitácora de la base')
 
@@ -102,7 +102,7 @@ if ((await servidor()).guardians.find((g) => g.id === 'tu0').phone !== '55876543
 step('Si el servidor falla, aparece «No se guardó el cambio» y la base no cambia')
 
 // 6. Al volver a restablecer, los cambios se van y regresa la semilla
-await a.goto(`${BASE}#/`)
+await a.goto(`${BASE}#/iniciar-sesion`)
 await a.evaluate(() => localStorage.removeItem('edugrid.demo.sesion'))
 await a.goto(`${BASE}?v=${++v}#/demo`)
 await a.getByRole('button', { name: 'Restablecer datos demo' }).click()

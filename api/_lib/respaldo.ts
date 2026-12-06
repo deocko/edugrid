@@ -15,6 +15,8 @@ import { CLAVE_ACEPTACIONES, enContexto, enEscuela, insertarFilas, leerTodo } fr
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { MIGRACIONES } from './esquema.js'
 import { ErrorCuenta } from './cuentas.js'
+import { aDepurar, claveDe, comprimir, CopiaPendiente, descomprimir, prefijoEscuela, fechaDeClave, sha256, type CopiaExterna } from './copiaExterna.js'
+import { anotarRespaldo } from './monitoreo.js'
 import type { AuditEntry, Database } from '../../src/data/types'
 import {
   CONFIG_INICIAL,
@@ -27,6 +29,7 @@ import {
   type EstadoRespaldo,
   type EstadoRespaldos,
   type Manifiesto,
+  type CopiaExternaRegistro,
   type RegistroRespaldo,
   type RespaldoConfig,
 } from '../../src/lib/respaldo.js'
@@ -51,6 +54,13 @@ export interface PaqueteRespaldo {
   datos: Database
   adjuntos: AdjuntoRespaldo[]
 }
+
+/** Mensaje 30: a dónde va la copia fuera de Neon. Sin ella, cada respaldo queda «pendiente de configurar». */
+export interface OpcionesRespaldo {
+  copia?: CopiaExterna
+}
+
+const SIN_COPIA = new CopiaPendiente('Falta configurar el destino externo (Cloudflare R2 con las variables EDUGRID_S3_*).')
 
 /** Quién respalda: el administrador de la escuela (o la demo pública) o el cron. */
 export interface QuienRespalda {
@@ -255,7 +265,7 @@ const nuevoId = () => `rsp-${randomBytes(6).toString('hex')}`
  * Respalda ahora en el destino de la escuela. Si el destino falla, el paquete se guarda en EDUGRID
  * y el historial dice por qué (el respaldo nunca se pierde).
  */
-export async function respaldar(db: Ejecutor, q: QuienRespalda, tipo: RegistroRespaldo['tipo'], ahora: Date): Promise<RegistroRespaldo> {
+export async function respaldar(db: Ejecutor, q: QuienRespalda, tipo: RegistroRespaldo['tipo'], ahora: Date, op: OpcionesRespaldo = {}): Promise<RegistroRespaldo> {
   const config = await leerConfig(db, q.escuela)
   const paquete = await armarPaquete(db, q.escuela, ahora)
   const tamano = Buffer.byteLength(JSON.stringify(paquete))
@@ -267,6 +277,7 @@ export async function respaldar(db: Ejecutor, q: QuienRespalda, tipo: RegistroRe
     if (!(e instanceof DestinoNoDisponible)) throw e
     r = await new AlmacenEdugrid().guardar(db, q.escuela, { ...base, destino: 'edugrid', cuenta: 'EDUGRID', estado: 'en-edugrid', motivo: `${e.message} Se guardó en EDUGRID.` }, paquete)
   }
+  r = await copiarFuera(db, q.escuela, r, paquete, ahora, op.copia ?? SIN_COPIA)
   await bitacora(db, q, tipo === 'automatico' ? 'Respaldo automático' : tipo === 'antes-de-restaurar' ? 'Respaldo antes de restaurar' : 'Respaldó la escuela', `${nombreDestino(r.destino)} · ${r.estado === 'en-edugrid' ? 'el destino falló' : 'correcto'}`, ahora)
   return r
 }
@@ -275,12 +286,12 @@ export async function respaldar(db: Ejecutor, q: QuienRespalda, tipo: RegistroRe
  * Paso 3 del asistente: un respaldo de prueba para confirmar que llega al destino. Es un paquete
  * completo (D11 de la auditoría): en el historial se descarga y se restaura igual que uno manual.
  */
-export async function probarDestino(db: Ejecutor, q: QuienRespalda, ahora: Date): Promise<{ ok: boolean; registro: RegistroRespaldo; config: RespaldoConfig }> {
+export async function probarDestino(db: Ejecutor, q: QuienRespalda, ahora: Date, op: OpcionesRespaldo = {}): Promise<{ ok: boolean; registro: RegistroRespaldo; config: RespaldoConfig }> {
   const config = await leerConfig(db, q.escuela)
   const prueba = await armarPaquete(db, q.escuela, ahora)
   const base: RegistroRespaldo = { id: nuevoId(), at: ahora.toISOString(), tipo: 'prueba', destino: config.destino, cuenta: config.cuenta, tamano: Buffer.byteLength(JSON.stringify(prueba)), estado: 'ok', disponible: true, por: q.nombre }
   try {
-    const registro = await almacenDe(config).guardar(db, q.escuela, base, prueba)
+    const registro = await copiarFuera(db, q.escuela, await almacenDe(config).guardar(db, q.escuela, base, prueba), prueba, ahora, op.copia ?? SIN_COPIA)
     const leido = await almacenDe(config).leer(db, q.escuela, registro.id)
     if (leido.registro.id !== registro.id) throw new DestinoNoDisponible('El respaldo de prueba no se pudo leer de vuelta.')
     const n = { ...config, probadoAt: ahora.toISOString() }
@@ -314,15 +325,28 @@ export async function descargar(db: Ejecutor, q: QuienRespalda, id: unknown, cod
  * Solo si el paquete es de esta misma escuela. Antes guarda un respaldo de lo actual. Las cuentas
  * (usuarios, contraseñas, sesiones) no se tocan, y quien restaura sigue siendo administrador.
  */
-export async function restaurar(db: Ejecutor, q: QuienRespalda, cuerpo: Record<string, unknown>, ahora: Date): Promise<{ ok: true; antes: RegistroRespaldo; restaurado: RegistroRespaldo }> {
+export async function restaurar(db: Ejecutor, q: QuienRespalda, cuerpo: Record<string, unknown>, ahora: Date, op: OpcionesRespaldo = {}): Promise<{ ok: true; antes: RegistroRespaldo; restaurado: RegistroRespaldo }> {
   if (cuerpo.confirmacion !== 'RESTAURAR') throw new ErrorCuenta(400, 'Para restaurar escribe RESTAURAR: los datos actuales se reemplazan por los del respaldo.')
   const id = texto(cuerpo.id, 80)
   const { registro, paquete } = await new AlmacenEdugrid().leer(db, q.escuela, id)
   if (!paquete) throw new ErrorCuenta(410, 'Ese respaldo ya no tiene sus datos (solo se conservan los últimos).')
-  const m = paquete.manifiesto
-  if (m?.formato !== 'edugrid-respaldo' || m.escuela?.id !== q.escuela) throw new ErrorCuenta(400, 'Ese respaldo no es de esta escuela.')
+  const antes = await aplicarPaquete(db, q, paquete, ahora, op)
+  await bitacora(db, q, 'Restauró un respaldo', `Respaldo del ${registro.at.slice(0, 16).replace('T', ' ')} (${nombreDestino(registro.destino)}); los datos anteriores quedaron en el respaldo ${antes.id}`, ahora)
+  return { ok: true, antes, restaurado: registro }
+}
+
+/** Revisa que el paquete sea de esta escuela y de un formato que se sabe leer. */
+function exigirPaqueteDe(paquete: PaqueteRespaldo, escuela: string): void {
+  const m = paquete?.manifiesto
+  if (m?.formato !== 'edugrid-respaldo' || m.escuela?.id !== escuela) throw new ErrorCuenta(400, 'Ese respaldo no es de esta escuela.')
   if (m.version > VERSION_PAQUETE) throw new ErrorCuenta(400, 'Ese respaldo es de una versión más nueva de EDUGRID.')
-  const antes = await respaldar(db, q, 'antes-de-restaurar', ahora)
+  if (!paquete.datos?.meta || !Array.isArray(paquete.adjuntos)) throw new ErrorCuenta(400, 'El respaldo está incompleto.')
+}
+
+/** Reemplaza los datos de la escuela por los del paquete (antes guarda un respaldo de lo actual). */
+async function aplicarPaquete(db: Ejecutor, q: QuienRespalda, paquete: PaqueteRespaldo, ahora: Date, op: OpcionesRespaldo): Promise<RegistroRespaldo> {
+  exigirPaqueteDe(paquete, q.escuela)
+  const antes = await respaldar(db, q, 'antes-de-restaurar', ahora, op)
   // Si quien restaura no existía en ese respaldo, su ficha de personal se conserva (si no, perdería el acceso).
   const staff = [...((paquete.datos.staff ?? []) as { id: string }[])]
   if (q.staffId && !staff.some((s) => s.id === q.staffId)) {
@@ -354,41 +378,170 @@ from jsonb_array_elements($2::jsonb) as a`,
     ...(q.staffId ? [{ text: `delete from "role_assignments" where school_id = $1 and id = $2`, params: [q.escuela, q.staffId] }] : []),
   ]
   await enEscuela(db, q.escuela, consultas)
-  await bitacora(db, q, 'Restauró un respaldo', `Respaldo del ${registro.at.slice(0, 16).replace('T', ' ')} (${nombreDestino(registro.destino)}); los datos anteriores quedaron en el respaldo ${antes.id}`, ahora)
-  return { ok: true, antes, restaurado: registro }
+  return antes
+}
+
+// ───────────── Copia fuera de Neon (Mensaje 30) ─────────────
+
+/**
+ * Copia el paquete fuera de Neon y anota el resultado en el registro del historial. Si la copia
+ * falla, el respaldo sigue guardado en EDUGRID; el registro dice por qué y el cron lo avisa.
+ */
+async function copiarFuera(db: Ejecutor, escuela: string, r: RegistroRespaldo, paquete: PaqueteRespaldo, ahora: Date, copia: CopiaExterna): Promise<RegistroRespaldo> {
+  let externa: CopiaExternaRegistro
+  if (!copia.configurada) externa = { estado: 'pendiente', destino: copia.nombre, motivo: copia.motivo ?? 'Sin destino externo.' }
+  else {
+    const clave = claveDe(escuela, r.at, r.id)
+    const cuerpo = comprimir(paquete)
+    const huellaCopia = sha256(cuerpo)
+    try {
+      await copia.guardar(clave, cuerpo)
+      // La huella también queda fuera, junto a la copia: si se perdiera la base (y con ella el
+      // historial), la restauración sigue pudiendo comprobar que el archivo llegó íntegro.
+      await copia.guardar(`${clave}.sha256`, new TextEncoder().encode(huellaCopia))
+      externa = { estado: 'ok', destino: copia.nombre, clave, sha256: huellaCopia }
+    } catch (e) {
+      console.error('[edugrid-respaldo] copia externa', escuela, e instanceof Error ? e.message : e)
+      externa = { estado: 'fallo', destino: copia.nombre, motivo: e instanceof Error ? e.message : 'No se pudo copiar fuera de Neon.' }
+    }
+    // La depuración va aparte: si falla, la copia que SÍ se guardó conserva su estado, clave y huella.
+    if (externa.estado === 'ok')
+      await depurarExterna(copia, escuela, ahora).catch((e: unknown) => console.warn('[edugrid-respaldo] no se depuraron copias externas viejas', escuela, e instanceof Error ? e.message : e))
+  }
+  await enEscuela(db, escuela, [
+    { text: `update "respaldos" set data = data || jsonb_build_object('externa', $3::jsonb) where school_id = $1 and id = $2`, params: [escuela, r.id, JSON.stringify(externa)] },
+  ])
+  return { ...r, externa }
+}
+
+/** Retención de la copia externa: al menos los últimos 10 paquetes y todos los de los últimos 30 días. */
+async function depurarExterna(copia: CopiaExterna, escuela: string, ahora: Date): Promise<void> {
+  const claves = (await copia.listar(prefijoEscuela(escuela))).map((o) => o.clave)
+  for (const c of aDepurar(claves, ahora)) {
+    await copia.borrar(c)
+    await copia.borrar(`${c}.sha256`)
+  }
+}
+
+/** Huella esperada de una copia externa: del historial de la escuela o, si no está, del archivo .sha256 de junto. */
+async function huellaDeReferencia(db: Ejecutor, escuela: string, clave: string, copia: CopiaExterna): Promise<string | null> {
+  const [f] = await enEscuela(db, escuela, [{ text: `select data->'externa'->>'sha256' as h from "respaldos" where school_id = $1 and data->'externa'->>'clave' = $2 limit 1`, params: [escuela, clave] }])
+  const h = f?.[0]?.h
+  if (typeof h === 'string' && h) return h
+  const archivo = await copia.leer(`${clave}.sha256`).catch(() => null)
+  return archivo ? new TextDecoder().decode(archivo).trim() : null
+}
+
+export interface CopiaListada {
+  clave: string
+  fecha: string | null
+  tamano: number
+}
+
+/** Copias externas de la escuela, de la más nueva a la más vieja. */
+export async function listarExternas(q: QuienRespalda, copia: CopiaExterna): Promise<{ destino: string; configurada: boolean; motivo?: string; copias: CopiaListada[] }> {
+  const objetos = copia.configurada ? await copia.listar(prefijoEscuela(q.escuela)) : []
+  return {
+    destino: copia.nombre,
+    configurada: copia.configurada,
+    ...(copia.motivo ? { motivo: copia.motivo } : {}),
+    copias: objetos.filter((o) => fechaDeClave(o.clave)).reverse().map((o) => ({ clave: o.clave, fecha: fechaDeClave(o.clave)?.toISOString() ?? null, tamano: o.tamano })),
+  }
+}
+
+/**
+ * Restaura DESDE LA COPIA EXTERNA (no desde la tabla «respaldos»): es lo que se usaría si la base
+ * se perdiera o un paquete del historial se dañara. Mismas reglas que restaurar del historial.
+ */
+export async function restaurarExterna(
+  db: Ejecutor,
+  q: QuienRespalda,
+  cuerpo: Record<string, unknown>,
+  ahora: Date,
+  copia: CopiaExterna,
+): Promise<{ ok: true; antes: RegistroRespaldo; clave: string; sha256: string; manifiesto: Manifiesto }> {
+  if (cuerpo.confirmacion !== 'RESTAURAR') throw new ErrorCuenta(400, 'Para restaurar escribe RESTAURAR: los datos actuales se reemplazan por los del respaldo.')
+  if (!copia.configurada) throw new ErrorCuenta(409, `La copia externa no está configurada: ${copia.motivo ?? ''}`.trim())
+  const clave = texto(cuerpo.clave, 300)
+  // Solo copias de ESTA escuela: la clave se revisa antes de leer y el manifiesto después.
+  if (!clave.startsWith(prefijoEscuela(q.escuela)) || clave.includes('..') || !fechaDeClave(clave)) throw new ErrorCuenta(404, 'No se encontró esa copia externa.')
+  const cuerpoGz = await copia.leer(clave)
+  if (!cuerpoGz) throw new ErrorCuenta(404, 'No se encontró esa copia externa.')
+  // Huella OBLIGATORIA: la del historial (en la base) o, si la base se perdió, la que se guardó junto a
+  // la copia. Sin huella de referencia, o si no coincide (ni con la que mande quien restaura), no se restaura.
+  const huella = sha256(cuerpoGz)
+  const esperada = (await huellaDeReferencia(db, q.escuela, clave, copia)) ?? ''
+  if (!/^[0-9a-f]{64}$/.test(esperada)) throw new ErrorCuenta(409, 'Esa copia externa no tiene huella de referencia: no se restauró.')
+  if (esperada !== huella || (typeof cuerpo.sha256 === 'string' && cuerpo.sha256 && cuerpo.sha256 !== huella))
+    throw new ErrorCuenta(409, 'La copia externa no coincide con su huella: no se restauró.')
+  let paquete: PaqueteRespaldo
+  try {
+    paquete = descomprimir<PaqueteRespaldo>(cuerpoGz)
+  } catch {
+    throw new ErrorCuenta(400, 'La copia externa está dañada: no se restauró.')
+  }
+  const antes = await aplicarPaquete(db, q, paquete, ahora, { copia })
+  await bitacora(db, q, 'Restauró desde la copia externa', `Copia del ${paquete.manifiesto.fecha.slice(0, 16).replace('T', ' ')} (${copia.nombre}); los datos anteriores quedaron en el respaldo ${antes.id}`, ahora)
+  return { ok: true, antes, clave, sha256: huella, manifiesto: paquete.manifiesto }
+}
+
+export interface ResultadoAutomatico {
+  escuela: string
+  estado: EstadoRespaldo | 'fallo'
+  motivo?: string
+  externa?: CopiaExternaRegistro
 }
 
 /**
  * Cron (Vercel): respalda cada escuela cuyo horario ya llegó y agenda el siguiente. Para saber qué
  * escuelas tocan solo lee «respaldo_config» (política para_cron); cada respaldo corre con la escuela
  * fijada, como cualquier consulta. `forzar` (fuera de producción): todas las que tienen programación.
+ *
+ * Mensaje 30: corre de 4 en 4 y se detiene al acabarse el presupuesto de tiempo (la función de
+ * Vercel tiene un límite); las que no alcanzaron quedan «pendientes» y la siguiente llamada las
+ * toma. Cada resultado (también el fallo, con su motivo) queda en «monitoreo_escuelas».
  */
-export async function respaldosAutomaticos(db: Ejecutor, ahora: Date, forzar = false): Promise<{ escuelas: number; resultados: { escuela: string; estado: string }[] }> {
+export async function respaldosAutomaticos(
+  db: Ejecutor,
+  ahora: Date,
+  forzar = false,
+  op: OpcionesRespaldo & { presupuestoMs?: number } = {},
+): Promise<{ escuelas: number; resultados: ResultadoAutomatico[]; pendientes: string[] }> {
   const [filas] = await enContexto(db, { 'edugrid.cron': 'si' }, [
-    { text: `select school_id from "respaldo_config" where proximo is not null and (proximo <= $1 or $2) order by proximo limit 50`, params: [ahora, forzar] },
+    { text: `select school_id from "respaldo_config" where proximo is not null and (proximo <= $1 or $2) order by proximo limit 200`, params: [ahora, forzar] },
   ])
-  const resultados: { escuela: string; estado: string }[] = []
-  for (const f of filas ?? []) {
-    const escuela = String(f.school_id)
+  const cola = (filas ?? []).map((f) => String(f.school_id))
+  const limite = Date.now() + (op.presupuestoMs ?? 20_000)
+  const resultados: ResultadoAutomatico[] = []
+  const una = async (escuela: string) => {
     try {
-      const r = await respaldar(db, { escuela, staffId: null, nombre: 'Respaldo automático' }, 'automatico', ahora)
+      const r = await respaldar(db, { escuela, staffId: null, nombre: 'Respaldo automático' }, 'automatico', ahora, op)
       const c = await leerConfig(db, escuela)
       await guardarConfig(db, escuela, c, new Date(ahora.getTime() + 60_000))
-      resultados.push({ escuela, estado: r.estado })
+      resultados.push({ escuela, estado: r.estado, ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.externa ? { externa: r.externa } : {}) })
+      await anotarRespaldo(db, escuela, { at: r.at, estado: r.estado, ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.externa ? { externa: r.externa } : {}) })
     } catch (e) {
       console.error('[edugrid-respaldo]', escuela, e)
-      resultados.push({ escuela, estado: 'fallo' })
+      const motivo = e instanceof Error ? e.message.slice(0, 300) : 'Error desconocido'
+      resultados.push({ escuela, estado: 'fallo', motivo })
+      // Si ni esto se puede guardar (la base no responde), el fallo queda en el log y en la respuesta del cron.
+      await anotarRespaldo(db, escuela, { at: ahora.toISOString(), estado: 'fallo', motivo }).catch(() => undefined)
     }
   }
-  return { escuelas: resultados.length, resultados }
+  const trabajadores = Array.from({ length: Math.min(4, cola.length) }, async () => {
+    while (cola.length && Date.now() < limite) await una(cola.shift()!)
+  })
+  await Promise.all(trabajadores)
+  return { escuelas: resultados.length, resultados, pendientes: cola }
 }
 
 /** Al abrir la pantalla: si el respaldo automático de esta escuela ya tocaba y no corrió, corre ahora. */
-export async function pendienteDeEscuela(db: Ejecutor, q: QuienRespalda, ahora: Date): Promise<void> {
+export async function pendienteDeEscuela(db: Ejecutor, q: QuienRespalda, ahora: Date, op: OpcionesRespaldo = {}): Promise<void> {
   const [f] = await enEscuela(db, q.escuela, [{ text: 'select proximo from "respaldo_config" where school_id = $1 and proximo <= $2', params: [q.escuela, ahora] }])
   if (!f?.length) return
-  await respaldar(db, { ...q, nombre: 'Respaldo automático' }, 'automatico', ahora)
+  const r = await respaldar(db, { ...q, nombre: 'Respaldo automático' }, 'automatico', ahora, op)
   await guardarConfig(db, q.escuela, await leerConfig(db, q.escuela), new Date(ahora.getTime() + 60_000))
+  await anotarRespaldo(db, q.escuela, { at: r.at, estado: r.estado, ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.externa ? { externa: r.externa } : {}) })
 }
 
 async function bitacora(db: Ejecutor, q: QuienRespalda, action: string, detail: string, ahora: Date): Promise<void> {

@@ -1,11 +1,12 @@
 import type { Level, Role } from './types'
+import type { ResumenSuscripcion } from '../lib/suscripcion'
 
 /** Perfiles de una cuenta, como se guardan en la tabla «perfiles». */
 export type TipoPerfil = 'administrador' | 'docente' | 'familia' | 'alumno'
 
 export const ROL_DE_PERFIL: Record<TipoPerfil, Role> = { administrador: 'admin', docente: 'docente', familia: 'familia', alumno: 'alumno' }
 export const PERFIL_DE_ROL: Record<Role, TipoPerfil> = { admin: 'administrador', docente: 'docente', familia: 'familia', alumno: 'alumno' }
-export const NOMBRE_PERFIL: Record<TipoPerfil, string> = { administrador: 'Administrador', docente: 'Docente', familia: 'Familia', alumno: 'Alumno' }
+export const NOMBRE_PERFIL: Record<TipoPerfil, string> = { administrador: 'Administración', docente: 'Docente', familia: 'Familia', alumno: 'Estudiante' }
 
 export interface PerfilPublico {
   id: string
@@ -26,7 +27,16 @@ export interface SesionPublica {
   /** Perfil con el que se está usando la app. */
   perfil: PerfilPublico | null
   perfiles: PerfilPublico[]
-  escuela: { id: string; nombre: string; subdominio: string; trialEndsAt: string | null; diasRestantes: number | null; pruebaVencida: boolean }
+  escuela: {
+    id: string
+    nombre: string
+    subdominio: string
+    trialEndsAt: string | null
+    diasRestantes: number | null
+    pruebaVencida: boolean
+    /** Mensaje 40: suscripción pagada a EDUGRID (null o ausente: sin contratar todavía, en prueba). */
+    suscripcion?: ResumenSuscripcion | null
+  }
   /** Solo en desarrollo o vista previa: botón para simular el fin de la prueba. */
   puedeSimularPrueba: boolean
   /** Contacto para contratar cuando termina la prueba (correo o liga). */
@@ -36,6 +46,8 @@ export interface SesionPublica {
    * (o perfiles docente, familia y alumno, que siguen la matriz base).
    */
   rol?: { id: string; nombre: string; permisos: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>> } | null
+  /** Mensaje 29: la cuenta administra la plataforma EDUGRID (EDUGRID_ADMINS_PLATAFORMA en el servidor). */
+  plataforma?: boolean
 }
 
 export interface DatosRegistro {

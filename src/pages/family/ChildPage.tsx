@@ -6,13 +6,13 @@ import { AccessDenied } from '../../components/guards'
 import { ScheduleView } from '../../components/ScheduleView'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
 import { Card, EmptyState, LinkButton, PageHeader, Tabs } from '../../components/ui'
-import { formatDate, formatMoney, todayISO } from '../../lib/format'
+import { formatMoney } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
 import { canSeeStudent, groupLabel, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
-import { SubjectTag } from '../../components/Subject'
 import { subjectStripe } from '../../lib/subjects'
+import { TareaConEntrega } from '../../components/EntregaTarea'
 
 type View = 'dia' | 'calificaciones' | 'asistencia' | 'tareas' | 'horario' | 'pagos'
 const VIEWS: View[] = ['dia', 'calificaciones', 'asistencia', 'tareas', 'horario', 'pagos']
@@ -30,37 +30,39 @@ export function ChildPage() {
   useEffect(() => {
     if (!allowed || !student || logged.current === id) return
     logged.current = id
-    void log({ action: 'Consultó información de su hijo', detail: studentName(student), kind: 'acceso' })
+    void log({ action: 'Consultó información de su hija o hijo', detail: studentName(student), kind: 'acceso' })
   }, [allowed, student, id, log])
 
   // Un papá nunca ve alumnos que no sean sus hijos.
-  if (!student || !allowed) return <AccessDenied detail={`Portal familiar: alumno ${id}`} />
+  if (!student || !allowed) return <AccessDenied detail={`Portal familiar: expediente ${id}`} />
   const homework = db.homework.filter((h) => h.groupId === student.groupId).sort((a, b) => b.dueDate.localeCompare(a.dueDate))
   const bal = studentBalance(db, student.id)
 
   return (
     <>
       <PageHeader title={studentName(student)} subtitle={groupLabel(db, student.groupId)} />
-      <Tabs label="Información del alumno" value={view} onChange={setView} options={[{ value: 'dia', label: 'Día a día' }, { value: 'calificaciones', label: 'Calificaciones' }, { value: 'asistencia', label: 'Asistencia' }, { value: 'tareas', label: 'Tareas' }, { value: 'horario', label: 'Horario' }, { value: 'pagos', label: 'Pagos' }]} />
+      <Tabs label="Información escolar" value={view} onChange={setView} options={[{ value: 'dia', label: 'Día a día' }, { value: 'calificaciones', label: 'Calificaciones' }, { value: 'asistencia', label: 'Asistencia' }, { value: 'tareas', label: 'Tareas' }, { value: 'horario', label: 'Horario' }, { value: 'pagos', label: 'Pagos' }]} />
       {view === 'dia' && <Card title={`Día a día de ${student.firstName}`} action={<LinkButton to="/familia/qr" variant="secundario" icon="qr">Ver su QR</LinkButton>}><DayLog db={db} studentId={student.id} /></Card>}
       {view === 'calificaciones' && <Card title="Boleta del ciclo 2026-2027" action={<ReportCardButton studentId={student.id} />}><GradesTable db={db} studentId={student.id} /></Card>}
       {view === 'asistencia' && <Card title={`Asistencia de ${student.firstName}`}><AttendanceList db={db} studentId={student.id} limit={20} /></Card>}
       {view === 'tareas' && (
         <Card title="Tareas">
           {homework.length === 0 ? (
-            <EmptyState icon="tareas" title="No hay tareas registradas">Las tareas que dejen sus docentes aparecerán aquí con su fecha de entrega.</EmptyState>
+            <EmptyState icon="tareas" title="No hay tareas registradas">Las tareas que dejen sus maestras y maestros aparecerán aquí con su fecha de entrega.</EmptyState>
           ) : (
-            <ul className="divide-y divide-line">
-              {homework.map((h) => (
-                <li key={h.id} className="py-3">
-                  <div className={subjectStripe(db, h.subjectId)}>
-                    <p className="font-semibold text-heading">{h.title}</p>
-                    <p className="text-sm text-muted"><SubjectTag db={db} id={h.subjectId} /> · entrega {formatDate(h.dueDate)}{h.dueDate < todayISO() ? ' (ya pasó)' : ''}</p>
-                    {h.description && <p className="mt-1 text-sm">{h.description}</p>}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              {/* Mensaje 41: la familia entrega en nombre de su hija o hijo; queda registrado quién entregó. */}
+              <p className="mb-2 text-sm text-muted">Puedes entregar en nombre de {student.firstName} cuando la tarea se entrega en línea. Quedará registrado que la entregó su familia.</p>
+              <ul className="divide-y divide-line">
+                {homework.map((h) => (
+                  <li key={h.id} className="py-3">
+                    <div className={subjectStripe(db, h.subjectId)}>
+                      <TareaConEntrega db={db} tarea={h} studentId={student.id} nombreAlumno={student.firstName} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </Card>
       )}
@@ -75,7 +77,7 @@ export function ChildPage() {
           <LinkButton to={`/pagos/estado/${student.id}`} className="mt-4" icon="pagos">Ver estado de cuenta</LinkButton>
         </Card>
       )}
-      <div className="mt-4"><LinkButton to="/familia" variant="fantasma" icon="izquierda">Volver a mis hijos</LinkButton></div>
+      <div className="mt-4"><LinkButton to="/familia" variant="fantasma" icon="izquierda">Volver a mis hijas e hijos</LinkButton></div>
     </>
   )
 }

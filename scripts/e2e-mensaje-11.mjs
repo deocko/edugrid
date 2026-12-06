@@ -37,7 +37,7 @@ const api = async (ruta, cuerpo, token) => {
 }
 const sesionDe = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('edugrid.sesion') ?? 'null'))
 const entrar = async (page, correo, contrasena) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()
@@ -88,7 +88,7 @@ await p.waitForURL(/#\/admin$/)
 
 // 1. Tablero y Ciclos y grupos: solo Primaria
 await p.getByText('6 grupos en Primaria').waitFor()
-const niveles = p.locator('section', { has: p.getByRole('heading', { name: 'Alumnos por nivel' }) })
+const niveles = p.locator('section', { has: p.getByRole('heading', { name: 'Alumnado por nivel' }) })
 for (const n of ['Maternal', 'Kinder', 'Secundaria', 'Preparatoria']) if (await niveles.getByText(n, { exact: true }).count()) fail(`«Alumnos por nivel» muestra ${n}`)
 await niveles.getByText('Primaria', { exact: true }).waitFor()
 await p.getByText('Aún no hay avisos publicados').waitFor()
@@ -264,7 +264,7 @@ await p.getByRole('button', { name: 'Exportar' }).click()
 await p.getByText('No hay filas para exportar con los filtros actuales.').waitFor()
 const demo = await nuevaPagina()
 await demo.goto(`${BASE}#/demo`)
-await demo.getByRole('button', { name: /Entrar como Administrador/ }).first().click()
+await demo.getByRole('button', { name: /Ingresar como administrador/ }).first().click()
 await demo.waitForURL(/#\/admin/)
 await demo.goto(`${BASE}#/pagos`)
 x = await exportar(demo)

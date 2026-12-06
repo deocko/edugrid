@@ -15,6 +15,12 @@ export type EscuelaDeDireccion =
 const inicial = typeof window === 'undefined' ? null : subdominioDeDireccion(window.location.hostname, window.location.search, window.location.hash)
 let pedido: Promise<EscuelaDeDireccion> | null = null
 
+/**
+ * ¿La dirección trae escuela (<subdominio>.edugrid.mx o ?escuela=)? Mensaje 35: con escuela, la raíz abre
+ * su inicio de sesión; sin ella (edugrid.mx pelado, www, vistas previas, localhost), la página de inicio pública.
+ */
+export const hayEscuelaEnDireccion = (): boolean => inicial !== null
+
 function resolver(subdominio: string): Promise<EscuelaDeDireccion> {
   pedido ??= cuentaApi
     .escuela(subdominio)

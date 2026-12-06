@@ -11,6 +11,9 @@ import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 import { checkinsOfDay } from '../../lib/presence'
 import type { Database } from '../../data/types'
+import { AccesosRapidos } from '../../components/AccesosRapidos'
+import { useIdioma } from '../../lib/idioma'
+import { myThreads, unreadIn } from '../../lib/chat'
 
 export function FamilyHome() {
   const { db, session, act } = useApp()
@@ -24,6 +27,17 @@ export function FamilyHome() {
   const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session)))
   const upcoming = visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= todayISO()).slice(0, 4)
 
+  // Mensaje 32: accesos rápidos y resumen de cada hijo (textos del diccionario ES/EN).
+  const { t, idioma } = useIdioma()
+  const ac = t.panel.accesos
+  const chatSinLeer = myThreads(db, session).reduce((n, th) => n + unreadIn(db, th.id, userKey(session)), 0)
+  const porPagar = kids.reduce((n, k) => n + Math.max(studentBalance(db, k.id).balance, 0), 0)
+  const irAHijos = () => {
+    const lista = document.getElementById('expedientes-hijos')
+    lista?.scrollIntoView({ behavior: document.documentElement.classList.contains('a11y-sin-movimiento') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+    lista?.focus({ preventScroll: true })
+  }
+
   const consent = async () => {
     await act((repo) => repo.update('guardians', session.personId, { consentAt: nowISO() }), { action: 'Otorgó consentimiento', detail: 'Aviso de privacidad aceptado desde el portal' })
   }
@@ -35,16 +49,16 @@ export function FamilyHome() {
         <Card className="mb-4 border-warning/60">
           <p className="font-semibold text-heading">Necesitamos tu consentimiento</p>
           <p className="mt-1 text-sm">
-            Para cuidar los datos de tus hijos, lee el{' '}
+            Para cuidar los datos de tus hijas e hijos, lee el{' '}
             <Link to="/privacidad" className="font-semibold text-link underline">aviso de privacidad</Link> y confirma que estás de acuerdo.
           </p>
           <Button className="mt-3" icon="check" onClick={() => void consent()}>Leí y acepto el aviso de privacidad</Button>
         </Card>
       )}
       {kids.length === 0 ? (
-        <EmptyState icon="hijo" title="No hay alumnos vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
+        <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
       ) : (
-        <ul className="space-y-3" aria-label="Expedientes de tus hijos">
+        <ul id="expedientes-hijos" tabIndex={-1} className="scroll-mt-24 space-y-3 focus:outline-none" aria-label="Expedientes de tus hijas e hijos">
           {kids.map((k, idx) => {
             const level = levelOfGroup(db, k.groupId)
             const att = attendanceSummary(db, k.id)
@@ -73,6 +87,7 @@ export function FamilyHome() {
                       <span className="sr-only">{isOpen ? 'Contraer expediente' : 'Abrir expediente'}</span>
                     </button>
                   </h2>
+                  <ResumenHijo db={db} studentId={k.id} groupId={k.groupId} idioma={idioma} />
                   {isOpen && (
                     <div id={panel} className="mx-4 space-y-3 border-t border-line pt-4 pb-4 sm:mx-5 sm:pb-5">
                       <TodayAttendance db={db} studentId={k.id} />
@@ -109,6 +124,16 @@ export function FamilyHome() {
           })}
         </ul>
       )}
+      <AccesosRapidos
+        className="mt-5"
+        titulo={ac.titulo}
+        items={[
+          { onClick: irAHijos, icon: 'hijo', color: 'rosa', ...ac.familia.hijos },
+          { to: '/familia/qr', icon: 'qr', color: 'azul', ...ac.familia.qr },
+          { to: '/familia/chat', icon: 'chat', color: 'turquesa', ...ac.familia.chat, contador: chatSinLeer, contadorLabel: t.panel.menuUi.mensajesSinLeer(chatSinLeer) },
+          { to: '/familia/pagos', icon: 'pagos', color: 'ambar', label: ac.familia.pagos.label, description: porPagar > 0 ? ac.pendiente(formatMoney(porPagar)) : ac.familia.pagos.description },
+        ]}
+      />
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <HomeCard color="subj-naranja" icon="avisos" title="Avisos sin leer" count={unread.length} link={{ to: '/avisos', label: 'Ir a avisos' }}>
           {unread.length === 0 ? (
@@ -255,6 +280,50 @@ function LastNote({ db, studentId }: { db: Database; studentId: string }) {
           <p className="mt-0.5 text-sm text-muted">Todavía no hay observaciones.</p>
         )}
       </div>
+    </div>
+  )
+}
+
+const COLOR_ESTADO = { presente: 'text-success', retardo: 'text-warning', falta: 'text-danger', justificada: 'text-link' } as const
+
+/**
+ * Mensaje 32: resumen siempre visible de cada hijo (sin abrir el expediente): asistencia de hoy, próxima actividad
+ * (tarea por entregar o evento de su grupo) y acceso a su información académica.
+ */
+function ResumenHijo({ db, studentId, groupId, idioma }: { db: Database; studentId: string; groupId: string; idioma: 'es' | 'en' }) {
+  const { session } = useApp()
+  const { t } = useIdioma()
+  const tx = t.panel.accesos.hijo
+  const hoy = todayISO()
+  const att = attendanceOfDay(db, studentId, hoy)
+  const tarea = db.homework.filter((h) => h.groupId === groupId && h.dueDate >= hoy).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
+  const evento = visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= hoy).sort((a, b) => a.date.localeCompare(b.date))[0]
+  const prox = tarea && (!evento || tarea.dueDate <= evento.date) ? { titulo: tarea.title, fecha: tarea.dueDate } : evento ? { titulo: evento.title, fecha: evento.date } : null
+  const fecha = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
+  return (
+    <div className="mx-4 mb-4 flex flex-col gap-2 sm:mx-5 lg:flex-row lg:items-center" data-resumen-hijo>
+      <p className="m-0 inline-flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+        <Icon name="asistencia" size={18} className="text-muted" />
+        <span className="text-muted">{tx.asistenciaHoy}:</span>
+        <span className={`font-bold ${att ? COLOR_ESTADO[att.status] : 'text-muted'}`}>{att ? tx.estados[att.status] : tx.estados.sinRegistro}</span>
+      </p>
+      <p className="m-0 flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+        <Icon name="calendario" size={18} className="text-muted" />
+        {prox ? (
+          <span className="min-w-0 truncate">
+            <span className="text-muted">{tx.proxima}: </span>
+            <span className="font-semibold text-heading">{prox.titulo}</span>
+            <span className="text-muted"> · {fecha(prox.fecha)}</span>
+          </span>
+        ) : (
+          <span className="text-muted">{tx.sinProximas}</span>
+        )}
+      </p>
+      <Link to={`/familia/hijo/${studentId}?vista=calificaciones`} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl px-3 text-sm font-bold text-link no-underline hover:bg-info-bg">
+        <Icon name="libro" size={18} />
+        {tx.infoAcademica}
+        <Icon name="derecha" size={16} />
+      </Link>
     </div>
   )
 }

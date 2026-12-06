@@ -31,7 +31,7 @@ const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('edugrid.de
 let v = 0
 const openFolders = async () => { const closed = page.locator('main button[aria-expanded="false"]'); while (await closed.count()) await closed.first().click() }
 const as = async (who, path, { reset = false } = {}) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.evaluate(([s, r]) => { if (r) localStorage.clear(); localStorage.setItem('edugrid.demo.sesion', s) }, [JSON.stringify(S[who]), reset])
   await page.goto(`${BASE}?v=${++v}#${path}`)
   await page.waitForLoadState('networkidle')
@@ -41,7 +41,7 @@ const as = async (who, path, { reset = false } = {}) => {
 const seed = JSON.parse(readFileSync('src/data/seed.json', 'utf8'))
 const pick = (d) => JSON.stringify({ groups: d.groups, students: d.students, teachers: d.teachers, gradeRecords: d.gradeRecords, attendance: d.attendance, announcements: d.announcements, charges: d.charges })
 const resetFromLogin = async () => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.evaluate(() => localStorage.removeItem('edugrid.demo.sesion'))
   await page.goto(`${BASE}?v=${++v}#/demo`)
   await page.getByRole('button', { name: 'Restablecer datos demo' }).click()
@@ -49,7 +49,7 @@ const resetFromLogin = async () => {
   await page.waitForFunction(() => !!localStorage.getItem('edugrid.demo.db.v1'))
   return pick(await db())
 }
-await page.goto(`${BASE}#/`)
+await page.goto(`${BASE}#/iniciar-sesion`)
 await page.evaluate(() => localStorage.clear())
 const first = await resetFromLogin()
 // Un cambio entre restablecimientos: al restablecer debe volver todo igual
@@ -248,8 +248,8 @@ const tile = (name) => page.locator('main').getByRole('button', { name: new RegE
 await tile('Mis grupos').click()
 await page.getByRole('dialog', { name: 'Mis grupos' }).getByRole('link', { name: /4° de primaria A/ }).waitFor()
 await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
-await tile('Alumnos').click()
-if ((await page.getByRole('dialog', { name: 'Alumnos' }).getByRole('link').count()) < 4) fail('«Alumnos» no lista a los alumnos de la docente')
+await tile('Alumnado').click()
+if ((await page.getByRole('dialog', { name: 'Alumnado' }).getByRole('link').count()) < 4) fail('«Alumnos» no lista a los alumnos de la docente')
 await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
 if (!(await page.locator('main').getByRole('progressbar', { name: /Listas de hoy/ }).count())) fail('«Listas de hoy» no muestra barra de avance')
 await tile('Calificaciones abiertas').click()

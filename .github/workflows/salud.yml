@@ -1,0 +1,71 @@
+# Mensaje 30 — alerta externa mínima.
+# Cada 15 minutos revisa /api/salud de producción desde fuera de Vercel. Si no responde, tarda más
+# de 5 s, dice ok=false o reporta alertas críticas (un respaldo automático que falló o no corrió),
+# el job falla y GitHub manda un correo a quien tiene activadas las notificaciones de Actions.
+# Cada hora, si existe el secreto EDUGRID_CRON_SECRET, además dispara los respaldos automáticos
+# pendientes (en Hobby, el cron de Vercel solo corre una vez al día).
+#
+# Configuración (Settings → Secrets and variables → Actions):
+#   Variable  EDUGRID_URL_SALUD     p. ej. https://app.edugrid.mx/api/salud  (obligatoria: sin ella el flujo FALLA para que no parezca que se monitorea)
+#   Secreto   EDUGRID_TOKEN_SALUD   opcional: el mismo de Vercel, para ver el detalle por escuela en el log
+#   Secreto   EDUGRID_CRON_SECRET   opcional: el CRON_SECRET de Vercel
+name: Salud de producción
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: salud
+  cancel-in-progress: true
+
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL_SALUD: ${{ vars.EDUGRID_URL_SALUD }}
+      TOKEN_SALUD: ${{ secrets.EDUGRID_TOKEN_SALUD }}
+      CRON_SECRET: ${{ secrets.EDUGRID_CRON_SECRET }}
+    steps:
+      - name: Revisar /api/salud
+        run: |
+          if [ -z "$URL_SALUD" ]; then
+            # Sin la dirección no se monitorea nada: el flujo falla (y GitHub avisa) en vez de salir en verde.
+            echo "::error::Falta la variable EDUGRID_URL_SALUD (Settings → Secrets and variables → Actions → Variables), por ejemplo https://app.edugrid.mx/api/salud. Sin ella no se está monitoreando producción."
+            exit 1
+          fi
+          auth=()
+          if [ -n "$TOKEN_SALUD" ]; then auth=(-H "Authorization: Bearer $TOKEN_SALUD"); fi
+          intento() {
+            curl -sS -o salud.json -w '%{http_code} %{time_total}' --max-time 15 "${auth[@]}" "$URL_SALUD" || echo "000 15"
+          }
+          read -r codigo segundos < <(intento)
+          if [ "$codigo" != "200" ]; then
+            # Un tropiezo de red no es una caída: se reintenta una vez a los 20 s.
+            sleep 20
+            read -r codigo segundos < <(intento)
+          fi
+          echo "HTTP $codigo en ${segundos}s"
+          if [ "$codigo" != "200" ]; then
+            echo "::error::/api/salud respondió $codigo"; cat salud.json 2>/dev/null | head -c 500; exit 1
+          fi
+          jq '{ok, migracion, migracionEsperada, version, base, copiaExterna, monitoreo: (.monitoreo | del(.porEscuela)), alertasCriticas, alertas}' salud.json
+          if [ "$(jq -r '.ok' salud.json)" != "true" ]; then echo "::error::/api/salud dice ok=false"; exit 1; fi
+          if awk "BEGIN { exit !($segundos > 5) }"; then echo "::error::/api/salud tardó ${segundos}s (más de 5 s)"; exit 1; fi
+          criticas="$(jq -r '.alertasCriticas // 0' salud.json)"
+          if [ "$criticas" != "0" ]; then echo "::error::$criticas alertas críticas"; jq -r '.alertas[] | select(.nivel == "critica") | "- " + ((.escuela // "") + " " + .texto)' salud.json; exit 1; fi
+          if [ "$(jq -r '.migracion' salud.json)" != "$(jq -r '.migracionEsperada' salud.json)" ]; then echo "::warning::La base no está en la migración esperada"; fi
+
+      - name: Respaldos automáticos pendientes (cada hora)
+        if: always()
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$URL_SALUD" ]; then exit 0; fi
+          minuto=$(date -u +%M)
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ "$minuto" -ge 15 ]; then exit 0; fi
+          base="${URL_SALUD%/api/salud*}"
+          curl -sS --fail-with-body --max-time 60 -X POST -H "Authorization: Bearer $CRON_SECRET" -H 'content-type: application/json' -d '{}' "$base/api/cuenta/respaldo-automatico" | jq '{escuelas, pendientes, alertas, aviso}'

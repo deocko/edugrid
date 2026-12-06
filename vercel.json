@@ -14,12 +14,19 @@
     },
     "api/cuenta/[accion].ts": {
       "maxDuration": 30
+    },
+    "api/push/[accion].ts": {
+      "maxDuration": 30
     }
   },
   "crons": [
     {
       "path": "/api/cuenta/respaldo-automatico",
       "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cuenta/suscripcion-avisos",
+      "schedule": "17 14 * * *"
     }
   ],
   "headers": [

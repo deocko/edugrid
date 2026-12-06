@@ -202,6 +202,40 @@ export interface Homework {
   assignedDate: string
   dueDate: string
   teacherId: string
+  /** Mensaje 41: cómo se puede entregar en línea. Sin este campo (tareas de antes), la tarea se entrega en clase. */
+  formats?: FormatoEntrega[]
+  /** Mensaje 41: la maestra o el maestro cerró las entregas (ya no se reciben, ni fuera de tiempo). */
+  closed?: boolean
+}
+
+/** Mensaje 41: formatos con los que se puede entregar una tarea. */
+export type FormatoEntrega = 'texto' | 'foto' | 'audio' | 'video' | 'archivo'
+
+/**
+ * Mensaje 41: una entrega de tarea (tabla «entregas_tarea»). Cada entrega es una versión: volver a
+ * entregar agrega otra fila y la anterior queda en el historial. Nunca se borra desde la app (solo la
+ * administración de la escuela, y queda en la bitácora). El archivo vive en «adjuntos» (o en el
+ * navegador en la demo sin servidor).
+ */
+export interface HomeworkSubmission {
+  id: string
+  homeworkId: string
+  studentId: string
+  /** Quién entregó: la alumna o el alumno, o su familia en su nombre. */
+  submittedBy: { role: 'alumno' | 'familia'; personId: string; name: string }
+  kind: FormatoEntrega
+  text?: string
+  /** Archivo en «adjuntos» (o en este navegador en la demo sin servidor). */
+  file?: { attachmentId: string; name: string; mimeType: string; size: number; storage: 'db' | 'local' }
+  at: string
+  /** Número de versión para esta tarea y esta alumna o alumno (1, 2, 3…). */
+  version: number
+  /** Se entregó después de la fecha límite. */
+  late: boolean
+  status: 'entregada' | 'revisada'
+  reviewComment?: string
+  reviewedBy?: { personId: string; name: string }
+  reviewedAt?: string
 }
 
 export type Audience =
@@ -266,6 +300,9 @@ export interface Charge {
 /** tarjeta = terminal de la escuela o tarjeta en línea (Conekta); spei y oxxo = cobro en línea (Conekta, Mensaje 20). */
 export type PaymentMethod = 'efectivo' | 'transferencia' | 'tarjeta' | 'spei' | 'oxxo'
 
+/** Proveedor de la terminal física de la escuela (Mensaje 29). Cada escuela usa su propia cuenta y su banco. */
+export type TerminalProveedor = 'clip' | 'mercado-pago' | 'otra'
+
 /** Por dónde llegó el pago: lo registró la escuela, lo pagó la familia en la app, o es un depósito con comprobante validado. */
 export type PaymentChannel = 'ventanilla' | 'en-linea' | 'deposito'
 
@@ -280,6 +317,12 @@ export interface Payment {
   registeredBy: string
   invoiceId: string | null
   channel?: PaymentChannel
+  /**
+   * Mensaje 29: tarjeta cobrada en la terminal física de la escuela (Clip, Mercado Pago Point u otra).
+   * Solo se llena en pagos con tarjeta en ventanilla; el folio del voucher va en `reference`.
+   * Es texto (ver TERMINALES en src/lib/cobro.ts): agregar un proveedor es una opción más, no otro esquema.
+   */
+  terminalProveedor?: TerminalProveedor | null
   /** Los pagos se cancelan, nunca se borran ni se editan: el saldo vuelve al cargo y su recibo queda cancelado. */
   cancelledAt?: string
   cancelledBy?: string
@@ -311,6 +354,8 @@ export interface PaymentReceipt {
   amount: number
   method: PaymentMethod
   channel: PaymentChannel
+  /** Mensaje 29: proveedor de la terminal física (solo tarjeta en ventanilla). */
+  terminalProveedor?: TerminalProveedor | null
   reference: string
   paidAt: string
   issuedAt: string
@@ -483,6 +528,8 @@ export interface AppNotification {
   studentId?: string
   at: string
   readAt: string | null
+  /** Mensaje 28: cuándo el servidor mandó su push al celular (una sola vez por notificación). */
+  pushAt?: string
 }
 
 export interface Branding {
@@ -508,6 +555,19 @@ export interface Meta {
   bank?: BankInfo
   /** Cómo cobra la escuela a las familias (Configuración → Cobro). Sin configurar se usan los valores por omisión. */
   cobro?: CobroConfig
+  /**
+   * Mensaje 29: estado PÚBLICO de la cuenta Conekta de la escuela (lo escribe solo el servidor al guardar o
+   * probar las llaves; el navegador no lo puede cambiar). Nunca lleva la llave privada.
+   */
+  conekta?: ConektaPublico
+}
+
+export interface ConektaPublico {
+  estado: 'sin-configurar' | 'conectada' | 'error'
+  modo: 'pruebas' | 'real' | 'desconocido'
+  /** Llave pública (es pública: Conekta la usa en el navegador). */
+  llavePublica: string
+  actualizadoAt: string
 }
 
 /** Métodos con que la familia puede pagar en la app o en la escuela. */
@@ -576,6 +636,7 @@ export interface Tables {
   gradeRecords: GradeRecord
   closures: PeriodClosure
   homework: Homework
+  homeworkSubmissions: HomeworkSubmission
   announcements: Announcement
   receipts: ReadReceipt
   events: SchoolEvent

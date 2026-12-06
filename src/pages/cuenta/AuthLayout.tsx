@@ -26,13 +26,13 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className="acceso min-h-dvh bg-bg lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-acceso>
       {css && <style data-marca-acceso>{css}</style>}
-      <header className="relative bg-nav text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-center">
+      <header className="relative border-b border-line bg-surface text-heading lg:sticky lg:border-r lg:border-b-0 dark:border-transparent dark:bg-nav dark:text-white lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-center">
         <div className={`mx-auto flex ${ancho} flex-col gap-3 px-4 pt-16 pb-16 sm:pt-8 lg:w-full lg:max-w-xl lg:gap-5 lg:px-12 lg:py-16`}>
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm lg:top-6 lg:right-6" data-tema-acceso>
+          <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line lg:top-6 lg:right-6 dark:ring-0" data-tema-acceso>
             <IdiomaSwitch />
             <ThemeSwitch className="" />
           </div>
-          <Link to="/" className="inline-flex w-fit no-underline max-sm:self-center" aria-label={t.layout.irAIniciar(escuela?.nombre ?? null)}>
+          <Link to="/iniciar-sesion" className="inline-flex w-fit self-center no-underline" aria-label={t.layout.irAIniciar(escuela?.nombre ?? null)}>
             {marca.logo ? (
               // Los logos de escuela suelen venir para fondo blanco: van sobre una placa clara (patrón SchoolLogo).
               <span className="inline-flex items-center rounded-2xl bg-white px-3 py-2 shadow-sm">
@@ -40,18 +40,18 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
               </span>
             ) : (
               <>
-                <span className="lg:hidden"><Logo height={40} tone="invertida" /></span>
-                <span className="hidden lg:inline"><Logo height={56} tone="invertida" /></span>
+                <span className="lg:hidden"><Logo height={40} tone="auto" /></span>
+                <span className="hidden lg:inline"><Logo height={56} tone="auto" /></span>
               </>
             )}
           </Link>
           <div className="max-sm:text-center">
-            <h1 className="text-2xl font-extrabold text-white sm:text-3xl lg:text-4xl" data-titulo-acceso>{title}</h1>
-            {subtitle && <p className="mt-1.5 text-nav-ink lg:text-lg">{subtitle}</p>}
+            <h1 className="text-2xl font-extrabold text-heading sm:text-3xl dark:text-white lg:text-4xl" data-titulo-acceso>{title}</h1>
+            {subtitle && <p className="mt-1.5 text-ink lg:text-lg dark:text-nav-ink">{subtitle}</p>}
           </div>
-          <p className="hidden items-center gap-2 font-semibold text-cyan lg:flex" data-eslogan>
+          <p className="hidden items-center justify-center gap-2 text-center font-semibold text-acento-publico lg:mt-8 lg:flex" data-eslogan>
             <Icon name="escudo" size={18} />
-            EDUGRID · {t.layout.eslogan}
+            {t.layout.esloganAcceso}
           </p>
         </div>
       </header>
@@ -62,7 +62,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
         </div>
         <footer className={`mx-auto mt-6 w-full ${ancho} text-center text-xs text-muted`}>
           <p>
-            <Link to="/privacidad" className="font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link> · EDUGRID · {t.layout.eslogan}
+            <Link to="/privacidad" className="font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link> · <Link to="/accesibilidad" className="font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link> · {t.layout.esloganAcceso}
           </p>
           {marca.logo && (
             <p className="mt-2 inline-flex items-center gap-1.5" data-by-edugrid>

@@ -24,7 +24,7 @@ const MATERIAS_POR_NIVEL: Record<Level, [string, SubjectColor][]> = {
 
 export const TODAS_LAS_TABLAS: TableName[] = [
   'staff', 'cycles', 'periods', 'grades', 'groups', 'subjects', 'teachers', 'assignments', 'schedule', 'guardians', 'students',
-  'attendance', 'gradeRecords', 'closures', 'homework', 'announcements', 'receipts', 'events', 'concepts', 'charges', 'payments',
+  'attendance', 'gradeRecords', 'closures', 'homework', 'homeworkSubmissions', 'announcements', 'receipts', 'events', 'concepts', 'charges', 'payments',
   'reminders', 'invoices', 'audit', 'rooms', 'checkins', 'studentUpdates', 'chatThreads', 'chatMessages', 'notifications', 'cards',
   'paymentReceipts', 'paymentReviews', 'staffRoles', 'roleAssignments', 'carreras',
 ]

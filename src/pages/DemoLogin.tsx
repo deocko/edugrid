@@ -51,7 +51,7 @@ export function DemoLogin() {
   // Las primeras 20 familias de la semilla y las que se den de alta en la demo
   const familyOptions = db.guardians.filter((g, i) => i < 20 || g.id.startsWith('tu-')).map((g) => {
     const kids = db.students.filter((s) => s.guardianIds.includes(g.id)).length
-    return { id: g.id, label: `${g.firstName} ${g.lastName} · ${plural(kids, 'hijo', 'hijos')}` }
+    return { id: g.id, label: `${g.firstName} ${g.lastName} · ${plural(kids, 'hija o hijo', 'hijas e hijos')}` }
   })
   const studentOptions = db.students
     .filter((s) => !isPreschool(levelOfGroup(db, s.groupId)))
@@ -87,24 +87,40 @@ export function DemoLogin() {
   const branded = !!brandingOf(db.meta).logo
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className="acceso min-h-dvh bg-bg">
-      <div className="bg-navy text-white">
+      <div className="border-b border-line bg-surface text-heading dark:border-transparent dark:bg-navy dark:text-white">
         <div className="relative mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm sm:top-6" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /></div>
-          <Link to="/" className="w-fit text-sm font-semibold text-cyan underline">{D.volverACuenta}</Link>
-          <span className="flex flex-wrap items-center gap-4"><SchoolLogo height={48} onDark /><ByEdugrid onDark /></span>
+          <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line sm:top-6 dark:ring-0" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /></div>
+          <Link to="/iniciar-sesion" className="w-fit text-sm font-semibold text-acento-publico underline">{D.volverACuenta}</Link>
+          <span className="flex flex-wrap items-center justify-center gap-4"><SchoolLogo height={48} /><ByEdugrid /></span>
           <div>
-            <p className="text-sm font-semibold tracking-wide text-cyan uppercase">{branded ? D.portal : D.administra}</p>
-            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : D.eslogan}</h1>
-            <p className="mt-2 max-w-2xl text-[#dbe3ee]">
-              {D.introAntes}<strong className="text-white">{db.meta.school.name}</strong>{D.introDespues}
-            </p>
+            <p className="text-sm font-semibold tracking-wide text-acento-publico uppercase">{branded ? D.portal : D.identificador}</p>
+            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : D.titulo}</h1>
+            {branded ? (
+              <p className="mt-2 max-w-2xl text-ink dark:text-[#dbe3ee]">
+                {D.introAntes}<strong className="text-heading dark:text-white">{db.meta.school.name}</strong>{D.introDespues}
+              </p>
+            ) : (
+              <div data-identidad className="mt-2 max-w-2xl space-y-2 text-ink dark:text-[#dbe3ee]">
+                <p>{D.descripcion}</p>
+                <p>
+                  {D.complementarioAntes}<strong className="text-heading dark:text-white">{db.meta.school.name}</strong>{D.complementarioDespues}
+                </p>
+              </div>
+            )}
           </div>
+          {/* Lema centrado y un poco más abajo, como en el inicio de sesión (Mensaje 33). */}
+          {!branded && (
+            <p className="mt-2 flex items-center justify-center gap-2 text-center font-semibold text-heading sm:mt-4 dark:text-white" data-eslogan>
+              <Icon name="escudo" size={18} />
+              {t.layout.esloganAcceso}
+            </p>
+          )}
         </div>
       </div>
 
       <main className="mx-auto max-w-5xl px-4 py-6">
         <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning-bg px-4 py-3 text-sm text-warning">
-          <DemoBadge />
+          <DemoBadge label={D.avisoEtiqueta} />
           <span>{D.aviso}</span>
         </div>
 

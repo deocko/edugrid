@@ -48,7 +48,7 @@ export function BankSettings() {
                 {(id) => <Input id={id} value={form.clabe} inputMode="numeric" autoComplete="off" maxLength={24} onChange={(e) => setForm({ ...form, clabe: e.target.value.replace(/[^\d ]/g, '') })} onBlur={() => setForm((f) => ({ ...f, clabe: formatClabe(f.clabe) }))} className="font-mono" data-clabe />}
               </Field>
               <Field label="Beneficiario" hint="Nombre o razón social del titular de la cuenta.">{(id) => <Input id={id} value={form.beneficiario} autoComplete="off" onChange={(e) => setForm({ ...form, beneficiario: e.target.value })} />}</Field>
-              <Field label="Referencia (opcional)" hint="Qué deben escribir en el concepto. Por ejemplo: matrícula del alumno.">{(id) => <Input id={id} value={form.referencia} autoComplete="off" onChange={(e) => setForm({ ...form, referencia: e.target.value })} />}</Field>
+              <Field label="Referencia (opcional)" hint="Qué deben escribir en el concepto. Por ejemplo: matrícula de la alumna o el alumno.">{(id) => <Input id={id} value={form.referencia} autoComplete="off" onChange={(e) => setForm({ ...form, referencia: e.target.value })} />}</Field>
             </div>
             {error && <Notice tone="peligro">{error}</Notice>}
             {ok && <div role="status"><Notice tone="exito" icon="check">{ok}</Notice></div>}

@@ -71,14 +71,14 @@ function CarrerasView() {
   const cambiarActiva = async (c: Carrera) => {
     setAviso(null)
     const conAlumnos = alumnosDeCarrera(db, c.id, true).length
-    if (c.activa && conAlumnos) return setAviso({ id: c.id, text: `No se puede desactivar: tiene ${plural(conAlumnos, 'alumno inscrito', 'alumnos inscritos')}. Cámbialos de grupo o dalos de baja primero.` })
+    if (c.activa && conAlumnos) return setAviso({ id: c.id, text: `No se puede desactivar: tiene ${plural(conAlumnos, 'inscripción activa', 'inscripciones activas')}. Cámbialos de grupo o dalos de baja primero.` })
     await act((repo) => repo.update('carreras', c.id, { activa: !c.activa }), { action: c.activa ? 'Desactivó carrera' : 'Activó carrera', detail: c.nombre })
   }
 
   const pedirBorrar = (c: Carrera) => {
     setAviso(null)
     const conAlumnos = alumnosDeCarrera(db, c.id).length
-    if (conAlumnos) return setAviso({ id: c.id, text: `No se puede borrar: tiene ${plural(conAlumnos, 'alumno', 'alumnos')} (incluye bajas, para conservar su historial).` })
+    if (conAlumnos) return setAviso({ id: c.id, text: `No se puede borrar: tiene ${plural(conAlumnos, 'estudiante', 'estudiantes')} (incluye bajas, para conservar su historial).` })
     setBorrar(c)
   }
 
@@ -112,7 +112,7 @@ function CarrerasView() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-heading">{c.nombre}{c.clave ? <span className="text-muted"> · {c.clave}</span> : null}</p>
-                    <p className="text-sm text-muted">{plural(semestres, 'semestre', 'semestres')} · {plural(alumnos, 'alumno', 'alumnos')}</p>
+                    <p className="text-sm text-muted">{plural(semestres, 'semestre', 'semestres')} · {plural(alumnos, 'estudiante', 'estudiantes')}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {c.activa ? <Badge tone="exito">Activa</Badge> : <Badge>Desactivada</Badge>}
@@ -144,7 +144,7 @@ function CarrerasView() {
       </Card>
       <Modal open={!!borrar} onClose={() => setBorrar(null)} title={borrar ? `Borrar ${borrar.nombre}` : ''}>
         <div className="space-y-4">
-          <p className="text-sm">Se borran la carrera, sus semestres y sus grupos (no tiene alumnos). Esta acción no se puede deshacer.</p>
+          <p className="text-sm">Se borran la carrera, sus semestres y sus grupos (no tiene alumnado). Esta acción no se puede deshacer.</p>
           <div className="flex justify-end gap-2">
             <Button variant="secundario" onClick={() => setBorrar(null)}>Cancelar</Button>
             <Button variant="peligro" onClick={() => void confirmarBorrar()}>Borrar carrera</Button>
@@ -178,7 +178,7 @@ function GroupsView() {
       },
       { action: 'Creó grupo', detail: `${db.grades.find((g) => g.id === gradeId)?.name} ${name.toUpperCase()}` },
     )
-    setMsg(teacherId ? 'Grupo creado. Las materias del nivel se asignaron al titular; puedes cambiarlas después.' : 'Grupo creado sin titular. Cuando registres a tus docentes, asígnalo desde el grupo.')
+    setMsg(teacherId ? 'Grupo creado. Las materias del nivel se asignaron a la persona titular; puedes cambiarlas después.' : 'Grupo creado sin titular. Cuando registres al personal docente, asígnalo desde el grupo.')
   }
 
   return (
@@ -197,7 +197,7 @@ function GroupsView() {
                     <p className="text-muted">Titular: {homeroomName(db, g)}{g.room ? ` · ${g.room}` : ''}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="info">{plural(db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length, 'alumno', 'alumnos')}</Badge>
+                    <Badge tone="info">{plural(db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length, 'estudiante', 'estudiantes')}</Badge>
                     <Button variant="fantasma" onClick={() => setEditGroup(g.id)} aria-label={`Materias y docentes de ${groupLabel(db, g)}`}>Materias y docentes</Button>
                   </div>
                 </li>

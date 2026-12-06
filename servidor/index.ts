@@ -6,19 +6,34 @@
  * - Con DATABASE_URL usa Neon (o cualquier Postgres al que llegue el driver de Neon).
  * - Sin DATABASE_URL usa Postgres en memoria (PGlite): los datos se pierden al cerrarlo.
  *
+ * Push (Mensaje 28): /api/push/… con las llaves VAPID de las variables, o EDUGRID_PUSH_BUZON para pruebas.
+ *
  * Uso: npm run build:servidor && npm run servidor   (abre http://localhost:3000)
  */
 import { createServer } from 'node:http'
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { ejecutorNeon, type Ejecutor } from '../api/_lib/db'
-import { manejarCuenta, manejarDatos, manejarSalud, type Entorno } from '../api/_lib/http'
+import { elegirBase, registrarBase } from '../api/_lib/base'
+import { manejarCuenta, manejarDatos, manejarPush, manejarSalud, type Entorno } from '../api/_lib/http'
+import type { EnviadorPush } from '../api/_lib/push'
 import { CorreoDemo, type AdaptadorCorreo } from '../api/_lib/correo'
 import type { Database } from '../src/data/types'
 
-let ejecutor: Ejecutor
+let ejecutor: Ejecutor | null = null
+/** Si la guarda de la base rechaza DATABASE_URL, cada petición a la API responde 503 con este motivo. */
+let errorBase: Error | null = null
 if (process.env.DATABASE_URL) {
-  ejecutor = ejecutorNeon(process.env.DATABASE_URL)
+  // Misma guarda que en Vercel (Mensaje 30): un servidor de desarrollo o vista previa (EDUGRID_ENTORNO,
+  // por omisión «development») no usa la base de producción; la API responde 503 con el motivo.
+  try {
+    const base = elegirBase(process.env)
+    registrarBase(base)
+    ejecutor = ejecutorNeon(base.url)
+  } catch (e) {
+    errorBase = e instanceof Error ? e : new Error(String(e))
+    console.error(`[edugrid-base] ${errorBase.message}`)
+  }
 } else {
   const { PGlite } = await import('@electric-sql/pglite')
   const { ejecutorPglite } = await import('./pglite')
@@ -38,19 +53,48 @@ const buzonEnArchivo = (ruta: string): AdaptadorCorreo => {
     nombre: `Buzón local (${ruta})`,
     demo: true,
     enviar: async (mensajes) => {
-      for (const m of mensajes) appendFileSync(ruta, `${JSON.stringify({ para: m.para, asunto: m.asunto, texto: m.texto })}\n`)
+      for (const m of mensajes) appendFileSync(ruta, `${JSON.stringify({ para: m.para, asunto: m.asunto, texto: m.texto, adjuntos: m.adjuntos?.map((a) => ({ nombre: a.nombre, bytes: Buffer.from(a.base64, 'base64').length })) })}\n`)
       return demo.enviar(mensajes)
     },
   }
 }
 
+// Mensaje 30: /api/salud informa la misma versión que la app compilada (dist/version.json).
+if (!process.env.EDUGRID_VERSION && existsSync('dist/version.json')) {
+  try {
+    process.env.EDUGRID_VERSION = String((JSON.parse(readFileSync('dist/version.json', 'utf8')) as { version?: string }).version ?? '')
+  } catch {
+    /* sin versión: /api/salud dice «local» */
+  }
+}
+
+/**
+ * Solo para pruebas en la computadora (nunca en Vercel): con EDUGRID_PUSH_BUZON=archivo.jsonl, cada push
+ * se escribe en ese archivo en lugar de mandarse a Google/Apple/Mozilla. Se aceptan endpoints de
+ * https://push.example.com/…; los que terminan en «/muerta» responden 410 (suscripción que ya no existe).
+ */
+const pushEnArchivo = (ruta: string): EnviadorPush => ({
+  nombre: `Push local (${ruta})`,
+  hostsExtra: [/^push\.example\.com$/],
+  enviar: async (s, payload) => {
+    const estado = s.endpoint.endsWith('/muerta') ? 410 : 201
+    appendFileSync(ruta, `${JSON.stringify({ endpoint: s.endpoint, estado, payload: JSON.parse(payload) as unknown })}\n`)
+    return estado
+  },
+})
+
 let semilla: Database | null = null
+const buzonPush = (process.env.EDUGRID_PUSH_BUZON ?? '').trim()
 const buzon = (process.env.EDUGRID_BUZON ?? '').trim()
 const entorno: Entorno = {
-  ejecutor: () => ejecutor,
+  ejecutor: () => {
+    if (errorBase) throw errorBase
+    return ejecutor!
+  },
   semilla: () => (semilla ??= JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database),
   variables: process.env,
   ...(buzon && !process.env.RESEND_API_KEY ? { correo: buzonEnArchivo(buzon) } : {}),
+  ...(buzonPush && !process.env.VAPID_PRIVATE_KEY ? { push: pushEnArchivo(buzonPush) } : {}),
 }
 
 const TIPOS: Record<string, string> = {
@@ -67,7 +111,7 @@ const latencia = Number(process.env.EDUGRID_LATENCIA_MS ?? 0)
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', `http://localhost:${puerto}`)
-    const api = url.pathname.startsWith('/api/cuenta/') ? manejarCuenta : RUTAS[url.pathname as keyof typeof RUTAS]
+    const api = url.pathname.startsWith('/api/cuenta/') ? manejarCuenta : url.pathname.startsWith('/api/push/') ? manejarPush : RUTAS[url.pathname as keyof typeof RUTAS]
     if (api) {
       if (latencia) await new Promise((r) => setTimeout(r, latencia))
       const trozos: Buffer[] = []
@@ -75,6 +119,8 @@ createServer(async (req, res) => {
       const sinCuerpo = req.method === 'GET' || req.method === 'HEAD' || trozos.length === 0
       const headers = new Headers()
       for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
+      // Como hace Vercel: la IP de quien llama (evidencia de la aceptación de los términos, Mensaje 40).
+      if (!headers.has('x-forwarded-for') && req.socket.remoteAddress) headers.set('x-forwarded-for', req.socket.remoteAddress)
       const r = await api(new Request(url, { method: req.method, headers, body: sinCuerpo ? undefined : Buffer.concat(trozos) }), entorno)
       res.writeHead(r.status, Object.fromEntries(r.headers))
       res.end(Buffer.from(await r.arrayBuffer()))

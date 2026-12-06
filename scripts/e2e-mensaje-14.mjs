@@ -34,7 +34,7 @@ const api = async (ruta, cuerpo, token) => {
   return { status: r.status, body: await r.json() }
 }
 const entrar = async (page, correo, contrasena) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()

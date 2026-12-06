@@ -32,7 +32,7 @@ const api = async (ruta, cuerpo, token) => {
   const r = await fetch(new URL(`api/${ruta}`, BASE), cuerpo ? { method: 'POST', headers, body: JSON.stringify(cuerpo) } : { headers })
   return { status: r.status, body: await r.json() }
 }
-const url = (escuela, ruta = '/') => `${BASE}${escuela ? `?escuela=${encodeURIComponent(escuela)}` : ''}#${ruta}`
+const url = (escuela, ruta = escuela ? '/' : '/iniciar-sesion') => `${BASE}${escuela ? `?escuela=${encodeURIComponent(escuela)}` : ''}#${ruta}`
 
 /** Contraste WCAG de cada texto visible y de los bordes de los campos del acceso. Devuelve los que fallan. */
 const auditarContraste = (page) =>
@@ -116,7 +116,7 @@ for (const [ancho, viewport] of [['390', MOVIL], ['1280', ESCRITORIO]]) {
   for (const tema of ['light', 'dark']) {
     const p = await nuevaPagina(viewport, tema)
     await p.goto(url(null))
-    await p.getByRole('heading', { name: 'Bienvenido de nuevo' }).waitFor()
+    await p.getByRole('heading', { name: 'Qué gusto verte de nuevo' }).waitFor()
     await p.getByRole('heading', { name: 'Inicia sesión' }).waitFor()
     await p.locator('[data-pestanas]').getByText('Entrar', { exact: true }).waitFor()
     await p.locator('[data-pestanas]').getByRole('link', { name: 'Registrar escuela' }).waitFor()
@@ -157,12 +157,12 @@ for (const [ancho, viewport] of [['390', MOVIL], ['1280', ESCRITORIO]]) {
 // 2. Interruptor claro/oscuro: cambia, se guarda en edugrid.tema y persiste al recargar
 const t = await nuevaPagina(MOVIL, 'light')
 await t.goto(url(null))
-await t.getByRole('heading', { name: 'Bienvenido de nuevo' }).waitFor()
+await t.getByRole('heading', { name: 'Qué gusto verte de nuevo' }).waitFor()
 if (await t.evaluate(() => document.documentElement.classList.contains('dark'))) fail('Por defecto debe seguir al sistema (claro)')
 await t.locator('[data-tema-acceso]').getByRole('switch', { name: 'Modo oscuro' }).click()
 if (!(await t.evaluate(() => document.documentElement.classList.contains('dark') && localStorage.getItem('edugrid.tema') === 'oscuro'))) fail('El interruptor no activó el modo oscuro')
 await t.reload()
-await t.getByRole('heading', { name: 'Bienvenido de nuevo' }).waitFor()
+await t.getByRole('heading', { name: 'Qué gusto verte de nuevo' }).waitFor()
 if (!(await t.evaluate(() => document.documentElement.classList.contains('dark')))) fail('El modo oscuro no persistió al recargar')
 if ((await t.locator('[data-tema-acceso]').getByRole('switch', { name: 'Modo oscuro' }).getAttribute('aria-checked')) !== 'true') fail('El interruptor no refleja el modo oscuro')
 await t.goto(url(null, '/demo'))
@@ -249,7 +249,7 @@ await n.getByText('Paso 1 de 4 · Escuela').waitFor()
 await n.screenshot({ path: `${SALIDA}/registro-390-oscuro.png`, fullPage: true })
 await n.goto(url(null))
 await n.getByRole('link', { name: 'Ver demo' }).click()
-await n.getByRole('button', { name: /Administrador/ }).first().click()
+await n.getByRole('button', { name: /Ingresar como administrador/ }).first().click()
 await n.waitForURL(/#\/admin$/)
 step('La pestaña «Registrar escuela» abre el asistente y «Ver demo» entra a la demo')
 

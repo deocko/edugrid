@@ -14,7 +14,7 @@ export function CheckinPlaces() {
         <Card title="Cómo se usa">
           <ul className="space-y-2 text-sm">
             <li className="flex gap-2"><Icon name="qr" size={18} className="mt-0.5 text-link" />Quien escanea elige el lugar antes de leer la credencial.</li>
-            <li className="flex gap-2"><Icon name="asistencia" size={18} className="mt-0.5 text-link" />La primera entrada del día marca la asistencia del alumno.</li>
+            <li className="flex gap-2"><Icon name="asistencia" size={18} className="mt-0.5 text-link" />La primera entrada del día marca la asistencia de la alumna o el alumno.</li>
             <li className="flex gap-2"><Icon name="campana" size={18} className="mt-0.5 text-link" />La familia recibe un aviso con la hora y el lugar.</li>
           </ul>
         </Card>

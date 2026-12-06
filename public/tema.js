@@ -1,6 +1,41 @@
 // Aplica el tema oscuro antes de pintar la página (sin parpadeo). Va en archivo aparte, no en línea,
 // para que la política de seguridad de contenido (CSP) pueda exigir scripts solo del mismo sitio.
+// Mensaje 41: también aplica las opciones de accesibilidad guardadas en este navegador (el contraste alto
+// siempre es oscuro).
 try {
   var t = localStorage.getItem('edugrid.tema') || 'sistema'
-  if (t === 'oscuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
+  var a = {}
+  try {
+    a = JSON.parse(localStorage.getItem('edugrid.accesibilidad') || '{}') || {}
+  } catch (e) {}
+  var c = document.documentElement.classList
+  if (a.contraste === true || t === 'oscuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches)) c.add('dark')
+  if (a.letra === 'grande') c.add('a11y-letra-grande')
+  if (a.letra === 'muy-grande') c.add('a11y-letra-muy-grande')
+  if (a.contraste === true) c.add('a11y-contraste')
+  if (a.sinMovimiento === true) c.add('a11y-sin-movimiento')
+  if (a.subrayarEnlaces === true) c.add('a11y-subrayar')
+  if (a.resaltarFoco === true) c.add('a11y-foco')
 } catch (e) {}
+
+// Mensaje 46: dist/index.html trae el inicio público ya escrito dentro de #root (para los buscadores).
+// Si esta dirección no abre ese inicio (otra ruta #/…, la escuela en el subdominio o en ?escuela=, una
+// sesión guardada o el idioma inglés), se oculta antes de pintar y React monta como siempre, sin parpadeo.
+try {
+  var h = location.hostname.toLowerCase().replace(/\.$/, '')
+  var ruta = location.hash.split('?')[0]
+  var conEscuela =
+    (/\.edugrid\.mx$/.test(h) && h !== 'www.edugrid.mx') ||
+    /[?&]escuela=/.test(location.search) ||
+    /[?&]escuela=/.test(location.hash)
+  if (
+    (ruta !== '' && ruta !== '#' && ruta !== '#/') ||
+    conEscuela ||
+    localStorage.getItem('edugrid.sesion') ||
+    localStorage.getItem('edugrid.demo.sesion') ||
+    localStorage.getItem('edugrid.idioma') === 'en'
+  )
+    document.documentElement.classList.add('sin-inicio-estatico')
+} catch (e) {
+  document.documentElement.classList.add('sin-inicio-estatico')
+}

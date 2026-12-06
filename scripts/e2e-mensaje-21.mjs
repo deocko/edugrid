@@ -33,7 +33,7 @@ const nuevaPagina = async (viewport = { width: 1280, height: 900 }) => {
   return page
 }
 const entrar = async (page, correo, contrasena) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()

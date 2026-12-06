@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Icon, type IconName } from '../../components/Icon'
 import { Button, Card, EmptyState, PageHeader } from '../../components/ui'
 import type { AppNotification } from '../../data/types'
@@ -27,7 +27,14 @@ export function NotificationsPage() {
 
   return (
     <>
-      <PageHeader title="Notificaciones" subtitle="Lo que pasa con tus hijos en la escuela, al momento." actions={unread.length > 0 ? <Button variant="secundario" icon="check" onClick={() => void readAll()}>Marcar todas como leídas</Button> : undefined} />
+      <PageHeader title="Notificaciones" subtitle={session.role === 'familia' ? 'Lo que pasa con tus hijas e hijos en la escuela, al momento.' : 'Lo que pasa en tu escuela, al momento.'} actions={unread.length > 0 ? <Button variant="secundario" icon="check" onClick={() => void readAll()}>Marcar todas como leídas</Button> : undefined} />
+      {/* Mensaje 28: las mismas notificaciones pueden llegar al celular (push) */}
+      <p className="mb-3 text-sm">
+        <Link to="/ajustes/notificaciones" className="inline-flex items-center gap-1.5 font-semibold">
+          <Icon name="campana" size={16} />
+          Recibirlas también en tu celular
+        </Link>
+      </p>
       <Card>
         {list.length === 0 ? (
           <EmptyState icon="campana" title="No tienes notificaciones">Te avisaremos aquí de entradas y salidas, avisos de la escuela y mensajes nuevos.</EmptyState>

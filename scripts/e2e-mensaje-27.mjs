@@ -17,31 +17,31 @@ const fail = (m) => {
 const step = (m) => console.log(`✓ ${m}`)
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-// Menú lateral por perfil. El español es el de siempre (idéntico a main antes del Mensaje 27).
+// Menú lateral por perfil, en el orden de sus grupos (Mensaje 32: menú agrupado; las secciones son las mismas).
 const MENU = {
   admin: {
-    es: ['Inicio', 'Entradas y salidas', 'Alumnos', 'Avisos', 'Familias', 'Docentes', 'Calificaciones', 'Calendario', 'Clases', 'Aulas', 'Ciclos y grupos', 'Pagos', 'Facturación', 'Configuración', 'Roles y permisos', 'Bitácora'],
-    en: ['Home', 'Check-in and out', 'Students', 'Announcements', 'Families', 'Teachers', 'Grades', 'Calendar', 'Classes', 'Classrooms', 'School years and groups', 'Payments', 'Invoicing', 'Settings', 'Roles and permissions', 'Activity log'],
+    es: ['Inicio', 'Alumnado', 'Familias', 'Docentes', 'Ciclos y grupos', 'Clases', 'Aulas', 'Calificaciones', 'Avisos', 'Calendario', 'Pagos', 'Facturación', 'Entradas y salidas', 'Configuración', 'Roles y permisos', 'Bitácora'],
+    en: ['Home', 'Students', 'Families', 'Teachers', 'School years and groups', 'Classes', 'Classrooms', 'Grades', 'Announcements', 'Calendar', 'Payments', 'Invoicing', 'Check-in and out', 'Settings', 'Roles and permissions', 'Activity log'],
   },
   docente: {
-    es: ['Inicio', 'Escanear QR', 'Novedades', 'Chat', 'Asistencia', 'Calificaciones', 'Avisos', 'Tareas', 'Horario'],
-    en: ['Home', 'Scan QR', 'Updates', 'Chat', 'Attendance', 'Grades', 'Announcements', 'Homework', 'Schedule'],
+    es: ['Inicio', 'Horario', 'Asistencia', 'Escanear QR', 'Calificaciones', 'Tareas', 'Chat', 'Avisos', 'Novedades'],
+    en: ['Home', 'Schedule', 'Attendance', 'Scan QR', 'Grades', 'Homework', 'Chat', 'Announcements', 'Updates'],
   },
   familia: {
-    es: ['Mis hijos', 'Credencial QR', 'Chat', 'Avisos', 'Calendario', 'Pagos', 'Mis tarjetas'],
+    es: ['Mis hijas e hijos', 'Credencial QR', 'Chat', 'Avisos', 'Calendario', 'Pagos', 'Mis tarjetas'],
     en: ['My children', 'QR ID card', 'Chat', 'Announcements', 'Calendar', 'Payments', 'My cards'],
   },
   alumno: {
-    es: ['Inicio', 'Horario', 'Tareas', 'Calificaciones', 'Mi credencial QR', 'Pagos', 'Avisos'],
-    en: ['Home', 'Schedule', 'Homework', 'Grades', 'My QR ID card', 'Payments', 'Announcements'],
+    es: ['Inicio', 'Horario', 'Tareas', 'Calificaciones', 'Avisos', 'Mi credencial QR', 'Pagos'],
+    en: ['Home', 'Schedule', 'Homework', 'Grades', 'Announcements', 'My QR ID card', 'Payments'],
   },
 }
-// Barra inferior del celular (nombre accesible de cada botón, sin el contador de avisos).
+// Barra inferior del celular (nombre accesible de cada botón, sin el contador de avisos). Mensaje 32: accesos rápidos por perfil.
 const BARRA = {
-  admin: { es: ['Inicio', 'Entradas', 'Alumnos', 'Avisos', 'Configuración'], en: ['Home', 'Check-in', 'Students', 'News', 'Settings'] },
-  familia: { es: ['Mis hijos', 'QR', 'Chat', 'Avisos', 'Más'], en: ['My children', 'QR', 'Chat', 'News', 'More'] },
+  admin: { es: ['Inicio', 'Alumnado', 'Pagos', 'Avisos', 'Configuración'], en: ['Home', 'Students', 'Payments', 'News', 'Settings'] },
+  familia: { es: ['Hijas e hijos', 'QR', 'Chat', 'Pagos', 'Más'], en: ['My children', 'QR', 'Chat', 'Payments', 'More'] },
 }
-const PERFIL = { admin: ['Administrador', 'Administrator'], docente: ['Docente', 'Teacher'], familia: ['Familia', 'Family'], alumno: ['Alumno', 'Student'] }
+const PERFIL = { admin: ['Administración', 'Administrator'], docente: ['Docente', 'Teacher'], familia: ['Familia', 'Family'], alumno: ['Estudiante', 'Student'] }
 const INICIO = { admin: /#\/admin$/, docente: /#\/docente$/, familia: /#\/familia$/, alumno: /#\/alumno$/ }
 
 const browser = await chromium.launch(process.env.QA_PROXY ? { proxy: { server: process.env.QA_PROXY } } : {})
@@ -56,12 +56,12 @@ const switchAcceso = (p) => p.locator('[data-tema-acceso]').getByRole('switch', 
 const switchPanel = (p) => p.locator('header.sticky').getByRole('switch', { name: 'English' })
 /** Entra a la demo con el perfil dado, en el idioma que tenga el acceso. */
 const entrar = async (p, rol) => {
-  await p.getByRole('button', { name: new RegExp(`^(Entrar como|Sign in as) (${PERFIL[rol].join('|')})$`) }).click()
+  await p.getByRole('button', { name: new RegExp(`^(Ingresar como|Sign in as) (${PERFIL[rol].join('|')})\\.$`, 'i') }).click()
   await p.waitForURL(INICIO[rol])
   await p.locator('header.sticky').waitFor()
 }
-const menuLateral = (p) =>
-  p.locator('aside nav a').evaluateAll((as) => as.map((a) => [...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()))
+// Mensaje 32: todas las opciones del menú agrupado (también las de grupos cerrados), en orden.
+const menuLateral = (p) => p.locator('aside nav [data-menu-agrupado] a > span.min-w-0').evaluateAll((ss) => ss.map((s) => s.textContent.trim()))
 const barra = (p) =>
   p.locator('body > div > div > nav, nav.fixed').last().locator('a').evaluateAll((as) =>
     as.map((a) => {
@@ -92,7 +92,7 @@ const sinDesborde = async (p, donde) => {
 const a = await nuevaPagina()
 await a.goto(`${BASE}#/demo`)
 await switchAcceso(a).click()
-await a.getByRole('button', { name: 'Sign in as Administrator' }).waitFor()
+await a.getByRole('button', { name: 'Sign in as administrator.' }).waitFor()
 await entrar(a, 'admin')
 if ((await switchPanel(a).getAttribute('aria-checked')) !== 'true') fail('El interruptor del encabezado no está en EN')
 if (!igual(await menuLateral(a), MENU.admin.en)) fail(`Menú de dirección en EN: ${await menuLateral(a)}`)
@@ -100,7 +100,7 @@ await a.getByRole('link', { name: 'Skip to content' }).waitFor({ state: 'attache
 await a.locator('aside').getByText('Edit my profile').waitFor()
 await a.locator('aside').getByRole('link', { name: 'Privacy notice' }).waitFor()
 await a.locator('aside').getByText('· Demo with fictitious data.').waitFor()
-await a.locator('aside').getByText('One school. Everyone connected.').waitFor()
+await a.locator('aside').getByText('School management, all in one place.').waitFor()
 await a.locator('header.sticky').getByRole('link', { name: 'Notifications' }).waitFor()
 await a.locator('header.sticky').getByRole('switch', { name: 'Dark mode' }).waitFor()
 await a.locator('header.sticky').getByRole('button', { name: 'Leave the demo account' }).getByText('Sign out').waitFor()
@@ -134,7 +134,7 @@ if (!igual(await menuLateral(a), MENU.admin.es)) fail('Tras recargar el menú no
 if ((await switchPanel(a).getAttribute('aria-checked')) !== 'false') fail('Tras recargar el interruptor no quedó en ES')
 await a.locator('header.sticky').getByRole('button', { name: 'Salir de la cuenta demo' }).click()
 await a.waitForURL((u) => !/#\/admin/.test(u.href))
-await a.getByText('Bienvenido de nuevo').waitFor()
+await a.getByText('Qué gusto verte de nuevo').waitFor()
 if ((await switchAcceso(a).getAttribute('aria-checked')) !== 'false') fail('El acceso no quedó en español tras cambiar dentro del panel')
 step('(2) ES dentro del panel: el marco vuelve a español de inmediato, persiste tras recargar y el acceso también queda en español')
 
@@ -145,7 +145,7 @@ await entrar(e, 'admin')
 if (!igual(await menuLateral(e), MENU.admin.es)) fail(`Menú ES: ${await menuLateral(e)}`)
 await e.getByRole('link', { name: 'Saltar al contenido' }).waitFor({ state: 'attached' })
 await e.locator('aside').getByText('Editar mi perfil').waitFor()
-await e.locator('aside').getByText('Una escuela. Todos conectados.').waitFor()
+await e.locator('aside').getByText('La gestión escolar, en un solo lugar.').waitFor()
 await e.locator('aside').getByText('· Demo con datos ficticios.').waitFor()
 await e.locator('header.sticky').getByText('MODO DEMO').waitFor()
 await e.locator('header.sticky').getByRole('button', { name: 'Salir de la cuenta demo' }).getByText('Salir').waitFor()

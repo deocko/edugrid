@@ -4,6 +4,7 @@ import { Avatar, Button, Card, EmptyState, Field, Modal, Notice, PageHeader, Sel
 import type { AppNotification, ChatMessage, ChatThread } from '../../data/types'
 import { contactsFor, myThreads, otherKey, unreadIn } from '../../lib/chat'
 import { formatDateTime, nowISO, uid } from '../../lib/format'
+import { espejarEnPush } from '../../lib/push'
 import { studentName, teacherName, userKey } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
@@ -30,7 +31,7 @@ export function ChatPage() {
     <>
       <PageHeader
         title="Chat"
-        subtitle={session.role === 'familia' ? 'Escribe directo a las maestras y maestros de tus hijos.' : 'Conversaciones con las familias de tus grupos.'}
+        subtitle={session.role === 'familia' ? 'Escribe directo a las maestras y maestros de tus hijas e hijos.' : 'Conversaciones con las familias de tus grupos.'}
         actions={<Button icon="chat" onClick={() => setCreating(true)}>Nueva conversación</Button>}
       />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -72,7 +73,7 @@ export function ChatPage() {
 }
 
 function Conversation({ thread, title, onBack }: { thread: ChatThread; title: { name: string; about: string }; onBack: () => void }) {
-  const { db, session, act } = useApp()
+  const { db, session, act, cuenta } = useApp()
   const me = userKey(session)
   const [text, setText] = useState('')
   const endRef = useRef<HTMLLIElement>(null)
@@ -107,6 +108,8 @@ function Conversation({ thread, title, onBack }: { thread: ChatThread; title: { 
       await repo.insert('chatMessages', [msg])
       await repo.insert('notifications', [note])
     })
+    // Mensaje 28: el mismo aviso llega como push al celular de quien recibe el mensaje.
+    espejarEnPush(cuenta?.token, [note])
   }
 
   return (

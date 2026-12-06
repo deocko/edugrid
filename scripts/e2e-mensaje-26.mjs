@@ -31,7 +31,7 @@ const nuevaPagina = async (viewport = { width: 1440, height: 900 }) => {
   return page
 }
 const entrar = async (page, correo, contrasena) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()
@@ -108,8 +108,8 @@ await dlg.getByLabel('Apellidos').nth(1).fill('Sistemas Tutora')
 await dlg.getByLabel('Teléfono').fill('55 0000 2626')
 await dlg.getByRole('checkbox').check()
 await p.screenshot({ path: `${SALIDA}/02-inscribir-universidad.png`, fullPage: true })
-await dlg.getByRole('button', { name: 'Inscribir alumno' }).click()
-await p.getByText(`quedó inscrito en ${ISC} · 3° semestre A`).waitFor()
+await dlg.getByRole('button', { name: 'Inscribir alumna o alumno' }).click()
+await p.getByText(`quedó con inscripción en ${ISC} · 3° semestre A`).waitFor()
 db = (await api('datos', undefined, tok)).body
 const ivan = db.students.find((s) => s.lastName === 'Sistemas Prueba')
 if (etiqueta(db, ivan?.groupId) !== `${ISC} · 3° semestre A`) fail(`Iván quedó en ${etiqueta(db, ivan?.groupId)}`)
@@ -217,7 +217,7 @@ step('«Generar para todos»: universitarios con $7,200 y primaria con $5,000')
 // ── 5. Escuela demo: la carrera ISC de ejemplo con sus 10 semestres y tarifa de universidad = preparatoria
 const d = await nuevaPagina({ width: 390, height: 844 })
 await d.goto(`${BASE}#/demo`)
-await d.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await d.getByRole('button', { name: 'Ingresar como administrador.' }).click()
 await d.waitForURL(/#\/admin$/)
 await d.goto(`${BASE}#/admin/escuela`)
 await d.getByRole('tab', { name: 'Carreras' }).click()

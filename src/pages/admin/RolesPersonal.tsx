@@ -26,7 +26,7 @@ function useRoles() {
         await act(async () => void (await repo.actualizar?.()), { action: 'Cambió el rol de una persona', detail: detalle })
         return
       }
-      if (staffId === session.personId) throw new Error('No puedes cambiar ni quitar tu propio rol: la escuela siempre necesita un administrador.')
+      if (staffId === session.personId) throw new Error('No puedes cambiar ni quitar tu propio rol: la escuela siempre necesita una persona administradora.')
       const fila: RoleAssignment = { id: staffId, staffId, roleId, at: nowISO(), by: session.name }
       await act((rp) => rp.upsert('roleAssignments', [fila]), { action: 'Cambió el rol de una persona', detail: detalle })
     },
@@ -94,7 +94,7 @@ export function RolesPersonal() {
         action={<Button icon="mas" onClick={() => setEditar('nuevo')}>Nuevo rol</Button>}
       >
         <p className="mb-3 text-sm text-muted">
-          Para caja, control escolar, dirección, recepción o lo que necesite tu escuela. Cada persona tiene un solo rol y solo ve los módulos de ese rol. Si tu escuela solo tiene al administrador, no tienes que hacer nada aquí.
+          Para caja, control escolar, dirección, recepción o lo que necesite tu escuela. Cada persona tiene un solo rol y solo ve los módulos de ese rol. Si en tu escuela solo administra una persona, no tienes que hacer nada aquí.
         </p>
         {roles.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted" data-sin-roles>Todavía no hay roles. Crea uno desde una plantilla.</p>
@@ -129,7 +129,7 @@ export function RolesPersonal() {
 
       <Card title="Personal y su rol" action={<Button icon="mas" variant="secundario" onClick={() => setAgregar(true)}>Agregar persona</Button>}>
         <p className="mb-3 text-sm text-muted">
-          El personal entra con su correo (no es familia ni docente). Quitarle el rol le quita el acceso de inmediato. Nadie puede quitarse su propio rol y la escuela siempre conserva al menos un administrador.
+          El personal entra con su correo (no es familia ni docente). Quitarle el rol le quita el acceso de inmediato. Nadie puede quitarse su propio rol y la escuela siempre conserva al menos a una persona administradora.
         </p>
         <Table caption="Personal de la escuela">
           <thead>
@@ -150,11 +150,11 @@ export function RolesPersonal() {
                   </td>
                   <td className={TD}>
                     {yo ? (
-                      <p className="text-sm">Administrador <span className="block text-xs text-muted">No puedes cambiar tu propio rol.</span></p>
+                      <p className="text-sm">Administración <span className="block text-xs text-muted">No puedes cambiar tu propio rol.</span></p>
                     ) : (
                       <div className="flex flex-wrap items-center gap-2">
                         <Select aria-label={`Rol de ${s.name}`} value={actual} onChange={(e) => void cambiar(s, e.target.value)} className="max-w-60">
-                          <option value={ROL_ADMIN}>Administrador (todo)</option>
+                          <option value={ROL_ADMIN}>Administración (todo)</option>
                           {roles.map((r) => (
                             <option key={r.id} value={r.id}>{r.nombre}</option>
                           ))}
@@ -258,7 +258,7 @@ function EditorRol({ rol, onListo }: { rol: StaffRole | null; onListo: (mensaje:
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-muted">Datos bancarios, cobro, roles, respaldo y el plan de la escuela son siempre solo del administrador.</p>
+        <p className="mt-2 text-xs text-muted">Datos bancarios, cobro, roles, respaldo y el plan de la escuela son siempre solo de la administración.</p>
       </fieldset>
       {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
       <div className="flex justify-end gap-2">
@@ -313,11 +313,11 @@ function AltaPersonal({
             {roles.map((r) => (
               <option key={r.id} value={r.id}>{r.nombre}</option>
             ))}
-            <option value={ROL_ADMIN}>Administrador (todo)</option>
+            <option value={ROL_ADMIN}>Administración (todo)</option>
           </Select>
         )}
       </Field>
-      {roles.length === 0 && <Notice tone="aviso">Todavía no hay roles: crea uno primero o esta persona entrará como administrador.</Notice>}
+      {roles.length === 0 && <Notice tone="aviso">Todavía no hay roles: crea uno primero o esta persona entrará con acceso de administración.</Notice>}
       {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
       <div className="flex justify-end">
         <Button onClick={() => void guardar()} disabled={enviando} icon="enviar">{enviando ? 'Guardando…' : 'Agregar e invitar'}</Button>

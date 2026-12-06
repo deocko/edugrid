@@ -34,6 +34,8 @@
   --c-focus: #1769d2;
   /* Borde de campos del acceso: 3:1 contra la superficie (WCAG 1.4.11). */
   --c-control: #7b8798;
+  /* Acento de texto de las páginas públicas: 7:1 sobre blanco y #F3F6FA en claro (Mensaje 39), sobre marino en oscuro. */
+  --c-acento-publico: #185962;
   color-scheme: light;
   /* Sin internet (o mientras carga Google Fonts) se usa la letra del sistema. */
   --fuente-sistema: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
@@ -67,13 +69,17 @@
   --c-info-bg: #12304f;
   --c-focus: #35c5d9;
   --c-control: #6b7f9e;
+  --c-acento-publico: #35c5d9;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-navy: var(--c-brand-navy, #101d32);
-  --color-electric: #1769d2;
+  /* Mensaje 29: el «eléctrico» sigue al color principal de la escuela (EDUGRID por omisión). */
+  --color-electric: var(--c-primary);
   --color-cyan: var(--c-brand-accent, #35c5d9);
+  /* Acento de texto en los héroes de las páginas públicas: 7:1 contra su fondo en claro y en oscuro (ver brandTokens). */
+  --color-acento-publico: var(--c-acento-publico, #35c5d9);
   --color-cloud: #f3f6fa;
   --color-brand-text: #243247;
 
@@ -188,4 +194,134 @@ body {
     background-color: var(--s-bg, var(--c-surface));
     border-color: color-mix(in srgb, var(--s, var(--c-line)) 22%, var(--c-line));
   }
+}
+
+/*
+  Mensaje 41 — opciones de accesibilidad (botón flotante). Las elige cada persona y se guardan en su
+  navegador; src/lib/accesibilidad.ts y public/tema.js ponen estas clases en <html>.
+*/
+/* Tamaño de letra: todo el texto usa rem, así que crece con la raíz. */
+html.a11y-letra-grande {
+  font-size: 112.5%;
+}
+html.a11y-letra-muy-grande {
+  font-size: 125%;
+}
+
+/* Contraste alto: fondo oscuro con texto claro y acentos amarillos (≥ 7:1). Gana sobre la marca de la escuela. */
+html.a11y-contraste {
+  --c-bg: #000000 !important;
+  --c-surface: #0a0a0a !important;
+  --c-surface-2: #1c1c1c !important;
+  --c-ink: #ffffff !important;
+  --c-heading: #ffffff !important;
+  --c-muted: #e6e6e6 !important;
+  --c-line: #9a9a9a !important;
+  --c-primary: #ffd23f !important;
+  --c-primary-hover: #ffe27a !important;
+  --c-on-primary: #000000 !important;
+  --c-link: #ffe066 !important;
+  --c-accent: #00e5ff !important;
+  --c-nav: #000000 !important;
+  --c-nav-ink: #ffffff !important;
+  --c-nav-active: #000000 !important;
+  --c-success: #7dffb0 !important;
+  --c-success-bg: #00240f !important;
+  --c-warning: #ffd23f !important;
+  --c-warning-bg: #241c00 !important;
+  --c-danger: #ff9b94 !important;
+  --c-danger-bg: #2a0000 !important;
+  --c-info: #a8d4ff !important;
+  --c-info-bg: #001a33 !important;
+  --c-focus: #ffd23f !important;
+  --c-control: #d0d0d0 !important;
+  --c-acento-publico: #ffe066 !important;
+}
+html.a11y-contraste [class*='subj-'] {
+  --s: #ffffff !important;
+  --s-ink: #ffffff !important;
+  --s-bg: var(--c-surface) !important;
+}
+html.a11y-contraste .card-tint {
+  border-color: var(--c-line);
+}
+
+/* Reducir movimiento: sin animaciones ni transiciones (también si el sistema lo pide). */
+html.a11y-sin-movimiento *:not(.eg-spin),
+html.a11y-sin-movimiento *::before,
+html.a11y-sin-movimiento *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *:not(.eg-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subrayar enlaces. */
+html.a11y-subrayar a {
+  text-decoration-line: underline !important;
+  text-underline-offset: 3px;
+}
+
+/* Resaltar el foco del teclado: contorno grueso y visible en cualquier fondo. */
+html.a11y-foco :focus-visible,
+html.a11y-foco label:has(> input:focus-visible) {
+  outline: 4px solid var(--c-focus) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--c-bg) 85%, transparent) !important;
+}
+
+/* Botón de accesibilidad: abajo a la derecha; en celular, encima de la barra inferior de la app. */
+.boton-accesibilidad {
+  bottom: calc(env(safe-area-inset-bottom) + 1rem);
+}
+@media (max-width: 1023.98px) {
+  body:has([data-barra-inferior]) .boton-accesibilidad {
+    bottom: calc(env(safe-area-inset-bottom) + 5.25rem);
+  }
+}
+/* Mensaje 42: diseño del botón. Degradado azul EDUGRID → marino, anillo cyan de 2 px, ícono blanco y un
+   crecimiento leve al pasar el cursor o enfocarlo. Sin crecimiento con movimiento reducido (sistema o panel). */
+.boton-a11y {
+  background-image: linear-gradient(180deg, #1769d2 0%, #101d32 100%);
+  border: 2px solid #35c5d9;
+  transition: transform 150ms ease-out;
+}
+.boton-a11y:hover,
+.boton-a11y:focus-visible {
+  transform: scale(1.06);
+}
+html.a11y-sin-movimiento .boton-a11y:hover,
+html.a11y-sin-movimiento .boton-a11y:focus-visible {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boton-a11y {
+    transition: none;
+  }
+  .boton-a11y:hover,
+  .boton-a11y:focus-visible {
+    transform: none;
+  }
+}
+@media print {
+  .boton-accesibilidad {
+    display: none !important;
+  }
+}
+
+/* Mensaje 46: el inicio estático de dist/index.html (para buscadores) no se ve cuando la dirección abre otra
+   pantalla; public/tema.js pone esta clase antes de pintar y React monta encima como siempre. */
+html.sin-inicio-estatico [data-inicio-estatico] {
+  display: none;
 }

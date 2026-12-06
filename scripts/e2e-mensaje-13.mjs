@@ -34,7 +34,7 @@ const api = async (ruta, cuerpo, token) => {
   return { status: r.status, body: await r.json() }
 }
 const entrar = async (page, correo, contrasena) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()
@@ -170,7 +170,7 @@ await p.getByRole('button', { name: 'Agregar concepto' }).click()
 await p.getByRole('cell', { name: /Colegiatura mensual/ }).waitFor()
 await p.goto(`${BASE}#/pagos?vista=cargos`)
 await p.getByRole('button', { name: 'Generar para todos' }).click()
-await p.getByText('para 2 alumnos', { exact: false }).waitFor()
+await p.getByText('para 2 estudiantes', { exact: false }).waitFor()
 const f = await nuevaPagina({ width: 390, height: 844 })
 await f.goto(`${BASE}${ligaTutora}`)
 await f.getByLabel('Crea tu contraseña').fill('Familia-M13-ok')

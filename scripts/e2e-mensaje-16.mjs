@@ -27,7 +27,7 @@ const nuevaPagina = async (viewport = { width: 1280, height: 900 }) => {
   page.on('pageerror', (e) => errors.push(e.message))
   return page
 }
-const url = (escuela, ruta = '/') => `${BASE}${escuela ? `?escuela=${encodeURIComponent(escuela)}` : ''}#${ruta}`
+const url = (escuela, ruta = escuela ? '/' : '/iniciar-sesion') => `${BASE}${escuela ? `?escuela=${encodeURIComponent(escuela)}` : ''}#${ruta}`
 
 /** Wizard completo; devuelve el subdominio que quedó en el campo. */
 const registrar = async (page, admin, { esperado, escribir } = {}) => {
@@ -42,7 +42,7 @@ const registrar = async (page, admin, { esperado, escribir } = {}) => {
   await page.getByLabel('Primaria').check()
   await page.getByLabel('Correo de contacto de la escuela').fill(`contacto.${sufijo}@example.com`)
   await page.getByRole('button', { name: 'Siguiente' }).click()
-  await page.getByText('Paso 2 de 4 · Administrador').waitFor()
+  await page.getByText('Paso 2 de 4 · Administración').waitFor()
   await page.getByLabel('Tu nombre').fill(admin.nombre)
   await page.getByLabel('Tu correo').fill(admin.correo)
   await page.getByLabel('Contraseña', { exact: true }).fill(admin.contrasena)

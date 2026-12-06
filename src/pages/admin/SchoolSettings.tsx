@@ -112,7 +112,7 @@ function PresetPicker() {
   const active = (p: SchoolPreset) => db.meta.school.name === p.name && current.primary.toLowerCase() === p.primary && current.accent.toLowerCase() === p.accent
   return (
     <Card title="Prueba con otra escuela de ejemplo">
-      <p className="mb-3 text-sm text-muted">EDUGRID se adapta a cada escuela que lo contrata. Elige una escuela ficticia para ver cómo cambia el encabezado, los colores y los documentos para todos los usuarios.</p>
+      <p className="mb-3 text-sm text-muted">EDUGRID se adapta a cada escuela que lo contrata. Elige una escuela ficticia para ver cómo cambia el encabezado, los colores y los documentos para toda la comunidad escolar.</p>
       <ul className="grid gap-3 sm:grid-cols-3">
         {SCHOOL_PRESETS.map((p) => (
           <li key={p.id}>
@@ -180,7 +180,7 @@ function IdentityForm() {
       (repo) => repo.updateMeta({ school: { ...db.meta.school, name: name.trim(), shortName: shortName.trim() || name.trim() }, branding: { ...draft, primary: draft.primary.toLowerCase(), accent: draft.accent.toLowerCase() } }),
       { action: 'Cambió la marca de la escuela', detail: name.trim() },
     )
-    setOk('Listo. Todos los usuarios de la escuela ya ven el logo y los colores nuevos.')
+    setOk('Listo. Toda la comunidad escolar ya ve el logo y los colores nuevos.')
   }
 
   return (
@@ -220,7 +220,7 @@ function IdentityForm() {
             </div>
             <div className="space-y-3 p-4">
               <p className="text-sm font-bold" style={{ color: t.primary }}>Avisos</p>
-              <p className="text-lg font-bold text-[#101d32]">Junta de padres el viernes</p>
+              <p className="text-lg font-bold text-[#101d32]">Junta de familias el viernes</p>
               <div className="flex flex-wrap gap-2">
                 <span className="rounded-xl px-4 py-2 text-sm font-semibold text-white" style={{ background: t.primary }}>Confirmar lectura</span>
                 <span className="rounded-xl border px-4 py-2 text-sm font-semibold" style={{ color: t.primary, borderColor: t.primary }}>Ver más</span>

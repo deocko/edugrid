@@ -37,7 +37,7 @@ const as = async (who, path) => {
 const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('edugrid.demo.db.v1')))
 const primaryVar = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim())
 
-await page.goto(`${BASE}#/`)
+await page.goto(`${BASE}#/iniciar-sesion`)
 await page.evaluate(() => localStorage.clear())
 
 // 1. Sin marca propia: logo de EDUGRID y colores del manual

@@ -17,12 +17,12 @@ page.on('pageerror', (e) => { console.error('Error de página:', e.message); pro
 
 const go = async (path) => { await page.goto(`${BASE}#${path}`); await page.waitForLoadState('networkidle') }
 // Salir de la demo vuelve al inicio de sesión; las pruebas regresan a «Ver demo» para entrar como otra persona.
-const logout = async () => { await page.getByRole('button', { name: 'Salir de la cuenta demo' }).click(); await page.waitForURL(/#\/$/); await go('/demo') }
+const logout = async () => { await page.getByRole('button', { name: 'Salir de la cuenta demo' }).click(); await page.waitForURL(/#\/(iniciar-sesion)?$/); await go('/demo') }
 
 await go('/')
 await page.evaluate(() => localStorage.clear())
 await go('/demo')
-await page.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await page.getByRole('button', { name: 'Ingresar como administración.' }).click()
 await page.waitForURL(/#\/admin$/)
 step('Admin entró a su panel')
 
@@ -37,15 +37,15 @@ await dlg.getByLabel('Nombre(s)').nth(1).fill('Rosa')
 await dlg.getByLabel('Apellidos').nth(1).fill('Ejemplo Demo')
 await dlg.getByLabel('Teléfono').fill('55 0000 1111')
 await dlg.getByRole('checkbox').check()
-await dlg.getByRole('button', { name: 'Inscribir alumno' }).click()
-await page.getByText('quedó inscrito en 4° de primaria A').waitFor()
+await dlg.getByRole('button', { name: 'Inscribir alumna o alumno' }).click()
+await page.getByText('quedó con inscripción en 4° de primaria A').waitFor()
 const studentId = await page.evaluate(() => JSON.parse(localStorage.getItem('edugrid.demo.db.v1')).students.find((s) => s.firstName === 'Ana').id)
 step(`Alumno inscrito (${studentId}) en 4° de primaria A`)
 await logout()
 
 // 2. Docente titular pasa lista y califica
 await page.getByLabel('Cuenta demo').nth(1).selectOption('t14')
-await page.getByRole('button', { name: 'Entrar como Docente' }).click()
+await page.getByRole('button', { name: 'Ingresar como docente.' }).click()
 await page.waitForURL(/#\/docente$/)
 await go('/docente/asistencia?grupo=gr-primaria-4A')
 await page.getByRole('radiogroup', { name: 'Asistencia de Ana Prueba Ejemplo' }).getByRole('radio', { name: 'Retardo' }).click()
@@ -64,7 +64,7 @@ step('Docente no puede ver alumnos de otros grupos')
 await logout()
 
 // 3. Admin: cargo, pago, estado de cuenta y CFDI
-await page.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await page.getByRole('button', { name: 'Ingresar como administración.' }).click()
 await page.waitForURL(/#\/admin$/)
 await go(`/pagos?registrar=cargo&alumno=${studentId}`)
 await page.getByLabel('Vence el').fill('2026-12-15')
@@ -104,7 +104,7 @@ step('La bitácora registró todo el ciclo')
 await logout()
 
 // 4. Familia: solo ve a sus hijos
-await page.getByRole('button', { name: 'Entrar como Familia' }).click()
+await page.getByRole('button', { name: 'Ingresar como familia.' }).click()
 await page.waitForURL(/#\/familia$/)
 const body = await page.textContent('main')
 if (body.includes('Ana Prueba')) throw new Error('Un papá ve a una alumna que no es su hija')
@@ -120,12 +120,12 @@ step('Familia descargó la boleta en PDF con marca DEMO')
 await logout()
 
 // 5. Admin: baja de alumno; ya no aparece en el pase de lista
-await page.getByRole('button', { name: 'Entrar como Administrador' }).click()
+await page.getByRole('button', { name: 'Ingresar como administración.' }).click()
 await page.waitForURL(/#\/admin$/)
 await go(`/alumnos/${studentId}`)
 await page.getByRole('button', { name: 'Dar de baja' }).click()
 await page.getByRole('button', { name: 'Confirmar baja' }).click()
-await page.getByText('Alumno dado de baja').waitFor()
+await page.getByText('Baja registrada el').waitFor()
 await go('/docente/asistencia?grupo=gr-primaria-4A')
 if ((await page.textContent('main')).includes('Ana Prueba')) throw new Error('Alumna dada de baja sigue en el pase de lista')
 step('Baja de alumno: ya no aparece en el pase de lista')

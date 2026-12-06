@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { AceptarTerminos } from '../../components/AceptarTerminos'
 import { BotonCopiar } from '../../components/BotonCopiar'
 import { CampoSubdominio } from '../../components/CampoSubdominio'
+import { PrecioPlan } from '../../components/PrecioPlan'
 import { BotonPlantilla, VistaPrevia, type Reporte } from '../../components/ImportarExcel'
 import { Button, Field, FilePickButton, Input, Notice } from '../../components/ui'
 import { ApiRepository, apiUrl } from '../../data/apiAdapter'
@@ -17,6 +18,7 @@ import { leerExcel, planear, revisar, type FilaRevisada, type Lectura, type Tipo
 import { enviarInvitaciones } from '../../lib/invitar'
 import { EMAIL_RE } from '../../lib/profile'
 import { tokenRecaptcha, useRecaptcha } from '../../lib/recaptcha'
+import type { PlanPago } from '../../lib/planes'
 import { LEVELS } from '../../lib/scope'
 import { useStore } from '../../state/context'
 import { AuthLayout, PasswordInput } from './AuthLayout'
@@ -60,6 +62,9 @@ export function RegistroEscuela() {
   const [lectura, setLectura] = useState<Lectura | null>(null)
   const [consentimiento, setConsentimiento] = useState(false)
   const [aceptaTerminos, setAceptaTerminos] = useState(false)
+  // Vista previa del plan (Mensaje 43): solo informativa; en la prueba no se cobra nada.
+  const [estimados, setEstimados] = useState('')
+  const [frecuencia, setFrecuencia] = useState<PlanPago>('mensual')
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   // Subdominio: se propone a partir del nombre hasta que la persona lo edita.
@@ -80,6 +85,8 @@ export function RegistroEscuela() {
   )
   const filas: FilaRevisada[] | null = useMemo(() => (lectura ? revisar(vacia, tipo, lectura) : null), [lectura, vacia, tipo])
   const validas = filas?.filter((f) => !f.ejemplo && !f.errores.length).length ?? 0
+  const C = t.contratacion
+  const alumnosPlan = Math.min(100_000, Math.floor(Number(estimados || (tipo === 'alumnos' ? validas : 0))) || 0)
 
   const siguiente = async (e: FormEvent) => {
     e.preventDefault()
@@ -265,6 +272,25 @@ export function RegistroEscuela() {
             <div><dt className="text-muted">{R.rExcel}</dt><dd className="font-semibold text-heading">{lectura && validas ? R.rParaImportar(plural(validas, R.tipos[tipo][0], R.tipos[tipo][1])) : R.rDespues}</dd></div>
             <div><dt className="text-muted">{R.rPrueba}</dt><dd className="font-semibold text-heading">{R.r30}</dd></div>
           </dl>
+          <section className="grid gap-3 rounded-xl border border-line p-4" aria-labelledby="registro-plan" data-registro-plan>
+            <h3 id="registro-plan" className="font-bold text-heading">{C.registroPlanTitulo}</h3>
+            <p className="text-sm text-muted">{C.registroPlanAyuda}</p>
+            <div className="flex flex-wrap items-end gap-4">
+              <Field label={C.alumnosEstimados}>
+                {(id) => <Input id={id} type="number" inputMode="numeric" min={1} max={100000} value={estimados || (tipo === 'alumnos' && validas ? String(validas) : '')} onChange={(e) => setEstimados(e.target.value)} className="max-w-40" data-registro-alumnos />}
+              </Field>
+              <fieldset className="flex flex-wrap gap-2">
+                <legend className="mb-1 text-sm font-semibold text-heading">{C.frecuencia}</legend>
+                {(['mensual', 'anual'] as const).map((f) => (
+                  <label key={f} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
+                    <input type="radio" name="frecuencia" className="size-5 accent-[var(--c-primary)]" checked={frecuencia === f} onChange={() => setFrecuencia(f)} data-registro-frecuencia={f} />
+                    {f === 'mensual' ? C.mensual : C.anual}
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+            {alumnosPlan >= 1 && <PrecioPlan alumnos={alumnosPlan} plan={frecuencia} conEscala />}
+          </section>
           <AceptarTerminos checked={aceptaTerminos} onChange={(v) => { setAceptaTerminos(v); if (v) setError('') }} />
           </>
         )}

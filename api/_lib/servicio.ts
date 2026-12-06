@@ -134,17 +134,36 @@ export function guardarAceptacion(escuela: string, usuarioId: string, aceptacion
 }
 export interface AceptacionTerminos { at: string; version: string; correo: string; origen: 'registro' | 'invitacion' }
 
+/**
+ * Archivo de ciclos cerrados (Mensaje 30, primera pieza). El «campo» es el ciclo activo de la
+ * escuela (cycles.active). Con `soloCicloActivo`, las tablas que crecen con cada ciclo solo traen
+ * lo del ciclo activo: asistencia y tareas desde su fecha de inicio; calificaciones y cierres de
+ * los periodos de ese ciclo. Si la escuela no tiene ciclo activo, se trae todo (nunca se pierde nada).
+ * Hoy lo pide solo `/api/datos?ciclo=activo`; la app sigue descargando todo hasta que las pantallas
+ * de historial pidan lo archivado por separado (siguiente paso, documentado en el PR).
+ */
+// Si hubiera más de un ciclo marcado activo, cuentan todos (desde el que empezó primero).
+const INICIO_ACTIVO = `(select min(c.data->>'startDate') from "cycles" c where c.school_id = $1 and c.data->>'active' = 'true')`
+const POR_FECHA = (campo: string) => ` and ($2::boolean is not true or ${INICIO_ACTIVO} is null or data->>'${campo}' >= ${INICIO_ACTIVO})`
+const POR_PERIODO = ` and ($2::boolean is not true or ${INICIO_ACTIVO} is null or data->>'periodId' in (select p.id from "periods" p join "cycles" c on c.school_id = p.school_id and c.id = p.data->>'cycleId' where p.school_id = $1 and c.data->>'active' = 'true'))`
+export const FILTRO_CICLO: Partial<Record<TableName, string>> = {
+  attendance: POR_FECHA('date'),
+  homework: POR_FECHA('dueDate'),
+  gradeRecords: POR_PERIODO,
+  closures: POR_PERIODO,
+}
+
 /** Todos los datos en una sola consulta, en el orden en que se guardaron. */
-export async function leerTodo(db: Ejecutor, escuela: string): Promise<Database> {
+export async function leerTodo(db: Ejecutor, escuela: string, opciones: { soloCicloActivo?: boolean } = {}): Promise<Database> {
   const partes = NOMBRES_TABLAS.map(
-    (t) => `'${t}', (select coalesce(json_agg(data order by orden), '[]'::json) from ${tablaSql(t)} where school_id = $1)`,
+    (t) => `'${t}', (select coalesce(json_agg(data order by orden), '[]'::json) from ${tablaSql(t)} where school_id = $1${FILTRO_CICLO[t] ?? ''})`,
   )
   // json_build_object acepta hasta 100 argumentos: se arma por bloques y se unen.
   const bloques: string[] = []
   for (let i = 0; i < partes.length; i += 40) bloques.push(`jsonb_build_object(${partes.slice(i, i + 40).join(', ')})`)
   const filas = await una(db, escuela, {
     text: `select jsonb_build_object('meta', (select data - '${CLAVE_ACEPTACIONES}' from "escuelas" where school_id = $1)) || ${bloques.join(' || ')} as db`,
-    params: [escuela],
+    params: [escuela, opciones.soloCicloActivo === true],
   })
   const db0 = filas[0]?.db
   const datos = (typeof db0 === 'string' ? JSON.parse(db0) : db0) as Database
@@ -153,10 +172,10 @@ export async function leerTodo(db: Ejecutor, escuela: string): Promise<Database>
 }
 
 /** Las consultas de un cambio. Si el registro no existe, `edugrid_exigir` cancela toda la transacción. */
+/** Claves de «escuelas».data que solo escribe el servidor (aceptaciones de términos y estado de Conekta). */
+export const CLAVES_DEL_SERVIDOR = [CLAVE_ACEPTACIONES, 'conekta']
 function sinAceptaciones(cambios: Record<string, unknown>): Record<string, unknown> {
-  const { [CLAVE_ACEPTACIONES]: _fuera, ...resto } = cambios
-  void _fuera
-  return resto
+  return Object.fromEntries(Object.entries(cambios).filter(([k]) => !CLAVES_DEL_SERVIDOR.includes(k)))
 }
 
 function consultasDe(escuela: string, o: Cambio): Consulta[] {
@@ -182,7 +201,7 @@ function consultasDe(escuela: string, o: Cambio): Consulta[] {
           text: `with u as (
   update "escuelas" set data = (data - $3::text[]) || $2::jsonb, actualizado = now() where school_id = $1 returning 1
 ) select edugrid_exigir(count(*), $4) from u`,
-          params: [escuela, json(sinAceptaciones(o.cambios)), (o.quitar ?? []).filter((k) => k !== CLAVE_ACEPTACIONES), 'Esta escuela todavía no tiene datos.'],
+          params: [escuela, json(sinAceptaciones(o.cambios)), (o.quitar ?? []).filter((k) => !CLAVES_DEL_SERVIDOR.includes(k)), 'Esta escuela todavía no tiene datos.'],
         },
       ]
   }

@@ -1,5 +1,5 @@
 import type { Consulta, Ejecutor } from './db.js'
-import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
+import { NOMBRES_TABLAS, TABLAS, tablaSql } from './tablas.js'
 
 /** Rol sin privilegios especiales con el que corren las consultas de datos, para que Postgres aplique RLS. */
 export const ROL_APP = 'edugrid_app'
@@ -293,6 +293,236 @@ from num where num.school_id = e.school_id`,
   primary key (school_id, id)
 )`,
       ...rls('"carreras"'),
+    ],
+  },
+  {
+    version: 10,
+    nombre: 'Notificaciones push: una suscripción por dispositivo de cada persona (push_subscriptions)',
+    sql: [
+      // Solo se agrega una tabla. Una persona (user_key, el mismo de sus notificaciones en la app)
+      // puede tener varias: su celular, una tablet, una computadora. Un dispositivo (endpoint) es
+      // de UNA persona por escuela. Las llaves p256dh y auth son públicas del navegador, no secretos.
+      `create table if not exists "push_subscriptions" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  user_key text not null,
+  endpoint text not null,
+  p256dh text not null,
+  auth text not null,
+  dispositivo text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (school_id, id),
+  unique (school_id, endpoint)
+)`,
+      `create index if not exists push_subscriptions_persona on "push_subscriptions" (school_id, user_key)`,
+      `alter table "push_subscriptions" enable row level security`,
+      `alter table "push_subscriptions" force row level security`,
+      // RLS por escuela Y por persona: cada transacción fija `edugrid.usuario` y solo ve (y borra)
+      // las suscripciones de esa persona. Al enviar, el servidor fija la del destinatario.
+      `drop policy if exists solo_sus_suscripciones on "push_subscriptions"`,
+      `create policy solo_sus_suscripciones on "push_subscriptions"
+  using (school_id = current_setting('edugrid.escuela', true) and user_key = current_setting('edugrid.usuario', true))
+  with check (school_id = current_setting('edugrid.escuela', true) and user_key = current_setting('edugrid.usuario', true))`,
+      // Celular compartido: quien suscribe ESTE dispositivo (tiene su endpoint) puede quitárselo a otra
+      // persona de la escuela, para que a ella ya no le lleguen avisos en un celular que no tiene.
+      `drop policy if exists mismo_dispositivo_ver on "push_subscriptions"`,
+      `create policy mismo_dispositivo_ver on "push_subscriptions" for select
+  using (school_id = current_setting('edugrid.escuela', true) and endpoint = current_setting('edugrid.endpoint', true))`,
+      `drop policy if exists mismo_dispositivo_borrar on "push_subscriptions"`,
+      `create policy mismo_dispositivo_borrar on "push_subscriptions" for delete
+  using (school_id = current_setting('edugrid.escuela', true) and endpoint = current_setting('edugrid.endpoint', true))`,
+    ],
+  },
+  // La 10 la usa el Mensaje 28 (push_subscriptions): esta va con el siguiente número libre.
+  {
+    version: 11,
+    nombre: 'Tarjeta en terminal física y llaves de Conekta (de cada escuela y de EDUGRID), cifradas',
+    sql: [
+      // Proveedor de la terminal (Clip, Mercado Pago Point, otra) como columna opcional que sale sola del
+      // pago guardado: no cambia cómo se escribe nada y un proveedor nuevo es solo otro valor de texto.
+      `alter table "payments" add column if not exists terminal_proveedor text generated always as (data->>'terminalProveedor') stored`,
+      // Cuenta Conekta de cada escuela para las colegiaturas. La llave privada va CIFRADA (AES-256-GCM con
+      // EDUGRID_CLAVE_CIFRADO); «data» solo lleva estado, modo, llave pública y últimos 4 de la privada.
+      `create table if not exists "conekta_escuela" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  data jsonb not null,
+  llave_privada text not null,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"conekta_escuela"'),
+      // Cuenta Conekta de EDUGRID (suscripción de las escuelas). No es de ninguna escuela: una sola fila
+      // y RLS que solo la deja ver con «edugrid.plataforma» (lo fija la API para el administrador de la plataforma).
+      `create table if not exists "conekta_plataforma" (
+  id text primary key check (id = 'edugrid'),
+  data jsonb not null,
+  llave_privada text not null,
+  actualizado timestamptz not null default now()
+)`,
+      `alter table "conekta_plataforma" enable row level security`,
+      `alter table "conekta_plataforma" force row level security`,
+      `drop policy if exists solo_plataforma on "conekta_plataforma"`,
+      `create policy solo_plataforma on "conekta_plataforma"
+  using (current_setting('edugrid.plataforma', true) = 'si')
+  with check (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
+  {
+    version: 12,
+    nombre: 'Monitoreo por escuela: último respaldo automático (y su copia externa) y tiempo de /api/datos',
+    sql: [
+      // Sin datos personales: solo fechas, estados, motivos de falla, milisegundos y bytes.
+      `create table if not exists "monitoreo_escuelas" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  respaldo jsonb,
+  datos jsonb,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"monitoreo_escuelas"'),
+      // /api/salud (con su token) y el cron leen el estado de TODAS las escuelas con «edugrid.monitoreo»:
+      // solo esta tabla, solo lectura. Los datos de las escuelas siguen cerrados.
+      `drop policy if exists para_monitoreo on "monitoreo_escuelas"`,
+      `create policy para_monitoreo on "monitoreo_escuelas" for select using (current_setting('edugrid.monitoreo', true) = 'si')`,
+    ],
+  },
+  {
+    version: 13,
+    nombre: 'Índices por escuela para leer rápido con 50 escuelas en la misma base',
+    sql: [
+      // /api/datos lee cada tabla con «where school_id = $1 … order by orden»: con este índice Postgres
+      // recorre solo las filas de esa escuela y ya en orden (sin ordenar en memoria).
+      ...NOMBRES_TABLAS.map((t) => `create index if not exists "${TABLAS[t]}_escuela_orden" on ${tablaSql(t)} (school_id, orden)`),
+      // Archivo de ciclos cerrados: asistencia y tareas por fecha; calificaciones y cierres por periodo.
+      `create index if not exists "attendance_escuela_fecha" on "attendance" (school_id, (data->>'date'))`,
+      `create index if not exists "homework_escuela_entrega" on "homework" (school_id, (data->>'dueDate'))`,
+      `create index if not exists "grade_records_escuela_periodo" on "grade_records" (school_id, (data->>'periodId'))`,
+      `create index if not exists "closures_escuela_periodo" on "closures" (school_id, (data->>'periodId'))`,
+      // Comprobantes y respaldos por escuela, del más nuevo al más viejo; sesiones por persona.
+      `create index if not exists "adjuntos_escuela_fecha" on "adjuntos" (school_id, created_at)`,
+      `create index if not exists "respaldos_escuela_fecha" on "respaldos" (school_id, created_at desc)`,
+      `create index if not exists "sesiones_usuario" on "sesiones" (school_id, usuario_id)`,
+      `create index if not exists "perfiles_usuario" on "perfiles" (school_id, usuario_id)`,
+    ],
+  },
+  {
+    version: 14,
+    nombre: 'Contratación de EDUGRID: suscripciones con licencia, aceptaciones con evidencia (inmutables) y avisos',
+    sql: [
+      // Un periodo pagado por fila (historial de pagos). La licencia lleva folio EDU-AAAA-NNNN único y la
+      // orden de Conekta es única: confirmar dos veces el mismo pago nunca crea dos licencias.
+      `create table if not exists "suscripciones" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden_id text not null unique,
+  plan text not null check (plan in ('mensual', 'anual')),
+  alumnos integer not null check (alumnos > 0),
+  tramo text not null,
+  periodo_inicio timestamptz not null,
+  periodo_fin timestamptz not null check (periodo_fin > periodo_inicio),
+  subtotal numeric(12, 2) not null,
+  descuento numeric(12, 2) not null default 0,
+  iva numeric(12, 2) not null,
+  total numeric(12, 2) not null,
+  metodo text not null default 'tarjeta',
+  modo text not null check (modo in ('pruebas', 'real')),
+  licencia_folio text not null unique,
+  usuario_id text not null,
+  nombre text not null,
+  correo text not null,
+  version_terminos text not null,
+  aceptaciones text[] not null default '{}',
+  correo_estado text not null default 'pendiente' check (correo_estado in ('enviado', 'pendiente')),
+  correo_motivo text,
+  correo_intentos integer not null default 0,
+  correo_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      `create index if not exists "suscripciones_escuela_fin" on "suscripciones" (school_id, periodo_fin desc)`,
+      ...rls('"suscripciones"'),
+      // Estado de la Escuela frente a EDUGRID: fundadora (Piloto Fundador; hoy ninguna), cancelación pedida y
+      // los avisos ya mandados (por periodo), para no repetirlos.
+      `create table if not exists "suscripcion_estado" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  fundadora boolean not null default false,
+  cancelada_at timestamptz,
+  avisos jsonb not null default '{}'::jsonb,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"suscripcion_estado"'),
+      // El cron de avisos (sin sesión) solo puede LEER qué escuelas tienen suscripción y sus fechas.
+      `drop policy if exists para_cron on "suscripciones"`,
+      `create policy para_cron on "suscripciones" for select using (current_setting('edugrid.cron', true) = 'si')`,
+      `drop policy if exists para_cron on "suscripcion_estado"`,
+      `create policy para_cron on "suscripcion_estado" for select using (current_setting('edugrid.cron', true) = 'si')`,
+      // Evidencia de aceptación: quién (nombre y correo), qué documento, qué versión, el hash del texto,
+      // cuándo, la confirmación de lectura hasta abajo y la IP que vio el servidor. Sin llave foránea a la
+      // escuela a propósito: la evidencia no se borra aunque se eliminen los datos de la escuela.
+      `create table if not exists "aceptaciones_contrato" (
+  school_id text not null,
+  id text not null,
+  usuario_id text not null,
+  nombre text not null,
+  correo text not null,
+  documento text not null check (documento in ('terminos', 'aviso-privacidad', 'acuerdo-tratamiento')),
+  version text not null,
+  hash text not null check (hash ~ '^[0-9a-f]{64}$'),
+  scroll_confirmado boolean not null check (scroll_confirmado),
+  scroll jsonb not null,
+  ip text,
+  agente text,
+  orden_id text,
+  aceptada_at timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      `create index if not exists "aceptaciones_escuela_version" on "aceptaciones_contrato" (school_id, version, documento)`,
+      ...rls('"aceptaciones_contrato"'),
+      // Nunca se edita ni se borra (ni la app ni el dueño de la base sin quitar antes este candado).
+      `create or replace function edugrid_inmutable() returns trigger language plpgsql as $$
+begin
+  raise exception using errcode = '42501', message = 'El registro de aceptación es evidencia: no se puede editar ni borrar.';
+end $$`,
+      `drop trigger if exists aceptaciones_inmutables on "aceptaciones_contrato"`,
+      `create trigger aceptaciones_inmutables before update or delete on "aceptaciones_contrato" for each row execute function edugrid_inmutable()`,
+      `drop trigger if exists aceptaciones_sin_truncate on "aceptaciones_contrato"`,
+      `create trigger aceptaciones_sin_truncate before truncate on "aceptaciones_contrato" for each statement execute function edugrid_inmutable()`,
+      // Consecutivo de licencias por año (EDU-2026-0001…). Solo números: no lleva datos de ninguna escuela.
+      `create table if not exists "licencia_consecutivos" (
+  anio integer primary key,
+  ultimo integer not null
+)`,
+    ],
+  },
+  {
+    version: 15,
+    nombre: 'Entregas de tareas (entregas_tarea) y archivos de entrega en «adjuntos» (foto, audio, video o archivo)',
+    sql: [
+      // Misma forma que todas las tablas de datos (en una base nueva ya la creó la migración 1), más columnas
+      // calculadas para buscar rápido por tarea, por alumna o alumno y por estado.
+      `create table if not exists "entregas_tarea" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      `alter table "entregas_tarea" add column if not exists tarea text generated always as (data->>'homeworkId') stored`,
+      `alter table "entregas_tarea" add column if not exists alumno text generated always as (data->>'studentId') stored`,
+      `alter table "entregas_tarea" add column if not exists tipo text generated always as (data->>'kind') stored`,
+      `alter table "entregas_tarea" add column if not exists estado text generated always as (data->>'status') stored`,
+      `alter table "entregas_tarea" add column if not exists adjunto text generated always as (data#>>'{file,attachmentId}') stored`,
+      `create index if not exists "entregas_tarea_tarea" on "entregas_tarea" (school_id, tarea, alumno)`,
+      ...rls('"entregas_tarea"'),
+      // Los archivos de entrega usan la misma tabla «adjuntos» que los comprobantes (lista para R2/S3).
+      // Tope por archivo: 25 MB (video); el tope de cada formato lo revisa la API (foto 5, audio 10, archivo 10).
+      // Un archivo grande llega en partes (una petición a Vercel no pasa de 4.5 MB): «completo» queda en false
+      // hasta que llega la última parte y se revisa el tipo real.
+      `alter table "adjuntos" drop constraint if exists adjuntos_tamano_check`,
+      `alter table "adjuntos" add constraint adjuntos_tamano_check check (tamano > 0 and tamano <= 26214400)`,
+      `alter table "adjuntos" add column if not exists uso text not null default 'comprobante'`,
+      `alter table "adjuntos" add column if not exists completo boolean not null default true`,
+      `alter table "adjuntos" add column if not exists partes integer not null default 0`,
     ],
   },
 ]

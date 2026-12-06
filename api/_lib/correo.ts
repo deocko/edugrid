@@ -18,6 +18,8 @@ export interface Mensaje {
   asunto: string
   texto: string
   html: string
+  /** Mensaje 40: archivos adjuntos (PDF de la licencia y de los términos), en base64. */
+  adjuntos?: { nombre: string; base64: string }[]
 }
 
 export interface ResultadoEnvio {
@@ -60,9 +62,12 @@ export class CorreoResend implements AdaptadorCorreo {
 
   async enviar(mensajes: Mensaje[]): Promise<ResultadoEnvio[]> {
     const salida: ResultadoEnvio[] = []
+    // Con adjuntos va uno por uno a /emails (el envío por lotes de Resend no acepta adjuntos).
+    for (const m of mensajes.filter((x) => x.adjuntos?.length)) salida.push(await this.enviarUno(m))
+    const sinAdjuntos = mensajes.filter((x) => !x.adjuntos?.length)
     // Resend acepta hasta 100 correos por petición en /emails/batch.
-    for (let i = 0; i < mensajes.length; i += 100) {
-      const parte = mensajes.slice(i, i + 100)
+    for (let i = 0; i < sinAdjuntos.length; i += 100) {
+      const parte = sinAdjuntos.slice(i, i + 100)
       try {
         const r = await fetch('https://api.resend.com/emails/batch', {
           method: 'POST',
@@ -81,6 +86,23 @@ export class CorreoResend implements AdaptadorCorreo {
     }
     return salida
   }
+
+  private async enviarUno(m: Mensaje): Promise<ResultadoEnvio> {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.llave}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ from: this.remitente, to: [m.para], subject: m.asunto, text: m.texto, html: m.html, attachments: (m.adjuntos ?? []).map((a) => ({ filename: a.nombre, content: a.base64 })) }),
+      })
+      if (r.ok) return { para: m.para, enviado: true }
+      const detalle = await r.text().catch(() => '')
+      console.error('[edugrid-correo] Resend respondió', r.status, detalle.slice(0, 300))
+      return { para: m.para, enviado: false, motivo: `El servicio de correo respondió con error ${r.status}.` }
+    } catch (e) {
+      console.error('[edugrid-correo] Sin conexión con Resend', e)
+      return { para: m.para, enviado: false, motivo: 'No se pudo conectar con el servicio de correo.' }
+    }
+  }
 }
 
 /** Elige el adaptador según las variables de entorno del servidor. */
@@ -94,7 +116,7 @@ const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 
 /** Correo con un botón: invitación o recuperación de contraseña. */
 export function mensajeConLiga(o: { para: string; asunto: string; saludo: string; parrafos: string[]; boton: string; liga: string; pie: string }): Mensaje {
-  const texto = [o.saludo, '', ...o.parrafos, '', `${o.boton}: ${o.liga}`, '', o.pie, '', 'EDUGRID · Una escuela. Todos conectados.'].join('\n')
+  const texto = [o.saludo, '', ...o.parrafos, '', `${o.boton}: ${o.liga}`, '', o.pie, '', 'EDUGRID · La gestión escolar, en un solo lugar.'].join('\n')
   const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#243247">
 <div style="max-width:520px;margin:0 auto;padding:24px">
 <div style="background:#101d32;color:#fff;border-radius:16px 16px 0 0;padding:18px 24px;font-weight:bold;font-size:18px">EDU<span style="color:#35c5d9">GRID</span></div>
@@ -105,7 +127,7 @@ ${o.parrafos.map((p) => `<p style="margin:0 0 12px">${escapar(p)}</p>`).join('\n
 <p style="margin:0 0 12px;font-size:13px;color:#5b6b82">Si el botón no funciona, copia esta liga en tu navegador:<br><span style="word-break:break-all">${escapar(o.liga)}</span></p>
 <p style="margin:0;font-size:13px;color:#5b6b82">${escapar(o.pie)}</p>
 </div>
-<p style="text-align:center;font-size:12px;color:#5b6b82">EDUGRID · Una escuela. Todos conectados.</p>
+<p style="text-align:center;font-size:12px;color:#5b6b82">EDUGRID · La gestión escolar, en un solo lugar.</p>
 </div></body></html>`
   return { para: o.para, asunto: o.asunto, texto, html }
 }

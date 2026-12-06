@@ -50,7 +50,7 @@ export function GradesPage() {
   const save = async () => {
     const rows = validate()
     if (!rows) return
-    await act((repo) => repo.upsert('gradeRecords', rows), { action: 'Capturó calificaciones', detail: `${groupLabel(db, groupId)} · ${subjectName(db, subjectId)} · ${plural(rows.length, 'alumno', 'alumnos')}` })
+    await act((repo) => repo.upsert('gradeRecords', rows), { action: 'Capturó calificaciones', detail: `${groupLabel(db, groupId)} · ${subjectName(db, subjectId)} · ${plural(rows.length, 'estudiante', 'estudiantes')}` })
     setDraft({})
     setMsg({ tone: 'exito', text: 'Calificaciones guardadas. Las familias las verán como preliminares hasta que cierres el periodo.' })
   }
@@ -60,7 +60,7 @@ export function GradesPage() {
     if (!rows) return setConfirm(false)
     if (rows.length < students.length) {
       setConfirm(false)
-      return setMsg({ tone: 'peligro', text: 'Para cerrar el periodo, todos los alumnos deben tener calificación.' })
+      return setMsg({ tone: 'peligro', text: 'Para cerrar el periodo, todo el alumnado debe tener calificación.' })
     }
     await act(
       async (repo) => {
@@ -121,7 +121,7 @@ export function GradesPage() {
             datos={() => ({
               archivo: `calificaciones-${groupLabel(db, groupId)}-${subjectName(db, subjectId)}-${periods.find((p) => p.id === periodId)?.name ?? ''}`,
               hoja: 'Calificaciones',
-              columnas: ['Alumno', preschool ? 'Nivel de logro' : 'Calificación'],
+              columnas: ['Alumna o alumno', preschool ? 'Nivel de logro' : 'Calificación'],
               filas: subjectId
                 ? students.map((st) => {
                     const v = current(st.id)
@@ -140,7 +140,7 @@ export function GradesPage() {
           <EmptyState icon="calificaciones" title="No impartes materias en este grupo">Elige otro grupo o pide a la dirección que te asigne la materia.</EmptyState>
         )
       ) : students.length === 0 ? (
-        <EmptyState icon="alumnos" title="Este grupo aún no tiene alumnos">{admin ? 'Inscribe alumnos o impórtalos desde Excel en Alumnos.' : 'Cuando la dirección inscriba alumnos en este grupo, aparecerán aquí.'}</EmptyState>
+        <EmptyState icon="alumnos" title="Este grupo aún no tiene alumnado">{admin ? 'Inscribe al alumnado o impórtalo desde Excel en Alumnado.' : 'Cuando la dirección inscriba alumnas y alumnos en este grupo, aparecerán aquí.'}</EmptyState>
       ) : (
         <Card
           title={<span className="inline-flex flex-wrap items-center gap-2"><SubjectDot db={db} id={subjectId} size={12} />{subjectName(db, subjectId)} · {groupLabel(db, groupId)}</span>}

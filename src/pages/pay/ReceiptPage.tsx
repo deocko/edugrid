@@ -3,10 +3,9 @@ import { useParams } from 'react-router'
 import { AccessDenied } from '../../components/guards'
 import { Badge, Button, Card, DemoBadge, LinkButton, Notice, PageHeader } from '../../components/ui'
 import type { EmailStatus } from '../../data/types'
-import { CANAL_LABEL, nombreDe } from '../../lib/cobro'
+import { CANAL_LABEL, formaDePago, nombreDe } from '../../lib/cobro'
 import { saveFile } from '../../lib/env'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
-import { METHOD_LABEL } from '../../lib/finance'
 import { buildReciboPdf, responsableDe } from '../../lib/reciboPdf'
 import { canSeeStudent, groupLabel, studentName } from '../../lib/scope'
 import { useApp } from '../../state/context'
@@ -15,7 +14,7 @@ const CORREO: Record<EmailStatus['estado'], string> = {
   enviado: 'Enviado por correo',
   demo: 'Correo registrado (modo demo: no se envía)',
   pendiente: 'Correo pendiente',
-  'sin-correo': 'El responsable no tiene correo registrado',
+  'sin-correo': 'La familia no tiene correo registrado',
   error: 'No se pudo enviar el correo',
 }
 
@@ -55,8 +54,9 @@ export function ReceiptPage() {
     ['Alumno', student ? `${studentName(student)} · ${groupLabel(db, student.groupId)}` : '—'],
     ['Concepto', cargo?.description ?? '—'],
     ['Monto', formatMoney(r.amount)],
-    ['Forma de pago', `${METHOD_LABEL[r.method]} · ${CANAL_LABEL[r.channel]}`],
-    ['Referencia', r.reference || '—'],
+    // La tarjeta ya dice si fue en terminal o en línea (Mensaje 29); las demás llevan el canal.
+    ['Forma de pago', r.method === 'tarjeta' ? formaDePago(r) : `${formaDePago(r)} · ${CANAL_LABEL[r.channel]}`],
+    [r.method === 'tarjeta' && r.channel === 'ventanilla' ? 'Folio de autorización' : 'Referencia', r.reference || '—'],
     [r.channel === 'deposito' ? 'Validó' : 'Registró', nombreDe(db, r.issuedBy)],
     ['Emitido', formatDateTime(r.issuedAt)],
   ]

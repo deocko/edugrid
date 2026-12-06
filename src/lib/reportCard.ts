@@ -9,7 +9,7 @@ import { attendanceSummary } from './attendance'
 
 export async function buildReportCardPdf(db: Database, studentId: string): Promise<Blob> {
   const student = db.students.find((s) => s.id === studentId)
-  if (!student) throw new Error('Alumno no encontrado')
+  if (!student) throw new Error('No se encontró el expediente')
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'letter' })
   const W = doc.internal.pageSize.getWidth()
@@ -107,7 +107,7 @@ export async function buildReportCardPdf(db: Database, studentId: string): Promi
   doc.line(W - 85, sy, W - 25, sy)
   doc.setFontSize(8)
   doc.text('Dirección', 55, sy + 5, { align: 'center' })
-  doc.text('Madre, padre o tutor', W - 55, sy + 5, { align: 'center' })
+  doc.text('Madre, padre, tutora o tutor', W - 55, sy + 5, { align: 'center' })
   doc.setFontSize(7)
   doc.text(`Generado el ${formatDate(todayISO())} por EDUGRID · ${db.meta.school.name} (escuela ficticia, datos DEMO).`, 14, H - 12)
   return doc.output('blob')

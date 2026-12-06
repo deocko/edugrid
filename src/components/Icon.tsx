@@ -61,7 +61,28 @@ import {
   Laptop,
   History,
   UserCog,
+  PanelLeftClose,
+  PanelLeftOpen,
+  CirclePlay,
+  FileText,
+  Mic,
+  Square,
+  Type,
+  Video,
+  createLucideIcon,
 } from 'lucide-react'
+
+// Mensaje 42: símbolo universal de accesibilidad (personita con los brazos abiertos), dibujado aquí porque el
+// glifo «Accessibility» de Lucide es abstracto y a 26 px no se lee como una persona. Igual a la referencia de
+// Diego: cabeza de anillo, brazos en sonrisa, piernas en V invertida justo debajo de los brazos. Estilo Lucide:
+// vista 24×24, currentColor, puntas y uniones redondeadas, trazo de 2 (el resto de íconos usa 1.75).
+const PersonitaAccesibilidad = createLucideIcon('personita-accesibilidad', [
+  ['circle', { cx: '12', cy: '5', r: '2', strokeWidth: '2', key: 'cabeza' }],
+  ['path', { d: 'M5 9.5 Q12 12 19 9.5', strokeWidth: '2', key: 'brazos' }],
+  ['path', { d: 'M12 10.75v1.75', strokeWidth: '2', key: 'cuerpo' }],
+  ['path', { d: 'm12 12.5-3.2 7.5', strokeWidth: '2', key: 'pierna-izq' }],
+  ['path', { d: 'm12 12.5 3.2 7.5', strokeWidth: '2', key: 'pierna-der' }],
+])
 
 const ICONS = {
   copiar: Copy,
@@ -122,6 +143,16 @@ const ICONS = {
   pc: Laptop,
   historial: History,
   rol: UserCog,
+  contraerMenu: PanelLeftClose,
+  expandirMenu: PanelLeftOpen,
+  reproducir: CirclePlay,
+  // Mensaje 41: entregas de tareas y accesibilidad.
+  accesibilidad: PersonitaAccesibilidad,
+  archivo: FileText,
+  microfono: Mic,
+  detener: Square,
+  texto: Type,
+  video: Video,
 } satisfies Record<string, LucideIcon>
 
 export type IconName = keyof typeof ICONS

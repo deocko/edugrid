@@ -43,7 +43,7 @@ const nuevaPagina = async (viewport = { width: 1280, height: 900 }) => {
   return page
 }
 const entrar = async (page, correo, contrasena) => {
-  await page.goto(`${BASE}#/`)
+  await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
   await page.getByLabel('Contraseña').fill(contrasena)
   await page.getByRole('button', { name: 'Entrar' }).click()
@@ -144,9 +144,10 @@ await caja.waitForURL(/#\/pagos$/)
 const rolEncabezado = async (p) => (await p.locator('[data-rol-encabezado]').innerText()).trim()
 if ((await rolEncabezado(caja)) !== 'Caja / Cobranza') fail(`D10: el encabezado de Caja dice «${await rolEncabezado(caja)}»`)
 if ((await caja.locator('[data-rol-lateral]').innerText()).trim() !== 'Caja / Cobranza') fail('D10: la barra lateral no dice Caja / Cobranza')
-const menu = async (p) => (await p.getByRole('navigation').first().getByRole('link').allInnerTexts()).map((t) => t.trim()).filter(Boolean)
+// Mensaje 32: menú agrupado; se leen todas las opciones, también las de grupos cerrados.
+const menu = async (p) => (await p.locator('[data-menu-agrupado="lateral"] a > span.min-w-0').allTextContents()).map((t) => t.trim()).filter(Boolean)
 const menuCaja = await menu(caja)
-if (!menuCaja.includes('Pagos') || menuCaja.includes('Calificaciones') || menuCaja.includes('Bitácora') || menuCaja.includes('Alumnos') || menuCaja.includes('Configuración')) fail(`Menú de Caja: ${menuCaja}`)
+if (!menuCaja.includes('Pagos') || menuCaja.includes('Calificaciones') || menuCaja.includes('Bitácora') || menuCaja.includes('Alumnado') || menuCaja.includes('Configuración')) fail(`Menú de Caja: ${menuCaja}`)
 await caja.screenshot({ path: `${SALIDA}/03-caja-inicio-pagos.png`, fullPage: true })
 await caja.goto(`${BASE}#/pagos?registrar=1&alumno=${mateo.id}`)
 await caja.getByRole('radio', { name: /Inscripción efectivo/ }).check()
@@ -261,7 +262,7 @@ await caja.screenshot({ path: `${SALIDA}/16-d9-caja-sale.png` })
 // Con su contraseña ya no entra a la escuela.
 await entrar(caja, CAJA.correo, CAJA.contrasena)
 await caja.getByText('Ya no tienes acceso a esta escuela', { exact: false }).waitFor()
-if (!caja.url().endsWith('#/')) fail(`D9: Caja entró a ${caja.url()}`)
+if (!caja.url().endsWith('#/iniciar-sesion')) fail(`D9: Caja entró a ${caja.url()}`)
 await caja.screenshot({ path: `${SALIDA}/17-d9-caja-sin-acceso.png` })
 await admin.goto(`${BASE}#/admin/permisos`)
 await admin.locator(`[data-personal="${CAJA.nombre}"]`).waitFor()

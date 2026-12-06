@@ -4,8 +4,11 @@ import { ReportCardButton } from '../../components/ReportCardButton'
 import { AccessDenied } from '../../components/guards'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
 import { Badge, Button, Card, DemoBadge, Field, Input, LinkButton, Modal, Notice, PageHeader, Select } from '../../components/ui'
-import type { Student } from '../../data/types'
-import { ageFrom, formatDate, formatMoney, nowISO } from '../../lib/format'
+import type { HomeworkSubmission, Student } from '../../data/types'
+import { ArchivoEntrega } from '../../components/EntregaTarea'
+import { NOMBRE_FORMATO } from '../../lib/entregas'
+import { useEntregas } from '../../lib/entregasCliente'
+import { ageFrom, formatDate, formatDateTime, formatMoney, nowISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
 import { grupoDeCarreraInactiva } from '../../lib/carreras'
 import { LEVEL_LABEL, canSeeStudent, groupLabel, homeroomName, levelOfGroup, roomName, schoolLevels, studentName } from '../../lib/scope'
@@ -29,7 +32,7 @@ export function StudentDetail() {
     void log({ action: 'Consultó expediente', detail: studentName(student), kind: 'acceso' })
   }, [allowed, student, id, log])
 
-  if (!student || !allowed) return <AccessDenied detail={`Expediente de alumno ${id}`} />
+  if (!student || !allowed) return <AccessDenied detail={`Expediente ${id}`} />
   const group = db.groups.find((g) => g.id === student.groupId)
   const guardians = db.guardians.filter((g) => student.guardianIds.includes(g.id))
   const bal = studentBalance(db, student.id)
@@ -57,14 +60,14 @@ export function StudentDetail() {
       {student.status === 'baja' && (
         <div className="mb-4">
           <Notice tone="aviso">
-            Alumno dado de baja el {formatDate(student.withdrawnAt ?? student.createdAt)}{student.withdrawReason ? ` · ${student.withdrawReason}` : ''}. Ya no aparece en listas de grupo ni en el portal familiar.
+            Baja registrada el {formatDate(student.withdrawnAt ?? student.createdAt)}{student.withdrawReason ? ` · ${student.withdrawReason}` : ''}. Ya no aparece en listas de grupo ni en el portal familiar.
           </Notice>
         </div>
       )}
-      <Modal open={modal === 'editar'} onClose={() => setModal(null)} title="Editar datos del alumno">
+      <Modal open={modal === 'editar'} onClose={() => setModal(null)} title="Editar datos de la alumna o el alumno">
         <EditStudent student={student} onDone={() => setModal(null)} />
       </Modal>
-      <Modal open={modal === 'baja'} onClose={() => setModal(null)} title={student.status === 'activo' ? 'Dar de baja' : 'Reactivar alumno'}>
+      <Modal open={modal === 'baja'} onClose={() => setModal(null)} title={student.status === 'activo' ? 'Dar de baja' : 'Reactivar inscripción'}>
         <Withdraw student={student} onDone={() => setModal(null)} />
       </Modal>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -79,7 +82,7 @@ export function StudentDetail() {
                 <dd className="break-all text-heading">{student.curp}</dd>
               </>
             )}
-            <dt className="text-muted">Titular</dt>
+            <dt className="text-muted">Titular del grupo</dt>
             <dd className="text-heading" data-titular>{homeroomName(db, group)}</dd>
             <dt className="text-muted">Salón</dt>
             <dd className="text-heading" data-salon>{roomName(group)}</dd>
@@ -116,6 +119,7 @@ export function StudentDetail() {
         <Card title="Calificaciones" className="lg:col-span-2" action={<ReportCardButton studentId={student.id} />}>
           <GradesTable db={db} studentId={student.id} />
         </Card>
+        {isAdmin && <EntregasAlumno studentId={student.id} />}
       </div>
       <p className="mt-4 text-sm">
         <LinkButton to={isAdmin ? '/admin/alumnos' : '/docente'} variant="fantasma" icon="izquierda">
@@ -123,6 +127,57 @@ export function StudentDetail() {
         </LinkButton>
       </p>
     </>
+  )
+}
+
+/**
+ * Mensaje 41: entregas de tareas de la alumna o el alumno (todas las versiones). Solo la administración
+ * de la escuela (sin rol limitado) puede eliminar una; queda en la bitácora.
+ */
+function EntregasAlumno({ studentId }: { studentId: string }) {
+  const { db, session } = useApp()
+  const { borrar } = useEntregas()
+  const [porBorrar, setPorBorrar] = useState<HomeworkSubmission | null>(null)
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState('')
+  const entregas = db.homeworkSubmissions.filter((e) => e.studentId === studentId).sort((a, b) => b.at.localeCompare(a.at))
+  const puedeBorrar = !session.permisos
+  return (
+    <Card title="Entregas de tareas" className="lg:col-span-3">
+      {entregas.length === 0 ? (
+        <p className="text-sm text-muted">Todavía no hay entregas en línea.</p>
+      ) : (
+        <ul className="divide-y divide-line" data-entregas-alumno>
+          {entregas.map((e) => {
+            const tarea = db.homework.find((h) => h.id === e.homeworkId)
+            return (
+              <li key={e.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-heading">{tarea?.title ?? 'Tarea'} · versión {e.version}</p>
+                  <p className="text-sm text-muted">
+                    {NOMBRE_FORMATO[e.kind]} · {formatDateTime(e.at)} · entregó {e.submittedBy.role === 'familia' ? `su familia (${e.submittedBy.name})` : e.submittedBy.name}
+                    {e.late ? ' · fuera de tiempo' : ''} · {e.status === 'revisada' ? 'revisada' : 'entregada'}
+                  </p>
+                  <ArchivoEntrega entrega={e} />
+                </div>
+                {puedeBorrar && <Button variant="peligro" icon="borrar" onClick={() => { setPorBorrar(e); setMotivo(''); setError('') }}>Eliminar</Button>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Modal open={!!porBorrar} onClose={() => setPorBorrar(null)} title="Eliminar entrega">
+        <div className="space-y-3">
+          <Notice tone="aviso">La entrega y su archivo se eliminan para siempre. Quedará registrado en la bitácora quién la eliminó y por qué.</Notice>
+          <Field label="Motivo">{(id) => <Input id={id} value={motivo} onChange={(ev) => setMotivo(ev.target.value)} />}</Field>
+          {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+          <Button variant="peligro" icon="borrar" className="w-full" disabled={motivo.trim().length < 3} onClick={() => {
+            if (!porBorrar) return
+            borrar(porBorrar, motivo.trim()).then(() => setPorBorrar(null)).catch((x: unknown) => setError(x instanceof Error ? x.message : 'No se pudo eliminar.'))
+          }}>Eliminar entrega</Button>
+        </div>
+      </Modal>
+    </Card>
   )
 }
 
@@ -142,7 +197,7 @@ function EditStudent({ student, onDone }: { student: Student; onDone: () => void
     if (`${form.firstName} ${form.lastName}` !== `${student.firstName} ${student.lastName}`) changes.push('nombre')
     if (curp !== student.curp && curp) changes.push('CURP')
     if (form.birthDate !== student.birthDate) changes.push('fecha de nacimiento')
-    await act((repo) => repo.update('students', student.id, { firstName: form.firstName.trim(), lastName: form.lastName.trim(), birthDate: form.birthDate, curp: curp || 'PENDIENTE', groupId: form.groupId }), { action: 'Editó datos de alumno', detail: `${studentName(student)}${changes.length ? ` · ${changes.join(', ')}` : ''}` })
+    await act((repo) => repo.update('students', student.id, { firstName: form.firstName.trim(), lastName: form.lastName.trim(), birthDate: form.birthDate, curp: curp || 'PENDIENTE', groupId: form.groupId }), { action: 'Editó datos de estudiante', detail: `${studentName(student)}${changes.length ? ` · ${changes.join(', ')}` : ''}` })
     onDone()
   }
   return (
@@ -181,8 +236,8 @@ function Withdraw({ student, onDone }: { student: Student; onDone: () => void })
   const active = student.status === 'activo'
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (active) await act((repo) => repo.update('students', student.id, { status: 'baja', withdrawnAt: nowISO(), withdrawReason: reason }), { action: 'Dio de baja alumno', detail: `${studentName(student)} · ${reason}` })
-    else await act((repo) => repo.update('students', student.id, { status: 'activo', withdrawnAt: undefined, withdrawReason: undefined }), { action: 'Reactivó alumno', detail: studentName(student) })
+    if (active) await act((repo) => repo.update('students', student.id, { status: 'baja', withdrawnAt: nowISO(), withdrawReason: reason }), { action: 'Dio de baja a estudiante', detail: `${studentName(student)} · ${reason}` })
+    else await act((repo) => repo.update('students', student.id, { status: 'activo', withdrawnAt: undefined, withdrawReason: undefined }), { action: 'Reactivó a estudiante', detail: studentName(student) })
     onDone()
   }
   return (
@@ -203,7 +258,7 @@ function Withdraw({ student, onDone }: { student: Student; onDone: () => void })
       )}
       <div className="flex justify-end gap-2">
         <Button variant="secundario" onClick={onDone}>Cancelar</Button>
-        <Button type="submit" variant={active ? 'peligro' : 'primario'}>{active ? 'Confirmar baja' : 'Reactivar alumno'}</Button>
+        <Button type="submit" variant={active ? 'peligro' : 'primario'}>{active ? 'Confirmar baja' : 'Reactivar inscripción'}</Button>
       </div>
     </form>
   )

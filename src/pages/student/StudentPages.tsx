@@ -3,13 +3,19 @@ import { ReportCardButton } from '../../components/ReportCardButton'
 import { ScheduleView } from '../../components/ScheduleView'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
 import { StatList } from '../../components/StatList'
-import { Card, EmptyState, PageHeader, Stat } from '../../components/ui'
+import { Badge, Card, EmptyState, PageHeader, Stat } from '../../components/ui'
 import { ATT_LABEL, attendanceSummary } from '../../lib/attendance'
-import { DAYS, demoDate, formatDate, todayISO } from '../../lib/format'
-import { averageFor, formatAverage, groupLabel, levelOfGroup, visibleAnnouncements } from '../../lib/scope'
+import { DAYS, demoDate, formatDate, formatMoney, todayISO } from '../../lib/format'
+import { averageFor, formatAverage, groupLabel, levelOfGroup, subjectName, userKey, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { useDatosAlDia } from '../../state/useAlDia'
 import { SubjectTag } from '../../components/Subject'
 import { subjectCard, subjectStripe } from '../../lib/subjects'
+import { AccesosRapidos } from '../../components/AccesosRapidos'
+import { useIdioma } from '../../lib/idioma'
+import { studentBalance } from '../../lib/finance'
+import { estadoTarea, tareasEntregadas, tareasPendientes } from '../../lib/entregas'
+import { EstadoEntrega, TareaConEntrega } from '../../components/EntregaTarea'
 
 /** El alumno solo ve lo suyo: la sesión apunta a su propio registro. */
 function useMe() {
@@ -25,16 +31,44 @@ function HomeworkList({ limit }: { limit?: number }) {
   const { db, me, simple } = useMe()
   if (!me) return null
   const today = todayISO()
-  const list = db.homework.filter((h) => h.groupId === me.groupId && h.dueDate >= today).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, limit)
-  if (list.length === 0) return <EmptyState icon="tareas" title="¡No tienes tareas pendientes!">Cuando tus docentes dejen una tarea, aparecerá aquí con su fecha de entrega.</EmptyState>
+  // Mensaje 41: lo que falta entregar (también lo vencido que aún se puede entregar fuera de tiempo).
+  const list = tareasPendientes(db, me.groupId, me.id, today).slice(0, limit)
+  if (list.length === 0) return <EmptyState icon="tareas" title="¡No tienes tareas pendientes!">Cuando tus maestras y maestros dejen una tarea, aparecerá aquí con su fecha de entrega.</EmptyState>
   return (
     <ul className={simple ? 'space-y-3' : 'divide-y divide-line'}>
       {list.map((h) => (
         <li key={h.id} className={simple ? `rounded-2xl p-4 ${subjectCard(db, h.subjectId)} border-l-8` : 'py-3'}>
           <div className={simple ? '' : subjectStripe(db, h.subjectId)}>
-            <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{h.title}</p>
-            <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}><SubjectTag db={db} id={h.subjectId} /> · entregar el {formatDate(h.dueDate)}</p>
-            {!simple && h.description && <p className="mt-1 text-sm">{h.description}</p>}
+            {limit ? (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{h.title}</p>
+                  <EstadoEntrega estado={estadoTarea(db, h, me.id, today)} />
+                </div>
+                <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}><SubjectTag db={db} id={h.subjectId} /> · entregar el {formatDate(h.dueDate)}</p>
+              </>
+            ) : (
+              <TareaConEntrega db={db} tarea={h} studentId={me.id} simple={simple} />
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Mensaje 41: tareas ya entregadas, con su estado y el comentario de la maestra o el maestro. */
+function DeliveredList() {
+  const { db, me, simple } = useMe()
+  if (!me) return null
+  const list = tareasEntregadas(db, me.groupId, me.id)
+  if (list.length === 0) return <EmptyState icon="tareas" title="Aún no entregas tareas en línea">Cuando entregues una tarea, aquí verás si ya la revisaron y su comentario.</EmptyState>
+  return (
+    <ul className="divide-y divide-line">
+      {list.map((h) => (
+        <li key={h.id} className="py-3">
+          <div className={subjectStripe(db, h.subjectId)}>
+            <TareaConEntrega db={db} tarea={h} studentId={me.id} simple={simple} />
           </div>
         </li>
       ))}
@@ -44,6 +78,7 @@ function HomeworkList({ limit }: { limit?: number }) {
 
 export function StudentHome() {
   const { db, session, me, simple } = useMe()
+  const { t } = useIdioma()
   if (!me) return <EmptyState icon="alerta" title="No encontramos tu información">Pide a la dirección de tu escuela que revise tu inscripción.</EmptyState>
   const wd = demoDate().getDay()
   const day = wd >= 1 && wd <= 5 ? wd : 1
@@ -55,6 +90,7 @@ export function StudentHome() {
   return (
     <>
       <PageHeader title={simple ? `¡Hola, ${me.firstName}!` : `Hola, ${me.firstName}`} subtitle={groupLabel(db, me.groupId)} />
+      <TarjetasAlumno />
       {!simple && (
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Stat label="Promedio 1er trimestre" value={formatAverage(avg)} icon="calificaciones" tone="info" progress={avg === null ? undefined : avg / 10} to="/alumno/calificaciones" action="Ver boleta" />
@@ -77,12 +113,16 @@ export function StudentHome() {
         <Card title="Tareas por entregar" action={<Link to="/alumno/tareas" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todas</Link>}>
           <HomeworkList limit={simple ? 3 : 5} />
         </Card>
+        <PagosAlumno />
         <Card title="Avisos" className="lg:col-span-2" action={<Link to="/avisos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
           {news.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay avisos de la escuela.</p>}
           <ul className="divide-y divide-line">
             {news.map((a) => (
               <li key={a.id} className="py-2">
-                <p className="font-semibold text-heading">{a.title}</p>
+                <p className="font-semibold text-heading">
+                  {a.title}
+                  {a.requiresAck && !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session)) && <span className="ml-2 align-middle"><Badge tone="aviso">{t.panel.accesos.importante}</Badge></span>}
+                </p>
                 <p className="text-xs text-muted">{formatDate(a.createdAt)}</p>
               </li>
             ))}
@@ -90,6 +130,117 @@ export function StudentHome() {
         </Card>
       </div>
     </>
+  )
+}
+
+/** Nombre del día (1 = lunes) en el idioma elegido. */
+const nombreDia = (d: number, idioma: 'es' | 'en') => new Date(2026, 10, 22 + d, 12).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-MX', { weekday: 'long' })
+const horaActual = () => {
+  const d = new Date()
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/**
+ * Mensaje 32: tarjetas grandes del tablero del alumno (paleta accesible de materias): siguiente clase,
+ * tareas pendientes con su entrega, promedio del periodo y su credencial QR.
+ */
+function TarjetasAlumno() {
+  const { db, me } = useMe()
+  const { t, idioma } = useIdioma()
+  const ac = t.panel.accesos
+  if (!me) return null
+  const wd = demoDate().getDay()
+  const hoy = wd >= 1 && wd <= 5 ? wd : 1
+  const delDia = (d: number) => db.schedule.filter((c) => c.groupId === me.groupId && c.day === d).sort((a, b) => a.start.localeCompare(b.start))
+  // Siguiente clase de hoy; si ya no hay, la primera del siguiente día con clases.
+  const ahora = wd >= 1 && wd <= 5 ? horaActual() : '00:00'
+  let sig = delDia(hoy).find((c) => c.end > ahora)
+  let titulo = ac.siguienteClase
+  if (!sig)
+    for (let i = 1; i <= 5 && !sig; i++) {
+      const d = ((hoy - 1 + i) % 5) + 1
+      sig = delDia(d)[0]
+      if (sig) titulo = ac.primeraClase(nombreDia(d, idioma))
+    }
+  const today = todayISO()
+  const tareas = tareasPendientes(db, me.groupId, me.id, today)
+  const fecha = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
+  const avg = averageFor(db, me.id, 'p1')
+  const evals = db.gradeRecords.filter((g) => g.studentId === me.id).length
+  const grande = 'block text-2xl leading-tight font-extrabold'
+  return (
+    <AccesosRapidos
+      grande
+      className="mb-4"
+      titulo={ac.titulo}
+      items={[
+        {
+          to: '/alumno/horario',
+          icon: 'horario',
+          color: 'turquesa',
+          label: ac.alumno.horario,
+          valor: sig ? (
+            <>
+              <span className="block text-xs font-bold tracking-wide uppercase">{titulo}</span>
+              <span className={`${grande} truncate`} data-siguiente-clase>{subjectName(db, sig.subjectId)}</span>
+              <span className="block text-sm font-semibold">{sig.start} – {sig.end}</span>
+            </>
+          ) : (
+            <span className="block text-sm font-semibold">{ac.sinClases}</span>
+          ),
+        },
+        {
+          to: '/alumno/tareas',
+          icon: 'tareas',
+          color: 'rosa',
+          label: ac.alumno.tareas,
+          valor: (
+            <>
+              <span className={grande} data-tareas-pendientes>{tareas.length}</span>
+              <span className="block text-sm font-semibold">{ac.tareasPendientes(tareas.length)}</span>
+            </>
+          ),
+          description: tareas[0] ? ac.entrega(fecha(tareas[0].dueDate)) : undefined,
+        },
+        {
+          to: '/alumno/calificaciones',
+          icon: 'calificaciones',
+          color: 'morado',
+          label: ac.alumno.calificaciones,
+          valor: (
+            <>
+              <span className={grande} data-promedio>{avg === null ? '—' : formatAverage(avg)}</span>
+              <span className="block text-sm font-semibold">{avg === null ? ac.sinPromedio : ac.promedioPeriodo}</span>
+            </>
+          ),
+          description: evals ? ac.evaluaciones(evals) : undefined,
+        },
+        {
+          to: '/alumno/qr',
+          icon: 'qr',
+          color: 'azul',
+          label: ac.alumno.qr,
+          valor: <span className="block text-sm font-semibold">{ac.credencial}</span>,
+          description: ac.mostrarQr,
+        },
+      ]}
+    />
+  )
+}
+
+/** Estado de sus pagos: solo cuando el alumno tiene cargos (por ejemplo, en universidad pagan los alumnos). */
+function PagosAlumno() {
+  const { db, me } = useMe()
+  const { t } = useIdioma()
+  const ac = t.panel.accesos
+  if (!me || !db.charges.some((c) => c.studentId === me.id)) return null
+  const bal = studentBalance(db, me.id)
+  return (
+    <Card title={ac.pagosTitulo} className="lg:col-span-2" action={<Link to="/alumno/pagos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">{t.panel.menu['/alumno/pagos'].label}</Link>}>
+      <p className={`m-0 text-sm font-semibold ${bal.overdue > 0 ? 'text-danger' : bal.balance > 0 ? 'text-heading' : 'text-success'}`} data-estado-pagos>
+        {bal.balance > 0 ? ac.saldo(formatMoney(bal.balance)) : ac.alCorriente}
+      </p>
+    </Card>
   )
 }
 
@@ -105,11 +256,16 @@ export function StudentSchedule() {
 }
 
 export function StudentHomework() {
+  // Mensaje 41: la revisión y el comentario de la maestra o el maestro llegan sin recargar.
+  useDatosAlDia()
   return (
     <>
-      <PageHeader title="Mis tareas" subtitle="Tareas pendientes de entregar." />
-      <Card>
+      <PageHeader title="Mis tareas" subtitle="Entrega tus tareas en el formato que pidió tu maestra o tu maestro." />
+      <Card title="Por entregar">
         <HomeworkList />
+      </Card>
+      <Card title="Entregadas" className="mt-4">
+        <DeliveredList />
       </Card>
     </>
   )

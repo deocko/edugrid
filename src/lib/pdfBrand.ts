@@ -1,6 +1,6 @@
 // Elementos de marca compartidos por los PDF de EDUGRID (facturas y boletas).
 import type { jsPDF } from 'jspdf'
-import { LOGO_CYAN, LOGO_CYAN_D, LOGO_GRAY, LOGO_GRAY_D, LOGO_NAVY, LOGO_NAVY_D, LOGO_VIEWBOX } from '../brand/logoPaths'
+import { LOGO_CYAN, LOGO_CYAN_D, LOGO_GRAY, LOGO_GRAY_D, LOGO_NAVY, LOGO_NAVY_D, LOGO_VIEWBOX } from '../brand/logoPaths.js'
 
 export const NAVY: [number, number, number] = [16, 29, 50]
 export const CYAN: [number, number, number] = [53, 197, 217]
@@ -97,5 +97,5 @@ export function drawBrandHeader(doc: jsPDF, brand?: PdfBrand, navHex?: string) {
   doc.setTextColor(255, 255, 255)
   doc.setFontSize(9)
   doc.setFont('helvetica', 'normal')
-  doc.text('Una escuela. Todos conectados.', 10, 25)
+  doc.text('La gestión escolar, en un solo lugar.', 10, 25)
 }
