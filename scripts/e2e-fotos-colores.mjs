@@ -44,21 +44,27 @@ await page.evaluate(() => localStorage.clear())
 
 // 1. La dirección sube la foto de Regina
 await as('admin', `/alumnos/${regina.id}`)
-await page.locator('input[type=file]').setInputFiles(photo)
-await page.getByText('Cambiar foto', { exact: true }).waitFor()
+await page.getByRole('tab', { name: 'Foto institucional' }).click()
+await page.locator('input[type=file]').first().setInputFiles(photo)
+await page.getByText('Tomar foto nueva', { exact: true }).waitFor()
 const saved = (await db()).students.find((s) => s.id === regina.id).photo
 if (!saved?.startsWith('data:image/jpeg')) fail('La foto no se guardó como JPEG')
 if (saved.length > 60000) fail(`La foto pesa demasiado (${saved.length} caracteres)`)
 step(`Dirección subió la foto (${Math.round(saved.length / 1024)} KB, recortada en cuadro)`)
 
 await as('admin', '/admin/alumnos')
-if ((await page.locator('img[src^="data:image/jpeg"]').count()) < 1) fail('La lista de alumnos no muestra la foto')
-step('La foto aparece en la lista de alumnos')
+await page.getByRole('searchbox').first().fill(regina.firstName).catch(() => {})
+const ver = page.getByRole('button', { name: `Ver fotos de ${regina.firstName} ${regina.lastName}` })
+if (await ver.locator('img').count()) fail('La lista usa la foto institucional como avatar')
+await ver.click()
+await page.getByRole('dialog').getByRole('tab', { name: 'Foto institucional' }).click()
+await page.getByRole('dialog').locator('[data-foto=institucional] img[src^="data:image/jpeg"]').waitFor()
+step('En la lista sale el avatar (iniciales si no tiene); al tocarlo, la dirección ve la foto institucional')
 
-// 2. La familia y la docente la ven
-await as('familia', '/familia')
-if ((await page.locator('img[src^="data:image/jpeg"]').count()) < 1) fail('La familia no ve la foto')
-step('La familia ve la foto en la tarjeta de su hija')
+// 2. La familia y la docente la ven donde sirve para identificar
+await as('familia', '/familia/qr')
+if ((await page.locator('img[src^="data:image/jpeg"]').count()) < 1) fail('La familia no ve la foto en la credencial')
+step('La familia ve la foto institucional en la credencial QR de su hija')
 
 await as('docente', '/docente/entradas')
 await page.getByLabel(/código/i).first().fill(regina.qrCode)
