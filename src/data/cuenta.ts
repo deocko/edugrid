@@ -2,7 +2,7 @@ import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
 import type { Branding, CourseMaterial, HomeworkSubmission, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
-import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
+import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoCambioCampus, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
 import type { PlanPago } from '../lib/planes'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
@@ -125,6 +125,8 @@ export const cuentaApi = {
   suscripcionReanudar: (token: string) => pedir<ResumenSuscripcion>('suscripcion-reanudar', { cuerpo: {}, token }),
   suscripcionReenviar: (token: string, pagoId?: string) => pedir<{ enviado: boolean; motivo?: string }>('suscripcion-reenviar', { cuerpo: { pagoId }, token }),
   suscripcionSimular: (token: string, accion: string) => pedir<ResumenSuscripcion>('suscripcion-simular', { cuerpo: { accion }, token }),
+  // Mensaje 48 (T5): añadir (prorrateado) o quitar el campus virtual desde Configuración → Suscripción.
+  suscripcionCampus: (token: string, accion: 'agregar' | 'quitar') => pedir<ResultadoCambioCampus>('suscripcion-campus', { cuerpo: { accion }, token }),
   respaldoDescargar: (token: string | undefined, id: string, pc?: string) =>
     pedir<{ manifiesto: Manifiesto }>('respaldo-descargar', { query: `?id=${encodeURIComponent(id)}${pc ? `&pc=${encodeURIComponent(pc)}` : ''}`, token }),
 }

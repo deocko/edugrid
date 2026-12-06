@@ -63,7 +63,8 @@ import { BankSettings } from './pages/admin/BankSettings'
 import { RespaldoPage } from './pages/admin/RespaldoPage'
 import { ProfilePage } from './pages/shared/ProfilePage'
 import { PushSettings } from './pages/shared/PushSettings'
-import { AulaVirtual, CursoPage } from './pages/campus/AulaVirtual'
+import { CursoPage } from './pages/campus/AulaVirtual'
+import { CampusPage, GuardaProducto } from './pages/campus/CampusPage'
 
 export function App() {
   const { status, error, session, resetDemo, esDemo, cuenta, logout } = useStore()
@@ -137,8 +138,11 @@ export function App() {
         {/* Mensaje 41: declaración y ayuda de accesibilidad (sin sesión aquí; con sesión dentro del marco de la app). */}
         {!session && <Route path="/accesibilidad" element={<Accesibilidad />} />}
         <Route element={session ? <AppShell /> : <Navigate to="/iniciar-sesion" replace />}>
-          {/* Mensaje 47: aula virtual del campus (solo con la cuenta de la escuela; sin sesión, /modulo/campus sigue siendo la página pública). */}
-          {session && <Route path="/modulo/campus" element={<AulaVirtual />} />}
+          {/* Mensaje 48: el derecho de la escuela (gestión, campus o ambos) decide qué rutas se abren. */}
+          <Route element={<GuardaProducto />}>
+          {/* Mensaje 47: aula virtual del campus (solo con la cuenta de la escuela; sin sesión, /modulo/campus sigue siendo la página pública).
+              Mensaje 48: CampusPage es el aula del 47 más el aviso de solo campus. */}
+          {session && <Route path="/modulo/campus" element={<CampusPage />} />}
           {session && <Route path="/modulo/campus/curso/:cursoId" element={<CursoPage />} />}
           <Route path="/privacidad" element={<Privacy />} />
           <Route path="/accesibilidad" element={<Accesibilidad />} />
@@ -199,6 +203,7 @@ export function App() {
           <Route path="/facturacion" element={<RequireRole roles={['admin']}><InvoicesPage /></RequireRole>} />
           <Route path="/facturacion/configuracion" element={<RequireRole roles={['admin']}><CfdiConfigPage /></RequireRole>} />
           <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
         </Route>
       </Routes>
     </HashRouter>

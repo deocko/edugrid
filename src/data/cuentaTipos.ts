@@ -1,5 +1,6 @@
 import type { Level, Role } from './types'
 import type { ResumenSuscripcion } from '../lib/suscripcion'
+import type { Producto } from '../lib/productos'
 
 /** Perfiles de una cuenta, como se guardan en la tabla «perfiles». */
 export type TipoPerfil = 'administrador' | 'docente' | 'familia' | 'alumno'
@@ -36,6 +37,8 @@ export interface SesionPublica {
     pruebaVencida: boolean
     /** Mensaje 40: suscripción pagada a EDUGRID (null o ausente: sin contratar todavía, en prueba). */
     suscripcion?: ResumenSuscripcion | null
+    /** Mensaje 48: derecho de producto que usa hoy (base = solo gestión, campus = solo campus, ambos). Ausente: base. */
+    producto?: Producto
   }
   /** Solo en desarrollo o vista previa: botón para simular el fin de la prueba. */
   puedeSimularPrueba: boolean
@@ -55,6 +58,8 @@ export interface DatosRegistro {
   admin: { nombre: string; correo: string; contrasena: string }
   /** Mensaje 23: la persona marcó «He leído y acepto los términos…». Sin esto el servidor no registra. */
   aceptaTerminos: boolean
+  /** Mensaje 48: qué contrata (base = gestión escolar, campus = solo campus virtual, ambos). Sin él: base. */
+  producto?: Producto
   /** Token de reCAPTCHA v3; null en modo demo (sin llave pública). */
   recaptcha?: string | null
 }

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
-import { consultasResumen, resumenDe } from './suscripcion.js'
+import { consultasResumen, productoDe, resumenDe } from './suscripcion.js'
+import { esProducto, PRODUCTO_PREDETERMINADO } from '../../src/lib/productos.js'
 import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAceptacion, insertarFilas, type AceptacionTerminos } from './servicio.js'
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
@@ -224,6 +225,8 @@ where s.school_id = $1 and s.token = $2`,
       diasRestantes: restante === null ? null : Math.max(0, Math.ceil(restante / DIA)),
       pruebaVencida: restante !== null && restante <= 0,
       suscripcion,
+      // Mensaje 48: derecho de producto que la escuela usa hoy (gestión, campus o ambos).
+      producto: productoDe(susFilas ?? [], susEstado?.[0], op.ahora()),
     },
     puedeSimularPrueba: op.puedeSimularPrueba,
     contacto: op.contacto,
@@ -354,7 +357,7 @@ export async function cambiarPerfil(db: Ejecutor, sesion: SesionPublica, perfilI
 export const MENSAJE_SIN_TERMINOS = 'Para continuar hay que aceptar los términos y condiciones y el aviso de privacidad.'
 
 export function leerRegistro(cuerpo: unknown): DatosRegistro {
-  const c = (cuerpo ?? {}) as { escuela?: Record<string, unknown>; admin?: Record<string, unknown>; aceptaTerminos?: unknown }
+  const c = (cuerpo ?? {}) as { escuela?: Record<string, unknown>; admin?: Record<string, unknown>; aceptaTerminos?: unknown; producto?: unknown }
   const nombre = typeof c.escuela?.nombre === 'string' ? c.escuela.nombre.trim() : ''
   const niveles = Array.isArray(c.escuela?.niveles) ? (c.escuela.niveles as unknown[]).filter((n): n is Level => (NIVELES as unknown[]).includes(n)) : []
   const correoContacto = normalizarCorreo(c.escuela?.correoContacto)
@@ -369,7 +372,8 @@ export function leerRegistro(cuerpo: unknown): DatosRegistro {
   if (subdominio && errorSubdominio(subdominio)) throw new ErrorCuenta(400, errorSubdominio(subdominio))
   // Mensaje 23: sin la casilla de términos marcada no se crea nada.
   if (c.aceptaTerminos !== true) throw new ErrorCuenta(400, MENSAJE_SIN_TERMINOS)
-  return { escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) }, aceptaTerminos: true }
+  if (c.producto !== undefined && !esProducto(c.producto)) throw new ErrorCuenta(400, 'Elige qué quieres contratar: gestión escolar, gestión + campus o solo campus virtual.')
+  return { ...(esProducto(c.producto) ? { producto: c.producto } : {}), escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) }, aceptaTerminos: true }
 }
 
 const aceptacion = (correo: string, origen: AceptacionTerminos['origen'], ahora: Date): AceptacionTerminos => ({ at: ahora.toISOString(), version: TERMINOS_VERSION, correo, origen })
@@ -404,6 +408,9 @@ export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opcio
       params: [escuela, usuarioId, d.admin.correo, hash, d.admin.nombre],
     },
     { text: `insert into "perfiles" (school_id, id, usuario_id, tipo, personal_id) values ($1, $2, $3, 'administrador', $4)`, params: [escuela, perfilId, usuarioId, adminId] },
+    // Mensaje 48: el derecho elegido al registrarse (gestión, gestión + campus o solo campus). Misma escuela,
+    // mismos roles y mismo login: solo cambia lo que se muestra y lo que se cobrará al contratar.
+    { text: `insert into "suscripcion_estado" (school_id, producto) values ($1, $2)`, params: [escuela, esProducto(d.producto) ? d.producto : PRODUCTO_PREDETERMINADO] },
     ses.consulta,
   ]
   try {

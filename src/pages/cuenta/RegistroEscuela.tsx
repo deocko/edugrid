@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { AceptarTerminos } from '../../components/AceptarTerminos'
 import { BotonCopiar } from '../../components/BotonCopiar'
 import { CampoSubdominio } from '../../components/CampoSubdominio'
@@ -12,13 +12,14 @@ import { CONTRASENA_MINIMA, type SesionPublica } from '../../data/cuentaTipos'
 import { datosEscuelaNueva } from '../../data/escuelaNueva'
 import { direccionDe, errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio } from '../../data/subdominio'
 import type { Level } from '../../data/types'
-import { plural } from '../../lib/format'
+import { formatMoney, plural } from '../../lib/format'
 import { useIdioma, type Textos } from '../../lib/idioma'
 import { leerExcel, planear, revisar, type FilaRevisada, type Lectura, type TipoImportacion } from '../../lib/importar'
 import { enviarInvitaciones } from '../../lib/invitar'
 import { EMAIL_RE } from '../../lib/profile'
 import { tokenRecaptcha, useRecaptcha } from '../../lib/recaptcha'
 import type { PlanPago } from '../../lib/planes'
+import { cotizarProducto, esProducto, incluyeCampus, incluyeGestion, PRODUCTOS, RUTA_CAMPUS, type Producto } from '../../lib/productos'
 import { LEVELS } from '../../lib/scope'
 import { useStore } from '../../state/context'
 import { AuthLayout, PasswordInput } from './AuthLayout'
@@ -55,6 +56,12 @@ export function RegistroEscuela() {
   const R = t.registro
   useRecaptcha()
   const [paso, setPaso] = useState(0)
+  // Mensaje 48: qué contrata (llega de /contratar como ?producto=campus|ambos|base). Mismo registro para los tres.
+  const [params] = useSearchParams()
+  const [producto, setProducto] = useState<Producto>(() => {
+    const p = params.get('producto')
+    return esProducto(p) ? p : 'base'
+  })
   const [escuela, setEscuela] = useState({ nombre: '', niveles: [] as Level[], correoContacto: '' })
   const [admin, setAdmin] = useState({ nombre: '', correo: '', contrasena: '', confirmacion: '' })
   const [ver, setVer] = useState(false)
@@ -130,7 +137,7 @@ export function RegistroEscuela() {
       return setError(t.recaptcha.errNoDisponible)
     }
     try {
-      const sesion = await cuentaApi.registrar({ escuela: { ...escuela, nombre: escuela.nombre.trim(), subdominio: limpiarSubdominio(subdominio) }, admin: { nombre: admin.nombre.trim(), correo: admin.correo.trim(), contrasena: admin.contrasena }, aceptaTerminos, recaptcha })
+      const sesion = await cuentaApi.registrar({ escuela: { ...escuela, nombre: escuela.nombre.trim(), subdominio: limpiarSubdominio(subdominio) }, admin: { nombre: admin.nombre.trim(), correo: admin.correo.trim(), contrasena: admin.contrasena }, aceptaTerminos, producto, recaptcha })
       let reporte: Reporte | null = null
       if (lectura && validas > 0) {
         // Importa con la escuela ya creada (sus datos reales) y luego manda las invitaciones.
@@ -162,7 +169,8 @@ export function RegistroEscuela() {
   const entrarALaEscuela = () => {
     if (!creada) return
     entrarConCuenta(creada.sesion, 'Dio de alta la escuela')
-    navigate('/admin', { replace: true, state: creada.reporte ? { importacion: { tipo, reporte: creada.reporte } } : null })
+    // Con solo campus, la administradora entra al Campus (la gestión no está incluida).
+    navigate(producto === 'campus' ? RUTA_CAMPUS : '/admin', { replace: true, state: creada.reporte ? { importacion: { tipo, reporte: creada.reporte } } : null })
   }
 
   if (creada) {
@@ -199,6 +207,20 @@ export function RegistroEscuela() {
 
         {paso === 0 && (
           <>
+            <fieldset data-registro-producto={producto}>
+              <legend className="mb-1 text-sm font-semibold text-heading">{C.productoTitulo}</legend>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {PRODUCTOS.map((p) => (
+                  <label key={p} className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border p-3 ${producto === p ? 'border-primary bg-info-bg' : 'border-line'}`}>
+                    <input type="radio" name="producto" className="mt-1 size-5 accent-[var(--c-primary)]" checked={producto === p} onChange={() => setProducto(p)} data-producto={p} />
+                    <span className="grid">
+                      <span className="font-semibold text-heading">{C.productos[p].nombre}</span>
+                      <span className="text-xs text-muted">{p === 'base' ? C.productos.base.detalle.split('. ')[0] + '.' : C.campusPrecio}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <Field label={R.nombreEscuela}>{(id) => <Input id={id} value={escuela.nombre} onChange={(e) => setEscuela({ ...escuela, nombre: e.target.value })} autoComplete="organization" />}</Field>
             <CampoSubdominio label={R.direccionEscuela} ayuda={R.ayudaSubdominio} valor={subdominio} onChange={(v) => setSubEditado(v)} onOcupado={subEditado === null ? alOcupado : undefined} />
             <fieldset>
@@ -270,6 +292,7 @@ export function RegistroEscuela() {
             <div><dt className="text-muted">{R.rContacto}</dt><dd className="font-semibold break-all text-heading">{escuela.correoContacto}</dd></div>
             <div><dt className="text-muted">{R.rAdministrador}</dt><dd className="font-semibold break-all text-heading">{admin.nombre} · {admin.correo}</dd></div>
             <div><dt className="text-muted">{R.rExcel}</dt><dd className="font-semibold text-heading">{lectura && validas ? R.rParaImportar(plural(validas, R.tipos[tipo][0], R.tipos[tipo][1])) : R.rDespues}</dd></div>
+            <div><dt className="text-muted">{C.productoTitulo}</dt><dd className="font-semibold text-heading" data-resumen-producto={producto}>{C.productos[producto].nombre}</dd></div>
             <div><dt className="text-muted">{R.rPrueba}</dt><dd className="font-semibold text-heading">{R.r30}</dd></div>
           </dl>
           <section className="grid gap-3 rounded-xl border border-line p-4" aria-labelledby="registro-plan" data-registro-plan>
@@ -289,7 +312,14 @@ export function RegistroEscuela() {
                 ))}
               </fieldset>
             </div>
-            {alumnosPlan >= 1 && <PrecioPlan alumnos={alumnosPlan} plan={frecuencia} conEscala />}
+            {alumnosPlan >= 1 && incluyeGestion(producto) && <PrecioPlan alumnos={alumnosPlan} plan={frecuencia} conEscala />}
+            {alumnosPlan >= 1 && incluyeCampus(producto) && (
+              <div className="grid gap-1" data-registro-campus={cotizarProducto(alumnosPlan, frecuencia, producto).campus}>
+                <p className="text-sm font-semibold text-heading">{C.campusMensualDetalle(alumnosPlan, cotizarProducto(alumnosPlan, 'mensual', producto).campusMensual)}</p>
+                {frecuencia === 'anual' && <p className="text-xs text-muted">{C.campusAnual}</p>}
+                {producto === 'ambos' && <p className="text-sm" data-registro-total={cotizarProducto(alumnosPlan, frecuencia, producto).total}>{C.total}: {formatMoney(cotizarProducto(alumnosPlan, frecuencia, producto).total)} ({C.ivaIncluido})</p>}
+              </div>
+            )}
           </section>
           <AceptarTerminos checked={aceptaTerminos} onChange={(v) => { setAceptaTerminos(v); if (v) setError('') }} />
           </>

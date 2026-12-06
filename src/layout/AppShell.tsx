@@ -230,7 +230,8 @@ export function AppShell() {
             </span>
             {/* Buscador global con filtros (escritorio y tableta: campo; celular: lupa) */}
             <span className="hidden flex-1 md:block lg:hidden" aria-hidden="true" />
-            <BuscadorGlobal />
+            {/* Mensaje 48: con solo campus no hay nada de gestión que buscar. */}
+            {session.producto !== 'campus' ? <BuscadorGlobal /> : <span className="flex-1" aria-hidden="true" />}
             <div className="ml-auto flex items-center gap-1 sm:gap-1.5 md:ml-0">
               <Link to="/notificaciones" className={`${BOTON_BARRA} relative inline-flex`} aria-label={notes > 0 ? tx.notificacionesSinLeer(notes) : tx.notificaciones}>
                 <Icon name="campana" />

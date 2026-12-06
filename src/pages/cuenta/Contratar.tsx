@@ -7,7 +7,8 @@ import { cuentaApi, hayServidor } from '../../data/cuenta'
 import { DOCUMENTOS, DOCUMENTOS_ACEPTABLES, hashDocumento, type DocumentoAceptable } from '../../data/legal'
 import { formatDate, formatMoney } from '../../lib/format'
 import { useIdioma } from '../../lib/idioma'
-import { cotizar, tablaTarifas, type PlanPago } from '../../lib/planes'
+import { tablaTarifas, type PlanPago } from '../../lib/planes'
+import { cotizarProducto, incluyeCampus, incluyeGestion, PRODUCTOS } from '../../lib/productos'
 import type { EstadoContratacion, EvidenciaScroll, ResultadoContratacion } from '../../lib/suscripcion'
 import { CLAVE_ORDEN, descargarAcuerdos, descargarLicencia } from '../../lib/suscripcionCliente'
 import { useStore } from '../../state/context'
@@ -82,7 +83,7 @@ export function Contratar() {
   const alumnos = est ? (est.alumnosRegistrados > 0 ? est.alumnosRegistrados : Math.floor(Number(estimados))) : 0
   const alumnosValidos = Number.isFinite(alumnos) && alumnos >= 1 && alumnos <= 100_000
   const tarifas = tablaTarifas(est?.versionTarifas)
-  const cot = useMemo(() => (est && plan && alumnosValidos ? cotizar(alumnos, plan, est.fundadora, tarifas) : null), [est, plan, alumnos, alumnosValidos, tarifas])
+  const cot = useMemo(() => (est && plan && alumnosValidos ? cotizarProducto(alumnos, plan, est.producto, est.fundadora, tarifas) : null), [est, plan, alumnos, alumnosValidos, tarifas])
   const necesitaLeer = !!est && (!est.aceptacionVigente || releer)
   const docsPendientes = necesitaLeer ? DOCUMENTOS_ACEPTABLES.filter((d) => !evidencias[d]).length : 0
   const textoDesfasado = !!est && Object.keys(hashes).length === 3 && est.documentos.some((d) => hashes[d.id] !== d.hash)
@@ -123,12 +124,30 @@ export function Contratar() {
 
   const subtitulo = cuenta ? C.subtitulo(cuenta.escuela.nombre) : undefined
   if (!hayServidor()) return <AuthLayout title={C.titulo}><Notice tone="info">{C.sinServidor}</Notice></AuthLayout>
+  // Mensaje 48 (T3): sin sesión, /contratar ofrece los tres escenarios. Todos usan el mismo registro de escuela.
   if (!cuenta)
     return (
-      <AuthLayout title={C.titulo}>
-        <div className="grid gap-3">
+      <AuthLayout title={C.titulo} wide>
+        <div className="grid gap-4" data-oferta-productos>
+          <div className="grid gap-1">
+            <h2 className="text-lg font-bold text-heading">{C.productoTitulo}</h2>
+            <p className="text-sm text-muted">{C.productoAyuda}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {PRODUCTOS.map((p) => (
+              <div key={p} className="grid content-between gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm" data-oferta={p}>
+                <div className="grid gap-1">
+                  <h3 className="font-bold text-heading">{C.productos[p].nombre}</h3>
+                  <p className="text-sm text-muted">{C.productos[p].detalle}</p>
+                </div>
+                <Link to={`/registro-escuela?producto=${p}`} className="font-semibold text-link underline" data-empezar={p}>
+                  {C.empezarCon(C.productos[p].nombre.toLowerCase())}
+                </Link>
+              </div>
+            ))}
+          </div>
           <Notice tone="info">{C.sinSesion}</Notice>
-          <Link to="/iniciar-sesion" className="font-semibold text-link underline">{C.iniciarSesion}</Link>
+          <Link to="/iniciar-sesion" className="w-fit font-semibold text-link underline">{C.iniciarSesion}</Link>
         </div>
       </AuthLayout>
     )
@@ -196,7 +215,7 @@ export function Contratar() {
       </AuthLayout>
     )
 
-  const precioDe = (p: PlanPago) => cotizar(alumnosValidos ? alumnos : Math.max(1, est.alumnosRegistrados), p, est.fundadora, tarifas)
+  const precioDe = (p: PlanPago) => cotizarProducto(alumnosValidos ? alumnos : Math.max(1, est.alumnosRegistrados), p, est.producto, est.fundadora, tarifas)
   const alumnosPrecio = alumnosValidos ? alumnos : Math.max(1, est.alumnosRegistrados)
   const PASOS = 4
   const caja = 'grid gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5'
@@ -209,6 +228,8 @@ export function Contratar() {
         <section className={caja} aria-labelledby="paso-plan" data-paso="plan">
           <p className="text-xs font-bold tracking-wide text-muted uppercase">{C.paso(1, PASOS)}</p>
           <h2 id="paso-plan" className="text-lg font-bold text-heading">{C.planTitulo}</h2>
+          <p className="text-sm font-semibold text-heading" data-producto-contratar={est.producto}>{C.productoContratado(C.productos[est.producto].nombre)}</p>
+          <p className="text-xs text-muted">{C.cambiarProducto}</p>
           {est.alumnosRegistrados > 0 ? (
             <p className="text-sm" data-alumnos-registrados={est.alumnosRegistrados}>{C.alumnosRegistrados(est.alumnosRegistrados)}</p>
           ) : (
@@ -231,8 +252,14 @@ export function Contratar() {
               )
             })}
           </fieldset>
-          {(est.alumnosRegistrados > 0 || alumnosValidos) && <PrecioPlan alumnos={alumnosPrecio} plan={plan} fundadora={est.fundadora} tarifas={tarifas} conEscala />}
-          {est.fundadora && <Notice tone="exito">{C.fundador}</Notice>}
+          {(est.alumnosRegistrados > 0 || alumnosValidos) && incluyeGestion(est.producto) && <PrecioPlan alumnos={alumnosPrecio} plan={plan} fundadora={est.fundadora} tarifas={tarifas} conEscala />}
+          {(est.alumnosRegistrados > 0 || alumnosValidos) && incluyeCampus(est.producto) && (
+            <div className="grid gap-1 rounded-xl border border-line p-3" data-precio-campus={precioDe('mensual').campusMensual}>
+              <p className="text-sm font-semibold text-heading">{C.campusMensualDetalle(alumnosPrecio, precioDe('mensual').campusMensual)}</p>
+              <p className="text-xs text-muted">{C.campusAnual}</p>
+            </div>
+          )}
+          {est.fundadora && incluyeGestion(est.producto) && <Notice tone="exito">{C.fundador}</Notice>}
         </section>
 
         {/* (b) Resumen con IVA */}
@@ -241,6 +268,14 @@ export function Contratar() {
           <h2 id="paso-resumen" className="text-lg font-bold text-heading">{C.resumenTitulo}</h2>
           {cot ? (
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm" data-resumen>
+              {cot.producto === 'ambos' && (
+                <>
+                  <dt>{C.lineaGestion}</dt>
+                  <dd className="text-right" data-resumen-gestion={cot.gestion}>{formatMoney(cot.gestion)}</dd>
+                  <dt>{C.lineaCampus}</dt>
+                  <dd className="text-right" data-resumen-campus={cot.campus}>{formatMoney(cot.campus)}</dd>
+                </>
+              )}
               <dt>{C.precioLista}</dt>
               <dd className="text-right">{formatMoney(cot.mensual)}</dd>
               <dt>{C.porAlumno}</dt>

@@ -3,7 +3,7 @@ import type { Role, Session, SubjectColor } from '../data/types'
 import { textosDe, type Textos } from '../lib/idioma'
 import type { EtiquetaMenu, GrupoMenu, RutaMenu } from '../lib/idiomaPanel'
 import { inicioDe, puedeAbrir, puedeVer } from '../lib/roles'
-import { RUTA_AULA } from '../lib/campus'
+import { RUTA_CAMPUS, rutaPermitida } from '../lib/productos'
 
 /** Textos del marco en el idioma elegido (Mensaje 27). Sin ellos, español. */
 type TextosPanel = Textos['panel']
@@ -28,8 +28,8 @@ export interface NavItem {
 const NAV: Record<Role, NavDef[]> = {
   admin: [
     { to: '/admin', icon: 'inicio', end: true },
-    // Mensaje 47: pestaña Campus (aula virtual). Solo con la cuenta de la escuela, nunca en la demo pública.
-    { to: RUTA_AULA, icon: 'campus' },
+    // Mensaje 48: pestaña Campus (aula virtual del Mensaje 47). Solo se ve si el derecho incluye campus.
+    { to: RUTA_CAMPUS, icon: 'campus' },
     { to: '/admin/entradas', icon: 'qr' },
     { to: '/admin/alumnos', icon: 'alumnos' },
     { to: '/avisos', icon: 'avisos' },
@@ -48,7 +48,7 @@ const NAV: Record<Role, NavDef[]> = {
   ],
   docente: [
     { to: '/docente', icon: 'inicio', end: true },
-    { to: RUTA_AULA, icon: 'campus' },
+    { to: RUTA_CAMPUS, icon: 'campus' },
     { to: '/docente/entradas', icon: 'qr' },
     { to: '/docente/novedades', icon: 'camara' },
     { to: '/docente/chat', icon: 'chat' },
@@ -60,7 +60,7 @@ const NAV: Record<Role, NavDef[]> = {
   ],
   familia: [
     { to: '/familia', icon: 'hijo', end: true },
-    { to: RUTA_AULA, icon: 'campus' },
+    { to: RUTA_CAMPUS, icon: 'campus' },
     { to: '/familia/qr', icon: 'qr' },
     { to: '/familia/chat', icon: 'chat' },
     { to: '/avisos', icon: 'avisos' },
@@ -70,7 +70,7 @@ const NAV: Record<Role, NavDef[]> = {
   ],
   alumno: [
     { to: '/alumno', icon: 'inicio', end: true },
-    { to: RUTA_AULA, icon: 'campus' },
+    { to: RUTA_CAMPUS, icon: 'campus' },
     { to: '/alumno/horario', icon: 'horario' },
     { to: '/alumno/tareas', icon: 'tareas' },
     { to: '/alumno/calificaciones', icon: 'calificaciones' },
@@ -150,10 +150,15 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
   ],
 }
 
-type QuienNavega = Pick<Session, 'role' | 'permisos' | 'conCuenta'>
+type QuienNavega = Pick<Session, 'role' | 'permisos' | 'conCuenta' | 'producto'>
 
-/** Mensaje 47: el campus virtual solo existe con la cuenta de la escuela (sin demo pública del campus). */
-const conCampus = (who: QuienNavega) => (d: NavDef) => d.to !== RUTA_AULA || !!who.conCuenta
+/**
+ * Qué pantallas del menú se ven:
+ * - Mensaje 47: el campus virtual solo existe con la cuenta de la escuela (sin demo pública del campus).
+ * - Mensaje 48: el derecho de la escuela (base, campus o ambos) decide si aparece Campus y, con solo campus,
+ *   deja únicamente Campus, Usuarios y roles y Configuración/Perfil.
+ */
+const visible = (who: QuienNavega) => (d: NavDef) => (d.to !== RUTA_CAMPUS || !!who.conCuenta) && rutaPermitida(who.producto, d.to)
 
 /** E2: ¿el personal con rol tiene alguna sección de configuración? Sin ella, su menú no dice «Configuración». */
 const sinConfiguracion = (who: QuienNavega) => who.role === 'admin' && !!who.permisos && !puedeVer(who.permisos, 'configuracion')
@@ -185,16 +190,16 @@ export const hubFor = (who: QuienNavega, tx: TextosPanel = ES) => {
       ajustes: !sin,
       title: sin ? tx.hub.masOpciones : tx.hub.configuracion,
       subtitle: who.permisos ? tx.hub.subRol : tx.hub.subDireccion,
-      items: tarjetas('admin', ADMIN_SETTINGS, tx).filter((i) => puedeAbrir(who.permisos, i.to)),
+      items: tarjetas('admin', ADMIN_SETTINGS, tx).filter((i) => puedeAbrir(who.permisos, i.to) && rutaPermitida(who.producto, i.to)),
     }
   }
-  return { to: '/mas', label: tx.hub.mas, short: undefined, ajustes: false, title: tx.hub.masOpciones, subtitle: tx.hub.subMas, items: tarjetas(who.role, MORE_ITEMS[who.role], tx) }
+  return { to: '/mas', label: tx.hub.mas, short: undefined, ajustes: false, title: tx.hub.masOpciones, subtitle: tx.hub.subMas, items: tarjetas(who.role, MORE_ITEMS[who.role], tx).filter((i) => rutaPermitida(who.producto, i.to)) }
 }
 
 /** Menú del perfil; el personal con rol solo ve los módulos de su rol. */
 export const navFor = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
-  if (who.role !== 'admin') return NAV[who.role].filter(conCampus(who)).map((d) => etiquetar(d, tx))
-  const items = NAV.admin.filter((i) => puedeAbrir(who.permisos, i.to) && conCampus(who)(i))
+  if (who.role !== 'admin') return NAV[who.role].filter(visible(who)).map((d) => etiquetar(d, tx))
+  const items = NAV.admin.filter((i) => puedeAbrir(who.permisos, i.to) && visible(who)(i))
   // E2: un rol sin secciones de configuración (Caja, Control Escolar…) no ve «Configuración»; ve «Mi perfil».
   return (sinConfiguracion(who) ? items.map((i) => (i.to === '/admin/ajustes' ? PERFIL_ITEM : i)) : items).map((d) => etiquetar(d, tx))
 }
@@ -223,7 +228,7 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-const CAMPUS: GrupoDef = { id: 'campus', icon: 'campus', rutas: [RUTA_AULA], suelto: true, destacado: true }
+const CAMPUS: GrupoDef = { id: 'campus', icon: 'campus', rutas: [RUTA_CAMPUS], suelto: true, destacado: true }
 
 const GRUPOS: Record<Role, GrupoDef[]> = {
   admin: [
@@ -310,7 +315,12 @@ export const barFor = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
 
 /** Inicio de cada sesión: el personal con rol entra a la primera sección que puede abrir. */
 export const homeFor = (who: QuienNavega): string =>
-  who.role === 'admin' && who.permisos ? inicioDe(who.permisos, [...NAV.admin.filter(conCampus(who)).map((i) => i.to), ...ADMIN_SETTINGS.map((i) => i.to)]) : `/${who.role}`
+  // Mensaje 48: con solo campus, todos los perfiles entran al Campus.
+  who.producto === 'campus'
+    ? RUTA_CAMPUS
+    : who.role === 'admin' && who.permisos
+      ? inicioDe(who.permisos, [...NAV.admin.filter(visible(who)).map((i) => i.to), ...ADMIN_SETTINGS.map((i) => i.to)].filter((r) => rutaPermitida(who.producto, r)))
+      : `/${who.role}`
 
 /** ¿La ruta pertenece a la pantalla de tarjetas? (para marcar la pestaña activa en el celular) */
 export const inHub = (who: QuienNavega, pathname: string) => {
@@ -320,7 +330,7 @@ export const inHub = (who: QuienNavega, pathname: string) => {
 
 /** Módulo de EDUGRID al que pertenece cada vista (se muestra arriba del título). */
 const MODULES: [prefix: string, name: string][] = [
-  [RUTA_AULA, 'EDUGRID Campus'],
+  [RUTA_CAMPUS, 'EDUGRID Campus'],
   ['/familia/pagos', 'EDUGRID Pay'],
   ['/alumno/pagos', 'EDUGRID Pay'],
   ['/admin/cobro', 'EDUGRID Pay'],

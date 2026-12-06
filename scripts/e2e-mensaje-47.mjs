@@ -32,7 +32,8 @@ const api = async (ruta, cuerpo, token) => {
 const sufijo = Date.now().toString(36)
 const CLAVE = 'Campus-2026-ok'
 const registrar = async (nombre, correo) => {
-  const r = await api('cuenta/registro', { aceptaTerminos: true, escuela: { nombre, niveles: ['primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: 'Dirección (prueba)', correo, contrasena: CLAVE } })
+  // Mensaje 48: el campus se contrata; estas escuelas de prueba eligen gestión + campus («ambos»).
+  const r = await api('cuenta/registro', { aceptaTerminos: true, producto: 'ambos', escuela: { nombre, niveles: ['primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: 'Dirección (prueba)', correo, contrasena: CLAVE } })
   if (r.status !== 201) fail(`registro ${nombre}: ${JSON.stringify(r.body)}`)
   return r.body
 }
