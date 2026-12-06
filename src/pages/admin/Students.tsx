@@ -1,6 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { CurpField } from '../../components/CurpField'
+import { errorCurp, normalizarCurp } from '../../lib/importar'
 import { Link, useSearchParams } from 'react-router'
-import { Avatar, Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Table, Switch, TD, TH } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Table, Switch, TD, TH } from '../../components/ui'
+import { PersonAvatarButton } from '../../components/PersonPhotos'
 import type { Guardian, Level, Student } from '../../data/types'
 import { formatMoney, nowISO, uid, plural } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
@@ -17,7 +20,6 @@ import { isPreschool } from '../../lib/scope'
 import { DateInput } from '../../components/DateInput'
 import { carrerasDe, gradosDeCarrera, gradosUniversidadSinCarrera } from '../../lib/carreras'
 
-const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
 
 export function Students() {
   const { db } = useApp()
@@ -128,7 +130,7 @@ export function Students() {
                   <tr key={s.id}>
                     <td className={TD}>
                       <div className="flex items-center gap-3">
-                        <Avatar name={studentName(s)} src={s.photo} size={36} />
+                        <PersonAvatarButton table="students" id={s.id} name={studentName(s)} photo={s.photo} profilePhoto={s.profilePhoto} size={36} />
                         <div className="min-w-0">
                           <Link to={`/alumnos/${s.id}`} className="font-semibold text-link no-underline hover:underline">
                             {studentName(s)}
@@ -166,6 +168,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
   const invitar = useInvitar()
   const [form, setForm] = useState({ firstName: '', lastName: '', birthDate: '', curp: '', groupId: '', guardianMode: 'nuevo' as 'nuevo' | 'existente', guardianId: '', gFirst: '', gLast: '', gRelation: 'Madre' as Guardian['relation'], gEmail: '', gPhone: '', consent: false })
   const [error, setError] = useState('')
+  const [revisarCurp, setRevisarCurp] = useState(false)
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }))
   // Universidad (Mensaje 26): primero la carrera, luego el semestre y el grupo. «» = semestres generales (sin carrera).
   const [uni, setUni] = useState<{ on: boolean; carreraId: string; gradeId: string }>({ on: false, carreraId: '', gradeId: '' })
@@ -189,9 +192,9 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
-    const curp = form.curp.trim().toUpperCase()
+    const curp = normalizarCurp(form.curp)
     if (!form.firstName.trim() || !form.lastName.trim() || !form.birthDate || !form.groupId) return setError('Completa nombre, apellidos, fecha de nacimiento y grupo.')
-    if (curp && !CURP_RE.test(curp)) return setError('La CURP no tiene el formato correcto (18 caracteres).')
+    if (errorCurp(curp)) return setRevisarCurp(true)
     if (form.guardianMode === 'nuevo' && (!form.gFirst.trim() || !form.gLast.trim() || !form.gPhone.trim())) return setError('Escribe nombre, apellidos y teléfono de la madre, padre, tutora o tutor.')
     if (form.guardianMode === 'existente' && !form.guardianId) return setError('Elige a la madre, padre, tutora o tutor.')
     if (!form.consent) return setError('Para inscribir a un menor se necesita el consentimiento de su madre, padre, tutora o tutor.')
@@ -232,7 +235,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
         <Field label="Nombre(s)">{(id) => <Input id={id} value={form.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="off" />}</Field>
         <Field label="Apellidos">{(id) => <Input id={id} value={form.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="off" />}</Field>
         <Field label="Fecha de nacimiento">{(id) => <DateInput id={id} value={form.birthDate} onChange={(v) => set('birthDate', v)} />}</Field>
-        <Field label="CURP (opcional)" hint="Puedes capturarla después">{(id) => <Input id={id} value={form.curp} maxLength={18} onChange={(e) => set('curp', e.target.value.toUpperCase())} />}</Field>
+        <CurpField label="CURP (opcional)" hint="Puedes capturarla después" value={form.curp} onChange={(v) => set('curp', v)} revisar={revisarCurp} onBlur={() => setRevisarCurp(true)} />
         <div className="sm:col-span-2">
           <Field label="Grupo">
             {(id) => (

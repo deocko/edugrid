@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { CurpField } from '../../components/CurpField'
+import { errorCurp, normalizarCurp } from '../../lib/importar'
 import { useParams } from 'react-router'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { AccessDenied } from '../../components/guards'
@@ -13,7 +15,7 @@ import { studentBalance } from '../../lib/finance'
 import { grupoDeCarreraInactiva } from '../../lib/carreras'
 import { LEVEL_LABEL, canSeeStudent, groupLabel, homeroomName, levelOfGroup, roomName, schoolLevels, studentName } from '../../lib/scope'
 import { DayLog } from '../../components/DayLog'
-import { StudentPhoto } from '../../components/StudentPhoto'
+import { PersonPhotos } from '../../components/PersonPhotos'
 import { QrCode } from '../../components/QrCode'
 import { formatQrCode, newQrCode, qrPayload } from '../../lib/qr'
 import { useApp } from '../../state/context'
@@ -72,7 +74,7 @@ export function StudentDetail() {
       </Modal>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Datos generales">
-          <StudentPhoto student={student} />
+          <div className="mb-4"><PersonPhotos table="students" id={student.id} name={studentName(student)} photo={student.photo} profilePhoto={student.profilePhoto} /></div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
             <dt className="text-muted">Nacimiento</dt>
             <dd className="text-heading">{formatDate(student.birthDate)}</dd>
@@ -181,17 +183,17 @@ function EntregasAlumno({ studentId }: { studentId: string }) {
   )
 }
 
-const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
-
 function EditStudent({ student, onDone }: { student: Student; onDone: () => void }) {
   const { db, act } = useApp()
   const [form, setForm] = useState({ firstName: student.firstName, lastName: student.lastName, birthDate: student.birthDate, curp: student.curp === 'PENDIENTE' ? '' : student.curp, groupId: student.groupId })
   const [error, setError] = useState('')
+  const [revisarCurp, setRevisarCurp] = useState(false)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const curp = form.curp.trim().toUpperCase()
+    setError('')
+    const curp = normalizarCurp(form.curp)
     if (!form.firstName.trim() || !form.lastName.trim() || !form.birthDate) return setError('Completa nombre, apellidos y fecha de nacimiento.')
-    if (curp && !CURP_RE.test(curp)) return setError('La CURP no tiene el formato correcto (18 caracteres).')
+    if (errorCurp(curp)) return setRevisarCurp(true)
     const changes: string[] = []
     if (form.groupId !== student.groupId) changes.push(`cambio de grupo a ${groupLabel(db, form.groupId)}`)
     if (`${form.firstName} ${form.lastName}` !== `${student.firstName} ${student.lastName}`) changes.push('nombre')
@@ -205,7 +207,7 @@ function EditStudent({ student, onDone }: { student: Student; onDone: () => void
       <Field label="Nombre(s)">{(id) => <Input id={id} value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />}</Field>
       <Field label="Apellidos">{(id) => <Input id={id} value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />}</Field>
       <Field label="Fecha de nacimiento">{(id) => <DateInput id={id} value={form.birthDate} onChange={(v) => setForm({ ...form, birthDate: v })} />}</Field>
-      <Field label="CURP">{(id) => <Input id={id} value={form.curp} maxLength={18} onChange={(e) => setForm({ ...form, curp: e.target.value.toUpperCase() })} />}</Field>
+      <CurpField label="CURP" value={form.curp} onChange={(curp) => setForm({ ...form, curp })} revisar={revisarCurp} onBlur={() => setRevisarCurp(true)} />
       <div className="sm:col-span-2">
         <Field label="Grupo" hint="Al cambiar de grupo, el historial de asistencia y calificaciones se conserva.">
           {(id) => (
