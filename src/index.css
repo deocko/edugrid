@@ -319,3 +319,9 @@ html.a11y-sin-movimiento .boton-a11y:focus-visible {
     display: none !important;
   }
 }
+
+/* Mensaje 46: el inicio estático de dist/index.html (para buscadores) no se ve cuando la dirección abre otra
+   pantalla; public/tema.js pone esta clase antes de pintar y React monta encima como siempre. */
+html.sin-inicio-estatico [data-inicio-estatico] {
+  display: none;
+}

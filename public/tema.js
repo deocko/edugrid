@@ -17,3 +17,25 @@ try {
   if (a.subrayarEnlaces === true) c.add('a11y-subrayar')
   if (a.resaltarFoco === true) c.add('a11y-foco')
 } catch (e) {}
+
+// Mensaje 46: dist/index.html trae el inicio público ya escrito dentro de #root (para los buscadores).
+// Si esta dirección no abre ese inicio (otra ruta #/…, la escuela en el subdominio o en ?escuela=, una
+// sesión guardada o el idioma inglés), se oculta antes de pintar y React monta como siempre, sin parpadeo.
+try {
+  var h = location.hostname.toLowerCase().replace(/\.$/, '')
+  var ruta = location.hash.split('?')[0]
+  var conEscuela =
+    (/\.edugrid\.mx$/.test(h) && h !== 'www.edugrid.mx') ||
+    /[?&]escuela=/.test(location.search) ||
+    /[?&]escuela=/.test(location.hash)
+  if (
+    (ruta !== '' && ruta !== '#' && ruta !== '#/') ||
+    conEscuela ||
+    localStorage.getItem('edugrid.sesion') ||
+    localStorage.getItem('edugrid.demo.sesion') ||
+    localStorage.getItem('edugrid.idioma') === 'en'
+  )
+    document.documentElement.classList.add('sin-inicio-estatico')
+} catch (e) {
+  document.documentElement.classList.add('sin-inicio-estatico')
+}
