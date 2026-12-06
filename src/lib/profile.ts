@@ -13,7 +13,7 @@ export interface Profile {
   profilePhoto: string | null
   /** Foto institucional que tomó la escuela al empadronar (solo la cambia la dirección). */
   institutionalPhoto: string | null
-  /** Foto que se muestra en el menú: la de perfil o, si no hay, la institucional. */
+  /** Lo que se muestra en el menú: solo el avatar (sin él, las iniciales). */
   avatar: string | null
   email: string
   phone: string
@@ -21,8 +21,11 @@ export interface Profile {
   hasPhone: boolean
 }
 
-/** La imagen que se muestra de una persona: su avatar o, si no eligió uno, la foto institucional. */
-export const avatarOf = (p?: { photo?: string | null; profilePhoto?: string | null }) => p?.profilePhoto ?? p?.photo ?? null
+/**
+ * Avatar de una persona: solo la imagen que ella eligió. Nunca cae a la foto institucional
+ * (esa es para identificar y solo se ve donde hace falta); sin avatar se muestran sus iniciales.
+ */
+export const avatarOf = (p?: { profilePhoto?: string | null }) => p?.profilePhoto ?? null
 
 export function profileOf(db: Database, session: Session): Profile {
   const table = TABLE[session.role]

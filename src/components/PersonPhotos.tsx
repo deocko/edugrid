@@ -1,5 +1,6 @@
 import { useRef, useState, type UIEvent } from 'react'
 import { compressAvatar } from '../lib/photo'
+import { avatarOf } from '../lib/profile'
 import { useApp } from '../state/context'
 import { Icon } from './Icon'
 import { Avatar, Button, FilePickButton, Modal, Notice } from './ui'
@@ -167,7 +168,7 @@ export function PersonAvatarButton({ size = 40, ...p }: PersonPhotosProps & { si
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-full" aria-label={`Ver fotos de ${p.name}`}>
-        <Avatar name={p.name} src={p.profilePhoto ?? p.photo} size={size} />
+        <Avatar name={p.name} src={avatarOf(p)} size={size} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Fotos de ${p.name}`}>
         <PersonPhotos {...p} />

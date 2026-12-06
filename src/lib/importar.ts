@@ -211,7 +211,18 @@ const fechaISO = (t: string): string | null => {
   if (f.getFullYear() !== y || f.getMonth() !== mo - 1 || f.getDate() !== d || y < 1950) return null
   return `${y}-${p2(mo)}-${p2(d)}`
 }
-const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
+export const CURP_RE = /^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/
+/** CURP como se guarda: mayúsculas y sin espacios. */
+export const normalizarCurp = (v: string) => v.replace(/\s+/g, '').toUpperCase()
+/**
+ * Error de la CURP o «» si está bien o vacía (es opcional). Se vuelve a evaluar con cada tecla,
+ * así el aviso desaparece en cuanto la CURP queda correcta.
+ */
+export const errorCurp = (v: string) => {
+  const c = normalizarCurp(v)
+  if (!c || CURP_RE.test(c)) return ''
+  return c.length !== 18 ? `La CURP lleva 18 caracteres (llevas ${c.length}).` : 'La CURP no tiene el formato correcto: 4 letras, 6 números de la fecha, H o M, 5 letras, 1 letra o número y 1 número.'
+}
 /** Grado de ese nivel y número; en universidad, el de la carrera (o el semestre general si no tiene). */
 const gradoDe = (db: Database, nivel: Level, orden: number, carreraId?: string, extra: SchoolGrade[] = []) =>
   [...db.grades, ...extra].find((g) => g.level === nivel && g.order === orden && (g.carreraId ?? '') === (carreraId ?? ''))
@@ -427,7 +438,8 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
         const existe = !!gradoDb && db.groups.some((g) => g.gradeId === gradoDb.id && g.name.toUpperCase() === letra && (!ciclo || g.cycleId === ciclo.id))
         if (!existe) fila.grupoNuevo = `${carrera ? `${carrera.nombre} · ` : ''}${gradoDb?.name ?? GRADOS_POR_NIVEL[nivel][grado - 1]} ${letra}`
       }
-      if (datos.curp && !CURP_RE.test(datos.curp.toUpperCase())) e.push('La CURP no tiene el formato correcto (18 caracteres).')
+      const eCurp = errorCurp(datos.curp ?? '')
+      if (eCurp) e.push(eCurp)
       const conTutor = !!(datos.tutorNombre || datos.tutorApellidos || datos.tutorCorreo)
       if (conTutor && (!datos.tutorNombre || !datos.tutorApellidos)) e.push('Escribe nombre y apellidos de la persona tutora.')
       if (datos.tutorParentesco && !parentescoDe(datos.tutorParentesco)) e.push('El parentesco debe ser Madre, Padre, Tutor o Tutora.')
@@ -585,7 +597,7 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
     seq++
     const correo = correoDe(f.datos.correo ?? '')
     const alumno: Student = {
-      id: uid('al'), firstName: f.datos.nombre!, lastName: f.datos.apellidos!, birthDate: fechaISO(f.datos.fechaNacimiento ?? '') ?? '', curp: f.datos.curp ? f.datos.curp.toUpperCase() : 'PENDIENTE',
+      id: uid('al'), firstName: f.datos.nombre!, lastName: f.datos.apellidos!, birthDate: fechaISO(f.datos.fechaNacimiento ?? '') ?? '', curp: f.datos.curp ? normalizarCurp(f.datos.curp) : 'PENDIENTE',
       groupId: grupo.id, guardianIds: tutor ? [tutor.id] : [], enrollmentId: `${o.demo ? 'DEMO' : 'MAT'}-${String(seq).padStart(4, '0')}`, status: 'activo', createdAt: ahora, qrCode: qr,
       ...(correo ? { email: correo } : {}),
     }
