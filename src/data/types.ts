@@ -602,6 +602,11 @@ export interface Meta {
    * probar las llaves; el navegador no lo puede cambiar). Nunca lleva la llave privada.
    */
   conekta?: ConektaPublico
+  /**
+   * Mensaje 52: id del ciclo al que el servidor asigna los grupos de una escuela con solo el campus (los ciclos no
+   * viajan a esas escuelas). Lo agrega solo el GET de /api/datos con producto «campus»; no se guarda en la base.
+   */
+  cicloCampus?: string
 }
 
 export interface ConektaPublico {

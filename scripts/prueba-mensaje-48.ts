@@ -93,8 +93,8 @@ for (const role of ROLES) {
   for (const h of hubFor({ role, producto: 'campus' }).items) assert.ok(rutaPermitida('campus', h.to), `${role} campus: tarjeta ${h.to}`)
   assert.deepEqual(tiposPara({ role, producto: 'campus' }), [], `${role} campus: el buscador no ofrece nada de gestión`)
 }
-assert.deepEqual(navFor({ role: 'admin', producto: 'campus', conCuenta: true }).map((i) => i.to), [RUTA_CAMPUS, '/admin/ajustes', '/admin/permisos'])
-assert.deepEqual(hubFor({ role: 'admin', producto: 'campus' }).items.map((i) => i.to), ['/perfil', '/ajustes/notificaciones', '/admin/permisos', '/admin/suscripcion', '/privacidad'])
+assert.deepEqual(navFor({ role: 'admin', producto: 'campus', conCuenta: true }).map((i) => i.to), [RUTA_CAMPUS, '/admin/usuarios-campus', '/admin/ajustes', '/admin/permisos']) // Mensaje 52: + Usuarios del campus
+assert.deepEqual(hubFor({ role: 'admin', producto: 'campus' }).items.map((i) => i.to), ['/perfil', '/ajustes/notificaciones', '/admin/usuarios-campus', '/admin/permisos', '/admin/suscripcion', '/privacidad'])
 assert.deepEqual(hubFor({ role: 'docente', producto: 'campus' }).items.map((i) => i.to), ['/perfil', '/ajustes/notificaciones', '/privacidad'])
 // La pestaña es el aula del Mensaje 47 y sus cursos siguen el mismo derecho.
 assert.equal(RUTA_CAMPUS, RUTA_AULA)

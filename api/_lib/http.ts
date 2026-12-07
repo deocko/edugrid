@@ -52,7 +52,7 @@ import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchi
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import type { CatalogoTarifas } from '../../src/lib/planes.js'
-import { borrarMaterial, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
+import { asignarCicloCampus, borrarMaterial, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
@@ -402,6 +402,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       }
       // Mensaje 40: con la suscripción suspendida no se registran alumnos ni cargos nuevos (402). Leer y exportar, siempre.
       await revisarAltas(db, escuela, operacion, (entorno.ahora ?? (() => new Date()))())
+      // Mensaje 52: con solo el campus, el ciclo de los grupos nuevos lo pone el servidor (los ciclos no viajan).
+      operacion = await asignarCicloCampus(db, sesion, operacion, (entorno.ahora ?? (() => new Date()))())
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
     if (!operacion) {

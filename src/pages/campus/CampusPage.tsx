@@ -4,7 +4,7 @@ import { LinkButton, Notice } from '../../components/ui'
 import { AulaVirtual } from './AulaVirtual'
 import { Icon } from '../../components/Icon'
 import { homeFor } from '../../layout/nav'
-import { destinoCalificaciones, incluyeCampus, RUTA_CAMPUS, rutaPermitida } from '../../lib/productos'
+import { destinoCalificaciones, incluyeCampus, RUTA_CAMPUS, RUTA_USUARIOS_CAMPUS, rutaPermitida } from '../../lib/productos'
 import { useStore } from '../../state/context'
 
 /** Estado de navegación con el que se llega al Campus desde una ruta de gestión (escuela con solo campus). */
@@ -76,6 +76,8 @@ export function GuardaProducto() {
   const { session } = useStore()
   const { pathname } = useLocation()
   if (!session || rutaPermitida(session.producto, pathname)) return <Outlet />
+  // Mensaje 52: «Usuarios del campus» es solo para escuelas con solo el campus; con gestión, su lista es Alumnado.
+  if (pathname === RUTA_USUARIOS_CAMPUS || pathname.startsWith(`${RUTA_USUARIOS_CAMPUS}/`)) return <Navigate to={homeFor(session)} replace />
   const esCampus = pathname === RUTA_CAMPUS || pathname.startsWith(`${RUTA_CAMPUS}/`)
   if (esCampus) return session.conCuenta ? <SinCampus /> : <Outlet />
   if (incluyeCampus(session.producto)) return <Navigate to={RUTA_CAMPUS} replace state={{ rechazada: pathname } satisfies EstadoCampus} />

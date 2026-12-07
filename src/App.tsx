@@ -65,6 +65,7 @@ import { ProfilePage } from './pages/shared/ProfilePage'
 import { PushSettings } from './pages/shared/PushSettings'
 import { CursoPage } from './pages/campus/AulaVirtual'
 import { CampusPage, GuardaProducto } from './pages/campus/CampusPage'
+import { UsuariosCampus } from './pages/campus/UsuariosCampus'
 
 export function App() {
   const { status, error, session, resetDemo, esDemo, cuenta, logout } = useStore()
@@ -165,6 +166,8 @@ export function App() {
           <Route path="/admin/lugares-qr" element={<RequireRole roles={['admin']}><CheckinPlaces /></RequireRole>} />
           <Route path="/admin/datos-bancarios" element={<RequireRole roles={['admin']}><BankSettings /></RequireRole>} />
           <Route path="/admin/cobro" element={<RequireRole roles={['admin']}><CobroSettings /></RequireRole>} />
+          {/* Mensaje 52: lista de usuarios propia de las escuelas con solo el campus (GuardaProducto la cierra con gestión). */}
+          <Route path="/admin/usuarios-campus" element={<RequireRole roles={['admin']}><UsuariosCampus /></RequireRole>} />
           <Route path="/admin/permisos" element={<RequireRole roles={['admin']}><Permissions /></RequireRole>} />
           <Route path="/admin/respaldo" element={<RequireRole roles={['admin']}><RespaldoPage /></RequireRole>} />
           <Route path="/admin/suscripcion" element={<RequireRole roles={['admin']}><SuscripcionPage /></RequireRole>} />

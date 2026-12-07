@@ -16,6 +16,7 @@ import { ErrorCuenta } from './cuentas.js'
 import type { SesionPublica } from '../../src/data/cuentaTipos.js'
 import type { Course, CourseMaterial, Database, Homework, Meta, Student, TableName } from '../../src/data/types'
 import { firmaCoincide, PARTE_BASE64, primerosBytes, tipoBase } from '../../src/lib/entregas.js'
+import { CICLO_CAMPUS } from '../../src/lib/usuariosCampus.js'
 import { docenteDelCurso, MAX_NOMBRE_CURSO, revisarMaterial, TIPOS_MATERIAL, TOPE_MATERIAL } from '../../src/lib/campus.js'
 
 const TABLAS_CAMPUS: TableName[] = ['courses', 'courseMaterials']
@@ -126,9 +127,46 @@ export function soloProductoCampus(db: Database): Database {
     delete resto.bank
     delete resto.cobro
     delete resto.conekta
+    delete resto.checkinPlaces
+    // Mensaje 52: el ciclo de los grupos nuevos (el activo); si la escuela no tiene, el que crea el servidor.
+    resto.cicloCampus = cicloActivoDe(db) ?? CICLO_CAMPUS
     out.meta = { ...resto, ...(resto.cfdiConfig ? { cfdiConfig: { ...resto.cfdiConfig, rfcEmisor: '', razonSocial: '', regimenFiscal: '' } } : {}) }
   }
   return out as Database
+}
+
+// ───────────── Mensaje 52: grupos de una escuela con solo el campus (ciclo asignado por el servidor) ─────────────
+
+/**
+ * Un grupo necesita `cycleId`, pero los ciclos no viajan a una escuela con solo el campus (no son parte del campus).
+ * Decisión: el servidor es el dueño del ciclo. Toda escuela nace con su ciclo activo (registrarEscuela →
+ * datosEscuelaNueva); el GET le dice a la app cuál es en `meta.cicloCampus`, y al guardar un grupo el servidor
+ * IGNORA el `cycleId` que mande la app y pone el del ciclo activo. Si la escuela no tuviera ciclo activo, el
+ * servidor crea uno («Ciclo del campus», id fijo CICLO_CAMPUS) en el mismo lote. Así `cycles` sigue fuera de la
+ * lista permitida y la app no puede crear ni cambiar ciclos.
+ */
+export { CICLO_CAMPUS }
+const cicloActivoDe = (db: Pick<Database, 'cycles'>): string | undefined =>
+  [...(db.cycles ?? [])].filter((c) => c.active).sort((a, b) => b.startDate.localeCompare(a.startDate))[0]?.id
+
+/** Solo campus: fija el ciclo de los grupos que se crean (y agrega el ciclo si falta). Con gestión no cambia nada. */
+export async function asignarCicloCampus(db: Ejecutor, s: SesionPublica, o: Operacion, ahora: Date): Promise<Operacion> {
+  if (!esSoloCampus(s)) return o
+  const grupos = cambiosDe(o).filter((c) => c.op !== 'meta' && c.tabla === 'groups' && (c.op === 'insert' || c.op === 'upsert'))
+  if (grupos.length === 0) return o
+  const [f] = await enEscuela(db, s.escuela.id, [
+    { text: `select id from "cycles" where school_id = $1 and data->>'active' = 'true' order by data->>'startDate' desc limit 1`, params: [s.escuela.id] },
+  ])
+  let ciclo = f?.[0]?.id ? String(f[0].id) : null
+  const extra: Cambio[] = []
+  if (!ciclo) {
+    ciclo = CICLO_CAMPUS
+    const y = ahora.getUTCMonth() >= 7 ? ahora.getUTCFullYear() : ahora.getUTCFullYear() - 1
+    extra.push({ op: 'upsert', tabla: 'cycles', filas: [{ id: ciclo, name: 'Ciclo del campus', startDate: `${y}-08-01`, endDate: `${y + 1}-07-31`, active: true } as { id: string }] })
+  }
+  for (const c of grupos) if (c.op === 'insert' || c.op === 'upsert') c.filas = c.filas.map((g) => ({ ...g, cycleId: ciclo }))
+  if (extra.length === 0) return o
+  return { op: 'lote', operaciones: [...extra, ...(o.op === 'lote' ? o.operaciones : [o as Cambio])] }
 }
 
 /** Con producto «campus», los datos que recibe la sesión; con «base» o «ambos», exactamente los mismos de siempre. */
@@ -149,6 +187,8 @@ export async function revisarProducto(db: Ejecutor, s: SesionPublica, o: Operaci
     }
     if (c.tabla === 'audit' && c.op === 'insert') continue
     if (!TABLAS_CAMPUS_PRODUCTO.includes(c.tabla)) return `Intentó cambiar «${c.tabla}», que no es parte del campus, con solo el campus contratado`
+    // Mensaje 52: el ciclo de un grupo lo pone el servidor (asignarCicloCampus); no se cambia desde la app.
+    if (c.tabla === 'groups' && c.op === 'update' && ('cycleId' in c.cambios || c.quitar?.includes('cycleId'))) return 'Intentó cambiar el ciclo de un grupo con solo el campus contratado'
     if (c.tabla === 'homework') {
       if (c.op === 'insert' || c.op === 'upsert') {
         if ((c.filas as Homework[]).some((f) => !f.courseId)) return 'Intentó dejar una tarea fuera de un curso con solo el campus contratado'
