@@ -4,4 +4,6 @@
 // el servidor al guardar cada aceptación. El texto de cada documento vive en src/data/legal/.
 // Al cambiar el texto de cualquier documento (términos, aviso, acuerdo de tratamiento o licencia),
 // sube esta versión: una Escuela que ya aceptó otra versión tendrá que volver a leer y aceptar.
-export const TERMINOS_VERSION = '2026-12-05-borrador'
+// Mensaje 48: sube a 2026-12-06 por el campus virtual (producto, precio, añadir o quitar). Las escuelas que ya
+// aceptaron 2026-12-05 (hoy solo escuelas de prueba) tendrán que volver a leer y aceptar antes de pagar.
+export const TERMINOS_VERSION = '2026-12-06-borrador'

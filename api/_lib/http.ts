@@ -58,6 +58,7 @@ import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExte
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
 import {
   avisosDelDia,
+  cambiarCampus,
   cancelarSuscripcion,
   confirmarSuscripcion,
   crearOrdenSuscripcion,
@@ -486,6 +487,7 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   GET  suscripcion          Panel: estado, pagos, licencias, aceptaciones y avisos que no llegaron por correo.
  *   POST suscripcion-cancelar · suscripcion-reanudar · suscripcion-reenviar
  *   POST suscripcion-simular  (solo desarrollo y vista previa) Mueve fechas para probar avisos y suspensión.
+ *   POST suscripcion-campus   (Mensaje 48) { accion: 'agregar' | 'quitar' } — añade (prorrateado) o quita el campus virtual.
  *   GET|POST suscripcion-avisos  Cron diario (CRON_SECRET): avisos de vencimiento/suspensión y licencias pendientes.
  */
 async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown, req: Request, accion: string): Promise<void> {
@@ -556,6 +558,8 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
           return responder(h, 200, await reenviarLicencia(db, s, c.pagoId, sus()))
         case 'suscripcion-simular':
           return responder(h, 200, await simularSuscripcion(db, s, c.accion, sus()))
+        case 'suscripcion-campus':
+          return responder(h, 200, await cambiarCampus(db, s, c, sus()))
         default:
           return responder(h, 404, { error: 'Acción desconocida.' })
       }

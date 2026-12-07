@@ -525,9 +525,30 @@ end $$`,
       `alter table "adjuntos" add column if not exists partes integer not null default 0`,
     ],
   },
-  // La 16 la reserva el PR #47 (campus en 3 escenarios, Mensaje 48), abierto cuando se escribió esta. Las
-  // migraciones se aplican por número faltante, así que da igual cuál se fusione primero: si la 17 llega antes,
-  // la 16 se aplica después sin problema (al fusionar, dejar la 16 antes de la 17 en esta lista).
+  {
+    version: 16,
+    nombre: 'Derecho de producto de la suscripción (Mensaje 48): base, campus o ambos; pago del campus prorrateado',
+    sql: [
+      // Lo que la Escuela tiene contratado ahora (lo que cobra la siguiente renovación). Las escuelas que ya
+      // existían quedan en «base» (solo gestión), como hasta hoy.
+      `alter table "suscripcion_estado" add column if not exists producto text not null default 'base'`,
+      `alter table "suscripcion_estado" drop constraint if exists suscripcion_estado_producto_check`,
+      `alter table "suscripcion_estado" add constraint suscripcion_estado_producto_check check (producto in ('base', 'campus', 'ambos'))`,
+      // Cuándo deja de verse el campus si la Escuela lo quitó (fin del ciclo pagado). Solo informativo.
+      `alter table "suscripcion_estado" add column if not exists campus_baja_at timestamptz`,
+      // Cada periodo pagado guarda su derecho (activación y renovación) y cuánto fue de campus.
+      // concepto «campus» = pago del campus añadido a mitad del ciclo (prorrateado hasta el fin del periodo).
+      `alter table "suscripciones" add column if not exists producto text not null default 'base'`,
+      `alter table "suscripciones" drop constraint if exists suscripciones_producto_check`,
+      `alter table "suscripciones" add constraint suscripciones_producto_check check (producto in ('base', 'campus', 'ambos'))`,
+      `alter table "suscripciones" add column if not exists concepto text not null default 'periodo'`,
+      `alter table "suscripciones" drop constraint if exists suscripciones_concepto_check`,
+      `alter table "suscripciones" add constraint suscripciones_concepto_check check (concepto in ('periodo', 'campus'))`,
+      `alter table "suscripciones" add column if not exists campus numeric(12, 2) not null default 0`,
+    ],
+  },
+  // La 17 (Mensaje 45) se fusionó antes que la 16: las migraciones se aplican por número faltante, así que una base
+  // que ya tenía la 17 aplica la 16 después sin problema.
   {
     version: 17,
     nombre: 'Versión de la tabla de tarifas en cada pago de la suscripción (Mensaje 45: precio Fundador congelado 24 meses)',

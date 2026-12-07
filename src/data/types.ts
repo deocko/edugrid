@@ -1,3 +1,4 @@
+import type { Producto } from '../lib/productos'
 // Modelo de datos de EDUGRID. Todos los datos de la semilla son ficticios (DEMO).
 
 export type Level = 'maternal' | 'kinder' | 'primaria' | 'secundaria' | 'preparatoria' | 'universidad'
@@ -717,4 +718,6 @@ export interface Session {
   rolNombre?: string
   /** Mensaje 47: entró con la cuenta de su escuela (el campus virtual no existe en la demo pública). */
   conCuenta?: boolean
+  /** Mensaje 48: derecho de producto de la escuela (base, campus o ambos). Sin este campo: base (solo gestión). */
+  producto?: Producto
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PrecioPlan } from '../../components/PrecioPlan'
+import { TarjetaCampus } from '../../components/TarjetaCampus'
 import { Badge, Button, Card, LinkButton, LoadingState, Modal, Notice, PageHeader, Table, TD, TH, type Tone } from '../../components/ui'
 import { cuentaApi, hayServidor } from '../../data/cuenta'
 import { saveFile } from '../../lib/env'
@@ -133,6 +134,8 @@ export function SuscripcionPage() {
           )}
         </Card>
 
+        <TarjetaCampus panel={panel} token={token} alCambiar={refrescar} avisar={(ok, err) => { setAviso(ok); setError(err) }} />
+
         <Card title={C.hoyTitulo}>
           <div className="grid gap-3" data-plan-hoy data-alumnos-hoy={hoy}>
             {hoy > 0 ? (
@@ -143,7 +146,7 @@ export function SuscripcionPage() {
                     <Notice tone="exito">{creci.bajo ? C.creciste(s.alumnos, hoy, creci.porAlumnoAntes, creci.porAlumnoAhora) : C.crecisteIgual(s.alumnos, hoy)}</Notice>
                   </div>
                 )}
-                <PrecioPlan alumnos={hoy} plan={s?.plan ?? null} fundadora={panel.fundadora} tarifas={tablaTarifas(panel.versionTarifas)} conEscala />
+                {panel.productoContratado !== 'campus' && <PrecioPlan alumnos={hoy} plan={s?.plan ?? null} fundadora={panel.fundadora} tarifas={tablaTarifas(panel.versionTarifas)} conEscala />}
                 {s && <p className="text-sm text-muted">{C.siguientePago}</p>}
               </>
             ) : (
