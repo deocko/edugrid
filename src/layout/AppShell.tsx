@@ -7,6 +7,7 @@ import { Avatar, DemoBadge } from '../components/ui'
 import { InstalarApp } from '../components/InstalarApp'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { IdiomaSwitch } from '../components/IdiomaSwitch'
+import { BotonAccesibilidad } from '../components/BotonAccesibilidad'
 import { useIdioma } from '../lib/idioma'
 import { DialogoEntregaGlobal } from '../components/EntregaTarea'
 import { PERFIL_DE_ROL } from '../data/cuentaTipos'
@@ -208,7 +209,7 @@ export function AppShell() {
               {tx.franjaDemo(db.meta.school.name)}
             </p>
           )}
-          <div className="mx-auto flex max-w-6xl items-center gap-1 px-3 py-2 sm:gap-1.5 sm:px-4">
+          <div className="mx-auto flex max-w-6xl items-center gap-0 px-2 py-2 min-[400px]:gap-1 min-[400px]:px-3 sm:gap-1.5 sm:px-4">
             {/* Mensaje 32: menú deslizable del celular y la tableta, con los mismos grupos que la barra lateral */}
             <button
               ref={botonCajon}
@@ -231,11 +232,14 @@ export function AppShell() {
             {/* Buscador global con filtros (escritorio y tableta: campo; celular: lupa) */}
             <span className="hidden flex-1 md:block lg:hidden" aria-hidden="true" />
             <BuscadorGlobal />
-            <div className="ml-auto flex items-center gap-1 sm:gap-1.5 md:ml-0">
+            <div className="ml-auto flex items-center gap-0 min-[400px]:gap-1 sm:gap-1.5 md:ml-0">
               <Link to="/notificaciones" className={`${BOTON_BARRA} relative inline-flex`} aria-label={notes > 0 ? tx.notificacionesSinLeer(notes) : tx.notificaciones}>
                 <Icon name="campana" />
                 {notes > 0 && <span className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-on-primary">{notes}</span>}
               </Link>
+              {/* Mensaje 50: accesibilidad como ícono del encabezado (el flotante solo está en páginas públicas). Para que
+                  quepa en el celular, «Salir» se queda en el menú deslizable debajo de 640 px. */}
+              <BotonAccesibilidad variante="barra" />
               <span className="inline-flex h-11 items-center rounded-xl px-1">
                 <IdiomaSwitch />
               </span>
@@ -249,7 +253,7 @@ export function AppShell() {
                   <span className="block truncate text-xs text-muted" data-rol-encabezado>{rolEtiqueta}</span>
                 </span>
               </Link>
-              <button type="button" onClick={logout} className={`${BOTON_BARRA} hidden text-sm font-semibold min-[380px]:inline-flex`} aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-encabezado>
+              <button type="button" onClick={logout} className={`${BOTON_BARRA} hidden text-sm font-semibold sm:inline-flex`} aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-encabezado>
                 <Icon name="salir" />
                 <span className="hidden md:inline">{tx.salir}</span>
               </button>
