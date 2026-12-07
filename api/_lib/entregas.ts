@@ -12,7 +12,8 @@ import { randomBytes } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
 import { enEscuela, insertarFilas } from './servicio.js'
 import { ErrorCuenta } from './cuentas.js'
-import type { AuditEntry, FormatoEntrega, Homework, HomeworkSubmission, Student } from '../../src/data/types'
+import type { AuditEntry, FormatoEntrega, Group, Homework, HomeworkSubmission, SchoolGrade, Student } from '../../src/data/types'
+import { redondearCalificacion, revisarCalificacion } from '../../src/lib/campus.js'
 import { FORMATOS, MAX_TEXTO, PARTE_BASE64, primerosBytes, revisarArchivo, TIPOS, TOPES, tipoBase, type FormatoArchivo } from '../../src/lib/entregas.js'
 
 /** Quién pide. En la demo pública (sin sesión) la app dice con qué persona del Colegio Demo entró. */
@@ -46,8 +47,10 @@ async function tareaYAlumno(db: Ejecutor, q: QuienEntrega, tareaId: string, alum
 }
 
 /** La alumna o el alumno por sí; la familia (mamá, papá o tutor registrado) por su hija o hijo. */
-function exigirQuienEntrega(q: QuienEntrega, alumno: Student): 'alumno' | 'familia' {
+function exigirQuienEntrega(q: QuienEntrega, alumno: Student, tarea?: Homework): 'alumno' | 'familia' {
   if (q.rol === 'alumno' && alumno.id === q.personaId) return 'alumno'
+  // Mensaje 47: en el campus virtual la familia solo consulta; la tarea del curso la entrega la alumna o el alumno.
+  if (q.rol === 'familia' && tarea?.courseId) throw new ErrorCuenta(403, 'Las tareas del campus virtual las entrega la alumna o el alumno con su cuenta. La familia puede consultarlas.')
   if (q.rol === 'familia' && alumno.guardianIds.includes(q.personaId)) return 'familia'
   throw new ErrorCuenta(403, 'Solo la alumna o el alumno, o su familia, pueden entregar esta tarea.')
 }
@@ -79,7 +82,7 @@ function exigirFormato(tarea: Homework, formato: unknown): FormatoEntrega {
 /** Paso 1 de un archivo: revisa tarea, formato, tipo y tamaño declarado, y aparta su lugar en «adjuntos». */
 export async function iniciarArchivo(db: Ejecutor, q: QuienEntrega, cuerpo: Record<string, unknown>, ahora: Date): Promise<{ id: string; parte: number }> {
   const { tarea, alumno } = await tareaYAlumno(db, q, texto(cuerpo.tareaId, 80), texto(cuerpo.alumnoId, 80))
-  exigirQuienEntrega(q, alumno)
+  exigirQuienEntrega(q, alumno, tarea)
   const formato = exigirFormato(tarea, cuerpo.formato)
   if (!esFormatoArchivo(formato)) throw new ErrorCuenta(400, 'Una entrega de texto no lleva archivo.')
   const tipo = tipoBase(texto(cuerpo.tipo, 120))
@@ -132,7 +135,7 @@ where school_id = $1 and id = $2 and persona_id = $3 and not completo and partes
 /** Paso 3: la entrega. Con archivo, se revisa el archivo completo (tamaño real y primeros bytes). */
 export async function entregar(db: Ejecutor, q: QuienEntrega, cuerpo: Record<string, unknown>, ahora: Date, hoy: string): Promise<HomeworkSubmission> {
   const { tarea, alumno } = await tareaYAlumno(db, q, texto(cuerpo.tareaId, 80), texto(cuerpo.alumnoId, 80))
-  const rol = exigirQuienEntrega(q, alumno)
+  const rol = exigirQuienEntrega(q, alumno, tarea)
   const formato = exigirFormato(tarea, cuerpo.formato)
   const consultas: Consulta[] = []
   let file: HomeworkSubmission['file']
@@ -200,7 +203,25 @@ export async function revisarEntrega(db: Ejecutor, q: QuienEntrega, cuerpo: Reco
   if (!tarea) throw new ErrorCuenta(404, 'No se encontró la tarea.')
   if (q.rol !== 'admin' && !(await esDocenteDe(db, q, tarea))) throw new ErrorCuenta(403, 'Solo la maestra o el maestro de la tarea puede revisarla.')
   const comentario = texto(cuerpo.comentario, 1000)
-  const cambios: Partial<HomeworkSubmission> = { status: 'revisada', reviewedBy: { personId: q.personaId, name: q.nombre }, reviewedAt: ahora.toISOString(), ...(comentario ? { reviewComment: comentario } : {}) }
+  // Mensaje 47: en una tarea del campus, la revisión puede llevar calificación (la misma escala del control escolar).
+  let score: number | undefined
+  if (cuerpo.calificacion !== undefined && cuerpo.calificacion !== null && cuerpo.calificacion !== '') {
+    if (!tarea.courseId) throw new ErrorCuenta(400, 'Solo las tareas del campus se califican al revisarlas. Las demás, en Calificaciones.')
+    if (q.demo) throw new ErrorCuenta(403, 'El campus virtual solo está disponible con la cuenta de tu escuela.')
+    const grupo = await fila<Group>(db, q.escuela, 'groups', tarea.groupId)
+    const grado = grupo ? await fila<SchoolGrade>(db, q.escuela, 'grades', grupo.gradeId) : null
+    const valor = Number(cuerpo.calificacion)
+    const motivo = revisarCalificacion(grado?.level, valor)
+    if (motivo) throw new ErrorCuenta(400, motivo)
+    score = redondearCalificacion(grado?.level, valor)
+  }
+  const cambios: Partial<HomeworkSubmission> = {
+    status: 'revisada',
+    reviewedBy: { personId: q.personaId, name: q.nombre },
+    reviewedAt: ahora.toISOString(),
+    ...(comentario ? { reviewComment: comentario } : {}),
+    ...(score !== undefined ? { score } : {}),
+  }
   await enEscuela(db, q.escuela, [
     {
       text: `update "entregas_tarea" set data = (data - 'reviewComment') || $3::jsonb, actualizado = now() where school_id = $1 and id = $2`,

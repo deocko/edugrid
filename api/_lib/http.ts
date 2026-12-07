@@ -52,6 +52,7 @@ import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchi
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import type { CatalogoTarifas } from '../../src/lib/planes.js'
+import { borrarMaterial, filtrarCampus, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
@@ -325,6 +326,23 @@ function cronAutorizado(req: Request, v: Entorno['variables']): boolean {
  * Con sesión, la escuela sale de la cuenta (nunca de lo que mande el navegador);
  * sin sesión, es la escuela demo (botón «Ver demo»).
  */
+/**
+ * Mensaje 47: quién usa el campus virtual. Siempre con sesión de EDUGRID (sin demo pública ni invitados); el
+ * personal con rol necesita «Tareas».
+ */
+async function quienCampus(req: Request, db: Ejecutor, op: Opciones): Promise<SesionPublica> {
+  if (!tokenDe(req)) throw new ErrorCuenta(401, 'El campus virtual solo está disponible con la cuenta de tu escuela.')
+  const s = await sesionDe(req, db, op)
+  if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+  const p = permisosDe(s)
+  if (p && !puedeVer(p, 'tareas')) {
+    await anotarDenegado(db, s, 'Intentó usar el campus virtual sin permiso de Tareas', op.ahora())
+    throw new ErrorCuenta(403, 'Tu rol no incluye Tareas.')
+  }
+  return s
+}
+
 export async function manejarDatos(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
@@ -343,6 +361,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       const cambios = operacion.op === 'lote' ? operacion.operaciones : operacion.op === 'reiniciar' ? [] : [operacion]
       if (cambios.some((c) => c.op !== 'meta' && c.tabla === 'homeworkSubmissions'))
         return responder(h, 403, { error: 'Las entregas de tareas se guardan desde «Entregar tarea».' })
+      // Mensaje 47: el campus virtual exige sesión de EDUGRID; la demo pública no lo escribe.
+      if (!tokenDe(req) && tocaCampus(operacion)) return responder(h, 403, { error: 'El campus virtual solo está disponible con la cuenta de tu escuela.' })
       if (operacion.op === 'reiniciar' && (entorno.variables.EDUGRID_PERMITIR_REINICIO ?? 'si').toLowerCase() === 'no')
         return responder(h, 403, { error: 'Restablecer los datos demo está desactivado en este servidor.' })
     }
@@ -363,10 +383,11 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       const permisos = permisosDe(sesion)
       if (!operacion) {
         const inicio = Date.now()
-        const todo = await leerTodo(db, escuela, { soloCicloActivo })
+        // Mensaje 47: del campus, cada perfil recibe solo los cursos que le tocan.
+        const todo = filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion)
         return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
       }
-      const motivo = await revisarOperacion(db, sesion, operacion)
+      const motivo = (await revisarOperacion(db, sesion, operacion)) ?? (await revisarCampus(db, sesion, operacion))
       if (motivo) {
         await anotarDenegado(db, sesion, motivo, (entorno.ahora ?? (() => new Date()))())
         return responder(h, 403, { error: 'Tu rol no permite este cambio. El intento quedó en la bitácora.' })
@@ -377,7 +398,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
     if (!operacion) {
       const inicio = Date.now()
-      return medido(db, h, escuela, inicio, await leerTodo(db, escuela, { soloCicloActivo }), soloCicloActivo)
+      // Mensaje 47: sin sesión (demo pública) no viaja nada del campus.
+      return medido(db, h, escuela, inicio, sinCampus(await leerTodo(db, escuela, { soloCicloActivo })), soloCicloActivo)
     }
     await aplicar(db, escuela, operacion, entorno.semilla)
     return responder(h, 200, { ok: true })
@@ -578,6 +600,9 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (metodo === 'GET' && accion === 'respaldo-descargar')
       return responder(h, 200, await descargar(db, await quienRespalda(req, db, op, entorno), url.searchParams.get('id'), url.searchParams.get('pc'), op.ahora()))
     if (metodo === 'GET' && accion === 'respaldo-externa') return responder(h, 200, await listarExternas(await quienRespalda(req, db, op, entorno), copia))
+    // Mensaje 47: archivo de un material del campus (a quien ve el curso).
+    if (metodo === 'GET' && accion === 'campus-material-archivo')
+      return responder(h, 200, await leerArchivoMaterial(db, await quienCampus(req, db, op), url.searchParams.get('id'), Number(url.searchParams.get('parte') ?? '0')))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
@@ -680,6 +705,15 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await revisarEntrega(db, await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {}), cuerpo, op.ahora()))
       case 'tarea-entrega-borrar':
         return responder(h, 200, await borrarEntrega(db, await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {}), cuerpo, op.ahora()))
+      // Mensaje 47: material en archivo del campus (PDF o imagen, en partes, igual que las entregas).
+      case 'campus-material-iniciar':
+        return responder(h, 201, await iniciarMaterial(db, await quienCampus(req, db, op), cuerpo, op.ahora()))
+      case 'campus-material-parte':
+        return responder(h, 200, await parteMaterial(db, await quienCampus(req, db, op), cuerpo))
+      case 'campus-material-terminar':
+        return responder(h, 201, await terminarMaterial(db, await quienCampus(req, db, op), cuerpo, op.ahora()))
+      case 'campus-material-borrar':
+        return responder(h, 200, await borrarMaterial(db, await quienCampus(req, db, op), cuerpo))
       // Mensaje 29: cuenta Conekta de la escuela (la llave privada nunca sale del servidor).
       case 'conekta-guardar':
         return responder(h, 200, await guardarEscuela(db, await quienConecta(req, db, op), cuerpo, conekta()))

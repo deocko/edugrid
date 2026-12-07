@@ -44,6 +44,9 @@ export const TABLAS = {
   staffRoles: 'staff_roles',
   roleAssignments: 'role_assignments',
   carreras: 'carreras',
+  // Mensaje 47: campus virtual (migración 18).
+  courses: 'cursos',
+  courseMaterials: 'materiales_curso',
 } as const satisfies Record<TableName, string>
 
 export const NOMBRES_TABLAS = Object.keys(TABLAS) as TableName[]

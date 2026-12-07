@@ -63,6 +63,7 @@ import { BankSettings } from './pages/admin/BankSettings'
 import { RespaldoPage } from './pages/admin/RespaldoPage'
 import { ProfilePage } from './pages/shared/ProfilePage'
 import { PushSettings } from './pages/shared/PushSettings'
+import { AulaVirtual, CursoPage } from './pages/campus/AulaVirtual'
 
 export function App() {
   const { status, error, session, resetDemo, esDemo, cuenta, logout } = useStore()
@@ -136,6 +137,9 @@ export function App() {
         {/* Mensaje 41: declaración y ayuda de accesibilidad (sin sesión aquí; con sesión dentro del marco de la app). */}
         {!session && <Route path="/accesibilidad" element={<Accesibilidad />} />}
         <Route element={session ? <AppShell /> : <Navigate to="/iniciar-sesion" replace />}>
+          {/* Mensaje 47: aula virtual del campus (solo con la cuenta de la escuela; sin sesión, /modulo/campus sigue siendo la página pública). */}
+          {session && <Route path="/modulo/campus" element={<AulaVirtual />} />}
+          {session && <Route path="/modulo/campus/curso/:cursoId" element={<CursoPage />} />}
           <Route path="/privacidad" element={<Privacy />} />
           <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="/perfil" element={<ProfilePage />} />

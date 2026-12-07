@@ -48,6 +48,8 @@ const sesionDeCuenta = (c: SesionPublica | null): Session | null =>
         role: ROL_DE_PERFIL[c.perfil.tipo],
         personId: c.perfil.referencia,
         name: c.perfil.nombre || c.usuario.nombre,
+        // Mensaje 47: con cuenta de la escuela existe el campus virtual (en la demo pública, no).
+        conCuenta: true,
         // Personal con rol (Mensaje 22): el menú y las rutas se limitan a sus áreas.
         ...(c.rol ? { permisos: c.rol.permisos, rolNombre: c.rol.nombre } : {}),
       }

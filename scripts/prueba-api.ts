@@ -65,15 +65,15 @@ const tablas = await ejecutor.consulta(`select count(*)::int as n from informati
 // 36 tablas de datos (Mensaje 20: +recibos y +depósitos por validar; Mensaje 22: +roles y +rol de cada persona; Mensaje 26: +carreras), escuelas + control, 5 de cuentas, «adjuntos» y las 2 de respaldo (Mensaje 22), push_subscriptions (Mensaje 28)
 // y las 2 de Conekta (Mensaje 29: conekta_escuela y conekta_plataforma) y monitoreo_escuelas (Mensaje 30).
 // Mensaje 40: suscripciones, suscripcion_estado, aceptaciones_contrato y licencia_consecutivos (solo el número de folio por año).
-assert.equal(tablas[0]?.n, 36 + 2 + 5 + 1 + 2 + 1 + 2 + 1 + 4 + 1) // + entregas_tarea (Mensaje 41)
+assert.equal(tablas[0]?.n, 36 + 2 + 5 + 1 + 2 + 1 + 2 + 1 + 4 + 1 + 2) // + entregas_tarea (Mensaje 41) + cursos y materiales_curso (Mensaje 47)
 const sinSchool = await ejecutor.consulta(
   `select table_name from information_schema.tables t where table_schema = 'public' and table_name not in ('edugrid_migraciones', 'conekta_plataforma', 'licencia_consecutivos')
    and not exists (select 1 from information_schema.columns c where c.table_name = t.table_name and c.column_name = 'school_id')`,
 )
 assert.deepEqual(sinSchool, [])
 const conRls = await ejecutor.consulta(`select count(*)::int as n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relrowsecurity and relforcerowsecurity`)
-assert.equal(conRls[0]?.n, 36 + 1 + 5 + 1 + 2 + 1 + 2 + 1 + 3 + 1)
-ok("se crearon 36 tablas de datos + escuelas + 5 de cuentas + adjuntos + 2 de respaldo + push_subscriptions + 2 de Conekta + monitoreo_escuelas + 3 de la suscripción + entregas_tarea + control de migraciones; todas con RLS forzado y school_id (salvo la cuenta Conekta de EDUGRID y el consecutivo de folios de licencia, que no son de ninguna escuela)")
+assert.equal(conRls[0]?.n, 36 + 1 + 5 + 1 + 2 + 1 + 2 + 1 + 3 + 1 + 2)
+ok("se crearon 36 tablas de datos + escuelas + 5 de cuentas + adjuntos + 2 de respaldo + push_subscriptions + 2 de Conekta + monitoreo_escuelas + 3 de la suscripción + entregas_tarea + cursos y materiales_curso del campus + control de migraciones; todas con RLS forzado y school_id (salvo la cuenta Conekta de EDUGRID y el consecutivo de folios de licencia, que no son de ninguna escuela)")
 
 // 2. Salud.
 const salud = (await (await fetch(`${BASE}/salud`)).json()) as { ok: boolean; registros: Record<string, number>; migracion: number }
