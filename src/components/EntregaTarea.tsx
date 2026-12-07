@@ -334,10 +334,11 @@ function DialogoEntrega({ tarea, studentId, nombreAlumno, open, onClose }: { tar
 
 /** Una tarea con su estado, la última entrega, el comentario de revisión, el historial y el botón «Entregar tarea». */
 export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = false }: { db: Database; tarea: Homework; studentId: string; nombreAlumno?: string; simple?: boolean }) {
-  const { session } = useApp()
+  const { session, esDemo } = useApp()
   const [historial, setHistorial] = useState(false)
   // Mensaje 47: la tarea de un curso del campus la entrega la alumna o el alumno; la familia solo la consulta.
-  const soloConsulta = !!tarea.courseId && session.role === 'familia'
+  // Mensaje 53: en la demo pública el campus es de muestra (de consulta): sus tareas no se entregan.
+  const soloConsulta = !!tarea.courseId && (session.role === 'familia' || esDemo)
   const hoy = todayISO()
   const estado = estadoTarea(db, tarea, studentId, hoy)
   const entregas = entregasDe(db, tarea.id, studentId)
@@ -385,6 +386,9 @@ export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = f
           </Button>
         )}
       </div>
+      {esDemo && tarea.courseId && session.role === 'alumno' && puedeEntregar(tarea) && (
+        <p className="mt-1 text-xs text-muted" data-entrega-campus-demo>En la demo, las tareas del campus son de muestra: se consultan, pero no se entregan.</p>
+      )}
       {historial && (
         <ol className="mt-2 space-y-1 text-sm text-muted" aria-label="Historial de entregas">
           {entregas.map((e) => (

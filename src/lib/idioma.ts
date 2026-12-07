@@ -85,6 +85,8 @@ const es = {
     introDespues: '.',
     avisoEtiqueta: 'ENTORNO DEMO',
     aviso: 'Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y personas ficticias. No se requieren contraseñas.',
+    // Mensaje 53: el interruptor del campus dentro de la demo.
+    campus: 'Campus virtual: ya dentro de la demo, prende el botón «Campus virtual» del encabezado para ver cursos, materiales, tareas y calificaciones de muestra (de consulta). Apágalo para volver a «Gestión escolar».',
     tarjetas: {
       admin: { name: 'Administración', title: 'Ingresar como administración.', description: 'Gestión institucional y control escolar: alumnado, docentes, grupos, inscripciones, pagos, reportes y configuración de la plataforma.' },
       docente: { name: 'Docente', title: 'Ingresar como docente.', description: 'Gestión académica de tus grupos: pase de lista, captura de calificaciones, asignación de tareas y seguimiento de cada estudiante.' },
@@ -454,6 +456,7 @@ const en: Textos = {
     introDespues: '.',
     avisoEtiqueta: 'DEMO ENVIRONMENT',
     aviso: 'This is a demo version of EDUGRID. Explore its features with fictitious data and users. No passwords required.',
+    campus: 'Virtual campus: once inside the demo, turn on the “Virtual campus” switch in the header to browse sample courses, materials, homework and grades (view only). Turn it off to go back to “School management”.',
     tarjetas: {
       admin: { name: 'Administrator', title: 'Sign in as administrator.', description: 'Institutional management and school administration: students, teachers, groups, enrollment, payments, reports and platform settings.' },
       docente: { name: 'Teacher', title: 'Sign in as teacher.', description: 'Academic management of your groups: attendance, grade entry, homework assignments and follow-up on each student.' },

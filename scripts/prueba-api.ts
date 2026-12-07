@@ -19,7 +19,9 @@ import { LocalStorageRepository } from '../src/data/localAdapter'
 import type { EdugridRepository } from '../src/data/repository'
 import type { Database } from '../src/data/types'
 
-const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database
+// Mensaje 53: `muestraCampus` (campus de muestra de la demo) no es una tabla: el servidor no lo carga en la base.
+const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database & { muestraCampus?: unknown }
+delete semilla.muestraCampus
 const normal = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
 const pg = new PGlite()
