@@ -538,6 +538,33 @@ end $$`,
       `alter table "suscripciones" add column if not exists version_tarifas text not null default '2026-12-05'`,
     ],
   },
+  // Mensaje 47 (campus virtual, Fase 1). Es la 18: la 16 la reserva el PR #47 (Mensaje 48, todavía abierto) y la
+  // 17 es del Mensaje 45. Como cada migración se aplica por número faltante, la 16 puede llegar después sin problema
+  // (al fusionar, dejarla antes de la 17 en esta lista).
+  {
+    version: 18,
+    nombre: 'Campus virtual: cursos (cursos) y materiales de cada curso (materiales_curso), con RLS por escuela',
+    sql: [
+      // Misma forma que todas las tablas de datos (en una base nueva ya las creó la migración 1). No cambia ninguna
+      // tabla que ya existía: la tarea del curso es una fila de «homework» con courseId y su calificación vive en la
+      // entrega («entregas_tarea».data.score), las dos en jsonb.
+      ...['"cursos"', '"materiales_curso"'].flatMap((t) => [
+        `create table if not exists ${t} (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+        ...rls(t),
+      ]),
+      `create index if not exists "cursos_escuela_orden" on "cursos" (school_id, orden)`,
+      `create index if not exists "materiales_curso_escuela_orden" on "materiales_curso" (school_id, orden)`,
+      `create index if not exists "cursos_grupo" on "cursos" (school_id, (data->>'groupId'))`,
+      `create index if not exists "materiales_curso_curso" on "materiales_curso" (school_id, (data->>'courseId'))`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

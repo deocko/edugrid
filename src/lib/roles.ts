@@ -135,6 +135,8 @@ const RUTAS: [prefijo: string, regla: Regla, exacta?: boolean][] = [
   ['/admin/permisos', 'soloAdmin'],
   ['/admin/respaldo', 'soloAdmin'],
   ['/admin/suscripcion', 'soloAdmin'],
+  // Mensaje 47: el campus virtual (aula) es parte de «Tareas» para el personal con rol.
+  ['/modulo/campus', 'tareas'],
 ]
 
 export function reglaDeRuta(pathname: string): Regla {
@@ -174,6 +176,9 @@ const TABLA_AREAS: Record<TableName, { leer: AreaId[] | 'base' | 'admin'; escrib
   periods: { leer: 'base', escribir: ['estructura'] },
   grades: { leer: 'base', escribir: ['estructura'] },
   carreras: { leer: 'base', escribir: ['estructura'] },
+  // Mensaje 47: el campus virtual es parte de «Tareas» para el personal con rol.
+  courses: { leer: ['tareas'], escribir: ['tareas'] },
+  courseMaterials: { leer: ['tareas'], escribir: ['tareas'] },
   groups: { leer: 'base', escribir: ['estructura', 'alumnos'] },
   subjects: { leer: 'base', escribir: ['estructura'] },
   teachers: { leer: 'base', escribir: ['docentes'] },

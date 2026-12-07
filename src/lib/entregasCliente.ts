@@ -103,7 +103,7 @@ export async function prepararArchivo(formato: FormatoArchivo, file: Blob, nombr
   return { formato, nombre: nombreFinal, tipo: tipoFinal, blob: blob.type === tipoFinal ? blob : new Blob([blob], { type: tipoFinal }), tamano: blob.size, url: URL.createObjectURL(blob) }
 }
 
-const leerBase64 = (b: Blob) =>
+export const leerBase64 = (b: Blob) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => {
@@ -114,7 +114,7 @@ const leerBase64 = (b: Blob) =>
     r.readAsDataURL(b)
   })
 
-function base64ABlob(partes: string[], tipo: string): Blob {
+export function base64ABlob(partes: string[], tipo: string): Blob {
   const trozos = partes.map((p) => {
     const bin = atob(p)
     const u = new Uint8Array(bin.length)
@@ -213,13 +213,14 @@ export function useEntregas() {
   )
 
   const revisar = useCallback(
-    async (e: HomeworkSubmission, comentario: string) => {
+    async (e: HomeworkSubmission, comentario: string, calificacion?: number) => {
       if (!hayServidor()) {
-        const cambios: Partial<HomeworkSubmission> = { status: 'revisada', reviewedBy: { personId: session.personId, name: session.name }, reviewedAt: nowISO(), reviewComment: comentario.trim() || undefined }
+        const cambios: Partial<HomeworkSubmission> = { status: 'revisada', reviewedBy: { personId: session.personId, name: session.name }, reviewedAt: nowISO(), reviewComment: comentario.trim() || undefined, ...(calificacion !== undefined ? { score: calificacion } : {}) }
         await act((rp) => rp.update('homeworkSubmissions', e.id, cambios), { action: 'Revisó entrega', detail: `${e.id}${comentario.trim() ? ` · ${comentario.trim()}` : ''}` })
         return
       }
-      await cuentaApi.tareaRevisar(token, { como, entregaId: e.id, comentario })
+      // Mensaje 47: en las tareas del campus la revisión lleva calificación.
+      await cuentaApi.tareaRevisar(token, { como, entregaId: e.id, comentario, ...(calificacion !== undefined ? { calificacion } : {}) })
       await repo.actualizar?.().catch(() => undefined)
     },
     [repo, token, session, act, como],

@@ -1,6 +1,6 @@
 import { apiUrl } from './apiAdapter'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
-import type { Branding, HomeworkSubmission, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
+import type { Branding, CourseMaterial, HomeworkSubmission, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
 import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
 import type { PlanPago } from '../lib/planes'
@@ -82,6 +82,13 @@ export const cuentaApi = {
   tareaEntregaBorrar: (token: string | undefined, c: Record<string, unknown>) => pedir<{ ok: true }>('tarea-entrega-borrar', { cuerpo: c, token }),
   tareaArchivo: (token: string | undefined, query: string) =>
     pedir<{ nombre: string; tipo: string; tamano: number; partes: number; parte: number; datos: string }>('tarea-archivo', { query, token }),
+  // Campus virtual (Mensaje 47): material en archivo. Siempre con sesión de la escuela.
+  campusMaterialIniciar: (token: string, c: Record<string, unknown>) => pedir<{ id: string; parte: number }>('campus-material-iniciar', { cuerpo: c, token }),
+  campusMaterialParte: (token: string, c: Record<string, unknown>) => pedir<{ partes: number }>('campus-material-parte', { cuerpo: c, token }),
+  campusMaterialTerminar: (token: string, c: Record<string, unknown>) => pedir<CourseMaterial>('campus-material-terminar', { cuerpo: c, token }),
+  campusMaterialBorrar: (token: string, materialId: string) => pedir<{ ok: true }>('campus-material-borrar', { cuerpo: { materialId }, token }),
+  campusMaterialArchivo: (token: string, query: string) =>
+    pedir<{ nombre: string; tipo: string; tamano: number; partes: number; parte: number; datos: string }>('campus-material-archivo', { query, token }),
   // Roles del personal (Mensaje 22). Solo el administrador; sin token, el Colegio Demo.
   rolAsignar: (token: string | undefined, staffId: string, roleId: string) => pedir<RoleAssignment>('rol-asignar', { cuerpo: { staffId, roleId }, token }),
   rolPersonal: (token: string | undefined, p: { nombre: string; correo: string; puesto: string; roleId: string }) =>
