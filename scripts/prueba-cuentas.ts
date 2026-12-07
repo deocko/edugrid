@@ -401,9 +401,10 @@ for (const [id, min] of [['demo', 1], ['colegio-prueba-subdominio-a1b2c3', 2], [
 // Una base de antes del Mensaje 20 no tenía las tablas de recibos ni de depósitos: la migración 6 las crea.
 // Ni las de roles del personal (Mensaje 22): la migración 7 las crea. Ni la de carreras (Mensaje 26): la 9. Ni push_subscriptions (Mensaje 28): la 10.
 // Ni las llaves de Conekta ni la columna del proveedor de terminal (Mensaje 29): la 11.
+// Las del campus virtual (Mensaje 47) ya las creó la 1 en esta base; la 18 les pone RLS e índices sin fallar.
 await ej2.consulta('drop table "payment_receipts", "payment_reviews", "staff_roles", "role_assignments", "carreras"')
-assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17])
-assert.equal((await ej2.consulta(`select count(*)::int as n from pg_class where relname in ('payment_receipts', 'payment_reviews', 'adjuntos', 'staff_roles', 'role_assignments', 'respaldo_config', 'respaldos', 'carreras', 'push_subscriptions', 'conekta_escuela', 'conekta_plataforma', 'monitoreo_escuelas') and relrowsecurity and relforcerowsecurity`))[0]?.n, 12)
+assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+assert.equal((await ej2.consulta(`select count(*)::int as n from pg_class where relname in ('payment_receipts', 'payment_reviews', 'adjuntos', 'staff_roles', 'role_assignments', 'respaldo_config', 'respaldos', 'carreras', 'push_subscriptions', 'conekta_escuela', 'conekta_plataforma', 'monitoreo_escuelas', 'cursos', 'materiales_curso') and relrowsecurity and relforcerowsecurity`))[0]?.n, 14)
 // La columna del proveedor de terminal sale sola del pago guardado (generada, opcional).
 await ej2.consulta(`insert into "payments" (school_id, id, data) values ('demo', 'pg-m29', '{"id":"pg-m29","method":"tarjeta","terminalProveedor":"clip"}'::jsonb)`)
 assert.equal((await ej2.consulta(`select terminal_proveedor from "payments" where id = 'pg-m29'`))[0]?.terminal_proveedor, 'clip')

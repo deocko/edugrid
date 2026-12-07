@@ -2,7 +2,8 @@
 // bloquear en la API) y la app (para el banner y el panel). Nunca se bloquea el acceso a los datos:
 // en «suspendida» o «cancelada» solo se bloquean altas de alumnos, cobros en línea y cargos nuevos.
 import type { DocumentoAceptable } from '../data/legal/tipos.js'
-import type { Cotizacion, PlanPago } from './planes.js'
+import type { PlanPago } from './planes.js'
+import type { CotizacionProducto, Producto } from './productos.js'
 
 export type EstadoSuscripcion = 'activa' | 'en_gracia' | 'suspendida' | 'cancelada'
 
@@ -140,6 +141,12 @@ export interface PagoSuscripcion {
   pagadoAt: string
   correoEstado: 'enviado' | 'pendiente'
   correoMotivo: string | null
+  /** Mensaje 48: derecho del periodo pagado (base, campus o ambos). */
+  producto: Producto
+  /** «campus» = pago del campus añadido a mitad del ciclo (prorrateado); «periodo» = activación o renovación. */
+  concepto: 'periodo' | 'campus'
+  /** Parte del total que fue de campus, con IVA. */
+  campus: number
 }
 
 /** GET /api/cuenta/contratar */
@@ -161,7 +168,9 @@ export interface EstadoContratacion {
   lectura: string
   /** Modo de la cuenta Conekta de EDUGRID con que se cobrará. */
   cobro: { disponible: boolean; modo: 'pruebas' | 'real' | 'desconocido'; motivo?: string }
-  cotizaciones?: Record<PlanPago, Cotizacion>
+  /** Mensaje 48: derecho contratado (lo que se cobra al contratar o renovar). */
+  producto: Producto
+  cotizaciones?: Record<PlanPago, CotizacionProducto>
 }
 
 /** POST /api/cuenta/contratar-confirmar */
@@ -191,4 +200,34 @@ export interface PanelSuscripcion {
   fundadora: boolean
   /** Tabla de tarifas con que se cotiza a esta escuela hoy (la congelada de una Fundadora, o la vigente). */
   versionTarifas: string
+  /** Mensaje 48: derecho que se usa hoy (lo que se muestra). */
+  producto: Producto
+  /** Derecho contratado: lo que cobra la siguiente renovación. */
+  productoContratado: Producto
+  /** Si la Escuela quitó el campus: hasta cuándo se sigue viendo (fin del ciclo pagado). */
+  campusBajaAt: string | null
+  /** Lo que costaría añadir el campus hoy (solo con un ciclo pagado de solo gestión vigente). */
+  prorrateoCampus: ProrrateoCampus | null
+}
+
+export interface ProrrateoCampus {
+  total: number
+  subtotal: number
+  iva: number
+  /** Días que faltan del ciclo y días del ciclo. */
+  dias: number
+  diasPeriodo: number
+}
+
+/** POST /api/cuenta/suscripcion-campus (Mensaje 48, T5). */
+export interface ResultadoCambioCampus {
+  /** aplicado: ya cambió · programado: se quita al fin del ciclo · al-renovar: se cobra al renovar · pago: abrir Conekta. */
+  estado: 'aplicado' | 'programado' | 'al-renovar' | 'pago'
+  efectivo: Producto
+  contratado: Producto
+  campusBajaAt: string | null
+  ordenId?: string
+  urlPago?: string
+  prorrateo?: ProrrateoCampus
+  modo?: string
 }

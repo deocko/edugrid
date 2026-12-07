@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { GradeRecord } from '../../data/types'
 import { formatDateTime, nowISO, uid, plural } from '../../lib/format'
-import { PRESCHOOL_SCALE, groupLabel, isPreschool, levelOfGroup, studentName, subjectName } from '../../lib/scope'
+import { PRESCHOOL_SCALE, formatScore, groupLabel, isPreschool, levelOfGroup, studentName, subjectName } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { useManagedGroups, useManagedSubjects } from './useTeacherGroups'
 import { SubjectDot } from '../../components/Subject'
 import { BotonExportar } from '../../components/BotonExportar'
+import { promedioCampus } from '../../lib/campus'
 
 export function GradesPage() {
   const { db, session, act } = useApp()
@@ -29,6 +30,20 @@ export function GradesPage() {
   const current = (sid: string) => draft[sid] ?? ((() => { const sc = records.find((r) => r.studentId === sid)?.score; return sc === undefined ? '' : String(Math.round(sc * 10) / 10) })())
 
   const reset = () => { setDraft({}); setMsg(null) }
+
+  // Mensaje 47: las tareas calificadas en el campus virtual llegan aquí (se leen de la entrega, no se copian).
+  const periodo = periods.find((p) => p.id === periodId)
+  const campus = useMemo(
+    () => new Map(students.map((s) => [s.id, subjectId && periodo ? promedioCampus(db, { studentId: s.id, groupId, subjectId, period: periodo }) : null])),
+    [db, students, groupId, subjectId, periodo],
+  )
+  const hayCampus = [...campus.values()].some(Boolean)
+  const usarCampus = () => {
+    const d = { ...draft }
+    for (const [sid, c] of campus) if (c) d[sid] = String(preschool ? Math.round(c.promedio) : c.promedio)
+    setDraft(d)
+    setMsg({ tone: 'exito', text: 'Pusimos el promedio de las tareas del campus a quien lo tiene. Revisa y guarda.' })
+  }
 
   const validate = (): GradeRecord[] | null => {
     const rows: GradeRecord[] = []
@@ -155,7 +170,14 @@ closure ? <Badge tone="exito">Cerrado el {formatDateTime(closure.closedAt)}</Bad
           <ul className="divide-y divide-line">
             {students.map((s) => (
               <li key={s.id} className="grid grid-cols-[1fr_auto] items-center gap-3 py-2.5">
-                <label htmlFor={`cal-${s.id}`} className="font-semibold text-heading">{studentName(s)}</label>
+                <div className="min-w-0">
+                  <label htmlFor={`cal-${s.id}`} className="font-semibold text-heading">{studentName(s)}</label>
+                  {campus.get(s.id) && (
+                    <p className="text-xs text-muted" data-promedio-campus={s.id}>
+                      Campus: {formatScore(level, preschool ? Math.round(campus.get(s.id)!.promedio) : campus.get(s.id)!.promedio)} · {plural(campus.get(s.id)!.tareas, 'tarea calificada', 'tareas calificadas')}
+                    </p>
+                  )}
+                </div>
                 {preschool ? (
                   <Select id={`cal-${s.id}`} className="w-44" disabled={!!closure} value={current(s.id)} onChange={(e) => setDraft({ ...draft, [s.id]: e.target.value })}>
                     <option value="">Sin capturar</option>
@@ -173,6 +195,7 @@ closure ? <Badge tone="exito">Cerrado el {formatDateTime(closure.closedAt)}</Bad
               session.role === 'admin' ? <Button variant="secundario" onClick={() => void reopen()}>Reabrir periodo</Button> : <p className="text-sm text-muted">Para corregir, pide a la dirección que reabra el periodo.</p>
             ) : (
               <>
+                {hayCampus && <Button variant="fantasma" icon="campus" onClick={usarCampus} data-usar-campus>Usar promedio del campus</Button>}
                 <Button variant="secundario" icon="check" onClick={() => void save()}>Guardar</Button>
                 <Button icon="candado" onClick={() => setConfirm(true)}>Cerrar periodo</Button>
               </>

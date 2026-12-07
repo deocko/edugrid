@@ -11,6 +11,7 @@ import { formatDate, formatDateTime, todayISO } from '../lib/format'
 import { Badge, Button, FilePickButton, Modal, Notice, Textarea, type Tone } from './ui'
 import { Icon, type IconName } from './Icon'
 import { SubjectTag } from './Subject'
+import { formatScore, levelOfGroup } from '../lib/scope'
 
 const ICONO_FORMATO: Record<FormatoEntrega, IconName> = { texto: 'texto', foto: 'camara', audio: 'microfono', video: 'video', archivo: 'archivo' }
 
@@ -333,7 +334,10 @@ function DialogoEntrega({ tarea, studentId, nombreAlumno, open, onClose }: { tar
 
 /** Una tarea con su estado, la última entrega, el comentario de revisión, el historial y el botón «Entregar tarea». */
 export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = false }: { db: Database; tarea: Homework; studentId: string; nombreAlumno?: string; simple?: boolean }) {
+  const { session } = useApp()
   const [historial, setHistorial] = useState(false)
+  // Mensaje 47: la tarea de un curso del campus la entrega la alumna o el alumno; la familia solo la consulta.
+  const soloConsulta = !!tarea.courseId && session.role === 'familia'
   const hoy = todayISO()
   const estado = estadoTarea(db, tarea, studentId, hoy)
   const entregas = entregasDe(db, tarea.id, studentId)
@@ -361,11 +365,16 @@ export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = f
               <strong>Revisada</strong>{ultima.reviewedBy ? ` por ${ultima.reviewedBy.name}` : ''}{ultima.reviewComment ? `: «${ultima.reviewComment}»` : '.'}
             </p>
           )}
+          {typeof ultima.score === 'number' && (
+            <p className="mt-1" data-calificacion-entrega>
+              <strong>Calificación:</strong> {formatScore(levelOfGroup(db, tarea.groupId), ultima.score)}
+            </p>
+          )}
           <ArchivoEntrega entrega={ultima} />
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-2">
-        {puedeEntregar(tarea) && (
+        {puedeEntregar(tarea) && !soloConsulta && (
           <Button variant={ultima ? 'secundario' : 'primario'} icon="subir" onClick={() => abrirEntrega({ tareaId: tarea.id, studentId, nombreAlumno })} data-entregar-tarea={tarea.id}>
             {ultima ? 'Volver a entregar' : 'Entregar tarea'}
           </Button>

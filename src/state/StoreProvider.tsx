@@ -9,6 +9,7 @@ import type { Database, Session } from '../data/types'
 import { nowISO, uid, usarFechaReal } from '../lib/format'
 import { apagarAlSalir } from '../lib/push'
 import { userKey } from '../lib/scope'
+import { PRODUCTO_PREDETERMINADO } from '../lib/productos'
 import { StoreContext, type AuditInput, type StoreValue, type ThemeChoice } from './context'
 
 const SESSION_KEY = 'edugrid.demo.sesion'
@@ -48,8 +49,12 @@ const sesionDeCuenta = (c: SesionPublica | null): Session | null =>
         role: ROL_DE_PERFIL[c.perfil.tipo],
         personId: c.perfil.referencia,
         name: c.perfil.nombre || c.usuario.nombre,
+        // Mensaje 47: con cuenta de la escuela existe el campus virtual (en la demo pública, no).
+        conCuenta: true,
         // Personal con rol (Mensaje 22): el menú y las rutas se limitan a sus áreas.
         ...(c.rol ? { permisos: c.rol.permisos, rolNombre: c.rol.nombre } : {}),
+        // Mensaje 48: qué contrató la escuela decide el menú, la pestaña Campus y las rutas que se abren.
+        producto: c.escuela.producto ?? PRODUCTO_PREDETERMINADO,
       }
     : null
 
@@ -59,7 +64,10 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   const [demoSession, setDemoSession] = useState<Session | null>(readSession)
   /** La pantalla «Ver demo» pide los datos demo aunque todavía no haya sesión. */
   const [demoPedida, setDemoPedida] = useState(false)
-  const session = cuenta ? sesionDeCuenta(cuenta) : demoSession
+  const sesionCuenta = useMemo(() => sesionDeCuenta(cuenta), [cuenta])
+  // Mensaje 48: el Colegio Demo es solo gestión (el Mensaje 47 deja el campus fuera de la demo pública).
+  const sesionDemo = demoSession
+  const session = cuenta ? sesionCuenta : sesionDemo
   const necesitaDatos = !!session || demoPedida
   const [status, setStatus] = useState<StoreValue['status']>(necesitaDatos ? 'cargando' : 'sin-datos')
   const [error, setError] = useState<string | null>(null)

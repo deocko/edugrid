@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Textarea } from '../../components/ui'
 import { formatDate, formatDateTime, todayISO, uid } from '../../lib/format'
-import { groupLabel, studentName, subjectName } from '../../lib/scope'
+import { formatScore, groupLabel, isPreschool, levelOfGroup, PRESCHOOL_SCALE, studentName, subjectName } from '../../lib/scope'
+import { revisarCalificacion } from '../../lib/campus'
 import { useApp } from '../../state/context'
 import { useManagedGroups } from './useTeacherGroups'
 import { SubjectTag } from '../../components/Subject'
@@ -12,10 +13,10 @@ import { ArchivoEntrega } from '../../components/EntregaTarea'
 import { entregasDe, FORMATOS, formatosDe, NOMBRE_FORMATO } from '../../lib/entregas'
 import { useEntregas } from '../../lib/entregasCliente'
 import { useDatosAlDia } from '../../state/useAlDia'
-import type { FormatoEntrega, Homework, HomeworkSubmission } from '../../data/types'
+import type { FormatoEntrega, Homework, HomeworkSubmission, Level } from '../../data/types'
 
 /** Mensaje 41: casillas de «Formatos de entrega permitidos» (al menos uno). */
-function FormatosEntrega({ value, onChange }: { value: FormatoEntrega[]; onChange: (v: FormatoEntrega[]) => void }) {
+export function FormatosEntrega({ value, onChange }: { value: FormatoEntrega[]; onChange: (v: FormatoEntrega[]) => void }) {
   return (
     <fieldset data-formatos-entrega>
       <legend className="mb-1 text-sm font-semibold text-heading">Formatos de entrega permitidos</legend>
@@ -32,17 +33,26 @@ function FormatosEntrega({ value, onChange }: { value: FormatoEntrega[]; onChang
   )
 }
 
-/** Una entrega en la revisión: quién entregó, cuándo, el archivo y el formulario para marcarla revisada. */
-function EntregaParaRevisar({ e, nombre }: { e: HomeworkSubmission; nombre: string }) {
+/**
+ * Una entrega en la revisión: quién entregó, cuándo, el archivo y el formulario para marcarla revisada.
+ * Mensaje 47: en una tarea del campus (`level` definido) la revisión lleva calificación, que es la que ve el control escolar.
+ */
+function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nombre: string; campus?: { level: Level | undefined } }) {
   const { revisar } = useEntregas()
   const [comentario, setComentario] = useState(e.reviewComment ?? '')
+  const [calificacion, setCalificacion] = useState(e.score === undefined ? '' : String(e.score))
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const preescolar = isPreschool(campus?.level)
   return (
     <div className="space-y-1" data-entrega-revision={e.id}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold text-heading">{nombre}</p>
-        <Badge tone={e.status === 'revisada' ? 'exito' : 'info'}>{e.status === 'revisada' ? 'Revisada' : 'Entregada'}</Badge>
+        {campus && typeof e.score === 'number' ? (
+          <Badge tone="exito">Calificada: {formatScore(campus.level, e.score)}</Badge>
+        ) : (
+          <Badge tone={e.status === 'revisada' ? 'exito' : 'info'}>{e.status === 'revisada' ? 'Revisada' : 'Entregada'}</Badge>
+        )}
       </div>
       <p className="text-sm text-muted">
         {NOMBRE_FORMATO[e.kind]} · {formatDateTime(e.at)} · entregó {e.submittedBy.role === 'familia' ? `su familia (${e.submittedBy.name})` : e.submittedBy.name}
@@ -51,27 +61,48 @@ function EntregaParaRevisar({ e, nombre }: { e: HomeworkSubmission; nombre: stri
       <ArchivoEntrega entrega={e} />
       <form
         className="mt-2 space-y-2"
+        noValidate
         onSubmit={(ev) => {
           ev.preventDefault()
+          let valor: number | undefined
+          if (campus) {
+            valor = Number(calificacion)
+            const motivo = calificacion.trim() === '' ? 'Escribe la calificación de la tarea.' : revisarCalificacion(campus.level, valor)
+            if (motivo) return setError(motivo)
+          }
           setGuardando(true)
           setError('')
-          revisar(e, comentario).catch((x: unknown) => setError(x instanceof Error ? x.message : 'No se pudo guardar.')).finally(() => setGuardando(false))
+          revisar(e, comentario, valor).catch((x: unknown) => setError(x instanceof Error ? x.message : 'No se pudo guardar.')).finally(() => setGuardando(false))
         }}
       >
+        {campus && (
+          <>
+            <label htmlFor={`calif-${e.id}`} className="block text-sm font-semibold text-heading">{preescolar ? 'Nivel de logro' : 'Calificación (5 a 10)'}</label>
+            {preescolar ? (
+              <Select id={`calif-${e.id}`} className="w-44" value={calificacion} onChange={(ev) => setCalificacion(ev.target.value)} data-calificacion-tarea>
+                <option value="">Sin calificar</option>
+                {Object.entries(PRESCHOOL_SCALE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </Select>
+            ) : (
+              <Input id={`calif-${e.id}`} className="w-24 text-center" type="number" inputMode="decimal" min={5} max={10} step={0.1} value={calificacion} onChange={(ev) => setCalificacion(ev.target.value)} data-calificacion-tarea />
+            )}
+          </>
+        )}
         <label htmlFor={`com-${e.id}`} className="block text-sm font-semibold text-heading">Comentario (opcional)</label>
         <Textarea id={`com-${e.id}`} rows={2} maxLength={1000} value={comentario} onChange={(ev) => setComentario(ev.target.value)} />
         {error && <p className="text-sm text-danger" role="alert">{error}</p>}
         <Button type="submit" variant={e.status === 'revisada' ? 'secundario' : 'primario'} icon="check" disabled={guardando} data-marcar-revisada>
-          {e.status === 'revisada' ? 'Guardar comentario' : 'Marcar como revisada'}
+          {campus ? (typeof e.score === 'number' ? 'Cambiar calificación' : 'Guardar calificación') : e.status === 'revisada' ? 'Guardar comentario' : 'Marcar como revisada'}
         </Button>
       </form>
     </div>
   )
 }
 
-/** Entregas de una tarea: todo el grupo, con la última entrega de cada quien. */
-function EntregasDeTarea({ tarea, open, onClose }: { tarea: Homework; open: boolean; onClose: () => void }) {
+/** Entregas de una tarea: todo el grupo, con la última entrega de cada quien. (También la usa el curso del campus.) */
+export function EntregasDeTarea({ tarea, open, onClose }: { tarea: Homework; open: boolean; onClose: () => void }) {
   const { db } = useApp()
+  const campus = tarea.courseId ? { level: levelOfGroup(db, tarea.groupId) } : undefined
   const alumnos = db.students.filter((s) => s.groupId === tarea.groupId && s.status !== 'baja').sort((a, b) => studentName(a).localeCompare(studentName(b)))
   return (
     <Modal open={open} onClose={onClose} title={`Entregas · ${tarea.title}`}>
@@ -81,7 +112,7 @@ function EntregasDeTarea({ tarea, open, onClose }: { tarea: Homework; open: bool
           return (
             <li key={s.id} className="py-3">
               {ultima ? (
-                <EntregaParaRevisar e={ultima} nombre={studentName(s)} />
+                <EntregaParaRevisar e={ultima} nombre={studentName(s)} campus={campus} />
               ) : (
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-heading">{studentName(s)}</p>

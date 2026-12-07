@@ -1,6 +1,7 @@
 // BORRADOR — pendiente de revisión de abogado antes de la primera venta real.
 // Términos y condiciones de la plataforma EDUGRID. Mensaje 23 (texto base) + Mensaje 40 (planes, pago,
-// vigencia, cancelación, suspensión, transparencia, cambios, jurisdicción y soporte).
+// vigencia, cancelación, suspensión, transparencia, cambios, jurisdicción y soporte) + Mensaje 48 (campus virtual
+// como producto opcional: qué incluye, precio, añadir o quitar).
 // Al cambiar este texto, sube TERMINOS_VERSION en src/lib/legal.ts: cada aceptación guardada apunta a la
 // versión (y al hash del texto) que la persona leyó. Los datos entre corchetes los completa EDUGRID.
 import type { DocumentoLegalDatos } from './tipos.js'
@@ -21,7 +22,23 @@ export const TERMINOS: DocumentoLegalDatos = {
       titulo: 'El servicio',
       bloques: [
         'EDUGRID permite a la Escuela administrar alumnos, grupos, docentes y familias; registrar asistencia y calificaciones; publicar avisos; comunicarse con su comunidad; registrar entradas; y, cuando la Escuela lo configura, recibir pagos de colegiaturas por medio de proveedores de pago.',
+        'La Escuela puede contratar la gestión escolar, el campus virtual o ambos (ver la sección «Campus virtual»). Lo que contrata decide qué funciones ve su comunidad y qué se cobra.',
         'Podemos mejorar, cambiar o retirar funciones. Si un cambio reduce de forma importante el servicio contratado, lo avisaremos con anticipación razonable.',
+      ],
+    },
+    {
+      titulo: 'Campus virtual',
+      bloques: [
+        'El campus virtual es un producto opcional de EDUGRID: un aula en línea donde la Escuela organiza cursos, comparte materiales y recibe y califica tareas, con acceso solo para las personas de la propia Escuela. Las familias lo consultan en modo de solo lectura.',
+        'Cuesta $3.50 (tres pesos 50/100 M.N.) por alumno al mes, IVA incluido, y es el mismo precio si se contrata solo o junto con la gestión escolar. Se cobra con el mismo número de alumnos inscritos que la gestión escolar. En el plan anual se cobran 12 meses de campus: el descuento del plan anual y el del Programa Piloto Fundador aplican a la gestión escolar.',
+        {
+          lista: [
+            'Gestión escolar + campus virtual: las calificaciones que se ponen en el campus pasan al control escolar de la Escuela.',
+            'Solo campus virtual: la Escuela usa el mismo registro, los mismos perfiles y el mismo inicio de sesión, pero solo ve el campus, la administración de usuarios y roles, su perfil y sus notificaciones. Las calificaciones se quedan dentro del campus. Las funciones de gestión escolar (alumnado y control escolar, calificaciones oficiales, asistencia, pagos y facturación, inscripciones y reportes) no están incluidas.',
+          ],
+        },
+        'Añadir el campus: una Escuela con gestión escolar puede añadirlo desde Configuración → Suscripción. Si tiene un periodo pagado vigente, paga solo la parte proporcional a los días que faltan de ese periodo y desde la renovación el campus se suma a su precio. En la prueba gratis se añade sin costo.',
+        'Quitar el campus: la Escuela puede quitarlo desde Configuración → Suscripción. El campus sigue disponible hasta el fin del periodo pagado (no se corta a la mitad) y la renovación ya no lo cobra. No se devuelve la parte del periodo ya pagada del campus. Antes de quitarlo, la Escuela puede descargar lo que necesite.',
       ],
     },
     {
@@ -58,7 +75,7 @@ export const TERMINOS: DocumentoLegalDatos = {
             'Alumnos 901 en adelante: $3.50 al mes cada uno.',
           ],
         },
-        'Por ejemplo, una Escuela con 100 alumnos paga 50 × $19.90 + 50 × $14.00 = $1,695.00 al mes (IVA incluido). Al crecer nunca hay saltos: un alumno más sube el total solo la tarifa de su tramo. El precio se recalcula con el número real de alumnos inscritos en cada pago.',
+        'Por ejemplo, una Escuela con 100 alumnos paga 50 × $19.90 + 50 × $14.00 = $1,695.00 al mes (IVA incluido); si además contrata el campus virtual, suma 100 × $3.50 = $350.00 al mes (IVA incluido). Al crecer nunca hay saltos: un alumno más sube el total solo la tarifa de su tramo. El precio se recalcula con el número real de alumnos inscritos en cada pago.',
         'El plan anual se paga por adelantado y cuesta 10 mensualidades por 12 meses de servicio (2 meses de descuento).',
         'Programa Piloto Fundador: las primeras 5 escuelas que EDUGRID marque como fundadoras pagan 50 % menos durante su primer año (12 meses desde la activación), con el precio congelado durante 24 meses.',
         'No hay cargos ocultos, de alta ni de cancelación. El total que se muestra en la pantalla de contratación (precio con IVA incluido y su desglose) es lo único que se cobra por el periodo elegido.',

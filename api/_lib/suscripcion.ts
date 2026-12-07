@@ -22,7 +22,8 @@ import type { AdaptadorCorreo, Mensaje } from './correo.js'
 import type { SesionPublica } from '../../src/data/cuentaTipos.js'
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { DOCUMENTOS_ACEPTABLES, esDocumentoAceptable, hashDocumento, type DocumentoAceptable } from '../../src/data/legal/index.js'
-import { cotizar, esPlan, LIMITE_ALUMNOS, sumarMeses, TARIFAS, tarifasParaEscuela, type CatalogoTarifas, type Cotizacion, type PlanPago, type TablaTarifas } from '../../src/lib/planes.js'
+import { bandaDe, esPlan, LIMITE_ALUMNOS, sumarMeses, TARIFAS, tablaTarifas, tarifasParaEscuela, type CatalogoTarifas, type Cotizacion, type PlanPago, type TablaTarifas } from '../../src/lib/planes.js'
+import { conCampus, cotizarProducto, esProducto, incluyeCampus, PRODUCTO_PREDETERMINADO, prorrateoCampus, sinCampus, type Producto } from '../../src/lib/productos.js'
 import { modoDeLlave } from '../../src/lib/conekta.js'
 import { pdfAcuerdos, pdfLicencia } from '../../src/lib/licenciaPdf.js'
 import {
@@ -38,6 +39,7 @@ import {
   type PanelSuscripcion,
   type ResultadoContratacion,
   type ResumenSuscripcion,
+  type ResultadoCambioCampus,
   type TipoAviso,
 } from '../../src/lib/suscripcion.js'
 
@@ -69,7 +71,9 @@ const objeto = (v: unknown): Record<string, unknown> => (typeof v === 'object' &
 // ───────────────────────── Lectura de la base ─────────────────────────
 
 const SQL_PAGOS = `select * from "suscripciones" where school_id = $1 order by periodo_fin desc, created_at desc`
-const SQL_ESTADO = `select fundadora, cancelada_at, avisos from "suscripcion_estado" where school_id = $1`
+const SQL_ESTADO = `select fundadora, cancelada_at, avisos, producto, campus_baja_at from "suscripcion_estado" where school_id = $1`
+
+const productoDeFila = (v: unknown): Producto => (esProducto(v) ? v : PRODUCTO_PREDETERMINADO)
 
 function aPago(f: Record<string, unknown>): PagoSuscripcion {
   return {
@@ -94,6 +98,9 @@ function aPago(f: Record<string, unknown>): PagoSuscripcion {
     pagadoAt: iso(f.created_at),
     correoEstado: f.correo_estado === 'enviado' ? 'enviado' : 'pendiente',
     correoMotivo: f.correo_motivo ? String(f.correo_motivo) : null,
+    producto: productoDeFila(f.producto),
+    concepto: f.concepto === 'campus' ? 'campus' : 'periodo',
+    campus: Number(f.campus ?? 0),
   }
 }
 
@@ -133,11 +140,29 @@ export function resumenDe(filas: Record<string, unknown>[], estado: Record<strin
   }
 }
 
+/**
+ * Mensaje 48 — derecho que la Escuela usa HOY (qué se muestra):
+ *   - Con un periodo pagado que cubre hoy, el derecho de ese periodo (el campus añadido a mitad del ciclo
+ *     es una fila propia que también cubre hoy, y es la más nueva). Así, quitar el campus no lo apaga a la
+ *     mitad: sigue hasta el fin del ciclo pagado.
+ *   - Sin periodo vigente (prueba gratis, gracia o suspendida), el derecho contratado.
+ */
+export function productoDe(filas: Record<string, unknown>[], estado: Record<string, unknown> | undefined, ahora: Date): Producto {
+  const vigente = filas.find((f) => fecha(f.periodo_inicio) <= ahora && ahora < fecha(f.periodo_fin))
+  return vigente ? productoDeFila(vigente.producto) : productoDeFila(estado?.producto)
+}
+
 /** Consultas que leerSesion agrega a su transacción (no cuesta otra vuelta a la base). */
 export const consultasResumen = (escuela: string): Consulta[] => [
-  { text: `select plan, alumnos, licencia_folio, periodo_inicio, periodo_fin from "suscripciones" where school_id = $1 order by periodo_fin desc limit 3`, params: [escuela] },
+  { text: `select plan, alumnos, licencia_folio, periodo_inicio, periodo_fin, producto from "suscripciones" where school_id = $1 order by periodo_fin desc, created_at desc limit 4`, params: [escuela] },
   { text: SQL_ESTADO, params: [escuela] },
 ]
+
+export async function leerProducto(db: Ejecutor, escuela: string, ahora: Date): Promise<{ efectivo: Producto; contratado: Producto; campusBajaAt: string | null }> {
+  const [filas, est] = await enEscuela(db, escuela, consultasResumen(escuela))
+  const e = est?.[0]
+  return { efectivo: productoDe(filas ?? [], e, ahora), contratado: productoDeFila(e?.producto), campusBajaAt: e?.campus_baja_at ? iso(e.campus_baja_at) : null }
+}
 
 export async function leerResumen(db: Ejecutor, escuela: string, ahora: Date): Promise<ResumenSuscripcion | null> {
   const [filas, est] = await enEscuela(db, escuela, consultasResumen(escuela))
@@ -272,12 +297,13 @@ async function condicionesDe(db: Ejecutor, escuela: string, ctx: Pick<ContextoSu
 /** GET contratar — todo lo que la pantalla /contratar necesita. */
 export async function estadoContratacion(db: Ejecutor, s: SesionPublica, ctx: ContextoSuscripcion): Promise<EstadoContratacion> {
   const escuela = s.escuela.id
-  const [alumnos, lista, resumen, cond, cobro] = await Promise.all([
+  const [alumnos, lista, resumen, cond, cobro, producto] = await Promise.all([
     contarAlumnos(db, escuela),
     leerAceptaciones(db, escuela),
     leerResumen(db, escuela, ctx.ahora),
     condicionesDe(db, escuela, ctx),
     cuentaDeCobro(db, ctx.variables),
+    leerProducto(db, escuela, ctx.ahora),
   ])
   const v = vigentes(lista)
   const n = Math.max(1, alumnos)
@@ -294,7 +320,8 @@ export async function estadoContratacion(db: Ejecutor, s: SesionPublica, ctx: Co
     suscripcion: resumen,
     lectura: emitirLectura(ctx.variables, escuela, s.usuario.id, ctx.ahora),
     cobro: cobro.disponible ? { disponible: true, modo: cobro.modo } : { disponible: false, modo: cobro.modo, motivo: cobro.motivo },
-    cotizaciones: { mensual: cotizar(n, 'mensual', cond.descuento, cond.tarifas), anual: cotizar(n, 'anual', cond.descuento, cond.tarifas) },
+    producto: producto.contratado,
+    cotizaciones: { mensual: cotizarProducto(n, 'mensual', producto.contratado, cond.descuento, cond.tarifas), anual: cotizarProducto(n, 'anual', producto.contratado, cond.descuento, cond.tarifas) },
   }
 }
 
@@ -356,8 +383,10 @@ export async function crearOrdenSuscripcion(db: Ejecutor, s: SesionPublica, cuer
   if (!nuevas && !previas) throw new ErrorCuenta(400, 'Antes de pagar, lee hasta el final y acepta los 3 documentos.', { version: TERMINOS_VERSION })
   const cobro = await cuentaDeCobro(db, ctx.variables)
   if (!cobro.disponible) throw new ErrorCuenta(409, cobro.motivo)
+  // Mensaje 48: se cobra el derecho contratado (gestión, campus o ambos), recalculado aquí con la tabla de la escuela.
+  const { contratado: producto } = await leerProducto(db, escuela, ctx.ahora)
   const cond = await condicionesDe(db, escuela, ctx)
-  const cot = cotizar(alumnos, plan, cond.descuento, cond.tarifas)
+  const cot = cotizarProducto(alumnos, plan, producto, cond.descuento, cond.tarifas)
   const nombre = s.perfil?.nombre || s.usuario.nombre
   let aceptaciones = previas ?? []
   if (nuevas) {
@@ -378,8 +407,8 @@ values ($1, $2, $3, $4, $5, $6, $7, $8, true, $9::jsonb, $10, $11, $12)`,
   const orden = {
     currency: 'MXN',
     customer_info: { name: nombre, email: s.usuario.correo },
-    line_items: [{ name: `EDUGRID plan ${plan} · hasta ${cot.alumnos} alumnos (IVA incluido)`.slice(0, 250), unit_price: Math.round(cot.total * 100), quantity: 1 }],
-    metadata: { tipo: 'suscripcion-edugrid', escuela, plan, alumnos: String(cot.alumnos), usuarioId: s.usuario.id, version: TERMINOS_VERSION, aceptaciones: aceptaciones.map((a) => a.id).join(',') },
+    line_items: [{ name: `EDUGRID plan ${plan} · ${NOMBRE_PRODUCTO[producto]} · hasta ${cot.alumnos} alumnos (IVA incluido)`.slice(0, 250), unit_price: Math.round(cot.total * 100), quantity: 1 }],
+    metadata: { tipo: 'suscripcion-edugrid', concepto: 'periodo', producto, escuela, plan, alumnos: String(cot.alumnos), usuarioId: s.usuario.id, version: TERMINOS_VERSION, aceptaciones: aceptaciones.map((a) => a.id).join(',') },
     checkout: {
       type: 'HostedPayment',
       allowed_payment_methods: ['card'],
@@ -407,9 +436,12 @@ const SQL_INSERTAR_PAGO = `with n as (
   returning ultimo
 )
 insert into "suscripciones" (school_id, id, orden_id, plan, alumnos, tramo, periodo_inicio, periodo_fin, subtotal, descuento, iva, total, metodo, modo,
-  licencia_folio, usuario_id, nombre, correo, version_terminos, aceptaciones, created_at, version_tarifas)
-select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'EDU-' || $21::text || '-' || lpad(n.ultimo::text, greatest(4, length(n.ultimo::text)), '0'), $15, $16, $17, $18, $19::text[], $20, $22 from n
+  licencia_folio, usuario_id, nombre, correo, version_terminos, aceptaciones, created_at, version_tarifas, producto, concepto, campus)
+select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'EDU-' || $21::text || '-' || lpad(n.ultimo::text, greatest(4, length(n.ultimo::text)), '0'), $15, $16, $17, $18, $19::text[], $20, $22, $23, $24, $25 from n
 returning *`
+
+/** Nombre corto del derecho (orden de Conekta y correo de la licencia). */
+const NOMBRE_PRODUCTO: Record<Producto, string> = { base: 'gestión escolar', campus: 'campus virtual', ambos: 'gestión escolar + campus virtual' }
 
 const esDuplicado = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === '23505'
 
@@ -440,28 +472,56 @@ export async function confirmarSuscripcion(db: Ejecutor, s: SesionPublica, orden
   if (meta.tipo !== 'suscripcion-edugrid' || meta.escuela !== escuela) throw new ErrorCuenta(404, 'Esa orden no es de la suscripción de esta escuela.')
   if (o.payment_status !== 'paid') return { estado: o.payment_status === 'expired' || o.payment_status === 'canceled' ? 'rechazado' : 'pendiente' }
   const plan: PlanPago = meta.plan === 'anual' ? 'anual' : 'mensual'
-  const cond = await condicionesDe(db, escuela, ctx)
-  const cot = cotizar(Number(meta.alumnos) || 1, plan, cond.descuento, cond.tarifas)
-  // El monto cobrado tiene que ser el que calcula el servidor: si no, no se emite licencia.
-  if (Math.round(Number(o.amount ?? 0)) !== Math.round(cot.total * 100)) {
-    console.error(`[edugrid-suscripcion] La orden ${ordenId} de ${escuela} no coincide con el precio calculado: no se emite licencia.`)
-    throw new ErrorCuenta(409, 'El monto pagado no coincide con el precio del plan. Escríbenos para aclararlo; no se perdió tu pago.')
-  }
+  const esCampus = meta.concepto === 'campus'
+  // Sin «producto» en la orden (órdenes de antes del Mensaje 48): solo gestión, como se cobraron.
+  const producto: Producto = esCampus ? 'ambos' : productoDeFila(meta.producto)
   const resumen = await leerResumen(db, escuela, ctx.ahora)
-  // Renovar antes de vencer no pierde días: el periodo nuevo empieza donde termina el vigente.
-  const inicio = resumen && Date.parse(resumen.finAt) > ctx.ahora.getTime() ? new Date(resumen.finAt) : ctx.ahora
-  const fin = sumarMeses(inicio, cot.meses)
+  let inicio: Date
+  let fin: Date
+  let montos: { subtotal: number; descuento: number; iva: number; total: number; campus: number; alumnos: number; tramo: string; versionTarifas: string }
+  if (esCampus) {
+    // Campus añadido a mitad del ciclo (T5): se recalcula el prorrateo con los datos que el servidor puso en la orden.
+    const calc = new Date(String(meta.calculadoAt ?? ''))
+    inicio = new Date(String(meta.inicio ?? ''))
+    fin = new Date(String(meta.fin ?? ''))
+    if ([calc, inicio, fin].some((d) => Number.isNaN(d.getTime()))) throw new ErrorCuenta(409, 'La orden del campus no trae su periodo. Escríbenos para aclararlo; no se perdió tu pago.')
+    const alumnos = Number(meta.alumnos) || 1
+    // Con la tabla de tarifas con que se cotizó el ciclo vigente (la de la escuela).
+    const tarifas = tablaTarifas(typeof meta.versionTarifas === 'string' ? meta.versionTarifas : null, ctx.tarifas ?? TARIFAS)
+    const pr = prorrateoCampus(alumnos, plan, inicio, fin, calc, tarifas)
+    if (Math.round(Number(o.amount ?? 0)) !== Math.round(pr.total * 100)) {
+      console.error(`[edugrid-suscripcion] La orden de campus ${ordenId} de ${escuela} no coincide con el prorrateo: no se activa el campus.`)
+      throw new ErrorCuenta(409, 'El monto pagado no coincide con el precio del campus. Escríbenos para aclararlo; no se perdió tu pago.')
+    }
+    inicio = calc.getTime() < fin.getTime() ? calc : inicio
+    montos = { subtotal: pr.subtotal, descuento: 0, iva: pr.iva, total: pr.total, campus: pr.total, alumnos, tramo: bandaDe(alumnos), versionTarifas: tarifas.version }
+  } else {
+    const cond = await condicionesDe(db, escuela, ctx)
+    const cot = cotizarProducto(Number(meta.alumnos) || 1, plan, producto, cond.descuento, cond.tarifas)
+    // El monto cobrado tiene que ser el que calcula el servidor: si no, no se emite licencia.
+    if (Math.round(Number(o.amount ?? 0)) !== Math.round(cot.total * 100)) {
+      console.error(`[edugrid-suscripcion] La orden ${ordenId} de ${escuela} no coincide con el precio calculado: no se emite licencia.`)
+      throw new ErrorCuenta(409, 'El monto pagado no coincide con el precio del plan. Escríbenos para aclararlo; no se perdió tu pago.')
+    }
+    // Renovar antes de vencer no pierde días: el periodo nuevo empieza donde termina el vigente.
+    inicio = resumen && Date.parse(resumen.finAt) > ctx.ahora.getTime() ? new Date(resumen.finAt) : ctx.ahora
+    fin = sumarMeses(inicio, cot.meses)
+    montos = { subtotal: cot.subtotal, descuento: cot.descuento, iva: cot.iva, total: cot.total, campus: cot.campus, alumnos: cot.alumnos, tramo: cot.tramo, versionTarifas: cot.versionTarifas }
+  }
   const modo = o.livemode === true || modoDeLlave(llaves.privada) === 'real' ? 'real' : 'pruebas'
   const aceptaciones = String(meta.aceptaciones ?? '').split(',').filter((x) => /^acp-[0-9a-f]{12}$/.test(x))
   const anio = Number(new Intl.DateTimeFormat('en-CA', { year: 'numeric', timeZone: 'America/Mexico_City' }).format(ctx.ahora))
   let pago: PagoSuscripcion
   try {
     const [, filas] = await enEscuela(db, escuela, [
-      // Pagar de nuevo quita la cancelación pedida (la Escuela decidió seguir).
-      { text: `insert into "suscripcion_estado" (school_id) values ($1) on conflict (school_id) do update set cancelada_at = null, actualizado = now()`, params: [escuela] },
+      // Pagar de nuevo quita la cancelación pedida (la Escuela decidió seguir). Pagar el campus deja el
+      // derecho contratado en «ambos» (y quita una baja del campus pedida antes).
+      esCampus
+        ? { text: `insert into "suscripcion_estado" (school_id, producto) values ($1, 'ambos') on conflict (school_id) do update set producto = 'ambos', campus_baja_at = null, actualizado = now()`, params: [escuela] }
+        : { text: `insert into "suscripcion_estado" (school_id, producto) values ($1, $2) on conflict (school_id) do update set cancelada_at = null, actualizado = now()`, params: [escuela, producto] },
       {
         text: SQL_INSERTAR_PAGO,
-        params: [escuela, nuevoId('sus'), ordenId, plan, cot.alumnos, cot.tramo, inicio, fin, cot.subtotal, cot.descuento, cot.iva, cot.total, 'tarjeta', modo, s.usuario.id, s.perfil?.nombre || s.usuario.nombre, s.usuario.correo, String(meta.version ?? TERMINOS_VERSION), aceptaciones, ctx.ahora, anio, cot.versionTarifas],
+        params: [escuela, nuevoId('sus'), ordenId, plan, montos.alumnos, montos.tramo, inicio, fin, montos.subtotal, montos.descuento, montos.iva, montos.total, 'tarjeta', modo, s.usuario.id, s.perfil?.nombre || s.usuario.nombre, s.usuario.correo, String(meta.version ?? TERMINOS_VERSION), aceptaciones, ctx.ahora, anio, montos.versionTarifas, producto, esCampus ? 'campus' : 'periodo', montos.campus],
       },
     ])
     const fila = filas?.[0]
@@ -522,6 +582,7 @@ export async function enviarLicencia(db: Ejecutor, escuela: string, nombreEscuel
         `Recibimos el pago de ${nombreEscuela}. Esta es tu licencia de uso de EDUGRID.`,
         `Folio: ${p.licenciaFolio}`,
         `Plan: ${p.plan === 'anual' ? 'anual (12 meses)' : 'mensual'}, hasta ${p.alumnos} alumnos.`,
+        p.concepto === 'campus' ? `Producto: campus virtual añadido a tu plan (proporcional hasta el fin del periodo).` : `Producto: ${NOMBRE_PRODUCTO[p.producto]}.`,
         `Periodo: del ${dia(p.inicioAt)} al ${dia(p.finAt)}. Tu licencia está vigente hasta el ${dia(p.finAt)}.`,
         `Monto pagado: ${dinero(p.total)}, IVA incluido (subtotal ${dinero(p.subtotal)} e IVA ${dinero(p.iva)}).`,
         ...(p.modo === 'pruebas' ? ['MODO DE PRUEBA: este pago se hizo con la cuenta de pruebas de Conekta; no es un cargo real.'] : []),
@@ -656,15 +717,27 @@ export async function panelSuscripcion(db: Ejecutor, s: SesionPublica, ctx: Cont
   ])
   const aceptaciones = (acs ?? []).map(aAceptacion)
   const [alumnosRegistrados, cond] = await Promise.all([contarAlumnos(db, escuela), condicionesDe(db, escuela, ctx)])
+  const e = est?.[0]
+  const resumen = resumenDe(filas ?? [], e, ctx.ahora)
+  const vigente = (filas ?? []).find((f) => fecha(f.periodo_inicio) <= ctx.ahora && ctx.ahora < fecha(f.periodo_fin))
+  const producto = productoDe(filas ?? [], e, ctx.ahora)
   return {
+    producto,
+    productoContratado: productoDeFila(e?.producto),
+    campusBajaAt: e?.campus_baja_at ? iso(e.campus_baja_at) : null,
+    // Lo que costaría añadir el campus hoy (solo con un periodo pagado vigente de solo gestión).
+    prorrateoCampus:
+      vigente && productoDeFila(vigente.producto) === 'base' && resumen?.estado === 'activa'
+        ? prorrateoCampus(Number(vigente.alumnos), vigente.plan === 'anual' ? 'anual' : 'mensual', fecha(vigente.periodo_inicio), fecha(vigente.periodo_fin), ctx.ahora, tablaDelPeriodo(vigente, ctx))
+        : null,
     escuela: { id: escuela, nombre: s.escuela.nombre },
     alumnosRegistrados,
     fundadora: cond.descuento,
     versionTarifas: cond.tarifas.version,
-    suscripcion: resumenDe(filas ?? [], est?.[0], ctx.ahora),
+    suscripcion: resumen,
     pagos: (filas ?? []).map(aPago),
     aceptaciones,
-    avisos: Object.entries(avisosDe(est?.[0]))
+    avisos: Object.entries(avisosDe(e))
       .filter(([, a]) => !a.enviado && !a.omitido)
       .map(([clave, a]) => ({ clave, ...a }))
       .sort((a, b) => b.at.localeCompare(a.at)),
@@ -722,4 +795,117 @@ export async function simularSuscripcion(db: Ejecutor, s: SesionPublica, accion:
     { text: `update "suscripciones" set periodo_fin = $3, periodo_inicio = least(periodo_inicio, $3::timestamptz - interval '30 days') where school_id = $1 and id = $2`, params: [escuela, id, fin] },
   ])
   return resumenGuardado(db, escuela, ctx.ahora)
+}
+
+// ───────────────────────── Mensaje 48: añadir o quitar el campus (T5) ─────────────────────────
+
+/** Tabla de tarifas con que se cotizó un periodo pagado (Mensaje 45): el campus prorrateado usa la misma. */
+const tablaDelPeriodo = (f: Record<string, unknown>, ctx: Pick<ContextoSuscripcion, 'tarifas'>): TablaTarifas =>
+  tablaTarifas(f.version_tarifas ? String(f.version_tarifas) : null, ctx.tarifas ?? TARIFAS)
+
+const fijarProducto = (escuela: string, producto: Producto, bajaAt: Date | null): Consulta => ({
+  text: `insert into "suscripcion_estado" (school_id, producto, campus_baja_at) values ($1, $2, $3)
+on conflict (school_id) do update set producto = excluded.producto, campus_baja_at = excluded.campus_baja_at, actualizado = now()`,
+  params: [escuela, producto, bajaAt],
+})
+
+/**
+ * POST suscripcion-campus { accion: 'agregar' | 'quitar' } — desde Configuración → Suscripción.
+ *
+ *   agregar (base → ambos):
+ *     - En prueba, o sin periodo pagado vigente: el derecho cambia ya; el campus se cobra en la siguiente
+ *       contratación o renovación (mismo flujo de pago).
+ *     - Con un periodo pagado vigente: se cobra solo lo que falta del ciclo ($3.50 por alumno al mes, IVA
+ *       incluido, prorrateado por días) con el mismo pago de Conekta. El campus se activa al confirmar el pago.
+ *     - Si el campus ya estaba pagado en este ciclo (se había quitado), vuelve sin cobrar nada.
+ *   quitar (ambos → base):
+ *     - Con el campus pagado en el ciclo vigente, sigue hasta el fin del ciclo pagado (no a la mitad) y la
+ *       renovación ya no lo cobra. Sin ciclo pagado, se quita ya.
+ */
+export async function cambiarCampus(db: Ejecutor, s: SesionPublica, cuerpo: Record<string, unknown>, ctx: ContextoSuscripcion): Promise<ResultadoCambioCampus> {
+  const escuela = s.escuela.id
+  const accion = cuerpo.accion
+  if (accion !== 'agregar' && accion !== 'quitar') throw new ErrorCuenta(400, 'Elige si quieres añadir o quitar el campus virtual.')
+  const [filas, est] = await enEscuela(db, escuela, [
+    { text: SQL_PAGOS, params: [escuela] },
+    { text: SQL_ESTADO, params: [escuela] },
+  ])
+  const e = est?.[0]
+  const contratado = productoDeFila(e?.producto)
+  const resumen = resumenDe(filas ?? [], e, ctx.ahora)
+  const vigente = resumen?.estado === 'activa' ? (filas ?? []).find((f) => fecha(f.periodo_inicio) <= ctx.ahora && ctx.ahora < fecha(f.periodo_fin)) : undefined
+  const pagadoConCampus = !!vigente && incluyeCampus(productoDeFila(vigente.producto))
+  const listo = async (estado: ResultadoCambioCampus['estado']): Promise<ResultadoCambioCampus> => ({ estado, ...(await leerProducto(db, escuela, ctx.ahora)) })
+
+  if (contratado === 'campus') throw new ErrorCuenta(409, 'Tu escuela contrató solo el campus virtual. Para sumar la gestión escolar, escríbenos.')
+
+  if (accion === 'quitar') {
+    if (contratado === 'base') throw new ErrorCuenta(409, 'Tu escuela no tiene el campus virtual contratado.')
+    // Hasta el fin del último ciclo ya pagado con campus (si renovó por adelantado, ese periodo también cuenta).
+    const conCampusPagado = (filas ?? []).filter((f) => incluyeCampus(productoDeFila(f.producto)) && fecha(f.periodo_fin) > ctx.ahora)
+    const hasta = pagadoConCampus && conCampusPagado.length ? new Date(Math.max(...conCampusPagado.map((f) => fecha(f.periodo_fin).getTime()))) : null
+    await enEscuela(db, escuela, [fijarProducto(escuela, sinCampus(contratado), hasta)])
+    return listo(hasta ? 'programado' : 'aplicado')
+  }
+
+  // agregar
+  if (contratado === 'ambos') throw new ErrorCuenta(409, 'Tu escuela ya tiene el campus virtual.')
+  if (!vigente || pagadoConCampus) {
+    await enEscuela(db, escuela, [fijarProducto(escuela, conCampus(contratado), null)])
+    return listo(vigente ? 'aplicado' : resumen ? 'al-renovar' : 'aplicado')
+  }
+  // Periodo pagado de solo gestión: se paga lo que falta del ciclo con el mismo flujo de Conekta.
+  if (!vigentes(await leerAceptaciones(db, escuela))) throw new ErrorCuenta(409, 'Los términos cambiaron: antes de añadir el campus, léelos y acéptalos en Contratar.', { version: TERMINOS_VERSION, irA: '/contratar' })
+  const plan: PlanPago = vigente.plan === 'anual' ? 'anual' : 'mensual'
+  const alumnos = Number(vigente.alumnos) || 1
+  const inicio = fecha(vigente.periodo_inicio)
+  const fin = fecha(vigente.periodo_fin)
+  const tarifas = tablaDelPeriodo(vigente, ctx)
+  const pr = prorrateoCampus(alumnos, plan, inicio, fin, ctx.ahora, tarifas)
+  if (pr.total <= 0) {
+    await enEscuela(db, escuela, [fijarProducto(escuela, 'ambos', null)])
+    return listo('al-renovar')
+  }
+  const cobro = await cuentaDeCobro(db, ctx.variables)
+  if (!cobro.disponible) throw new ErrorCuenta(409, cobro.motivo)
+  const nombre = s.perfil?.nombre || s.usuario.nombre
+  const app = ctx.app.replace(/\/+$/, '')
+  const orden = {
+    currency: 'MXN',
+    customer_info: { name: nombre, email: s.usuario.correo },
+    line_items: [{ name: `EDUGRID campus virtual · ${alumnos} alumnos · ${pr.dias} de ${pr.diasPeriodo} días (IVA incluido)`.slice(0, 250), unit_price: Math.round(pr.total * 100), quantity: 1 }],
+    metadata: {
+      tipo: 'suscripcion-edugrid',
+      concepto: 'campus',
+      producto: 'ambos',
+      escuela,
+      plan,
+      alumnos: String(alumnos),
+      inicio: inicio.toISOString(),
+      fin: fin.toISOString(),
+      calculadoAt: ctx.ahora.toISOString(),
+      versionTarifas: tarifas.version,
+      usuarioId: s.usuario.id,
+      version: TERMINOS_VERSION,
+      aceptaciones: '',
+    },
+    checkout: {
+      type: 'HostedPayment',
+      allowed_payment_methods: ['card'],
+      success_url: `${app}/#/contratar?pago=ok`,
+      failure_url: `${app}/#/admin/suscripcion?pago=fallo`,
+      expires_at: Math.floor(ctx.ahora.getTime() / 1000) + 2 * 86_400,
+    },
+  }
+  let r: RespuestaConekta
+  try {
+    r = await ctx.cliente('/orders', { llave: cobro.llaves.privada, metodo: 'POST', cuerpo: orden })
+  } catch {
+    throw new ErrorCuenta(502, 'No se pudo conectar con Conekta. Intenta de nuevo en un momento.')
+  }
+  if (r.estado < 200 || r.estado >= 300) throw new ErrorCuenta(502, 'Conekta no aceptó la orden de pago. Intenta de nuevo en un momento.')
+  const ordenId = String(r.cuerpo.id ?? '')
+  const urlPago = String(objeto(r.cuerpo.checkout).url ?? '')
+  if (!ordenId || !urlPago) throw new ErrorCuenta(502, 'Conekta no devolvió la página de pago. Intenta de nuevo en un momento.')
+  return { estado: 'pago', ordenId, urlPago, prorrateo: pr, modo: cobro.modo, efectivo: productoDe(filas ?? [], e, ctx.ahora), contratado, campusBajaAt: e?.campus_baja_at ? iso(e.campus_baja_at) : null }
 }

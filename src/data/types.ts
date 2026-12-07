@@ -1,3 +1,4 @@
+import type { Producto } from '../lib/productos'
 // Modelo de datos de EDUGRID. Todos los datos de la semilla son ficticios (DEMO).
 
 export type Level = 'maternal' | 'kinder' | 'primaria' | 'secundaria' | 'preparatoria' | 'universidad'
@@ -206,6 +207,8 @@ export interface Homework {
   formats?: FormatoEntrega[]
   /** Mensaje 41: la maestra o el maestro cerró las entregas (ya no se reciben, ni fuera de tiempo). */
   closed?: boolean
+  /** Mensaje 47: curso del campus virtual al que pertenece. Sin este campo, es una tarea del control escolar. */
+  courseId?: string
 }
 
 /** Mensaje 41: formatos con los que se puede entregar una tarea. */
@@ -236,6 +239,45 @@ export interface HomeworkSubmission {
   reviewComment?: string
   reviewedBy?: { personId: string; name: string }
   reviewedAt?: string
+  /**
+   * Mensaje 47: calificación de la tarea del campus (misma escala que el control escolar: 5 a 10, o nivel de
+   * logro 1 a 4 en preescolar). Es la única: el control escolar la lee de aquí, no la copia.
+   */
+  score?: number
+}
+
+/**
+ * Mensaje 47: curso del campus virtual (aula virtual). Uno por materia y grupo en un ciclo; lo crea la persona
+ * docente que da esa materia a ese grupo (o la dirección). Solo lo ven las personas de esa escuela con sesión.
+ */
+export interface Course {
+  id: string
+  name: string
+  groupId: string
+  subjectId: string
+  teacherId: string
+  cycleId: string
+  description?: string
+  createdAt: string
+}
+
+/** Mensaje 47: tipos de material: enlace de video (YouTube, Drive, Meet o Zoom), archivo (PDF o imagen) o texto con enlace opcional. */
+export type CourseMaterialKind = 'video' | 'archivo' | 'texto'
+
+/** Mensaje 47: material de un curso. El video siempre es un enlace externo: EDUGRID no aloja videos. */
+export interface CourseMaterial {
+  id: string
+  courseId: string
+  title: string
+  kind: CourseMaterialKind
+  /** Enlace https (obligatorio en video, opcional en texto). */
+  url?: string
+  text?: string
+  /** PDF o imagen en «adjuntos»; solo lo guarda el servidor. */
+  file?: { attachmentId: string; name: string; mimeType: string; size: number }
+  /** Orden dentro del curso (los materiales y las tareas se listan juntos por fecha de alta). */
+  createdAt: string
+  createdBy: string
 }
 
 export type Audience =
@@ -658,6 +700,8 @@ export interface Tables {
   staffRoles: StaffRole
   roleAssignments: RoleAssignment
   carreras: Carrera
+  courses: Course
+  courseMaterials: CourseMaterial
 }
 
 export type TableName = keyof Tables
@@ -672,4 +716,8 @@ export interface Session {
   permisos?: Partial<Record<string, 'ninguno' | 'lectura' | 'total'>>
   /** Nombre del rol del personal, para mostrarlo. */
   rolNombre?: string
+  /** Mensaje 47: entró con la cuenta de su escuela (el campus virtual no existe en la demo pública). */
+  conCuenta?: boolean
+  /** Mensaje 48: derecho de producto de la escuela (base, campus o ambos). Sin este campo: base (solo gestión). */
+  producto?: Producto
 }

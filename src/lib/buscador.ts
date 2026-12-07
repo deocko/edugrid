@@ -2,6 +2,7 @@
 // sesión ya tiene descargados (sin servidor nuevo). Cada resultado enlaza a una página que ya existe y solo
 // aparecen los tipos que el perfil puede abrir: la dirección y el personal con rol según `puedeAbrir`
 // (el servidor además ya les filtró los datos), y docente, familia y alumno solo lo suyo (`visibleStudents`, etc.).
+import { rutaPermitida } from './productos'
 import type { Database, Role, Session } from '../data/types'
 import type { TipoBusqueda } from './idiomaPanel'
 import type { Textos } from './idioma'
@@ -35,10 +36,11 @@ const PAGINA: Record<Role, Partial<Record<TipoBusqueda, string>>> = {
 }
 
 /** Tipos que el perfil puede buscar: solo los de secciones que puede abrir. */
-export const tiposPara = (session: Pick<Session, 'role' | 'permisos'>): TipoBusqueda[] =>
+export const tiposPara = (session: Pick<Session, 'role' | 'permisos' | 'producto'>): TipoBusqueda[] =>
   TIPOS.filter((t) => {
     const ruta = PAGINA[session.role][t]
-    return !!ruta && puedeAbrir(session.permisos, ruta)
+    // Mensaje 48: con solo campus el buscador no ofrece alumnado, pagos ni nada de gestión.
+    return !!ruta && puedeAbrir(session.permisos, ruta) && rutaPermitida(session.producto, ruta)
   })
 
 type TextosBuscador = Textos['panel']['buscador']

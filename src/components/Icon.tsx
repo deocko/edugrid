@@ -33,6 +33,7 @@ import {
   Menu,
   MessageSquareText,
   MessagesSquare,
+  MonitorPlay,
   MonitorSmartphone,
   Moon,
   NotebookPen,
@@ -110,6 +111,8 @@ const ICONS = {
   chat: MessagesSquare,
   aula: DoorOpen,
   pantalla: MonitorSmartphone,
+  /** Mensaje 48: campus virtual (aula en línea). */
+  campus: MonitorPlay,
   luna: Moon,
   mas: Plus,
   subir: Upload,

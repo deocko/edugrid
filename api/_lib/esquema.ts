@@ -525,9 +525,30 @@ end $$`,
       `alter table "adjuntos" add column if not exists partes integer not null default 0`,
     ],
   },
-  // La 16 la reserva el PR #47 (campus en 3 escenarios, Mensaje 48), abierto cuando se escribió esta. Las
-  // migraciones se aplican por número faltante, así que da igual cuál se fusione primero: si la 17 llega antes,
-  // la 16 se aplica después sin problema (al fusionar, dejar la 16 antes de la 17 en esta lista).
+  {
+    version: 16,
+    nombre: 'Derecho de producto de la suscripción (Mensaje 48): base, campus o ambos; pago del campus prorrateado',
+    sql: [
+      // Lo que la Escuela tiene contratado ahora (lo que cobra la siguiente renovación). Las escuelas que ya
+      // existían quedan en «base» (solo gestión), como hasta hoy.
+      `alter table "suscripcion_estado" add column if not exists producto text not null default 'base'`,
+      `alter table "suscripcion_estado" drop constraint if exists suscripcion_estado_producto_check`,
+      `alter table "suscripcion_estado" add constraint suscripcion_estado_producto_check check (producto in ('base', 'campus', 'ambos'))`,
+      // Cuándo deja de verse el campus si la Escuela lo quitó (fin del ciclo pagado). Solo informativo.
+      `alter table "suscripcion_estado" add column if not exists campus_baja_at timestamptz`,
+      // Cada periodo pagado guarda su derecho (activación y renovación) y cuánto fue de campus.
+      // concepto «campus» = pago del campus añadido a mitad del ciclo (prorrateado hasta el fin del periodo).
+      `alter table "suscripciones" add column if not exists producto text not null default 'base'`,
+      `alter table "suscripciones" drop constraint if exists suscripciones_producto_check`,
+      `alter table "suscripciones" add constraint suscripciones_producto_check check (producto in ('base', 'campus', 'ambos'))`,
+      `alter table "suscripciones" add column if not exists concepto text not null default 'periodo'`,
+      `alter table "suscripciones" drop constraint if exists suscripciones_concepto_check`,
+      `alter table "suscripciones" add constraint suscripciones_concepto_check check (concepto in ('periodo', 'campus'))`,
+      `alter table "suscripciones" add column if not exists campus numeric(12, 2) not null default 0`,
+    ],
+  },
+  // La 17 (Mensaje 45) se fusionó antes que la 16: las migraciones se aplican por número faltante, así que una base
+  // que ya tenía la 17 aplica la 16 después sin problema.
   {
     version: 17,
     nombre: 'Versión de la tabla de tarifas en cada pago de la suscripción (Mensaje 45: precio Fundador congelado 24 meses)',
@@ -536,6 +557,33 @@ end $$`,
       // que se congela para una escuela Fundadora durante 24 meses. Los pagos anteriores a esta migración se
       // cotizaron con la única tabla que ha existido en producción (2026-12-05, Mensaje 43 v3).
       `alter table "suscripciones" add column if not exists version_tarifas text not null default '2026-12-05'`,
+    ],
+  },
+  // Mensaje 47 (campus virtual, Fase 1). Es la 18: la 16 la reserva el PR #47 (Mensaje 48, todavía abierto) y la
+  // 17 es del Mensaje 45. Como cada migración se aplica por número faltante, la 16 puede llegar después sin problema
+  // (al fusionar, dejarla antes de la 17 en esta lista).
+  {
+    version: 18,
+    nombre: 'Campus virtual: cursos (cursos) y materiales de cada curso (materiales_curso), con RLS por escuela',
+    sql: [
+      // Misma forma que todas las tablas de datos (en una base nueva ya las creó la migración 1). No cambia ninguna
+      // tabla que ya existía: la tarea del curso es una fila de «homework» con courseId y su calificación vive en la
+      // entrega («entregas_tarea».data.score), las dos en jsonb.
+      ...['"cursos"', '"materiales_curso"'].flatMap((t) => [
+        `create table if not exists ${t} (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+        ...rls(t),
+      ]),
+      `create index if not exists "cursos_escuela_orden" on "cursos" (school_id, orden)`,
+      `create index if not exists "materiales_curso_escuela_orden" on "materiales_curso" (school_id, orden)`,
+      `create index if not exists "cursos_grupo" on "cursos" (school_id, (data->>'groupId'))`,
+      `create index if not exists "materiales_curso_curso" on "materiales_curso" (school_id, (data->>'courseId'))`,
     ],
   },
 ]

@@ -60,6 +60,8 @@ const menuEs = {
   '/alumno/pagos': { label: 'Pagos' },
   // Personal con rol sin secciones de configuración (E2 del Mensaje 22)
   '/perfil': { label: 'Mi perfil', short: 'Perfil' },
+  // Mensaje 48: pestaña del campus virtual en los 4 perfiles (solo si la escuela lo contrató)
+  '/modulo/campus': { label: 'Campus' },
 } satisfies Record<string, EtiquetaMenu>
 
 /** Rutas con nombre en el menú: el inglés debe tener exactamente las mismas. */
@@ -103,6 +105,7 @@ const menuEn: Record<RutaMenu, EtiquetaMenu> = {
   '/alumno/qr': { label: 'My QR ID card', short: 'QR' },
   '/alumno/pagos': { label: 'Payments' },
   '/perfil': { label: 'My profile', short: 'Profile' },
+  '/modulo/campus': { label: 'Campus' },
 }
 
 /** Mensaje 32: nombres de los grupos del menú (acordeón). Algunos se repiten entre perfiles con otro nombre. */
@@ -125,6 +128,7 @@ const gruposEs = {
   finanzasFamiliares: 'Finanzas familiares',
   actividades: 'Actividades escolares',
   identidad: 'Identidad escolar',
+  campus: 'Campus',
 }
 
 /** Grupos del menú: el inglés debe tener exactamente los mismos. */
@@ -149,6 +153,7 @@ const gruposEn: Record<GrupoMenu, string> = {
   finanzasFamiliares: 'Family finances',
   actividades: 'School activities',
   identidad: 'School ID',
+  campus: 'Campus',
 }
 
 /** Tipos de resultado del buscador de la barra superior (Mensaje 32). */
