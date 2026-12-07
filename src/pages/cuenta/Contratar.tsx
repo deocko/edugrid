@@ -7,7 +7,7 @@ import { cuentaApi, hayServidor } from '../../data/cuenta'
 import { DOCUMENTOS, DOCUMENTOS_ACEPTABLES, hashDocumento, type DocumentoAceptable } from '../../data/legal'
 import { formatDate, formatMoney } from '../../lib/format'
 import { useIdioma } from '../../lib/idioma'
-import { cotizar, type PlanPago } from '../../lib/planes'
+import { cotizar, tablaTarifas, type PlanPago } from '../../lib/planes'
 import type { EstadoContratacion, EvidenciaScroll, ResultadoContratacion } from '../../lib/suscripcion'
 import { CLAVE_ORDEN, descargarAcuerdos, descargarLicencia } from '../../lib/suscripcionCliente'
 import { useStore } from '../../state/context'
@@ -81,7 +81,8 @@ export function Contratar() {
 
   const alumnos = est ? (est.alumnosRegistrados > 0 ? est.alumnosRegistrados : Math.floor(Number(estimados))) : 0
   const alumnosValidos = Number.isFinite(alumnos) && alumnos >= 1 && alumnos <= 100_000
-  const cot = useMemo(() => (est && plan && alumnosValidos ? cotizar(alumnos, plan, est.fundadora) : null), [est, plan, alumnos, alumnosValidos])
+  const tarifas = tablaTarifas(est?.versionTarifas)
+  const cot = useMemo(() => (est && plan && alumnosValidos ? cotizar(alumnos, plan, est.fundadora, tarifas) : null), [est, plan, alumnos, alumnosValidos, tarifas])
   const necesitaLeer = !!est && (!est.aceptacionVigente || releer)
   const docsPendientes = necesitaLeer ? DOCUMENTOS_ACEPTABLES.filter((d) => !evidencias[d]).length : 0
   const textoDesfasado = !!est && Object.keys(hashes).length === 3 && est.documentos.some((d) => hashes[d.id] !== d.hash)
@@ -98,7 +99,13 @@ export function Contratar() {
         ...(est.alumnosRegistrados === 0 ? { alumnosEstimados: alumnos } : {}),
         lectura: est.lectura,
         ...(necesitaLeer
-          ? { aceptaciones: DOCUMENTOS_ACEPTABLES.map((id) => ({ documento: id, version: est.version, hash: hashes[id] ?? '', scroll: evidencias[id]! })) }
+          ? {
+              // Solo los documentos leídos hasta el final; si faltara alguno, el servidor rechaza la orden (pide los 3).
+              aceptaciones: DOCUMENTOS_ACEPTABLES.flatMap((id) => {
+                const scroll = evidencias[id]
+                return scroll ? [{ documento: id, version: est.version, hash: hashes[id] ?? '', scroll }] : []
+              }),
+            }
           : {}),
       })
       sessionStorage.setItem(CLAVE_ORDEN, r.ordenId)
@@ -167,10 +174,10 @@ export function Contratar() {
                 </div>
               )}
               <div className="flex flex-wrap gap-2" data-descargas>
-                <Button variant={resultado.correo?.enviado ? 'secundario' : 'primario'} icon="descargar" onClick={() => void descargarLicencia(resultado.pago!, cuenta.escuela)} data-descargar-licencia>
+                <Button variant={resultado.correo?.enviado ? 'secundario' : 'primario'} icon="descargar" onClick={() => resultado.pago && void descargarLicencia(resultado.pago, cuenta.escuela)} data-descargar-licencia>
                   {C.descargarLicencia}
                 </Button>
-                <Button variant="secundario" icon="descargar" onClick={() => void descargarAcuerdos(resultado.aceptaciones ?? [], cuenta.escuela, resultado.pago!.versionTerminos)} data-descargar-terminos>
+                <Button variant="secundario" icon="descargar" onClick={() => resultado.pago && void descargarAcuerdos(resultado.aceptaciones ?? [], cuenta.escuela, resultado.pago.versionTerminos)} data-descargar-terminos>
                   {C.descargarTerminos}
                 </Button>
               </div>
@@ -189,7 +196,7 @@ export function Contratar() {
       </AuthLayout>
     )
 
-  const precioDe = (p: PlanPago) => cotizar(alumnosValidos ? alumnos : Math.max(1, est.alumnosRegistrados), p, est.fundadora)
+  const precioDe = (p: PlanPago) => cotizar(alumnosValidos ? alumnos : Math.max(1, est.alumnosRegistrados), p, est.fundadora, tarifas)
   const alumnosPrecio = alumnosValidos ? alumnos : Math.max(1, est.alumnosRegistrados)
   const PASOS = 4
   const caja = 'grid gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5'
@@ -224,7 +231,7 @@ export function Contratar() {
               )
             })}
           </fieldset>
-          {(est.alumnosRegistrados > 0 || alumnosValidos) && <PrecioPlan alumnos={alumnosPrecio} plan={plan} fundadora={est.fundadora} conEscala />}
+          {(est.alumnosRegistrados > 0 || alumnosValidos) && <PrecioPlan alumnos={alumnosPrecio} plan={plan} fundadora={est.fundadora} tarifas={tarifas} conEscala />}
           {est.fundadora && <Notice tone="exito">{C.fundador}</Notice>}
         </section>
 
@@ -289,7 +296,7 @@ export function Contratar() {
             </>
           ) : (
             <div className="grid gap-2" data-aceptacion-vigente>
-              <Notice tone="exito">{C.yaAceptados(formatDate(est.aceptacionVigente!.aceptadaAt), est.aceptacionVigente!.version, est.aceptacionVigente!.nombre)}</Notice>
+              {est.aceptacionVigente && <Notice tone="exito">{C.yaAceptados(formatDate(est.aceptacionVigente.aceptadaAt), est.aceptacionVigente.version, est.aceptacionVigente.nombre)}</Notice>}
               <Button variant="fantasma" className="w-fit" onClick={() => setReleer(true)}>{C.releer}</Button>
             </div>
           )}

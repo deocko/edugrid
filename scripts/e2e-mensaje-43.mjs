@@ -6,6 +6,12 @@
 //   4. Configuración → Suscripción («Plan y pagos»): conteo real, precio recalculado y explicación al crecer.
 //   5. Ningún texto de precios con «+ IVA», «9x», «$9 por alumno», «hasta 60 alumnos» ni precios fijos por rango.
 //   6. Pay de familias, CFDI, login y demo sin cambios frente a origin/main.
+// Mensaje 45 (pulido de precios, sin cambiar ningún monto):
+//   M2. Cambio de tarifas simulado (tabla FICTICIA, solo de prueba): la Fundadora dentro de 24 meses cotiza con
+//       su tabla congelada; fuera de plazo, sin Fundador o escuela nueva, con la vigente. /contratar y «Plan y
+//       pagos» marcan la versión de tarifas; /api/salud con migración = migraciónEsperada.
+//   M3. Desglose de IVA canónico (IVA = redondeo(total × 16/116), subtotal = total − IVA) en casos borde.
+//   M1/M4. Ninguna exportación sin uso en planes.ts ni aserciones «!» en los archivos tocados.
 // Uso:
 //   npm run build:servidor
 //   EDUGRID_SIMULAR_PRUEBA=si EDUGRID_CONEKTA_SIMULADO=si EDUGRID_BUZON=qa-output/buzon-m43.jsonl \
@@ -60,6 +66,57 @@ for (let n = 2; n <= 1200; n++) {
 if ([...saltos].join(',') !== '1400,1000,700,500,350') fail(`saltos de tramo inesperados: ${[...saltos]}`)
 step('De 1 a 1,200 alumnos el costo por alumno nunca sube; anual = 10 × mensual', '1,200/1,200')
 step('Al cruzar de tramo el total sube solo la tarifa nueva', '$14.00, $10.00, $7.00, $5.00, $3.50')
+
+// ── Mensaje 45 · M3: regla canónica del IVA
+const ivaCanonico = (t) => Math.round((Math.round(t * 100) * 16) / 116) / 100
+const BORDE = [[0.47, 0.41, 0.06], [0.11, 0.09, 0.02], [9.95, 8.58, 1.37], [39.8, 34.31, 5.49], [116, 100, 16], [28950, 24956.9, 3993.1]]
+for (const [t, sub, iva] of BORDE) {
+  const d = P.desglosarIva(t)
+  if (d.subtotal !== sub || d.iva !== iva || d.total !== t) fail(`desglose de ${t}: ${JSON.stringify(d)}`)
+}
+let desgloses = 0
+for (const [n] of EJEMPLOS)
+  for (const plan of ['mensual', 'anual'])
+    for (const f of [false, true]) {
+      const c = P.cotizar(n, plan, f)
+      if (c.iva !== ivaCanonico(c.total) || Math.round(c.subtotal * 100) + Math.round(c.iva * 100) !== Math.round(c.total * 100)) fail(`${n} ${plan}: desglose ${JSON.stringify(c)}`)
+      desgloses++
+    }
+step('M3 · IVA = redondeo(total × 16/116), subtotal = total − IVA', `6 casos borde ($0.47 → IVA $0.06; $0.11 → $0.02; $9.95 → $1.37) y ${desgloses} desgloses de la tabla; subtotal + IVA = total`)
+
+// ── Mensaje 45 · M2: cambio de tarifas simulado (tabla FICTICIA, solo existe en esta prueba)
+const FICTICIA = { version: '2099-01-01-prueba', tramos: P.TARIFAS_VIGENTES.tramos.map((t) => ({ ...t, tarifaCentavos: t.tarifaCentavos + 100 })) }
+const CAMBIADO = { vigente: FICTICIA, porVersion: { ...P.TARIFAS.porVersion, [FICTICIA.version]: FICTICIA } }
+const VIG = P.TARIFAS_VIGENTES.version
+const activacion = new Date('2026-12-07T17:00:00Z')
+const tabla = (o) => P.tarifasParaEscuela({ activacion, versionActivacion: VIG, ...o }, CAMBIADO)
+const fundMes6 = tabla({ fundadora: true, ahora: new Date('2027-06-07T00:00:00Z') })
+const fundMes23 = tabla({ fundadora: true, ahora: new Date('2028-11-30T00:00:00Z') })
+const fundMes24 = tabla({ fundadora: true, ahora: P.sumarMeses(activacion, 24) })
+const regular = tabla({ fundadora: false, ahora: new Date('2027-01-07T00:00:00Z') })
+const nueva = tabla({ fundadora: false, activacion: null, versionActivacion: null, ahora: new Date('2027-01-07T00:00:00Z') })
+if (fundMes6.version !== VIG || fundMes23.version !== VIG) fail('M2: la Fundadora dentro de 24 meses no conserva su tabla')
+if (fundMes24.version !== FICTICIA.version || regular.version !== FICTICIA.version || nueva.version !== FICTICIA.version) fail('M2: fuera de plazo / sin Fundador / nueva no usa la vigente')
+const f6 = P.cotizar(2, 'mensual', true, fundMes6).total
+const r2 = P.cotizar(2, 'mensual', false, regular).total
+const n2 = P.cotizar(2, 'mensual', false, nueva).total
+if (f6 !== 19.9 || r2 !== 41.8 || n2 !== 41.8) fail(`M2: ${f6} / ${r2} / ${n2}`)
+step('M2 · Cambio de tarifas simulado: Fundadora congelada 24 meses; no Fundadora y escuela nueva con la nueva', `2 alumnos: Fundadora $19.90 (tabla ${VIG}); regular y nueva $41.80 (tabla ficticia); mes 24 → vigente. Con la base: prueba-mensaje-45.ts`)
+
+// ── Mensaje 45 · M1/M4: sin exportaciones sin uso en planes.ts ni aserciones «!» en los archivos tocados
+const planesSrc = readFileSync('src/lib/planes.ts', 'utf8')
+const exportados = [...planesSrc.matchAll(/^export (?:const|function|type|interface) (\w+)/gm)].map((m) => m[1])
+const otros = execFileSync('git', ['ls-files', 'src', 'api', 'scripts', 'servidor']).toString().split('\n').filter((f) => /\.(ts|tsx|mjs)$/.test(f) && f !== 'src/lib/planes.ts')
+const fuentes = otros.map((f) => readFileSync(f, 'utf8')).join('\n')
+const sinUso = exportados.filter((n) => !new RegExp(`\\b${n}\\b`).test(fuentes))
+if (sinUso.length) fail(`planes.ts exporta sin uso: ${sinUso.join(', ')}`)
+const fuentesApp = otros.filter((f) => /^(src|api|servidor)\//.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n')
+if (/ALUMNOS_PRECIO_POR_ALUMNO/.test(planesSrc + fuentesApp)) fail('sigue ALUMNOS_PRECIO_POR_ALUMNO en la app')
+const BASE_GIT = execFileSync('git', ['merge-base', 'origin/main', 'HEAD']).toString().trim()
+const tocados = execFileSync('git', ['diff', '--name-only', BASE_GIT, '--', 'src', 'api']).toString().split('\n').filter((f) => /\.(ts|tsx)$/.test(f))
+const conBang = tocados.filter((f) => /[\w)\]]!(?![=])/.test(readFileSync(f, 'utf8')))
+if (conBang.length) fail(`aserciones «!» en: ${conBang.join(', ')}`)
+step('M1/M4 · Sin exportaciones sin uso en planes.ts ni aserciones «!» en los archivos tocados', `${exportados.length} exportaciones con uso; ${tocados.length} archivos tocados sin «!»`)
 
 // ── Navegador
 const browser = await chromium.launch()
@@ -150,7 +207,8 @@ const total = Number(await admin.locator('[data-total]').getAttribute('data-tota
 const sub = Number(await admin.locator('[data-subtotal]').getAttribute('data-subtotal'))
 const iva = Number(await admin.locator('[data-iva]').getAttribute('data-iva'))
 if (total !== e60.precioAnual) fail(`/contratar anual: total ${total} ≠ ${e60.precioAnual}`)
-if (sub !== Math.round((total / 1.16) * 100) / 100 || Math.round((sub + iva) * 100) !== Math.round(total * 100)) fail('/contratar: el desglose no sale del total')
+if (iva !== ivaCanonico(total) || Math.round(sub * 100) + Math.round(iva * 100) !== Math.round(total * 100)) fail('/contratar: el desglose no sigue la regla canónica (IVA = total × 16/116)')
+if ((await admin.locator('[data-precio-plan]').first().getAttribute('data-version-tarifas')) !== VIG) fail('/contratar: no cotiza con la tabla vigente')
 await revisarTextos(admin, '/contratar')
 await admin.screenshot({ path: `${SALIDA}/02-contratar-60-anual.png`, fullPage: true })
 step('/contratar: precio, costo por alumno y total con IVA incluido (60 alumnos, anual)', `${dinero(total)} = ${dinero(sub)} + IVA contenido ${dinero(iva)}`)
@@ -172,6 +230,10 @@ await admin.locator('[data-plan-hoy]').waitFor()
 if ((await admin.locator('[data-plan-hoy]').getAttribute('data-alumnos-hoy')) !== '60') fail('Plan y pagos no muestra 60 alumnos')
 p = await leerPrecio(admin, admin.locator('[data-plan-hoy]'))
 if (p.mensual !== e60.precioMensual) fail('Plan y pagos: precio con 60 alumnos')
+if ((await admin.locator('[data-plan-hoy] [data-precio-plan]').getAttribute('data-version-tarifas')) !== VIG) fail('Plan y pagos: no cotiza con la tabla vigente')
+const salud = (await api('salud')).body
+if (!(salud.migracion >= 17) || salud.migracion !== salud.migracionEsperada) fail(`/api/salud: ${JSON.stringify(salud).slice(0, 200)}`)
+step('/api/salud ok con la migración 17 (versión de tarifas en cada pago)', `migración ${salud.migracion}/${salud.migracionEsperada}`)
 await cargar(60, 200)
 await admin.reload()
 await admin.locator('[data-plan-hoy][data-alumnos-hoy="200"]').waitFor()
@@ -192,10 +254,10 @@ for (const f of ['src/lib/planes.ts', 'src/lib/idiomaContratacion.ts', 'src/data
 step('Ningún texto de precios muestra «+ IVA», «9x», «$9 por alumno», «hasta 60 alumnos» ni precios fijos por rango', 'pantallas y código')
 
 // ── 6. Pay, CFDI, login y demo intactos
-const intactos = ['src/pages/pay', 'src/cfdi', 'src/components/InvoiceActions.tsx', 'src/components/InvoicePreview.tsx', 'src/pages/Login.tsx', 'src/pages/cuenta/AuthLayout.tsx', 'src/pages/DemoLogin.tsx']
-const cambios = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', ...intactos]).toString().trim()
+const intactos = ['src/pages/pay', 'src/cfdi', 'src/components/InvoiceActions.tsx', 'src/components/InvoicePreview.tsx', 'src/pages/Login.tsx', 'src/pages/cuenta/AuthLayout.tsx', 'src/pages/DemoLogin.tsx', 'src/data/legal', 'src/lib/legal.ts', 'src/lib/idioma.ts']
+const cambios = execFileSync('git', ['diff', '--name-only', BASE_GIT, '--', ...intactos]).toString().trim()
 if (cambios) fail(`cambió algo que no se debía tocar:\n${cambios}`)
-step('Módulo Pay de familias, CFDI de la escuela, login y demo sin cambios', 'git diff vacío')
+step('Módulo Pay de familias, CFDI de la escuela, login, demo, Términos y textos del acceso sin cambios', 'git diff vacío')
 
 await browser.close()
 if (errors.length) fail(`errores en la página: ${errors.join(' | ')}`)

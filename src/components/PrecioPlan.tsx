@@ -1,21 +1,24 @@
 import { formatMoney } from '../lib/format'
 import { useIdioma } from '../lib/idioma'
-import { BANDAS, calcularPrecio, cotizar, type PlanPago } from '../lib/planes'
+import { BANDAS, calcularPrecio, cotizar, TARIFAS_VIGENTES, type PlanPago, type TablaTarifas } from '../lib/planes'
 
 /**
  * Precio escalonado de EDUGRID para N alumnos (Mensaje 43): precio mensual, anual (10 × mensual),
  * costo promedio por alumno (siempre visible) y cuánto cuesta el siguiente alumno. Todo con IVA
- * incluido. Lo usan el registro, /contratar y Configuración → Suscripción.
+ * incluido. Lo usan el registro, /contratar y Configuración → Suscripción. `tarifas` es la tabla con que se
+ * cotiza a la escuela (la congelada de una Fundadora dentro de sus 24 meses; si no, la vigente).
  */
-export function PrecioPlan({ alumnos, plan, fundadora = false, conEscala = false }: { alumnos: number; plan?: PlanPago | null; fundadora?: boolean; conEscala?: boolean }) {
+export function PrecioPlan({ alumnos, plan, fundadora = false, conEscala = false, tarifas = TARIFAS_VIGENTES }: { alumnos: number; plan?: PlanPago | null; fundadora?: boolean; conEscala?: boolean; tarifas?: TablaTarifas }) {
   const { t } = useIdioma()
   const C = t.contratacion
-  const p = calcularPrecio(alumnos)
-  const banda = BANDAS.find((b) => b.id === p.banda)!
-  const fund = fundadora ? { mensual: cotizar(p.alumnos, 'mensual', true).total, anual: cotizar(p.alumnos, 'anual', true).total } : null
+  const p = calcularPrecio(alumnos, tarifas)
+  // Guarda explícita (Mensaje 45): bandaDe siempre da una banda de BANDAS, pero si algún día no la hubiera,
+  // solo se omite la línea de referencia; el precio no depende de la banda.
+  const banda = BANDAS.find((b) => b.id === p.banda)
+  const fund = fundadora ? { mensual: cotizar(p.alumnos, 'mensual', true, tarifas).total, anual: cotizar(p.alumnos, 'anual', true, tarifas).total } : null
   const tarjeta = (activa: boolean) => `grid content-start gap-0.5 rounded-xl border p-3 ${activa ? 'border-primary bg-info-bg' : 'border-line'}`
   return (
-    <div className="grid gap-2" data-precio-plan data-alumnos={p.alumnos} data-mensual={p.precioMensual} data-anual={p.precioAnual} data-por-alumno={p.porAlumno}>
+    <div className="grid gap-2" data-precio-plan data-version-tarifas={tarifas.version} data-alumnos={p.alumnos} data-mensual={p.precioMensual} data-anual={p.precioAnual} data-por-alumno={p.porAlumno}>
       <p className="font-semibold text-heading">{C.lema}</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <div className={tarjeta(plan === 'mensual')}>
@@ -37,7 +40,7 @@ export function PrecioPlan({ alumnos, plan, fundadora = false, conEscala = false
         </div>
       </div>
       <p className="text-sm" data-siguiente-alumno={p.siguienteAlumno}>{C.siguienteAlumno(p.siguienteAlumno)}</p>
-      <p className="text-sm text-muted" data-banda={banda.id}>{C.tramo(banda.nombre, !!banda.recomendada)}</p>
+      {banda && <p className="text-sm text-muted" data-banda={banda.id}>{C.tramo(banda.nombre, !!banda.recomendada)}</p>}
       {conEscala && <p className="text-xs text-muted" data-escalonado>{C.escalonado}</p>}
     </div>
   )

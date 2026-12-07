@@ -525,6 +525,19 @@ end $$`,
       `alter table "adjuntos" add column if not exists partes integer not null default 0`,
     ],
   },
+  // La 16 la reserva el PR #47 (campus en 3 escenarios, Mensaje 48), abierto cuando se escribió esta. Las
+  // migraciones se aplican por número faltante, así que da igual cuál se fusione primero: si la 17 llega antes,
+  // la 16 se aplica después sin problema (al fusionar, dejar la 16 antes de la 17 en esta lista).
+  {
+    version: 17,
+    nombre: 'Versión de la tabla de tarifas en cada pago de la suscripción (Mensaje 45: precio Fundador congelado 24 meses)',
+    sql: [
+      // Con qué tabla de tarifas (src/lib/planes.ts, TARIFAS) se cotizó cada periodo. La del primer pago es la
+      // que se congela para una escuela Fundadora durante 24 meses. Los pagos anteriores a esta migración se
+      // cotizaron con la única tabla que ha existido en producción (2026-12-05, Mensaje 43 v3).
+      `alter table "suscripciones" add column if not exists version_tarifas text not null default '2026-12-05'`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (
