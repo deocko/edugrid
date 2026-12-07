@@ -1,9 +1,11 @@
 import seed from './seed.json'
 import type { EdugridRepository } from './repository'
 import type { Database, Meta, TableName, Tables } from './types'
+import { sinMuestra, type SemillaDemo } from '../lib/demoCampus'
 
 const STORAGE_KEY = 'edugrid.demo.db.v1'
-const seedData = seed as unknown as Database
+// Mensaje 53: el campus de muestra (`muestraCampus`) no es una tabla: no se guarda con los datos de la demo.
+const seedData = sinMuestra(seed as unknown as SemillaDemo)
 
 const clone = <T,>(value: T): T => structuredClone(value)
 

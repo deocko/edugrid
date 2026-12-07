@@ -35,6 +35,10 @@ export interface StoreValue {
   act: (fn: (repo: EdugridRepository) => Promise<void>, audit?: AuditInput) => Promise<void>
   log: (audit: AuditInput) => Promise<void>
   resetDemo: () => Promise<void>
+  /** Mensaje 53: en la demo, ¿está prendido el interruptor «Campus virtual»? (siempre false con cuenta real). */
+  campusDemo: boolean
+  /** Mensaje 53: prende o apaga el campus de la sesión demo (no hace nada con cuenta real; no escribe en la base). */
+  cambiarCampusDemo: (prendido: boolean) => void
   theme: ThemeChoice
   setTheme: (t: ThemeChoice) => void
 }

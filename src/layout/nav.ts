@@ -150,15 +150,16 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
   ],
 }
 
-type QuienNavega = Pick<Session, 'role' | 'permisos' | 'conCuenta' | 'producto'>
+type QuienNavega = Pick<Session, 'role' | 'permisos' | 'conCuenta' | 'producto' | 'campusDemo'>
 
 /**
  * Qué pantallas del menú se ven:
  * - Mensaje 47: el campus virtual solo existe con la cuenta de la escuela (sin demo pública del campus).
  * - Mensaje 48: el derecho de la escuela (base, campus o ambos) decide si aparece Campus y, con solo campus,
  *   deja únicamente Campus, Usuarios y roles y Configuración/Perfil.
+ * - Mensaje 53: en la demo pública, el interruptor «Campus virtual» prendido muestra Campus (producto «ambos»).
  */
-const visible = (who: QuienNavega) => (d: NavDef) => (d.to !== RUTA_CAMPUS || !!who.conCuenta) && rutaPermitida(who.producto, d.to)
+const visible = (who: QuienNavega) => (d: NavDef) => (d.to !== RUTA_CAMPUS || !!who.conCuenta || !!who.campusDemo) && rutaPermitida(who.producto, d.to)
 
 /** E2: ¿el personal con rol tiene alguna sección de configuración? Sin ella, su menú no dice «Configuración». */
 const sinConfiguracion = (who: QuienNavega) => who.role === 'admin' && !!who.permisos && !puedeVer(who.permisos, 'configuracion')

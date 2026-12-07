@@ -10,6 +10,8 @@ import { nowISO, uid, usarFechaReal } from '../lib/format'
 import { apagarAlSalir } from '../lib/push'
 import { userKey } from '../lib/scope'
 import { PRODUCTO_PREDETERMINADO } from '../lib/productos'
+import { datosDemo, guardarCampusDemo, leerCampusDemo, productoDemo, type SemillaDemo } from '../lib/demoCampus'
+import semillaDemo from '../data/seed.json'
 import { StoreContext, type AuditInput, type StoreValue, type ThemeChoice } from './context'
 
 const SESSION_KEY = 'edugrid.demo.sesion'
@@ -65,8 +67,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   /** La pantalla «Ver demo» pide los datos demo aunque todavía no haya sesión. */
   const [demoPedida, setDemoPedida] = useState(false)
   const sesionCuenta = useMemo(() => sesionDeCuenta(cuenta), [cuenta])
-  // Mensaje 48: el Colegio Demo es solo gestión (el Mensaje 47 deja el campus fuera de la demo pública).
-  const sesionDemo = demoSession
+  // Mensaje 48: el Colegio Demo es solo gestión. Mensaje 53: salvo que se prenda el interruptor «Campus virtual»,
+  // que cambia solo el producto de esta sesión demo (base ↔ ambos) en este navegador; nada se guarda en la base.
+  const [campusDemo, setCampusDemo] = useState(leerCampusDemo)
+  const sesionDemo = useMemo<Session | null>(
+    () => (demoSession ? { ...demoSession, producto: productoDemo(campusDemo), ...(campusDemo ? { campusDemo: true } : {}) } : null),
+    [demoSession, campusDemo],
+  )
   const session = cuenta ? sesionCuenta : sesionDemo
   const necesitaDatos = !!session || demoPedida
   const [status, setStatus] = useState<StoreValue['status']>(necesitaDatos ? 'cargando' : 'sin-datos')
@@ -189,11 +196,14 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     })
   }, [repo, token, salirLocal, actualizarCuenta])
 
+  // Mensaje 53: la demo ve sus datos sin nada del campus, o con el campus de muestra si el interruptor está prendido.
+  const dbVisible = useMemo(() => (db && !cuenta ? datosDemo(db, campusDemo, semillaDemo as unknown as SemillaDemo) : db), [db, cuenta, campusDemo])
+
   const value = useMemo<StoreValue>(
     () => ({
       status,
       error,
-      db,
+      db: dbVisible,
       repo,
       session,
       esDemo: !cuenta,
@@ -263,12 +273,21 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       },
       resetDemo: async () => {
         await repo.reset()
+        // Mensaje 53: restablecer la demo también apaga el campus (vuelve a «Gestión escolar»).
+        guardarCampusDemo(false)
+        setCampusDemo(false)
         await refresh()
+      },
+      campusDemo: !cuenta && campusDemo,
+      cambiarCampusDemo: (prendido) => {
+        if (cuenta) return
+        guardarCampusDemo(prendido)
+        setCampusDemo(prendido)
       },
     }),
     // `session` se deriva de cuenta y demoSession.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [status, error, db, repo, cuenta, demoSession, theme, refresh, writeAudit, salirLocal, actualizarCuenta, pedirDemo],
+    [status, error, dbVisible, repo, cuenta, demoSession, sesionDemo, campusDemo, theme, refresh, writeAudit, salirLocal, actualizarCuenta, pedirDemo],
   )
 
   return (

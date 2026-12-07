@@ -414,6 +414,62 @@ for (let i = 1; i <= 10; i++) {
   groups.push({ id: `gr-car-isc-${i}A`, gradeId: `g-car-isc-${i}`, cycleId: cycle.id, name: 'A', homeroomTeacherId: '', room: '' })
 }
 
+// Mensaje 53: campus virtual de muestra para la demo (se ve solo con el interruptor «Campus virtual» prendido).
+// 4° de primaria A con la maestra Carmen (t14) y Regina Méndez Ortega (al1). Todo literal, sin azar: el resto de
+// la semilla sale idéntico. Los videos son búsquedas de YouTube (enlaces https que no apuntan a un video en particular).
+const CAMPUS_GRUPO = 'gr-primaria-4A'
+const CAMPUS_DOCENTE = 't14'
+const nombreDocenteCampus = (() => { const t = teachers.find((x) => x.id === CAMPUS_DOCENTE); return `${t.firstName} ${t.lastName}` })()
+const alumnadoCampus = students.filter((s) => s.groupId === CAMPUS_GRUPO && s.status === 'activo').sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))
+const courses = [
+  { id: 'cur-demo-espanol', name: 'Español 4° A · Lectura y escritura', groupId: CAMPUS_GRUPO, subjectId: 's-primaria-8', teacherId: CAMPUS_DOCENTE, cycleId: cycle.id, description: 'Lecturas, ejercicios de ortografía y textos para escribir en casa.', createdAt: '2026-11-09T08:00:00' },
+  { id: 'cur-demo-matematicas', name: 'Matemáticas 4° A · Fracciones', groupId: CAMPUS_GRUPO, subjectId: 's-primaria-9', teacherId: CAMPUS_DOCENTE, cycleId: cycle.id, description: 'Fracciones con material concreto, problemas y práctica en línea.', createdAt: '2026-11-09T08:10:00' },
+  { id: 'cur-demo-ciencias', name: 'Ciencias Naturales 4° A · El cuerpo humano', groupId: CAMPUS_GRUPO, subjectId: 's-primaria-10', teacherId: CAMPUS_DOCENTE, cycleId: cycle.id, description: 'Aparatos y sistemas del cuerpo humano, con videos y una investigación corta.', createdAt: '2026-11-09T08:20:00' },
+]
+const yt = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q).replace(/%20/g, '+')}`
+const courseMaterials = [
+  { id: 'mat-demo-esp-1', courseId: 'cur-demo-espanol', title: 'Video: sustantivos y adjetivos', kind: 'video', url: yt('sustantivos y adjetivos primaria'), createdAt: '2026-11-09T08:30:00', createdBy: CAMPUS_DOCENTE },
+  { id: 'mat-demo-esp-2', courseId: 'cur-demo-espanol', title: 'Guía para escribir una reseña', kind: 'texto', text: '1. Di el título y quién lo escribió.\n2. Cuenta de qué trata en tres o cuatro renglones, sin contar el final.\n3. Escribe qué te gustó y por qué.\n4. Revisa la ortografía antes de entregar.', createdAt: '2026-11-10T08:00:00', createdBy: CAMPUS_DOCENTE },
+  { id: 'mat-demo-mat-1', courseId: 'cur-demo-matematicas', title: 'Video: fracciones equivalentes', kind: 'video', url: yt('fracciones equivalentes cuarto de primaria'), createdAt: '2026-11-09T08:40:00', createdBy: CAMPUS_DOCENTE },
+  { id: 'mat-demo-mat-2', courseId: 'cur-demo-matematicas', title: 'Ejercicios de práctica', kind: 'texto', text: 'Dibuja una pizza dividida en 8 partes iguales y colorea 3/8. Después encuentra dos fracciones equivalentes a 1/2 y a 3/4.', createdAt: '2026-11-10T08:10:00', createdBy: CAMPUS_DOCENTE },
+  { id: 'mat-demo-cie-1', courseId: 'cur-demo-ciencias', title: 'Video: el aparato digestivo', kind: 'video', url: yt('aparato digestivo para niños'), createdAt: '2026-11-09T08:50:00', createdBy: CAMPUS_DOCENTE },
+  { id: 'mat-demo-cie-2', courseId: 'cur-demo-ciencias', title: 'Lectura: los sistemas del cuerpo', kind: 'texto', text: 'El cuerpo humano funciona gracias a varios sistemas que trabajan juntos: digestivo, respiratorio, circulatorio, nervioso y locomotor. Lee la página 62 de tu libro y anota una función de cada uno.', createdAt: '2026-11-10T08:20:00', createdBy: CAMPUS_DOCENTE },
+]
+const tareaCampus = (id, courseId, subjectId, title, description, assignedDate, dueDate) =>
+  ({ id, groupId: CAMPUS_GRUPO, subjectId, title, description, assignedDate, dueDate, teacherId: CAMPUS_DOCENTE, formats: ['texto', 'archivo', 'foto'], courseId })
+const tareasCampus = [
+  tareaCampus('ta-demo-campus-espanol', 'cur-demo-espanol', 's-primaria-8', 'Reseña de tu libro favorito', 'Escribe una reseña de 10 renglones siguiendo la guía del curso.', '2026-11-16', '2026-11-20'),
+  tareaCampus('ta-demo-campus-matematicas', 'cur-demo-matematicas', 's-primaria-9', 'Fracciones equivalentes', 'Resuelve los ejercicios de práctica y escribe cómo encontraste cada fracción.', '2026-11-17', '2026-11-23'),
+  tareaCampus('ta-demo-campus-ciencias', 'cur-demo-ciencias', 's-primaria-10', 'Investigación: ¿qué pasa con lo que comemos?', 'Explica con tus palabras el camino de los alimentos en el aparato digestivo. Puedes entregar texto, foto o archivo.', '2026-11-23', '2026-11-27'),
+]
+// Entregas: las dos primeras tareas, entregadas y calificadas por la maestra; la tercera, todavía abierta
+// (la entregó solo una alumna, sin calificar). Calificaciones fijas por alumna o alumno, en la escala 5 a 10.
+const CALIFICACIONES_CAMPUS = { 'ta-demo-campus-espanol': [9.5, 8, 9, 10], 'ta-demo-campus-matematicas': [9, 7.5, 8.5, 9.5] }
+const COMENTARIOS_CAMPUS = { 'ta-demo-campus-espanol': '¡Muy buena reseña! Cuida los acentos.', 'ta-demo-campus-matematicas': 'Bien explicado tu procedimiento.' }
+const ENTREGADA_CAMPUS = { 'ta-demo-campus-espanol': '2026-11-19T18:30:00', 'ta-demo-campus-matematicas': '2026-11-22T17:15:00' }
+const homeworkSubmissions = []
+for (const [tareaId, notas] of Object.entries(CALIFICACIONES_CAMPUS))
+  alumnadoCampus.forEach((s, i) =>
+    homeworkSubmissions.push({
+      id: `en-demo-${tareaId.replace('ta-demo-campus-', '')}-${s.id}`,
+      homeworkId: tareaId,
+      studentId: s.id,
+      submittedBy: { role: 'alumno', personId: s.id, name: `${s.firstName} ${s.lastName}` },
+      kind: 'texto',
+      text: 'Entrega de muestra (DEMO).',
+      at: ENTREGADA_CAMPUS[tareaId],
+      version: 1,
+      late: false,
+      status: 'revisada',
+      reviewComment: COMENTARIOS_CAMPUS[tareaId],
+      reviewedBy: { personId: CAMPUS_DOCENTE, name: nombreDocenteCampus },
+      reviewedAt: '2026-11-23T19:00:00',
+      score: notas[i % notas.length],
+    }),
+  )
+const otraAlumna = alumnadoCampus.find((s) => s.id !== 'al1')
+homeworkSubmissions.push({ id: `en-demo-ciencias-${otraAlumna.id}`, homeworkId: 'ta-demo-campus-ciencias', studentId: otraAlumna.id, submittedBy: { role: 'alumno', personId: otraAlumna.id, name: `${otraAlumna.firstName} ${otraAlumna.lastName}` }, kind: 'texto', text: 'Entrega de muestra (DEMO).', at: '2026-11-24T08:05:00', version: 1, late: false, status: 'entregada' })
+
 const db = {
   meta: {
     seedVersion: 9,
@@ -425,6 +481,9 @@ const db = {
   staff, cycles, periods, grades, groups, subjects, teachers, assignments, schedule, guardians, students,
   attendance, gradeRecords, closures, homework, announcements, receipts, events, concepts, charges, payments, reminders, invoices: [], audit, homeworkSubmissions: [],
   rooms, checkins, studentUpdates, chatThreads, chatMessages, notifications, cards: [], paymentReceipts: [], paymentReviews: [], staffRoles: [], roleAssignments: [], carreras, courses: [], courseMaterials: [],
+  // Mensaje 53: el campus de muestra va aparte (no es una tabla): el servidor no lo carga en la base de la demo y la
+  // app solo lo muestra con el interruptor «Campus virtual» prendido (src/lib/demoCampus.ts).
+  muestraCampus: { courses, courseMaterials, homework: tareasCampus, homeworkSubmissions },
 }
 writeFileSync(new URL('../src/data/seed.json', import.meta.url), JSON.stringify(db) + '\n')
 console.log(`Semilla DEMO: ${students.length} alumnos, ${teachers.length} docentes, ${guardians.length} tutores, ${groups.length} grupos, ${charges.length} cargos, ${payments.length} pagos`)

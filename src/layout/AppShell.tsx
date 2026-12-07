@@ -16,6 +16,7 @@ import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
 import { barFor, esRutaActiva, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
 import { MenuAgrupado } from './MenuAgrupado'
+import { InterruptorCampusDemo } from './InterruptorCampusDemo'
 import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
 import { guardarCompacto, leerCompacto } from '../lib/preferenciasMenu'
 import { myThreads, unreadIn } from '../lib/chat'
@@ -209,6 +210,8 @@ export function AppShell() {
               {tx.franjaDemo(db.meta.school.name)}
             </p>
           )}
+          {/* Mensaje 53: en la demo, el interruptor «Campus virtual» (gestión ↔ gestión + campus) */}
+          <InterruptorCampusDemo />
           <div className="mx-auto flex max-w-6xl items-center gap-0 px-2 py-2 min-[400px]:gap-1 min-[400px]:px-3 sm:gap-1.5 sm:px-4">
             {/* Mensaje 32: menú deslizable del celular y la tableta, con los mismos grupos que la barra lateral */}
             <button

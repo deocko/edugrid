@@ -123,6 +123,10 @@ export function DemoLogin() {
           <DemoBadge label={D.avisoEtiqueta} />
           <span>{D.aviso}</span>
         </div>
+        <p className="mb-5 flex items-start gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink" data-demo-campus-linea>
+          <Icon name="campus" size={18} className="mt-0.5 shrink-0 text-link" />
+          <span>{D.campus}</span>
+        </p>
 
         <div className="grid gap-4 sm:grid-cols-2">
           {CARDS.map((c) => (
