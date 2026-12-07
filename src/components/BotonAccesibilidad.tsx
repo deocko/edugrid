@@ -2,13 +2,28 @@
 // en celular, encima de la barra inferior. Abre un panel con 5 opciones que se aplican al momento y se
 // guardan en este navegador. El panel se usa solo con teclado o con lector de pantalla: Escape lo cierra y
 // el foco vuelve al botón.
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+// Mensaje 50: con sesión iniciada el flotante no se dibuja; el mismo panel se abre desde un ícono del encabezado
+// (variante «barra», montada en AppShell) como desplegable debajo del botón.
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { BOTON_BARRA } from '../layout/BuscadorGlobal'
+import { useStore } from '../state/context'
 import { cambiarAccesibilidad, restablecerAccesibilidad, useAccesibilidad, type TamanoLetra } from '../lib/accesibilidad'
 import { useIdioma } from '../lib/idioma'
 import { Icon } from './Icon'
 import { Switch } from './ui'
 
-export function BotonAccesibilidad() {
+/** Raíz de la app: el flotante solo se dibuja sin sesión (páginas públicas). Con sesión, el acceso está en el encabezado. */
+export function BotonAccesibilidadFlotante() {
+  const { session, db } = useStore()
+  if (session && db) return null
+  return <BotonAccesibilidad />
+}
+
+/** Margen mínimo entre el desplegable y la orilla de la ventana (0.75rem, como el ancho máximo del panel). */
+const ORILLA = 12
+
+export function BotonAccesibilidad({ variante = 'flotante' }: { variante?: 'flotante' | 'barra' }) {
+  const enBarra = variante === 'barra'
   const { t } = useIdioma()
   const A = t.accesibilidad
   const o = useAccesibilidad()
@@ -16,6 +31,28 @@ export function BotonAccesibilidad() {
   const boton = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const id = useId()
+  const [posicion, setPosicion] = useState<CSSProperties>({})
+
+  // Variante de barra: el panel cuelga debajo del botón, alineado a su derecha; si no cabe hacia la izquierda
+  // (celular), se recorre para quedar dentro de la ventana. Su alto llega hasta la barra inferior o la orilla.
+  useLayoutEffect(() => {
+    if (!enBarra || !abierto) return
+    const medir = () => {
+      const b = boton.current?.getBoundingClientRect()
+      if (!b) return
+      const ancho = Math.min(320, window.innerWidth - 2 * ORILLA)
+      const izquierda = b.right - ancho
+      const barra = document.querySelector('[data-barra-inferior] ul')?.getBoundingClientRect()
+      const piso = barra && barra.height > 0 ? barra.top : window.innerHeight
+      setPosicion({
+        right: izquierda < ORILLA ? izquierda - ORILLA : 0,
+        maxHeight: Math.max(160, Math.min(544, piso - b.bottom - 8 - ORILLA)),
+      })
+    }
+    medir()
+    window.addEventListener('resize', medir)
+    return () => window.removeEventListener('resize', medir)
+  }, [enBarra, abierto])
 
   const cerrar = useCallback((devolverFoco = true) => {
     setAbierto(false)
@@ -51,7 +88,10 @@ export function BotonAccesibilidad() {
   ]
 
   return (
-    <div className="boton-accesibilidad no-print fixed right-3 z-[45] flex flex-col items-end gap-2 sm:right-4" data-accesibilidad>
+    <div
+      className={enBarra ? 'relative inline-flex' : 'boton-accesibilidad no-print fixed right-3 z-[45] flex flex-col items-end gap-2 sm:right-4'}
+      data-accesibilidad={enBarra ? 'barra' : 'flotante'}
+    >
       {abierto && (
         <div
           ref={panel}
@@ -59,7 +99,8 @@ export function BotonAccesibilidad() {
           role="dialog"
           aria-modal="false"
           aria-labelledby={`${id}-titulo`}
-          className="max-h-[min(34rem,calc(100dvh-8rem))] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink shadow-[0_8px_30px_rgb(16_29_50/0.25)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.6)]"
+          style={enBarra ? posicion : undefined}
+          className={`${enBarra ? 'absolute top-full z-50 mt-2' : 'max-h-[min(34rem,calc(100dvh-8rem))]'} w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-4 text-ink shadow-[0_8px_30px_rgb(16_29_50/0.25)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.6)]`}
           data-panel-accesibilidad
         >
           <div className="mb-2 flex items-start justify-between gap-2">
@@ -107,10 +148,10 @@ export function BotonAccesibilidad() {
         aria-controls={abierto ? `${id}-panel` : undefined}
         aria-label={A.boton}
         title={A.boton}
-        className="boton-a11y inline-flex size-12 items-center justify-center rounded-full text-white shadow-[0_6px_20px_rgb(16_29_50/0.3)]"
-        data-boton-accesibilidad
+        className={enBarra ? `${BOTON_BARRA} inline-flex` : 'boton-a11y inline-flex size-12 items-center justify-center rounded-full text-white shadow-[0_6px_20px_rgb(16_29_50/0.3)]'}
+        data-boton-accesibilidad={enBarra ? 'barra' : 'flotante'}
       >
-        <Icon name="accesibilidad" size={26} />
+        <Icon name="accesibilidad" size={enBarra ? undefined : 26} />
       </button>
     </div>
   )

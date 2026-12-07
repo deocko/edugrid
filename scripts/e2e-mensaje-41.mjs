@@ -271,14 +271,13 @@ h = await estadoHtml()
 if (h.clases.includes('a11y-') || h.letra !== '16px') fail(`Restablecer no quitó las opciones: ${h.clases}`)
 step('/accesibilidad carga desde el pie con la declaración (WCAG 2.2 AA) y el contacto; «Restablecer» quita todo')
 
-// En el celular, dentro de la app, el botón queda arriba de la barra inferior.
+// En el celular, dentro de la app, ya no hay flotante (Mensaje 50): el acceso es el ícono del encabezado.
 const movil = await nueva('alumno', { width: 390, height: 844 }, { isMobile: true, hasTouch: true })
 await ir(movil, '/alumno/tareas')
-const bBoton = await movil.locator('[data-boton-accesibilidad]').boundingBox()
-const bBarra = await movil.locator('[data-barra-inferior] ul').boundingBox()
-if (!bBoton || !bBarra || bBoton.y + bBoton.height > bBarra.y) fail(`El botón tapa la barra inferior: ${JSON.stringify({ bBoton, bBarra })}`)
+await movil.locator('header [data-boton-accesibilidad="barra"]').waitFor()
+if ((await movil.locator('[data-boton-accesibilidad="flotante"]').count()) !== 0) fail('Dentro de la app sigue el botón flotante')
 await movil.screenshot({ path: `${SALIDA}/07-boton-sobre-barra-movil.png` })
-step('En el celular el botón queda encima de la barra inferior, sin taparla')
+step('En el celular, dentro de la app, el acceso está en el encabezado y no tapa la barra inferior')
 
 // ── (d) Lenguaje incluyente: ninguna página visible usa las formas de la Parte B.4.
 const PROHIBIDAS = [
