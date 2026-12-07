@@ -4,8 +4,8 @@
 // servidor (para cobrar): el monto de la orden siempre se recalcula en el servidor con esta misma
 // función, nunca se toma del navegador.
 //
-// TODOS LOS MONTOS YA INCLUYEN IVA. Nunca se suma 16 % encima: el desglose sale del total
-// (subtotal = total / 1.16; IVA = total − subtotal).
+// TODOS LOS MONTOS YA INCLUYEN IVA. Nunca se suma 16 % encima: el desglose sale del total con la regla
+// canónica de desglosarIva (IVA = redondeo(total × 16/116); subtotal = total − IVA).
 //
 // Mecanismo escalonado (marginal): el precio mensual es la suma de los alumnos de cada tramo por la
 // tarifa de ese tramo. Cada tramo cuesta ~70 % del anterior, así que cada alumno nuevo cuesta menos y
@@ -13,10 +13,31 @@
 // el total solo la tarifa del tramo nuevo: no hay saltos.
 
 export const IVA = 0.16
+/** IVA en puntos porcentuales enteros: el desglose se hace en centavos enteros, sin flotantes. */
+const PUNTOS_IVA = 16
 export type PlanPago = 'mensual' | 'anual'
 
-/** Tramos marginales: alumnos [desde, hasta] y tarifa por alumno al mes en CENTAVOS, con IVA. */
-export const TRAMOS: { desde: number; hasta: number; tarifaCentavos: number }[] = [
+/** Tramo marginal: alumnos [desde, hasta] y tarifa por alumno al mes en CENTAVOS, con IVA. */
+export interface Tramo {
+  desde: number
+  hasta: number
+  tarifaCentavos: number
+}
+
+/** Una tabla de tarifas con su versión (Mensaje 45: la versión se guarda en cada pago de la suscripción). */
+export interface TablaTarifas {
+  version: string
+  tramos: readonly Tramo[]
+}
+
+/** Catálogo de tablas: la vigente y todas las anteriores, por versión. */
+export interface CatalogoTarifas {
+  vigente: TablaTarifas
+  porVersion: Readonly<Record<string, TablaTarifas>>
+}
+
+/** Tabla vigente: escalonado proporcional del Mensaje 43 v3, aprobado por Diego el 5 dic 2026. */
+export const TRAMOS: readonly Tramo[] = [
   { desde: 1, hasta: 50, tarifaCentavos: 1990 },
   { desde: 51, hasta: 150, tarifaCentavos: 1400 },
   { desde: 151, hasta: 300, tarifaCentavos: 1000 },
@@ -25,6 +46,30 @@ export const TRAMOS: { desde: number; hasta: number; tarifaCentavos: number }[] 
   { desde: 901, hasta: Number.POSITIVE_INFINITY, tarifaCentavos: 350 },
 ]
 
+/**
+ * Versionado de tarifas (Mensaje 45, congelamiento Fundador de 24 meses). Cada pago de la suscripción guarda
+ * la versión con que se cotizó (columna suscripciones.version_tarifas, migración 17). Si algún día cambian las
+ * tarifas: se agrega una tabla NUEVA con otra versión, se vuelve la vigente y las anteriores se quedan aquí
+ * para siempre (una escuela Fundadora dentro de sus 24 meses sigue cotizando con la de su activación). Nunca
+ * se edita ni se borra una tabla ya publicada.
+ */
+export const TARIFAS_VIGENTES: TablaTarifas = { version: '2026-12-05', tramos: TRAMOS }
+export const TARIFAS: CatalogoTarifas = {
+  vigente: TARIFAS_VIGENTES,
+  porVersion: { [TARIFAS_VIGENTES.version]: TARIFAS_VIGENTES },
+}
+
+/** Tabla de una versión guardada; si la versión no está en el catálogo (no debería pasar), la vigente. */
+export const tablaTarifas = (version: string | null | undefined, catalogo: CatalogoTarifas = TARIFAS): TablaTarifas =>
+  (version ? catalogo.porVersion[version] : undefined) ?? catalogo.vigente
+
+/** Tramo que le toca al alumno número n (el último tramo es abierto, así que siempre hay uno). */
+function tramoDe(n: number, tramos: readonly Tramo[]): Tramo {
+  const t = tramos.find((x) => n <= x.hasta) ?? tramos.at(-1)
+  if (!t) throw new Error('La tabla de tarifas no tiene tramos.')
+  return t
+}
+
 /** Bandas de referencia para la venta. NO son precios fijos: el precio siempre sale del escalonado. */
 export type Banda = 'esencial' | 'profesional' | 'institucional'
 export const BANDAS: { id: Banda; nombre: string; desde: number; hasta: number; recomendada?: true }[] = [
@@ -32,16 +77,15 @@ export const BANDAS: { id: Banda; nombre: string; desde: number; hasta: number; 
   { id: 'profesional', nombre: 'Profesional', desde: 51, hasta: 300, recomendada: true },
   { id: 'institucional', nombre: 'Institucional', desde: 301, hasta: Number.POSITIVE_INFINITY },
 ]
-export const bandaDe = (alumnos: number): Banda => BANDAS.find((b) => alumnos <= b.hasta)!.id
+/** Banda de referencia para N alumnos; la última es abierta (más de 300 = Institucional). */
+export const bandaDe = (alumnos: number): Banda => BANDAS.find((b) => alumnos <= b.hasta)?.id ?? 'institucional'
 
 /** Anual anticipado: 12 meses de servicio por 10 mensualidades (2 meses de descuento). */
 export const MESES_COBRADOS_ANUAL = 10
 /** Piloto Fundador: 50 % el primer año (solo escuelas que EDUGRID marca como fundadoras). */
-export const DESCUENTO_FUNDADOR = 0.5
+const DESCUENTO_FUNDADOR = 0.5
 /** Meses que el precio de una escuela fundadora queda congelado desde su activación. */
 export const MESES_CONGELADO_FUNDADOR = 24
-/** Hasta cuántos alumnos se anuncia el precio por alumno ($19.90): solo el primer tramo. */
-export const ALUMNOS_PRECIO_POR_ALUMNO = 50
 export const LIMITE_ALUMNOS = 100_000
 
 const alumnosValidos = (alumnos: number) => Math.max(1, Math.min(LIMITE_ALUMNOS, Math.floor(alumnos) || 1))
@@ -49,10 +93,10 @@ const pesos = (centavos: number) => centavos / 100
 const r2 = (n: number) => Math.round(n * 100) / 100
 
 /** Precio mensual en centavos (con IVA) para N alumnos: suma marginal por tramo. Exacto, sin redondeos. */
-export function centavosMensuales(alumnos: number): number {
+export function centavosMensuales(alumnos: number, tramos: readonly Tramo[] = TRAMOS): number {
   const n = alumnosValidos(alumnos)
   let total = 0
-  for (const t of TRAMOS) {
+  for (const t of tramos) {
     if (n < t.desde) break
     total += (Math.min(n, t.hasta) - t.desde + 1) * t.tarifaCentavos
   }
@@ -60,7 +104,7 @@ export function centavosMensuales(alumnos: number): number {
 }
 
 /** Tarifa (con IVA) que paga el alumno número N: lo que sube el total al pasar de N−1 a N alumnos. */
-export const tarifaDelAlumno = (n: number): number => pesos(TRAMOS.find((t) => alumnosValidos(n) <= t.hasta)!.tarifaCentavos)
+const tarifaDelAlumno = (n: number, tramos: readonly Tramo[] = TRAMOS): number => pesos(tramoDe(alumnosValidos(n), tramos).tarifaCentavos)
 
 export interface Precio {
   alumnos: number
@@ -75,15 +119,15 @@ export interface Precio {
   banda: Banda
 }
 
-export function calcularPrecio(alumnos: number): Precio {
+export function calcularPrecio(alumnos: number, tarifas: TablaTarifas = TARIFAS_VIGENTES): Precio {
   const n = alumnosValidos(alumnos)
-  const c = centavosMensuales(n)
+  const c = centavosMensuales(n, tarifas.tramos)
   return {
     alumnos: n,
     precioMensual: pesos(c),
     precioAnual: pesos(c * MESES_COBRADOS_ANUAL),
     porAlumno: r2(c / n / 100),
-    siguienteAlumno: tarifaDelAlumno(n + 1),
+    siguienteAlumno: tarifaDelAlumno(n + 1, tarifas.tramos),
     banda: bandaDe(n),
   }
 }
@@ -94,10 +138,18 @@ export function precioMensual(alumnos: number): { precio: number; tramo: Banda }
   return { precio: p.precioMensual, tramo: p.banda }
 }
 
-/** Desglose de un total que YA incluye IVA. */
+/**
+ * Desglose de un total que YA incluye IVA. Regla canónica (Mensaje 45), en centavos enteros:
+ *   IVA      = redondeo(total × 16 / 116)   (al centavo más cercano)
+ *   subtotal = total − IVA
+ * Así subtotal más IVA da siempre el total, el total que se cobra no cambia y el IVA mostrado es exactamente el
+ * 16/116 del total redondeado al centavo. Con montos en centavos enteros, total × 16/116 nunca cae justo en
+ * medio centavo (16·c ≡ 58 mod 116 no tiene solución), así que el redondeo nunca es ambiguo.
+ */
 export function desglosarIva(total: number): { subtotal: number; iva: number; total: number } {
-  const subtotal = r2(total / (IVA + 1))
-  return { subtotal, iva: r2(total - subtotal), total }
+  const totalC = Math.round(total * 100)
+  const ivaC = Math.round((totalC * PUNTOS_IVA) / (100 + PUNTOS_IVA))
+  return { subtotal: pesos(totalC - ivaC), iva: pesos(ivaC), total: pesos(totalC) }
 }
 
 export interface Cotizacion {
@@ -115,18 +167,20 @@ export interface Cotizacion {
   bruto: number
   /** Descuento Piloto Fundador, con IVA. */
   descuento: number
-  /** Total sin IVA (total / 1.16). */
+  /** Total sin IVA (total − IVA). */
   subtotal: number
-  /** IVA contenido en el total (total − subtotal). */
+  /** IVA contenido en el total: redondeo(total × 16/116). */
   iva: number
   /** Lo que se cobra, con IVA incluido. */
   total: number
   fundadora: boolean
+  /** Versión de la tabla de tarifas con que se cotizó (se guarda en el pago). */
+  versionTarifas: string
 }
 
-export function cotizar(alumnos: number, plan: PlanPago, fundadora = false): Cotizacion {
+export function cotizar(alumnos: number, plan: PlanPago, fundadora = false, tarifas: TablaTarifas = TARIFAS_VIGENTES): Cotizacion {
   const n = alumnosValidos(alumnos)
-  const mensualC = centavosMensuales(n)
+  const mensualC = centavosMensuales(n, tarifas.tramos)
   const brutoC = plan === 'anual' ? mensualC * MESES_COBRADOS_ANUAL : mensualC
   const totalC = fundadora ? Math.round(brutoC * (1 - DESCUENTO_FUNDADOR)) : brutoC
   const total = pesos(totalC)
@@ -144,13 +198,28 @@ export function cotizar(alumnos: number, plan: PlanPago, fundadora = false): Cot
     iva,
     total,
     fundadora,
+    versionTarifas: tarifas.version,
   }
 }
 
+/**
+ * Qué tabla de tarifas le toca a una escuela hoy (Mensaje 45). Escuela Fundadora dentro de los 24 meses
+ * desde su activación (primer pago): la versión guardada en ese pago (precio congelado). Fuera de ese plazo,
+ * sin activación o sin Fundador: la vigente.
+ */
+export function tarifasParaEscuela(
+  o: { fundadora: boolean; activacion: Date | null; versionActivacion: string | null; ahora: Date },
+  catalogo: CatalogoTarifas = TARIFAS,
+): TablaTarifas {
+  if (!o.fundadora || !o.activacion || !o.versionActivacion) return catalogo.vigente
+  if (o.ahora.getTime() >= sumarMeses(o.activacion, MESES_CONGELADO_FUNDADOR).getTime()) return catalogo.vigente
+  return tablaTarifas(o.versionActivacion, catalogo)
+}
+
 /** Cómo cambió el precio entre el conteo contratado y el conteo real de hoy (Configuración → Suscripción). */
-export function crecimiento(antes: number, ahora: number): { alumnosNuevos: number; porAlumnoAntes: number; porAlumnoAhora: number; bajo: boolean } {
-  const a = calcularPrecio(antes)
-  const b = calcularPrecio(ahora)
+export function crecimiento(antes: number, ahora: number, tarifas: TablaTarifas = TARIFAS_VIGENTES): { alumnosNuevos: number; porAlumnoAntes: number; porAlumnoAhora: number; bajo: boolean } {
+  const a = calcularPrecio(antes, tarifas)
+  const b = calcularPrecio(ahora, tarifas)
   return { alumnosNuevos: b.alumnos - a.alumnos, porAlumnoAntes: a.porAlumno, porAlumnoAhora: b.porAlumno, bajo: b.porAlumno < a.porAlumno }
 }
 

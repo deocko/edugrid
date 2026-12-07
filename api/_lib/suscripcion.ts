@@ -22,7 +22,7 @@ import type { AdaptadorCorreo, Mensaje } from './correo.js'
 import type { SesionPublica } from '../../src/data/cuentaTipos.js'
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { DOCUMENTOS_ACEPTABLES, esDocumentoAceptable, hashDocumento, type DocumentoAceptable } from '../../src/data/legal/index.js'
-import { cotizar, esPlan, LIMITE_ALUMNOS, sumarMeses, type Cotizacion, type PlanPago } from '../../src/lib/planes.js'
+import { cotizar, esPlan, LIMITE_ALUMNOS, sumarMeses, TARIFAS, tarifasParaEscuela, type CatalogoTarifas, type Cotizacion, type PlanPago, type TablaTarifas } from '../../src/lib/planes.js'
 import { modoDeLlave } from '../../src/lib/conekta.js'
 import { pdfAcuerdos, pdfLicencia } from '../../src/lib/licenciaPdf.js'
 import {
@@ -52,6 +52,8 @@ export interface ContextoSuscripcion {
   ip?: string | null
   agente?: string | null
   puedeSimular?: boolean
+  /** Solo pruebas: catálogo de tarifas (simular un cambio de tarifas). Si no, el de src/lib/planes.ts. */
+  tarifas?: CatalogoTarifas
 }
 
 const DIA = 86_400_000
@@ -88,6 +90,7 @@ function aPago(f: Record<string, unknown>): PagoSuscripcion {
     nombre: String(f.nombre),
     correo: String(f.correo),
     versionTerminos: String(f.version_terminos),
+    versionTarifas: String(f.version_tarifas),
     pagadoAt: iso(f.created_at),
     correoEstado: f.correo_estado === 'enviado' ? 'enviado' : 'pendiente',
     correoMotivo: f.correo_motivo ? String(f.correo_motivo) : null,
@@ -246,22 +249,34 @@ async function fundadoraDe(db: Ejecutor, escuela: string): Promise<boolean> {
   return f?.[0]?.fundadora === true
 }
 
-/** El descuento Piloto Fundador aplica solo durante el primer año desde el primer pago. */
-async function aplicaFundador(db: Ejecutor, escuela: string, ahora: Date): Promise<boolean> {
-  if (!(await fundadoraDe(db, escuela))) return false
-  const [f] = await enEscuela(db, escuela, [{ text: `select min(created_at) as primero from "suscripciones" where school_id = $1`, params: [escuela] }])
-  const primero = f?.[0]?.primero
-  return !primero || ahora.getTime() - fecha(primero).getTime() < 365 * DIA
+/**
+ * Con qué se cotiza hoy a la escuela:
+ *   - descuento: Piloto Fundador −50 %, solo durante el primer año desde la activación (primer pago).
+ *   - tarifas (Mensaje 45): una Fundadora dentro de los 24 meses desde su activación cotiza con la tabla guardada
+ *     en ese primer pago (precio congelado); fuera de ese plazo, o sin Fundador, con la vigente.
+ */
+async function condicionesDe(db: Ejecutor, escuela: string, ctx: Pick<ContextoSuscripcion, 'ahora' | 'tarifas'>): Promise<{ descuento: boolean; tarifas: TablaTarifas }> {
+  const catalogo = ctx.tarifas ?? TARIFAS
+  if (!(await fundadoraDe(db, escuela))) return { descuento: false, tarifas: catalogo.vigente }
+  const [f] = await enEscuela(db, escuela, [
+    { text: `select created_at, version_tarifas from "suscripciones" where school_id = $1 order by created_at asc, id asc limit 1`, params: [escuela] },
+  ])
+  const primero = f?.[0]
+  const activacion = primero ? fecha(primero.created_at) : null
+  return {
+    descuento: !activacion || ctx.ahora.getTime() - activacion.getTime() < 365 * DIA,
+    tarifas: tarifasParaEscuela({ fundadora: true, activacion, versionActivacion: primero ? String(primero.version_tarifas) : null, ahora: ctx.ahora }, catalogo),
+  }
 }
 
 /** GET contratar — todo lo que la pantalla /contratar necesita. */
 export async function estadoContratacion(db: Ejecutor, s: SesionPublica, ctx: ContextoSuscripcion): Promise<EstadoContratacion> {
   const escuela = s.escuela.id
-  const [alumnos, lista, resumen, fundadora, cobro] = await Promise.all([
+  const [alumnos, lista, resumen, cond, cobro] = await Promise.all([
     contarAlumnos(db, escuela),
     leerAceptaciones(db, escuela),
     leerResumen(db, escuela, ctx.ahora),
-    aplicaFundador(db, escuela, ctx.ahora),
+    condicionesDe(db, escuela, ctx),
     cuentaDeCobro(db, ctx.variables),
   ])
   const v = vigentes(lista)
@@ -270,15 +285,16 @@ export async function estadoContratacion(db: Ejecutor, s: SesionPublica, ctx: Co
     escuela: { id: escuela, nombre: s.escuela.nombre },
     administradora: { nombre: s.perfil?.nombre || s.usuario.nombre, correo: s.usuario.correo },
     alumnosRegistrados: alumnos,
-    fundadora,
+    fundadora: cond.descuento,
+    versionTarifas: cond.tarifas.version,
     version: TERMINOS_VERSION,
     documentos: await Promise.all(DOCUMENTOS_ACEPTABLES.map(async (id) => ({ id, version: TERMINOS_VERSION, hash: await hashDocumento(id) }))),
-    aceptacionVigente: v ? { aceptadaAt: v.map((a) => a.aceptadaAt).sort().at(-1)!, version: TERMINOS_VERSION, nombre: v[0]!.nombre } : null,
+    aceptacionVigente: v ? { aceptadaAt: v.map((a) => a.aceptadaAt).sort().at(-1) ?? '', version: TERMINOS_VERSION, nombre: v[0]?.nombre ?? '' } : null,
     versionAnterior: lista.find((a) => a.version !== TERMINOS_VERSION)?.version ?? null,
     suscripcion: resumen,
     lectura: emitirLectura(ctx.variables, escuela, s.usuario.id, ctx.ahora),
     cobro: cobro.disponible ? { disponible: true, modo: cobro.modo } : { disponible: false, modo: cobro.modo, motivo: cobro.motivo },
-    cotizaciones: { mensual: cotizar(n, 'mensual', fundadora), anual: cotizar(n, 'anual', fundadora) },
+    cotizaciones: { mensual: cotizar(n, 'mensual', cond.descuento, cond.tarifas), anual: cotizar(n, 'anual', cond.descuento, cond.tarifas) },
   }
 }
 
@@ -340,7 +356,8 @@ export async function crearOrdenSuscripcion(db: Ejecutor, s: SesionPublica, cuer
   if (!nuevas && !previas) throw new ErrorCuenta(400, 'Antes de pagar, lee hasta el final y acepta los 3 documentos.', { version: TERMINOS_VERSION })
   const cobro = await cuentaDeCobro(db, ctx.variables)
   if (!cobro.disponible) throw new ErrorCuenta(409, cobro.motivo)
-  const cot = cotizar(alumnos, plan, await aplicaFundador(db, escuela, ctx.ahora))
+  const cond = await condicionesDe(db, escuela, ctx)
+  const cot = cotizar(alumnos, plan, cond.descuento, cond.tarifas)
   const nombre = s.perfil?.nombre || s.usuario.nombre
   let aceptaciones = previas ?? []
   if (nuevas) {
@@ -390,8 +407,8 @@ const SQL_INSERTAR_PAGO = `with n as (
   returning ultimo
 )
 insert into "suscripciones" (school_id, id, orden_id, plan, alumnos, tramo, periodo_inicio, periodo_fin, subtotal, descuento, iva, total, metodo, modo,
-  licencia_folio, usuario_id, nombre, correo, version_terminos, aceptaciones, created_at)
-select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'EDU-' || $21::text || '-' || lpad(n.ultimo::text, greatest(4, length(n.ultimo::text)), '0'), $15, $16, $17, $18, $19::text[], $20 from n
+  licencia_folio, usuario_id, nombre, correo, version_terminos, aceptaciones, created_at, version_tarifas)
+select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'EDU-' || $21::text || '-' || lpad(n.ultimo::text, greatest(4, length(n.ultimo::text)), '0'), $15, $16, $17, $18, $19::text[], $20, $22 from n
 returning *`
 
 const esDuplicado = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === '23505'
@@ -423,7 +440,8 @@ export async function confirmarSuscripcion(db: Ejecutor, s: SesionPublica, orden
   if (meta.tipo !== 'suscripcion-edugrid' || meta.escuela !== escuela) throw new ErrorCuenta(404, 'Esa orden no es de la suscripción de esta escuela.')
   if (o.payment_status !== 'paid') return { estado: o.payment_status === 'expired' || o.payment_status === 'canceled' ? 'rechazado' : 'pendiente' }
   const plan: PlanPago = meta.plan === 'anual' ? 'anual' : 'mensual'
-  const cot = cotizar(Number(meta.alumnos) || 1, plan, await aplicaFundador(db, escuela, ctx.ahora))
+  const cond = await condicionesDe(db, escuela, ctx)
+  const cot = cotizar(Number(meta.alumnos) || 1, plan, cond.descuento, cond.tarifas)
   // El monto cobrado tiene que ser el que calcula el servidor: si no, no se emite licencia.
   if (Math.round(Number(o.amount ?? 0)) !== Math.round(cot.total * 100)) {
     console.error(`[edugrid-suscripcion] La orden ${ordenId} de ${escuela} no coincide con el precio calculado: no se emite licencia.`)
@@ -443,10 +461,12 @@ export async function confirmarSuscripcion(db: Ejecutor, s: SesionPublica, orden
       { text: `insert into "suscripcion_estado" (school_id) values ($1) on conflict (school_id) do update set cancelada_at = null, actualizado = now()`, params: [escuela] },
       {
         text: SQL_INSERTAR_PAGO,
-        params: [escuela, nuevoId('sus'), ordenId, plan, cot.alumnos, cot.tramo, inicio, fin, cot.subtotal, cot.descuento, cot.iva, cot.total, 'tarjeta', modo, s.usuario.id, s.perfil?.nombre || s.usuario.nombre, s.usuario.correo, String(meta.version ?? TERMINOS_VERSION), aceptaciones, ctx.ahora, anio],
+        params: [escuela, nuevoId('sus'), ordenId, plan, cot.alumnos, cot.tramo, inicio, fin, cot.subtotal, cot.descuento, cot.iva, cot.total, 'tarjeta', modo, s.usuario.id, s.perfil?.nombre || s.usuario.nombre, s.usuario.correo, String(meta.version ?? TERMINOS_VERSION), aceptaciones, ctx.ahora, anio, cot.versionTarifas],
       },
     ])
-    pago = aPago(filas![0]!)
+    const fila = filas?.[0]
+    if (!fila) throw new Error('La base no devolvió el pago de la suscripción recién guardado.')
+    pago = aPago(fila)
   } catch (e) {
     // Dos confirmaciones al mismo tiempo (la pantalla y un reintento): la segunda lee la que ya quedó.
     if (!esDuplicado(e)) throw e
@@ -576,9 +596,9 @@ export async function procesarAvisos(db: Ejecutor, escuela: string, nombreEscuel
   const clave = (t: TipoAviso) => `${r.finAt}:${t}`
   const debidos = AVISOS.filter((t) => fechaDeAviso(r, t).getTime() <= ctx.ahora.getTime() && !ya[clave(t)])
   // La cancelación pedida no tiene gracia: «vence» y «suspension» caen el mismo día; basta uno.
-  if (!debidos.length) return { enviados: 0, enPanel: 0 }
+  const ultimo = debidos.at(-1)
+  if (!ultimo) return { enviados: 0, enPanel: 0 }
   const nuevos: Record<string, AvisoGuardado> = {}
-  const ultimo = debidos.at(-1)!
   for (const t of debidos.slice(0, -1)) nuevos[clave(t)] = { tipo: t, at: ctx.ahora.toISOString(), enviado: false, omitido: true }
   const para = filas?.[0]?.correo ? String(filas[0].correo) : ''
   const txt = TEXTO_AVISO[ultimo](r, nombreEscuela || 'tu escuela')
@@ -635,11 +655,12 @@ export async function panelSuscripcion(db: Ejecutor, s: SesionPublica, ctx: Cont
     { text: `select * from "aceptaciones_contrato" where school_id = $1 order by aceptada_at desc`, params: [escuela] },
   ])
   const aceptaciones = (acs ?? []).map(aAceptacion)
-  const [alumnosRegistrados, fundadora] = await Promise.all([contarAlumnos(db, escuela), aplicaFundador(db, escuela, ctx.ahora)])
+  const [alumnosRegistrados, cond] = await Promise.all([contarAlumnos(db, escuela), condicionesDe(db, escuela, ctx)])
   return {
     escuela: { id: escuela, nombre: s.escuela.nombre },
     alumnosRegistrados,
-    fundadora,
+    fundadora: cond.descuento,
+    versionTarifas: cond.tarifas.version,
     suscripcion: resumenDe(filas ?? [], est?.[0], ctx.ahora),
     pagos: (filas ?? []).map(aPago),
     aceptaciones,
@@ -653,6 +674,13 @@ export async function panelSuscripcion(db: Ejecutor, s: SesionPublica, ctx: Cont
   }
 }
 
+/** Resumen después de un cambio sobre una suscripción que ya se comprobó que existe. */
+async function resumenGuardado(db: Ejecutor, escuela: string, ahora: Date): Promise<ResumenSuscripcion> {
+  const r = await leerResumen(db, escuela, ahora)
+  if (!r) throw new ErrorCuenta(404, 'Tu escuela no tiene suscripción.')
+  return r
+}
+
 /** POST suscripcion-cancelar — el servicio sigue hasta el fin del periodo pagado y luego se suspende. */
 export async function cancelarSuscripcion(db: Ejecutor, s: SesionPublica, ctx: ContextoSuscripcion): Promise<ResumenSuscripcion> {
   const r = await leerResumen(db, s.escuela.id, ctx.ahora)
@@ -662,7 +690,7 @@ export async function cancelarSuscripcion(db: Ejecutor, s: SesionPublica, ctx: C
   await enEscuela(db, s.escuela.id, [
     { text: `insert into "suscripcion_estado" (school_id, cancelada_at) values ($1, $2) on conflict (school_id) do update set cancelada_at = excluded.cancelada_at, actualizado = now()`, params: [s.escuela.id, ctx.ahora] },
   ])
-  return (await leerResumen(db, s.escuela.id, ctx.ahora))!
+  return resumenGuardado(db, s.escuela.id, ctx.ahora)
 }
 
 /** POST suscripcion-reanudar — quita la cancelación pedida mientras el periodo pagado sigue vigente. */
@@ -671,7 +699,7 @@ export async function reanudarSuscripcion(db: Ejecutor, s: SesionPublica, ctx: C
   if (!r) throw new ErrorCuenta(404, 'Tu escuela no tiene suscripción.')
   if (r.estado !== 'activa') throw new ErrorCuenta(409, 'El periodo ya terminó: para seguir, renueva tu suscripción.')
   await enEscuela(db, s.escuela.id, [{ text: `update "suscripcion_estado" set cancelada_at = null, actualizado = now() where school_id = $1`, params: [s.escuela.id] }])
-  return (await leerResumen(db, s.escuela.id, ctx.ahora))!
+  return resumenGuardado(db, s.escuela.id, ctx.ahora)
 }
 
 /**
@@ -693,5 +721,5 @@ export async function simularSuscripcion(db: Ejecutor, s: SesionPublica, accion:
     { text: `update "suscripciones" set periodo_fin = $2, periodo_inicio = least(periodo_inicio, $2::timestamptz - interval '30 days') where school_id = $1 and periodo_fin > $2::timestamptz`, params: [escuela, fin] },
     { text: `update "suscripciones" set periodo_fin = $3, periodo_inicio = least(periodo_inicio, $3::timestamptz - interval '30 days') where school_id = $1 and id = $2`, params: [escuela, id, fin] },
   ])
-  return (await leerResumen(db, escuela, ctx.ahora))!
+  return resumenGuardado(db, escuela, ctx.ahora)
 }

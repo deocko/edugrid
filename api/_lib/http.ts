@@ -51,6 +51,7 @@ import { emitirRecibo, hoyEnMexico, leerAdjunto, recordatoriosDeHoy, subirAdjunt
 import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchivo, revisarEntrega, type QuienEntrega } from './entregas.js'
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
+import type { CatalogoTarifas } from '../../src/lib/planes.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
@@ -87,6 +88,8 @@ export interface Entorno {
   conekta?: ClienteConekta
   /** Solo pruebas: destino de la copia externa de los respaldos (si no, sale de las variables). */
   copiaExterna?: CopiaExterna
+  /** Solo pruebas: catálogo de tarifas para simular un cambio de tarifas (si no, TARIFAS de src/lib/planes.ts). */
+  tarifas?: CatalogoTarifas
 }
 
 class Invalida extends Error {}
@@ -180,7 +183,7 @@ export const escuelaDe = (v: Entorno['variables']): string => {
 /** Token de sesión que manda el navegador en «Authorization: Bearer …». */
 const tokenDe = (req: Request): string | null => {
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')
-  return m ? m[1]! : null
+  return m?.[1] ?? null
 }
 
 const opcionesDe = (v: Entorno['variables'], entorno: Entorno): Opciones => ({
@@ -506,6 +509,7 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || null,
         agente: req.headers.get('user-agent'),
         puedeSimular: op.puedeSimularPrueba && v.VERCEL_ENV !== 'production',
+        tarifas: entorno.tarifas,
       })
       if (accion === 'suscripcion-avisos' && (metodo === 'GET' || post)) {
         if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })

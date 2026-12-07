@@ -135,6 +135,8 @@ export interface PagoSuscripcion {
   nombre: string
   correo: string
   versionTerminos: string
+  /** Versión de la tabla de tarifas con que se cotizó este periodo (Mensaje 45). */
+  versionTarifas: string
   pagadoAt: string
   correoEstado: 'enviado' | 'pendiente'
   correoMotivo: string | null
@@ -146,6 +148,8 @@ export interface EstadoContratacion {
   administradora: { nombre: string; correo: string }
   alumnosRegistrados: number
   fundadora: boolean
+  /** Tabla de tarifas con que se cotiza a esta escuela hoy (la congelada de una Fundadora, o la vigente). */
+  versionTarifas: string
   version: string
   documentos: { id: DocumentoAceptable; version: string; hash: string }[]
   /** Aceptación guardada de la versión vigente (los 3 documentos); null si hay que leer y aceptar. */
@@ -185,4 +189,6 @@ export interface PanelSuscripcion {
   alumnosRegistrados: number
   /** Piloto Fundador vigente (50 % el primer año). */
   fundadora: boolean
+  /** Tabla de tarifas con que se cotiza a esta escuela hoy (la congelada de una Fundadora, o la vigente). */
+  versionTarifas: string
 }

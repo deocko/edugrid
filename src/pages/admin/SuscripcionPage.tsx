@@ -5,7 +5,7 @@ import { cuentaApi, hayServidor } from '../../data/cuenta'
 import { saveFile } from '../../lib/env'
 import { formatDate, formatDateTime, formatMoney, todayISO } from '../../lib/format'
 import { useIdioma } from '../../lib/idioma'
-import { crecimiento } from '../../lib/planes'
+import { crecimiento, tablaTarifas } from '../../lib/planes'
 import type { EstadoSuscripcion, PanelSuscripcion } from '../../lib/suscripcion'
 import { descargarAcuerdos, descargarLicencia } from '../../lib/suscripcionCliente'
 import { useApp } from '../../state/context'
@@ -90,7 +90,7 @@ export function SuscripcionPage() {
   const nombreDoc = C.nombreDoc
   // Mensaje 43: el precio se adecua solo al conteo REAL de alumnos; si la escuela creció, se explica.
   const hoy = panel.alumnosRegistrados
-  const creci = s && hoy > s.alumnos ? crecimiento(s.alumnos, hoy) : null
+  const creci = s && hoy > s.alumnos ? crecimiento(s.alumnos, hoy, tablaTarifas(panel.versionTarifas)) : null
   return (
     <>
       <PageHeader title={C.panelTitulo} subtitle={C.panelSub} />
@@ -138,12 +138,12 @@ export function SuscripcionPage() {
             {hoy > 0 ? (
               <>
                 <p>{C.alumnosHoy(hoy)}</p>
-                {creci && (
+                {creci && s && (
                   <div data-crecimiento={creci.bajo ? 'bajo' : 'igual'}>
-                    <Notice tone="exito">{creci.bajo ? C.creciste(s!.alumnos, hoy, creci.porAlumnoAntes, creci.porAlumnoAhora) : C.crecisteIgual(s!.alumnos, hoy)}</Notice>
+                    <Notice tone="exito">{creci.bajo ? C.creciste(s.alumnos, hoy, creci.porAlumnoAntes, creci.porAlumnoAhora) : C.crecisteIgual(s.alumnos, hoy)}</Notice>
                   </div>
                 )}
-                <PrecioPlan alumnos={hoy} plan={s?.plan ?? null} fundadora={panel.fundadora} conEscala />
+                <PrecioPlan alumnos={hoy} plan={s?.plan ?? null} fundadora={panel.fundadora} tarifas={tablaTarifas(panel.versionTarifas)} conEscala />
                 {s && <p className="text-sm text-muted">{C.siguientePago}</p>}
               </>
             ) : (
