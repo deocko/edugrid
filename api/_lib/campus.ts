@@ -14,7 +14,7 @@ import type { Ejecutor } from './db.js'
 import { enEscuela, insertarFilas, type Cambio, type Operacion } from './servicio.js'
 import { ErrorCuenta } from './cuentas.js'
 import type { SesionPublica } from '../../src/data/cuentaTipos.js'
-import type { Course, CourseMaterial, Database, Homework, Student, TableName } from '../../src/data/types'
+import type { Course, CourseMaterial, Database, Homework, Meta, Student, TableName } from '../../src/data/types'
 import { firmaCoincide, PARTE_BASE64, primerosBytes, tipoBase } from '../../src/lib/entregas.js'
 import { docenteDelCurso, MAX_NOMBRE_CURSO, revisarMaterial, TIPOS_MATERIAL, TOPE_MATERIAL } from '../../src/lib/campus.js'
 
@@ -59,6 +59,107 @@ export function filtrarCampus(db: Database, s: SesionPublica): Database {
     courseMaterials: (db.courseMaterials ?? []).filter((m) => ids.has(m.courseId)),
     homework: db.homework.filter((h) => !h.courseId || ids.has(h.courseId)),
   }
+}
+
+// ───────────── Mensaje 51: escuelas con solo el campus (filtrado por producto en el servidor) ─────────────
+
+/**
+ * Lista permitida: las únicas tablas que /api/datos entrega (GET) y deja cambiar (POST) a una escuela cuyo producto
+ * efectivo es «campus». Todo lo demás llega vacío (misma forma, arreglos vacíos) y cualquier cambio se rechaza con
+ * 403 + bitácora, aunque el rol lo permitiría. El Mensaje 52 (lista de usuarios propia del campus) agrega aquí sus
+ * tablas. Por qué va cada una (verificado leyendo AulaVirtual.tsx, EntregaTarea.tsx, src/lib/campus.ts,
+ * src/lib/scope.ts, src/lib/profile.ts y RolesPersonal.tsx):
+ *   Contenido del campus
+ *   - courses, courseMaterials: los cursos y sus materiales.
+ *   - homework: SOLO las tareas de curso (con courseId); las de «Tareas» de gestión se quitan.
+ *   - homeworkSubmissions: SOLO las entregas de esas tareas (estado, revisión y calificación en el aula).
+ *   Datos de referencia que el aula necesita para funcionar y mostrar nombres
+ *   - groups: nombre del grupo (groupLabel) y su ciclo al crear un curso.
+ *   - grades, carreras: groupLabel («1° A», carrera en universidad) y levelOfGroup (escala 5–10 o logro 1–4).
+ *   - subjects: nombre y color de la materia del curso (subjectName, SubjectTag).
+ *   - teachers: quién da el curso (teacherName) y el perfil de la persona docente.
+ *   - assignments: a qué docente le toca cada materia y grupo (docenteDelCurso, opciones al crear un curso).
+ *   - students: alumnado del grupo (lista de entregas, cursos de la alumna o el alumno y de sus familias).
+ *   - guardians: perfil de la familia (nombre y avatar en «Mi perfil»).
+ *   - staff, staffRoles, roleAssignments: personal propio de la escuela, perfil de la dirección y la pantalla
+ *     «Usuarios y roles», que es parte del producto campus (RUTAS_SOLO_CAMPUS).
+ * Lo que NO va (llega vacío): ciclos y periodos, calificaciones oficiales y cierres, asistencia, pagos y facturación,
+ * avisos y comunicación, entradas, novedades, chat, bitácora, aulas y horarios.
+ */
+export const TABLAS_CAMPUS_PRODUCTO: readonly TableName[] = [
+  'courses',
+  'courseMaterials',
+  'homework',
+  'homeworkSubmissions',
+  'groups',
+  'grades',
+  'carreras',
+  'subjects',
+  'teachers',
+  'assignments',
+  'students',
+  'guardians',
+  'staff',
+  'staffRoles',
+  'roleAssignments',
+]
+
+/** Claves de la configuración (meta) que son de gestión: cobro, banco, CFDI, Conekta y lugares de entrada. */
+const META_GESTION: (keyof Meta)[] = ['bank', 'cobro', 'cfdiConfig', 'conekta', 'checkinPlaces']
+
+const esSoloCampus = (s: SesionPublica) => s.escuela.producto === 'campus'
+
+/**
+ * GET /api/datos de una escuela con solo el campus: solo la lista permitida (tareas y entregas, solo las de curso).
+ * La configuración llega sin datos bancarios, cobro ni Conekta, y con los datos fiscales en blanco (misma forma).
+ * Se aplica después de filtrarCampus (que necesita la base completa para saber qué cursos le tocan a cada perfil).
+ */
+export function soloProductoCampus(db: Database): Database {
+  const out = { ...db } as Record<string, unknown>
+  for (const [t, v] of Object.entries(db)) if (t !== 'meta' && Array.isArray(v) && !TABLAS_CAMPUS_PRODUCTO.includes(t as TableName)) out[t] = []
+  const tareas = (db.homework ?? []).filter((h) => h.courseId)
+  const ids = new Set(tareas.map((h) => h.id))
+  out.homework = tareas
+  out.homeworkSubmissions = (db.homeworkSubmissions ?? []).filter((e) => ids.has(e.homeworkId))
+  if (db.meta) {
+    const resto = { ...db.meta }
+    delete resto.bank
+    delete resto.cobro
+    delete resto.conekta
+    out.meta = { ...resto, ...(resto.cfdiConfig ? { cfdiConfig: { ...resto.cfdiConfig, rfcEmisor: '', razonSocial: '', regimenFiscal: '' } } : {}) }
+  }
+  return out as Database
+}
+
+/** Con producto «campus», los datos que recibe la sesión; con «base» o «ambos», exactamente los mismos de siempre. */
+export const filtrarProducto = (db: Database, s: SesionPublica): Database => (esSoloCampus(s) ? soloProductoCampus(db) : db)
+
+/**
+ * POST /api/datos de una escuela con solo el campus: rechaza cualquier cambio fuera de la lista permitida (aunque el
+ * rol lo permitiría, incluida la dirección). Las tareas solo si son de curso. La bitácora acepta la anotación que hace
+ * la app después de cada acción (solo insertar, como en roles.ts). Devuelve el motivo del rechazo o null.
+ */
+export async function revisarProducto(db: Ejecutor, s: SesionPublica, o: Operacion): Promise<string | null> {
+  if (!esSoloCampus(s)) return null
+  for (const c of cambiosDe(o)) {
+    if (c.op === 'meta') {
+      const claves = [...Object.keys(c.cambios), ...(c.quitar ?? [])]
+      if (claves.some((k) => META_GESTION.includes(k as keyof Meta))) return 'Intentó cambiar la configuración de gestión (cobro, banco o CFDI) con solo el campus contratado'
+      continue
+    }
+    if (c.tabla === 'audit' && c.op === 'insert') continue
+    if (!TABLAS_CAMPUS_PRODUCTO.includes(c.tabla)) return `Intentó cambiar «${c.tabla}», que no es parte del campus, con solo el campus contratado`
+    if (c.tabla === 'homework') {
+      if (c.op === 'insert' || c.op === 'upsert') {
+        if ((c.filas as Homework[]).some((f) => !f.courseId)) return 'Intentó dejar una tarea fuera de un curso con solo el campus contratado'
+      } else if (c.op === 'update' || c.op === 'remove') {
+        const actual = await fila<Homework>(db, s.escuela.id, 'homework', c.id)
+        if (actual && !actual.courseId) return 'Intentó cambiar una tarea que no es del campus con solo el campus contratado'
+        if (c.op === 'update' && (('courseId' in c.cambios && !c.cambios.courseId) || c.quitar?.includes('courseId'))) return 'Intentó sacar una tarea de su curso con solo el campus contratado'
+      }
+    }
+  }
+  return null
 }
 
 async function fila<T>(db: Ejecutor, escuela: string, tabla: string, id: string): Promise<T | null> {

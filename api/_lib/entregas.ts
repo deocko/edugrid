@@ -26,6 +26,8 @@ export interface QuienEntrega {
   usuarioId: string | null
   /** Administración de la escuela sin rol limitado (la única que puede borrar una entrega). */
   administradora: boolean
+  /** Mensaje 51: la escuela contrató solo el campus; solo existen las tareas de curso. */
+  soloCampus?: boolean
 }
 
 const json = (v: unknown) => JSON.stringify(v)
@@ -39,9 +41,15 @@ async function fila<T>(db: Ejecutor, escuela: string, tabla: string, id: string)
   return d ? parse<T>(d) : null
 }
 
+/** Mensaje 51: con solo el campus, una tarea que no es de curso no existe para esta escuela (como en /api/datos). */
+function exigirDelProducto(q: QuienEntrega, tarea: Homework | null): void {
+  if (q.soloCampus && tarea && !tarea.courseId) throw new ErrorCuenta(404, 'No se encontró la tarea.')
+}
+
 async function tareaYAlumno(db: Ejecutor, q: QuienEntrega, tareaId: string, alumnoId: string): Promise<{ tarea: Homework; alumno: Student }> {
   const [tarea, alumno] = await Promise.all([fila<Homework>(db, q.escuela, 'homework', tareaId), fila<Student>(db, q.escuela, 'students', alumnoId)])
   if (!tarea) throw new ErrorCuenta(404, 'No se encontró la tarea.')
+  exigirDelProducto(q, tarea)
   if (!alumno) throw new ErrorCuenta(404, 'No se encontró a la alumna o al alumno.')
   return { tarea, alumno }
 }
@@ -201,6 +209,7 @@ export async function revisarEntrega(db: Ejecutor, q: QuienEntrega, cuerpo: Reco
   if (!entrega) throw new ErrorCuenta(404, 'No se encontró la entrega.')
   const tarea = await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId)
   if (!tarea) throw new ErrorCuenta(404, 'No se encontró la tarea.')
+  exigirDelProducto(q, tarea)
   if (q.rol !== 'admin' && !(await esDocenteDe(db, q, tarea))) throw new ErrorCuenta(403, 'Solo la maestra o el maestro de la tarea puede revisarla.')
   const comentario = texto(cuerpo.comentario, 1000)
   // Mensaje 47: en una tarea del campus, la revisión puede llevar calificación (la misma escala del control escolar).
@@ -238,6 +247,7 @@ export async function borrarEntrega(db: Ejecutor, q: QuienEntrega, cuerpo: Recor
   if (!q.administradora) throw new ErrorCuenta(403, 'Solo la administración de la escuela puede eliminar una entrega.')
   const entrega = await fila<HomeworkSubmission>(db, q.escuela, 'entregas_tarea', texto(cuerpo.entregaId, 80))
   if (!entrega) throw new ErrorCuenta(404, 'No se encontró la entrega.')
+  if (q.soloCampus) exigirDelProducto(q, await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId))
   const motivo = texto(cuerpo.motivo, 300)
   const registro: AuditEntry = {
     id: `lg-${randomBytes(6).toString('hex')}`,
@@ -266,6 +276,7 @@ export async function leerArchivoEntrega(
 ): Promise<{ nombre: string; tipo: string; tamano: number; partes: number; parte: number; datos: string }> {
   const entrega = entregaId ? await fila<HomeworkSubmission>(db, q.escuela, 'entregas_tarea', entregaId) : null
   if (!entrega?.file) throw new ErrorCuenta(404, 'No se encontró el archivo de la entrega.')
+  if (q.soloCampus) exigirDelProducto(q, await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId))
   let puede = q.rol === 'admin'
   if (q.rol === 'docente') {
     const tarea = await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId)
