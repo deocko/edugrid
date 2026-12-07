@@ -52,7 +52,7 @@ import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchi
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import type { CatalogoTarifas } from '../../src/lib/planes.js'
-import { borrarMaterial, filtrarCampus, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
+import { borrarMaterial, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
@@ -240,7 +240,7 @@ async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: E
       throw new ErrorCuenta(403, 'Tu rol no incluye Tareas.')
     }
     const rol = ROL_DE_PERFIL[s.perfil.tipo]
-    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p }
+    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloCampus: s.escuela.producto === 'campus' }
   }
   const escuela = escuelaDe(entorno.variables)
   await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
@@ -385,8 +385,15 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       if (!operacion) {
         const inicio = Date.now()
         // Mensaje 47: del campus, cada perfil recibe solo los cursos que le tocan.
-        const todo = filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion)
+        // Mensaje 51: después, por producto (con solo el campus, solo la lista TABLAS_CAMPUS_PRODUCTO; base y ambos, igual).
+        const todo = filtrarProducto(filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion), sesion)
         return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
+      }
+      // Mensaje 51: primero el producto (con solo el campus no se escribe en tablas de gestión, ni la dirección).
+      const fueraDelProducto = await revisarProducto(db, sesion, operacion)
+      if (fueraDelProducto) {
+        await anotarDenegado(db, sesion, fueraDelProducto, (entorno.ahora ?? (() => new Date()))())
+        return responder(h, 403, { error: 'Tu escuela contrató solo el campus virtual: este cambio no es parte del campus. El intento quedó en la bitácora.' })
       }
       const motivo = (await revisarOperacion(db, sesion, operacion)) ?? (await revisarCampus(db, sesion, operacion))
       if (motivo) {
