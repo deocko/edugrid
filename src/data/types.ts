@@ -725,4 +725,9 @@ export interface Session {
   conCuenta?: boolean
   /** Mensaje 48: derecho de producto de la escuela (base, campus o ambos). Sin este campo: base (solo gestión). */
   producto?: Producto
+  /**
+   * Mensaje 53: solo en la demo pública, el interruptor «Campus virtual» está prendido (producto «ambos» y aula de
+   * muestra, de consulta). Nunca existe con cuenta real.
+   */
+  campusDemo?: boolean
 }

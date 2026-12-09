@@ -61,6 +61,19 @@ const editaCurso = (db: Database, session: Session, c: Pick<Course, 'teacherId' 
 /** Mensaje 52: con solo el campus, la dirección da de alta a su gente en «Usuarios del campus». */
 const usuariosCampus = (session: Session) => session.role === 'admin' && session.producto === 'campus' && puedeAbrir(session.permisos, RUTA_USUARIOS_CAMPUS)
 
+/** Mensaje 53: aviso del aula de muestra en la demo (de consulta: la demo no guarda nada del campus). */
+function AvisoCampusDemo() {
+  const { esDemo } = useStore()
+  if (!esDemo) return null
+  return (
+    <div className="mb-4" data-aviso-campus-demo>
+      <Notice tone="info" icon="ojo">
+        Campus de muestra: recorre los cursos, materiales, tareas y calificaciones de ejemplo. En la demo el campus es de consulta; crear cursos, entregar y calificar se hace con la cuenta de tu escuela.
+      </Notice>
+    </div>
+  )
+}
+
 /** Pantalla para quien entra sin la cuenta de su escuela (demo pública): el campus no está abierto. */
 function CampusCerrado() {
   return (
@@ -75,13 +88,14 @@ function CampusCerrado() {
 
 /** Pestaña Campus: lista de cursos según el perfil, y alta de cursos para docentes y dirección. */
 export function AulaVirtual() {
-  const { cuenta } = useStore()
-  if (!cuenta) return <CampusCerrado />
+  const { cuenta, campusDemo } = useStore()
+  // Mensaje 53: en la demo pública el aula solo se abre con el interruptor «Campus virtual» prendido.
+  if (!cuenta && !campusDemo) return <CampusCerrado />
   return <ListaCursos />
 }
 
 function ListaCursos() {
-  const { db, session } = useApp()
+  const { db, session, esDemo } = useApp()
   useDatosAlDia(20_000)
   const cursos = cursosVisibles(db, session)
   const hijos = session.role === 'familia' ? alumnosDeLaSesion(db, session) : []
@@ -89,7 +103,7 @@ function ListaCursos() {
   const hijo = hijos.find((h) => h.id === hijoId) ?? hijos[0]
   const alumno = session.role === 'alumno' ? alumnosDeLaSesion(db, session)[0] : session.role === 'familia' ? hijo : undefined
   const lista = alumno ? cursos.filter((c) => c.groupId === alumno.groupId) : cursos
-  const puedeCrear = session.role === 'docente' || (session.role === 'admin' && (!session.permisos || session.permisos.tareas === 'total'))
+  const puedeCrear = !esDemo && (session.role === 'docente' || (session.role === 'admin' && (!session.permisos || session.permisos.tareas === 'total')))
   return (
     <div data-campus data-aula-virtual>
       <PageHeader
@@ -97,6 +111,7 @@ function ListaCursos() {
         subtitle={SUBTITULO[session.role]}
         actions={usuariosCampus(session) ? <LinkButton to={RUTA_USUARIOS_CAMPUS} variant="secundario" icon="alumnos">Usuarios del campus</LinkButton> : undefined}
       />
+      <AvisoCampusDemo />
       <div className="grid gap-4 lg:grid-cols-3">
         <div className={`grid h-fit gap-4 ${puedeCrear ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
           {hijos.length > 1 && (
@@ -216,13 +231,13 @@ function NuevoCurso() {
 // ───────────── Página del curso ─────────────
 
 export function CursoPage() {
-  const { cuenta } = useStore()
-  if (!cuenta) return <CampusCerrado />
+  const { cuenta, campusDemo } = useStore()
+  if (!cuenta && !campusDemo) return <CampusCerrado />
   return <DetalleCurso />
 }
 
 function DetalleCurso() {
-  const { db, session } = useApp()
+  const { db, session, esDemo } = useApp()
   const { cursoId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   useDatosAlDia()
@@ -233,7 +248,9 @@ function DetalleCurso() {
         Puede que ya no exista o que no sea de tus materias.
       </EmptyState>
     )
-  const editor = editaCurso(db, session, curso)
+  // Mensaje 53: en la demo, quien da el curso lo ve como docente, pero sin agregar ni quitar nada.
+  const docente = editaCurso(db, session, curso)
+  const editor = docente && !esDemo
   const enCurso = alumnosDeLaSesion(db, session).filter((s) => s.groupId === curso.groupId)
   const alumno = enCurso.find((s) => s.id === params.get('alumno')) ?? enCurso[0]
   const materiales = materialesDe(db, curso.id)
@@ -245,6 +262,7 @@ function DetalleCurso() {
         subtitle={`${subjectName(db, curso.subjectId)} · ${groupLabel(db, curso.groupId)} · ${teacherName(db, curso.teacherId)}`}
         actions={<LinkButton to="/modulo/campus" variant="secundario" icon="izquierda">Mis cursos</LinkButton>}
       />
+      <AvisoCampusDemo />
       {curso.description && <p className="mb-4 whitespace-pre-wrap text-ink">{curso.description}</p>}
       {session.role === 'familia' && (
         <div className="mb-4 grid gap-3">
@@ -274,7 +292,7 @@ function DetalleCurso() {
               <ol className="divide-y divide-line" data-tareas-curso>
                 {tareas.map((t) => (
                   <li key={t.id} className="py-3">
-                    {editor ? <TareaDocente tarea={t} /> : session.role === 'alumno' && alumno ? <TareaAlumno tarea={t} alumno={alumno} /> : alumno ? <TareaFamilia tarea={t} alumno={alumno} /> : null}
+                    {docente ? <TareaDocente tarea={t} /> : session.role === 'alumno' && alumno ? <TareaAlumno tarea={t} alumno={alumno} /> : alumno ? <TareaFamilia tarea={t} alumno={alumno} /> : null}
                   </li>
                 ))}
               </ol>
@@ -507,7 +525,7 @@ function NuevaTarea({ curso }: { curso: Course }) {
 
 /** Tarea para la persona docente: cuántas entregas hay, cuántas faltan por calificar y la revisión con calificación. */
 function TareaDocente({ tarea }: { tarea: Homework }) {
-  const { db, act } = useApp()
+  const { db, act, esDemo } = useApp()
   const [abierta, setAbierta] = useState(false)
   const alumnado = db.students.filter((s) => s.groupId === tarea.groupId && s.status === 'activo')
   const ultimas = alumnado.map((s) => entregasDe(db, tarea.id, s.id)[0]).filter((e) => !!e)
@@ -527,7 +545,7 @@ function TareaDocente({ tarea }: { tarea: Homework }) {
         </div>
         <div className="flex flex-wrap gap-1">
           <Button variant="secundario" icon="calificaciones" onClick={() => setAbierta(true)} data-calificar-tarea={tarea.id}>Entregas y calificación</Button>
-          {!conEntregas && <Button variant="fantasma" icon="borrar" onClick={() => void act((repo) => repo.remove('homework', tarea.id), { action: 'Eliminó tarea del campus', detail: tarea.title })}>Eliminar</Button>}
+          {!conEntregas && !esDemo && <Button variant="fantasma" icon="borrar" onClick={() => void act((repo) => repo.remove('homework', tarea.id), { action: 'Eliminó tarea del campus', detail: tarea.title })}>Eliminar</Button>}
         </div>
       </div>
       {abierta && <EntregasDeTarea tarea={tarea} open onClose={() => setAbierta(false)} />}

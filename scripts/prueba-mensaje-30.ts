@@ -413,7 +413,8 @@ ok('un respaldo automático que falla (copia externa o el respaldo mismo) o que 
 // ───────────── E. Índices y archivo de ciclos cerrados ─────────────
 {
   const idx = (await pg.query<{ n: number }>(`select count(*)::int as n from pg_indexes where schemaname = 'public' and indexname like '%_escuela_orden'`)).rows[0]?.n
-  assert.equal(idx, Object.keys(semilla).length - 1, 'un índice (school_id, orden) por cada tabla de datos')
+  // Mensaje 53: `muestraCampus` de la semilla no es una tabla (campus de muestra de la demo).
+  assert.equal(idx, Object.keys(semilla).filter((k) => k !== 'muestraCampus').length - 1, 'un índice (school_id, orden) por cada tabla de datos')
   const plan = (await pg.query<{ 'QUERY PLAN': string }>(`explain select json_agg(data order by orden) from "attendance" where school_id = 'x'`)).rows.map((x) => x['QUERY PLAN']).join(' ')
   assert.match(plan, /attendance_escuela_(orden|fecha)/)
   const viejo = { id: 'c-old', name: 'Ciclo 2025-2026', startDate: '2025-08-25', endDate: '2026-07-10', active: false }

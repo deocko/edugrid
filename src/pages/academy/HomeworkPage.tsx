@@ -39,6 +39,9 @@ export function FormatosEntrega({ value, onChange }: { value: FormatoEntrega[]; 
  */
 function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nombre: string; campus?: { level: Level | undefined } }) {
   const { revisar } = useEntregas()
+  // Mensaje 53: en la demo pública el campus es de muestra: la calificación se ve, pero no se cambia.
+  const { esDemo } = useApp()
+  const soloVer = !!campus && esDemo
   const [comentario, setComentario] = useState(e.reviewComment ?? '')
   const [calificacion, setCalificacion] = useState(e.score === undefined ? '' : String(e.score))
   const [error, setError] = useState('')
@@ -59,6 +62,11 @@ function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nomb
         {e.version > 1 ? ` · versión ${e.version}` : ''}{e.late ? ' · fuera de tiempo' : ''}
       </p>
       <ArchivoEntrega entrega={e} />
+      {soloVer ? (
+        <p className="mt-1 text-sm text-muted" data-revision-campus-demo>
+          {e.reviewComment ? `Comentario: «${e.reviewComment}». ` : ''}En la demo, las calificaciones del campus son de muestra y no se cambian.
+        </p>
+      ) : (
       <form
         className="mt-2 space-y-2"
         noValidate
@@ -95,6 +103,7 @@ function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nomb
           {campus ? (typeof e.score === 'number' ? 'Cambiar calificación' : 'Guardar calificación') : e.status === 'revisada' ? 'Guardar comentario' : 'Marcar como revisada'}
         </Button>
       </form>
+      )}
     </div>
   )
 }
@@ -128,7 +137,7 @@ export function EntregasDeTarea({ tarea, open, onClose }: { tarea: Homework; ope
 }
 
 export function HomeworkPage() {
-  const { db, session, act } = useApp()
+  const { db, session, act, esDemo } = useApp()
   // Mensaje 41: las entregas nuevas aparecen sin recargar.
   useDatosAlDia()
   const groups = useManagedGroups()
@@ -184,6 +193,8 @@ export function HomeworkPage() {
                 const formatos = formatosDe(h)
                 const entregas = db.homeworkSubmissions.filter((e) => e.homeworkId === h.id)
                 const alumnas = new Set(entregas.map((e) => e.studentId))
+                // Mensaje 53: la tarea de muestra del campus en la demo se consulta, no se cierra ni se borra.
+                const muestraCampus = esDemo && !!h.courseId
                 const porRevisar = [...alumnas].filter((s) => entregasDe(db, h.id, s)[0]?.status !== 'revisada').length
                 const enGrupo = db.students.filter((s) => s.groupId === h.groupId && s.status !== 'baja').length
                 return (
@@ -207,12 +218,12 @@ export function HomeworkPage() {
                       {formatos.length > 0 && (
                         <Button variant="secundario" icon="ojo" onClick={() => setAbierta(h.id)} data-ver-entregas={h.id}>Entregas ({alumnas.size})</Button>
                       )}
-                      {formatos.length > 0 && (
+                      {formatos.length > 0 && !muestraCampus && (
                         <Button variant="fantasma" icon={h.closed ? 'girar' : 'candado'} onClick={() => void act((repo) => repo.update('homework', h.id, { closed: !h.closed }), { action: h.closed ? 'Reabrió entregas' : 'Cerró entregas', detail: h.title })}>
                           {h.closed ? 'Reabrir entregas' : 'Cerrar entregas'}
                         </Button>
                       )}
-                      {entregas.length === 0 ? (
+                      {muestraCampus ? null : entregas.length === 0 ? (
                         <Button variant="fantasma" onClick={() => void act((repo) => repo.remove('homework', h.id), { action: 'Eliminó tarea', detail: h.title })}>Eliminar</Button>
                       ) : (
                         <span className="inline-flex min-h-11 items-center gap-1 px-2 text-xs text-muted" title="Las tareas con entregas no se eliminan: las entregas quedan en el historial.">
