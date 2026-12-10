@@ -12,34 +12,109 @@
     <meta property="og:title" content="EDUGRID — Administra tu Escuela" />
     <meta property="og:description" content="EDUGRID: La gestión escolar, en un solo lugar. Plataforma de gestión escolar para escuelas privadas en México." />
     <meta property="og:url" content="https://edugrid.mx/" />
-    <meta property="og:image" content="https://edugrid.mx/inicio-hero.png" />
-    <meta property="og:image:width" content="2172" />
-    <meta property="og:image:height" content="724" />
+    <!-- Mensaje 55: imagen de marca para el resultado de Google y redes (1200×630, logo + lema). La ilustración
+         del héroe (3:1) se recortaba mal como miniatura. Se regeneran con scripts/render-marca.mjs. -->
+    <meta property="og:image" content="https://edugrid.mx/marca/edugrid-1200x630.png" />
+    <meta property="og:image:secure_url" content="https://edugrid.mx/marca/edugrid-1200x630.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="EDUGRID: La gestión escolar, en un solo lugar. Plataforma de gestión escolar para escuelas privadas en México." />
     <meta property="og:locale" content="es_MX" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="EDUGRID — Administra tu Escuela" />
     <meta name="twitter:description" content="EDUGRID: La gestión escolar, en un solo lugar. Plataforma de gestión escolar para escuelas privadas en México." />
-    <meta name="twitter:image" content="https://edugrid.mx/inicio-hero.png" />
+    <meta name="twitter:image" content="https://edugrid.mx/marca/edugrid-1200x630.png" />
+    <meta name="twitter:image:alt" content="EDUGRID: La gestión escolar, en un solo lugar." />
+    <meta name="thumbnail" content="https://edugrid.mx/marca/edugrid-1200x1200.png" />
+    <meta name="application-name" content="EDUGRID" />
+    <meta name="apple-mobile-web-app-title" content="EDUGRID" />
+    <!-- Mensaje 55: entidad única y enlazada por @id (Organization ↔ WebSite ↔ WebPage ↔ SoftwareApplication) para que
+         Google y su Visión general con IA identifiquen a EDUGRID como la plataforma mexicana de gestión escolar de
+         edugrid.mx. Agregar "sameAs" a Organization cuando existan perfiles oficiales (LinkedIn, Facebook, Instagram, YouTube…). -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@graph": [
-          { "@type": "Organization", "name": "EDUGRID", "url": "https://edugrid.mx/", "logo": "https://edugrid.mx/icons/icon.svg" },
-          { "@type": "WebSite", "name": "EDUGRID", "url": "https://edugrid.mx/", "inLanguage": "es-MX" },
+          {
+            "@type": "Organization",
+            "@id": "https://edugrid.mx/#organizacion",
+            "name": "EDUGRID",
+            "alternateName": ["EDUGRID México", "EDUGRID · Administra tu Escuela"],
+            "url": "https://edugrid.mx/",
+            "logo": {
+              "@type": "ImageObject",
+              "@id": "https://edugrid.mx/#logo",
+              "url": "https://edugrid.mx/icons/icon-512.png",
+              "contentUrl": "https://edugrid.mx/icons/icon-512.png",
+              "width": 512,
+              "height": 512,
+              "caption": "EDUGRID"
+            },
+            "image": [
+              "https://edugrid.mx/marca/edugrid-1200x1200.png",
+              "https://edugrid.mx/marca/edugrid-1200x900.png",
+              "https://edugrid.mx/marca/edugrid-1200x675.png"
+            ],
+            "slogan": "La gestión escolar, en un solo lugar.",
+            "description": "EDUGRID es una plataforma mexicana de gestión escolar en la nube para escuelas privadas en México, de maternal a universidad: control escolar, calificaciones, asistencia, cobranza a familias, comunicación con la comunidad escolar y campus virtual.",
+            "disambiguatingDescription": "Software de gestión escolar (SaaS) hecho en México para escuelas privadas; opera en edugrid.mx y en el subdominio de cada escuela (nombre.edugrid.mx).",
+            "areaServed": { "@type": "Country", "name": "México" },
+            "knowsAbout": ["gestión escolar", "control escolar", "software para escuelas", "cobranza de colegiaturas", "comunicación escuela-familia", "aula virtual"],
+            "knowsLanguage": ["es-MX", "en"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://edugrid.mx/#sitio",
+            "name": "EDUGRID",
+            "alternateName": "EDUGRID México",
+            "url": "https://edugrid.mx/",
+            "inLanguage": "es-MX",
+            "publisher": { "@id": "https://edugrid.mx/#organizacion" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://edugrid.mx/#inicio",
+            "url": "https://edugrid.mx/",
+            "name": "EDUGRID — Administra tu Escuela",
+            "description": "EDUGRID: La gestión escolar, en un solo lugar. Plataforma de gestión escolar para escuelas privadas en México.",
+            "inLanguage": "es-MX",
+            "isPartOf": { "@id": "https://edugrid.mx/#sitio" },
+            "about": { "@id": "https://edugrid.mx/#organizacion" },
+            "mainEntity": { "@id": "https://edugrid.mx/#aplicacion" },
+            "primaryImageOfPage": {
+              "@type": "ImageObject",
+              "url": "https://edugrid.mx/marca/edugrid-1200x630.png",
+              "width": 1200,
+              "height": 630
+            }
+          },
           {
             "@type": "SoftwareApplication",
+            "@id": "https://edugrid.mx/#aplicacion",
             "name": "EDUGRID",
             "applicationCategory": "BusinessApplication",
-            "operatingSystem": "Web",
+            "applicationSubCategory": "Software de gestión escolar",
+            "operatingSystem": "Web, Android, iOS (PWA)",
             "url": "https://edugrid.mx/",
-            "description": "La gestión escolar, en un solo lugar. Plataforma de gestión escolar para escuelas privadas en México.",
-            "inLanguage": "es-MX"
+            "image": "https://edugrid.mx/marca/edugrid-1200x630.png",
+            "description": "La gestión escolar, en un solo lugar. Plataforma de gestión escolar para escuelas privadas en México: control escolar, calificaciones, asistencia, cobranza a familias, comunicación y campus virtual.",
+            "inLanguage": "es-MX",
+            "countriesSupported": "MX",
+            "publisher": { "@id": "https://edugrid.mx/#organizacion" },
+            "provider": { "@id": "https://edugrid.mx/#organizacion" }
           }
         ]
       }
     </script>
     <meta name="theme-color" content="#101D32" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%icons/icon.svg" />
+    <!-- Mensaje 55: Google pide un favicon de 48 px o múltiplo; /favicon.ico queda en la raíz para lectores que lo buscan ahí. -->
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="48x48" href="%BASE_URL%icons/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="%BASE_URL%icons/favicon-96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%icons/icon-192.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
