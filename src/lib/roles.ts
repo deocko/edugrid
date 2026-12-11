@@ -137,6 +137,9 @@ const RUTAS: [prefijo: string, regla: Regla, exacta?: boolean][] = [
   ['/admin/suscripcion', 'soloAdmin'],
   // Mensaje 47: el campus virtual (aula) es parte de «Tareas» para el personal con rol.
   ['/modulo/campus', 'tareas'],
+  // Mensaje 52: «Usuarios del campus» (solo campus) también es del campus. Cada sección pide además, para guardar,
+  // el área que el servidor exige a su tabla (estructura, docentes o alumnos).
+  ['/admin/usuarios-campus', 'tareas'],
 ]
 
 export function reglaDeRuta(pathname: string): Regla {

@@ -33,6 +33,8 @@ import { formatoTamano } from '../../lib/entregasCliente'
 import { formatDate, nowISO, plural, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, levelOfGroup, studentName, subjectName, teacherName } from '../../lib/scope'
 import { useApp, useStore } from '../../state/context'
+import { RUTA_USUARIOS_CAMPUS } from '../../lib/productos'
+import { puedeAbrir } from '../../lib/roles'
 import { useDatosAlDia } from '../../state/useAlDia'
 
 const SUBTITULO: Record<Session['role'], string> = {
@@ -55,6 +57,9 @@ function EstadoTareaCampus({ estado }: { estado: EstadoCampus }) {
 /** ¿Puede esta sesión crear o cambiar el curso? La dirección (con «Tareas» si tiene rol) o su docente. */
 const editaCurso = (db: Database, session: Session, c: Pick<Course, 'teacherId' | 'groupId' | 'subjectId'>) =>
   (session.role === 'admin' && (!session.permisos || session.permisos.tareas === 'total')) || (session.role === 'docente' && docenteDelCurso(db, c, session.personId))
+
+/** Mensaje 52: con solo el campus, la dirección da de alta a su gente en «Usuarios del campus». */
+const usuariosCampus = (session: Session) => session.role === 'admin' && session.producto === 'campus' && puedeAbrir(session.permisos, RUTA_USUARIOS_CAMPUS)
 
 /** Mensaje 53: aviso del aula de muestra en la demo (de consulta: la demo no guarda nada del campus). */
 function AvisoCampusDemo() {
@@ -101,7 +106,11 @@ function ListaCursos() {
   const puedeCrear = !esDemo && (session.role === 'docente' || (session.role === 'admin' && (!session.permisos || session.permisos.tareas === 'total')))
   return (
     <div data-campus data-aula-virtual>
-      <PageHeader title="Campus virtual" subtitle={SUBTITULO[session.role]} />
+      <PageHeader
+        title="Campus virtual"
+        subtitle={SUBTITULO[session.role]}
+        actions={usuariosCampus(session) ? <LinkButton to={RUTA_USUARIOS_CAMPUS} variant="secundario" icon="alumnos">Usuarios del campus</LinkButton> : undefined}
+      />
       <AvisoCampusDemo />
       <div className="grid gap-4 lg:grid-cols-3">
         <div className={`grid h-fit gap-4 ${puedeCrear ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
@@ -113,7 +122,9 @@ function ListaCursos() {
               {session.role === 'docente'
                 ? 'Crea un curso para cada materia y grupo que impartes. Ahí compartes materiales y dejas tareas.'
                 : session.role === 'admin'
-                  ? 'Cada docente crea los cursos de sus materias. También puedes crearlos tú.'
+                  ? usuariosCampus(session)
+                    ? 'Da de alta grupos, materias, docentes, alumnado y familias en Usuarios del campus; después cada docente crea los cursos de sus materias. También puedes crearlos tú.'
+                    : 'Cada docente crea los cursos de sus materias. También puedes crearlos tú.'
                   : 'Cuando tu maestra o maestro abra el curso de una materia, aparecerá aquí.'}
             </EmptyState>
           ) : (
@@ -193,7 +204,7 @@ function NuevoCurso() {
   return (
     <Card title="Nuevo curso" className="h-fit">
       {opciones.length === 0 ? (
-        <p className="text-sm text-muted">{session.role === 'admin' ? 'Primero asigna materias y docentes a los grupos en Ciclos y grupos.' : 'Cuando la dirección te asigne una materia en un grupo, podrás abrir su curso.'}</p>
+        <p className="text-sm text-muted">{session.role === 'admin' ? (usuariosCampus(session) ? <>Primero registra docentes con sus materias y grupos en <Link to={RUTA_USUARIOS_CAMPUS} className="font-semibold text-link underline">Usuarios del campus</Link>.</> : 'Primero asigna materias y docentes a los grupos en Ciclos y grupos.') : 'Cuando la dirección te asigne una materia en un grupo, podrás abrir su curso.'}</p>
       ) : (
         <form className="space-y-3" onSubmit={(e) => void crear(e)} noValidate data-nuevo-curso>
           <Field label="Materia y grupo">

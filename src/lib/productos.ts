@@ -50,8 +50,16 @@ export const RUTA_CAMPUS = RUTA_AULA
  * Todo lo demás (alumnado, calificaciones oficiales, asistencia, pagos y CFDI, inscripciones,
  * reportes…) se rechaza y se manda al Campus con un aviso.
  */
+/**
+ * Mensaje 52: lista de usuarios propia de las escuelas con solo el campus (grupos, materias, docentes, alumnado y
+ * familias sobre las mismas tablas). Solo existe con derecho `campus`: con gestión se usan Alumnado, Docentes,
+ * Familias y Ciclos y grupos.
+ */
+export const RUTA_USUARIOS_CAMPUS = '/admin/usuarios-campus'
+
 export const RUTAS_SOLO_CAMPUS: string[] = [
   RUTA_CAMPUS,
+  RUTA_USUARIOS_CAMPUS,
   '/admin/permisos',
   '/perfil',
   '/notificaciones',
@@ -69,6 +77,7 @@ const coincide = (ruta: string, pathname: string) => pathname === ruta || pathna
 export function rutaPermitida(producto: Producto | undefined | null, pathname: string): boolean {
   const p = producto ?? PRODUCTO_PREDETERMINADO
   if (coincide(RUTA_CAMPUS, pathname)) return incluyeCampus(p)
+  if (coincide(RUTA_USUARIOS_CAMPUS, pathname)) return p === 'campus'
   if (p === 'campus') return RUTAS_SOLO_CAMPUS.some((r) => coincide(r, pathname))
   return true
 }

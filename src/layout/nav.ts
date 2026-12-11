@@ -3,7 +3,7 @@ import type { Role, Session, SubjectColor } from '../data/types'
 import { textosDe, type Textos } from '../lib/idioma'
 import type { EtiquetaMenu, GrupoMenu, RutaMenu } from '../lib/idiomaPanel'
 import { inicioDe, puedeAbrir, puedeVer } from '../lib/roles'
-import { RUTA_CAMPUS, rutaPermitida } from '../lib/productos'
+import { RUTA_CAMPUS, RUTA_USUARIOS_CAMPUS, rutaPermitida } from '../lib/productos'
 
 /** Textos del marco en el idioma elegido (Mensaje 27). Sin ellos, español. */
 type TextosPanel = Textos['panel']
@@ -30,6 +30,8 @@ const NAV: Record<Role, NavDef[]> = {
     { to: '/admin', icon: 'inicio', end: true },
     // Mensaje 48: pestaña Campus (aula virtual del Mensaje 47). Solo se ve si el derecho incluye campus.
     { to: RUTA_CAMPUS, icon: 'campus' },
+    // Mensaje 52: solo con el campus contratado (rutaPermitida la deja fuera con gestión).
+    { to: RUTA_USUARIOS_CAMPUS, icon: 'alumnos' },
     { to: '/admin/entradas', icon: 'qr' },
     { to: '/admin/alumnos', icon: 'alumnos' },
     { to: '/avisos', icon: 'avisos' },
@@ -100,6 +102,7 @@ export interface SettingsItem extends SettingsDef {
 const ADMIN_SETTINGS: SettingsDef[] = [
   { to: '/perfil', icon: 'persona', color: 'indigo' },
   { to: '/ajustes/notificaciones', icon: 'campana', color: 'naranja' },
+  { to: RUTA_USUARIOS_CAMPUS, icon: 'alumnos', color: 'verde' },
   { to: '/admin/familias', icon: 'hijo', color: 'rosa' },
   { to: '/admin/docentes', icon: 'docente', color: 'azul' },
   { to: '/admin/calificaciones', icon: 'calificaciones', color: 'morado' },
@@ -235,7 +238,7 @@ const GRUPOS: Record<Role, GrupoDef[]> = {
   admin: [
     { id: 'inicio', icon: 'inicio', rutas: ['/admin'], suelto: true },
     CAMPUS,
-    { id: 'comunidad', icon: 'alumnos', rutas: ['/admin/alumnos', '/admin/familias', '/admin/docentes'], destacado: true },
+    { id: 'comunidad', icon: 'alumnos', rutas: [RUTA_USUARIOS_CAMPUS, '/admin/alumnos', '/admin/familias', '/admin/docentes'], destacado: true },
     { id: 'academica', icon: 'libro', rutas: ['/admin/escuela', '/admin/clases', '/admin/aulas', '/admin/calificaciones'], destacado: true },
     { id: 'comunicacionAgenda', icon: 'avisos', rutas: ['/avisos', '/admin/calendario'] },
     { id: 'finanzas', icon: 'cartera', rutas: ['/pagos', '/facturacion'] },
