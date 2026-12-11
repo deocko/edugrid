@@ -265,7 +265,7 @@ const es = {
       },
       {
         pregunta: '¿Para qué escuelas es EDUGRID?',
-        respuesta: 'Para escuelas privadas en México, desde maternal y kínder hasta preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.',
+        respuesta: 'Para escuelas en general en México, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.',
       },
       {
         pregunta: '¿EDUGRID es el mismo proyecto que otros llamados EduGrid?',
@@ -652,7 +652,7 @@ const en: Textos = {
       },
       {
         pregunta: 'Which schools is EDUGRID for?',
-        respuesta: 'For private schools in Mexico, from nursery and kindergarten through high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
+        respuesta: 'For schools in general in Mexico, from early childhood education through higher education: nursery, kindergarten, primary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
       },
       {
         pregunta: 'Is EDUGRID the same project as others called EduGrid?',
