@@ -30,6 +30,8 @@
     <meta name="thumbnail" content="https://edugrid.mx/marca/edugrid-1200x1200.png" />
     <meta name="application-name" content="EDUGRID" />
     <meta name="apple-mobile-web-app-title" content="EDUGRID" />
+    <!-- Mensaje 56: el nodo FAQPage repite palabra por palabra las preguntas visibles del inicio (t.inicio.preguntas en
+         src/lib/idioma.ts); si cambia una, cambiar las dos (scripts/prueba-mensaje-56.mjs lo comprueba). -->
     <!-- Mensaje 55: entidad única y enlazada por @id (Organization ↔ WebSite ↔ WebPage ↔ SoftwareApplication) para que
          Google y su Visión general con IA identifiquen a EDUGRID como la plataforma mexicana de gestión escolar de
          edugrid.mx. Agregar "sameAs" a Organization cuando existan perfiles oficiales (LinkedIn, Facebook, Instagram, YouTube…). -->
@@ -104,6 +106,58 @@
             "countriesSupported": "MX",
             "publisher": { "@id": "https://edugrid.mx/#organizacion" },
             "provider": { "@id": "https://edugrid.mx/#organizacion" }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://edugrid.mx/#preguntas-frecuentes",
+            "url": "https://edugrid.mx/",
+            "name": "Preguntas frecuentes sobre EDUGRID",
+            "inLanguage": "es-MX",
+            "isPartOf": { "@id": "https://edugrid.mx/#sitio" },
+            "about": { "@id": "https://edugrid.mx/#organizacion" },
+            "publisher": { "@id": "https://edugrid.mx/#organizacion" },
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "¿Qué es EDUGRID?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con aula virtual y campus virtual como módulos opcionales."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Para qué escuelas es EDUGRID?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Para escuelas privadas en México, desde maternal y kínder hasta preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿EDUGRID es el mismo proyecto que otros llamados EduGrid?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿EDUGRID incluye aula virtual?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sí, como módulo opcional: cursos con materiales, tareas y calificaciones, y un campus virtual para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Cómo empiezo a usar EDUGRID en mi escuela?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Puedes registrar tu escuela desde esta página y conocer la plataforma con tus propios grupos. La migración de tus datos desde Excel está incluida en la implementación."
+                }
+              }
+            ]
           }
         ]
       }

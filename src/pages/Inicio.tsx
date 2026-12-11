@@ -101,6 +101,28 @@ export function Inicio() {
             </ul>
           </div>
         </section>
+
+        {/* Mensaje 56: preguntas frecuentes siempre visibles (sin acordeón: cada pregunta es un h3 real y todo queda en el
+            HTML prerenderizado). El texto en español coincide con el nodo FAQPage del JSON-LD de index.html. */}
+        <section className="border-t border-line bg-bg" aria-labelledby="inicio-preguntas" data-inicio-preguntas>
+          <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+            <h2 id="inicio-preguntas" className="mb-6 text-center text-3xl font-extrabold text-heading sm:text-4xl">
+              {I.preguntasTitulo}
+            </h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              {I.preguntas.map((p, i) => (
+                <div
+                  key={i}
+                  className={`min-w-0 rounded-2xl border border-line border-l-4 border-l-[#0e8fa0] bg-surface p-5 shadow-sm dark:border-l-[#35c5d9]${i === I.preguntas.length - 1 && I.preguntas.length % 2 ? ' md:col-span-2' : ''}`}
+                  data-inicio-pregunta
+                >
+                  <h3 className="text-lg leading-snug font-bold text-balance break-words text-heading">{p.pregunta}</h3>
+                  <p className="mt-2 leading-relaxed break-words text-ink">{p.respuesta}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
       </main>
 
       <PiePublico />

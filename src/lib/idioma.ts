@@ -255,6 +255,31 @@ const es = {
     franjaResaltado: '1 plataforma',
     tarjetas: { academico: 'Académico', alumnos: 'Alumnado', asistencia: 'Asistencia', administracion: 'Administración' },
     /** Descripción de una línea de cada tarjeta del inicio (Mensaje 44); /modulo/:id conserva la larga. */
+    /** Mensaje 56: preguntas frecuentes del inicio. El texto en español debe coincidir palabra por palabra con el
+     *  nodo FAQPage del JSON-LD de index.html (Google exige que el marcado sea igual al texto visible). */
+    preguntasTitulo: 'Preguntas frecuentes',
+    preguntas: [
+      {
+        pregunta: '¿Qué es EDUGRID?',
+        respuesta: 'EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con aula virtual y campus virtual como módulos opcionales.',
+      },
+      {
+        pregunta: '¿Para qué escuelas es EDUGRID?',
+        respuesta: 'Para escuelas privadas en México, desde maternal y kínder hasta preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.',
+      },
+      {
+        pregunta: '¿EDUGRID es el mismo proyecto que otros llamados EduGrid?',
+        respuesta: 'No. EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países.',
+      },
+      {
+        pregunta: '¿EDUGRID incluye aula virtual?',
+        respuesta: 'Sí, como módulo opcional: cursos con materiales, tareas y calificaciones, y un campus virtual para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela.',
+      },
+      {
+        pregunta: '¿Cómo empiezo a usar EDUGRID en mi escuela?',
+        respuesta: 'Puedes registrar tu escuela desde esta página y conocer la plataforma con tus propios grupos. La migración de tus datos desde Excel está incluida en la implementación.',
+      },
+    ] as { pregunta: string; respuesta: string }[],
     tarjetasDescripcion: {
       academico: 'Gestiona cursos, materias y evaluación.',
       alumnos: 'Consulta y administra la información del alumnado.',
@@ -619,6 +644,29 @@ const en: Textos = {
     franjaAntes: 'In',
     franjaResaltado: '1 platform',
     tarjetas: { academico: 'Academics', alumnos: 'Students', asistencia: 'Attendance', administracion: 'Administration' },
+    preguntasTitulo: 'Frequently asked questions',
+    preguntas: [
+      {
+        pregunta: 'What is EDUGRID?',
+        respuesta: 'EDUGRID is a Mexican online school management platform. It brings school administration together in one place: students, teachers, grades, payments and communication with families, with a virtual classroom and a virtual campus as optional modules.',
+      },
+      {
+        pregunta: 'Which schools is EDUGRID for?',
+        respuesta: 'For private schools in Mexico, from nursery and kindergarten through high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
+      },
+      {
+        pregunta: 'Is EDUGRID the same project as others called EduGrid?',
+        respuesta: 'No. EDUGRID, at edugrid.mx, is an independent Mexican school management platform. It is not affiliated with other projects or companies with similar names in other countries.',
+      },
+      {
+        pregunta: 'Does EDUGRID include a virtual classroom?',
+        respuesta: 'Yes, as an optional module: courses with materials, assignments and grades, plus a virtual campus so the school can also exist online. Only students and staff registered by the school itself can enter.',
+      },
+      {
+        pregunta: 'How do I start using EDUGRID at my school?',
+        respuesta: 'You can register your school from this page and get to know the platform with your own groups. Migrating your data from Excel is included in the implementation.',
+      },
+    ],
     tarjetasDescripcion: {
       academico: 'Manage courses, subjects and assessment.',
       alumnos: 'View and manage student information.',
