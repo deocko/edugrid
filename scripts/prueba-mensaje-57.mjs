@@ -1,8 +1,9 @@
-// Mensaje 57: comprueba sobre dist/ (después de `npm run build`) el posicionamiento nuevo de EDUGRID:
-// «escuelas, desde educación inicial hasta educación superior» en lugar de «escuelas privadas».
-//   1. El HTML prerenderizado del inicio ya no dice «escuelas privadas» y sí trae la frase oficial nueva.
+// Mensaje 57 (con el ajuste del 12 dic 2026): comprueba sobre dist/ (después de `npm run build`) el posicionamiento
+// de EDUGRID: escuelas en México, públicas y privadas, de educación inicial a superior (ya no «escuelas privadas»).
+//   1. El HTML prerenderizado del inicio ya no dice «escuelas privadas» y sí trae «públicas y privadas» y los niveles.
 //   2. meta description, og:description y twitter:description con el texto pedido.
-//   3. JSON-LD: description y disambiguatingDescription sin «escuelas privadas», con la frase nueva y los @id intactos.
+//   3. JSON-LD: description y disambiguatingDescription sin «escuelas privadas», con «públicas y privadas»,
+//      educación inicial y superior, y los @id intactos.
 //   4. Pregunta frecuente 2: visible y FAQPage idénticas, palabra por palabra, al texto del Mensaje 57.
 //   5. Imágenes de marca en dist/marca con sus dimensiones, y la fuente de render-marca.mjs con la bajada nueva.
 // Uso: npm run build && node scripts/prueba-mensaje-57.mjs
@@ -13,10 +14,11 @@ const html = readFileSync(new URL('index.html', dist), 'utf8')
 let fallas = 0
 const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) fallas++ }
 
-const FRASE = 'Plataforma de gestión escolar para escuelas, desde educación inicial hasta educación superior'
-const META = 'EDUGRID: La gestión escolar, en un solo lugar. Plataforma de gestión escolar para escuelas, desde educación inicial hasta educación superior, en México.'
+const NIVELES = 'educación inicial, preescolar, primaria, secundaria, media superior y superior'
+const BAJADA = `Administra la ${NIVELES}`
+const META = `EDUGRID: La gestión escolar, en un solo lugar. Para escuelas en México, públicas y privadas: ${NIVELES}.`
 const PREGUNTA_2 = '¿Para qué escuelas es EDUGRID?'
-const RESPUESTA_2 = 'Para escuelas en general en México, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.'
+const RESPUESTA_2 = 'Para escuelas en México, públicas y privadas, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.'
 
 const entidades = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'", '&#39;': "'" }
 const texto = (s) => s.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#x27|#39);/g, (e) => entidades[e]).trim()
@@ -25,7 +27,8 @@ const texto = (s) => s.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#x27|#3
 ok(html.includes('data-inicio-estatico'), 'el inicio sigue prerenderizado')
 ok(!/escuelas privadas/i.test(html), 'ningún «escuelas privadas» en el HTML prerenderizado')
 ok(!/private schools/i.test(html), 'ningún «private schools» en el HTML prerenderizado')
-ok(html.includes(FRASE), 'el HTML trae la frase oficial nueva')
+ok(html.includes('públicas y privadas'), 'el HTML dice «públicas y privadas»')
+ok(html.includes(NIVELES), 'el HTML trae la lista de niveles')
 
 // 2. Metas.
 const meta = (atributo, nombre) => html.match(new RegExp(`<meta ${atributo}="${nombre}" content="([^"]*)"`))?.[1]
@@ -47,8 +50,10 @@ const ids = grafo.map((n) => n['@id'])
 for (const id of idsEsperados) ok(ids.includes(id), `@id ${id} sigue en el grafo`)
 for (const n of grafo) for (const campo of ['description', 'disambiguatingDescription']) {
   if (!n[campo]) continue
-  ok(!/privad/i.test(n[campo]), `${n['@type']}.${campo} sin «privadas»`)
-  ok(n[campo].toLowerCase().includes(FRASE.toLowerCase()), `${n['@type']}.${campo} con la frase oficial`)
+  const v = n[campo]
+  ok(!/escuelas privadas/i.test(v), `${n['@type']}.${campo} sin «escuelas privadas»`)
+  ok(/públicas y privadas/.test(v) && /educación inicial/.test(v) && /superior/.test(v) && /México/.test(v),
+    `${n['@type']}.${campo}: México, públicas y privadas, de inicial a superior`)
 }
 const org = grafo.find((n) => n['@type'] === 'Organization') ?? {}
 ok(org.slogan === 'La gestión escolar, en un solo lugar.', 'el lema no cambió')
@@ -76,8 +81,8 @@ for (const [w, h] of [[1200, 630], [1200, 1200], [1200, 900], [1200, 675]]) {
   ok(d?.[0] === w && d?.[1] === h, `marca/edugrid-${w}x${h}.png existe y mide ${d ? d.join('x') : '—'}`)
 }
 const render = readFileSync(new URL('render-marca.mjs', import.meta.url), 'utf8')
-ok(render.includes(`const BAJADA = '${FRASE}'`), 'render-marca.mjs genera la bajada nueva')
-ok(!/privadas/.test(render), 'render-marca.mjs ya no dice «privadas»')
+ok(render.includes(`const BAJADA = '${BAJADA}'`), 'render-marca.mjs genera la línea de niveles')
+ok(!/escuelas privadas|BAJADA = 'Plataforma de gestión escolar/.test(render), 'render-marca.mjs ya no repite «Plataforma de gestión escolar» ni dice «escuelas privadas»')
 
 console.log(fallas ? `\n${fallas} comprobaciones fallaron` : '\nTodo bien')
 process.exit(fallas ? 1 : 0)

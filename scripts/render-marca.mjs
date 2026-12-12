@@ -21,7 +21,7 @@ const fuentes = process.env.FUENTE_SORA
   : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@700;800&display=block">'
 
 const LEMA = 'La gestión escolar, en un solo lugar.'
-const BAJADA = 'Plataforma de gestión escolar para escuelas, desde educación inicial hasta educación superior'
+const BAJADA = 'Administra la educación inicial, preescolar, primaria, secundaria, media superior y superior'
 const DOMINIO = 'edugrid.mx'
 
 /** Tarjeta de marca: fondo blanco, logo completo, rayita turquesa, lema, bajada y dominio. */
