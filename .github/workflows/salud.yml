@@ -43,7 +43,8 @@ jobs:
           auth=()
           if [ -n "$TOKEN_SALUD" ]; then auth=(-H "Authorization: Bearer $TOKEN_SALUD"); fi
           intento() {
-            curl -sS -o salud.json -w '%{http_code} %{time_total}' --max-time 15 "${auth[@]}" "$URL_SALUD" || echo "000 15"
+            # El \n final importa: sin él, `read` llega a EOF, devuelve 1 y `bash -e` corta el paso sin mensaje.
+            curl -sS -o salud.json -w '%{http_code} %{time_total}\n' --max-time 15 "${auth[@]}" "$URL_SALUD" || echo "000 15"
           }
           read -r codigo segundos < <(intento)
           if [ "$codigo" != "200" ]; then
