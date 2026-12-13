@@ -54,6 +54,7 @@ import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './
 import { useStore } from './state/context'
 import { BrandStyle } from './brand/SchoolBrand'
 import { PlataformaPage } from './pages/PlataformaPage'
+import { Cotizador } from './pages/publico/Cotizador'
 import { SchoolSettings } from './pages/admin/SchoolSettings'
 import { FamilyCards } from './pages/family/FamilyCards'
 import { AdminCalendar } from './pages/admin/AdminCalendar'
@@ -133,6 +134,8 @@ export function App() {
         <Route path="/contratar" element={<Contratar />} />
         {/* Mensaje 29: administración de la plataforma (fuera de cualquier escuela; la API exige EDUGRID_ADMINS_PLATAFORMA). */}
         <Route path="/plataforma" element={<PlataformaPage />} />
+        {/* Mensaje 61: cotizador público y solicitud de prueba (con o sin sesión). */}
+        <Route path="/cotizador" element={<Cotizador />} />
         {!session && <Route path="/demo" element={<DemoLogin />} />}
         {!session && <Route path="/registro-escuela" element={<RegistroEscuela />} />}
         {!session && <Route path="/privacidad" element={<Privacy />} />}

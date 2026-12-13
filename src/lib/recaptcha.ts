@@ -48,7 +48,7 @@ export function useRecaptcha() {
 }
 
 /** Token para enviar con la solicitud. null en modo demo (sin llave). Lanza si Google no responde. */
-export async function tokenRecaptcha(accion: 'registro' | 'invitacion'): Promise<string | null> {
+export async function tokenRecaptcha(accion: 'registro' | 'invitacion' | 'solicitud'): Promise<string | null> {
   if (!recaptchaActivo) return null
   const g = await cargar()
   return g.execute(LLAVE, { action: accion })

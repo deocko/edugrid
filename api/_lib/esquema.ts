@@ -586,6 +586,30 @@ end $$`,
       `create index if not exists "materiales_curso_curso" on "materiales_curso" (school_id, (data->>'courseId'))`,
     ],
   },
+  // Mensaje 61. Es la 21: la 19 es del PR #60 (Mensaje 54) y la 20 del PR #61 (Mensaje 49), los dos abiertos. Como cada
+  // migración se aplica por número faltante, pueden llegar en cualquier orden; al fusionar, dejar 19 y 20 antes de esta.
+  {
+    version: 21,
+    nombre: 'Solicitudes de prueba gratuita desde el sitio público (solo las lee la administración de la plataforma)',
+    sql: [
+      // No es de ninguna escuela (la escuela todavía no existe), así que no lleva school_id. Cualquiera puede dejar una
+      // solicitud nueva desde el sitio; solo la administración de la plataforma («edugrid.plataforma») puede leerlas.
+      `create table if not exists "solicitudes_prueba" (
+  id text primary key,
+  data jsonb not null,
+  estado text not null default 'nueva' check (estado in ('nueva', 'contactada', 'cerrada')),
+  creada timestamptz not null default now()
+)`,
+      `create index if not exists "solicitudes_prueba_creada" on "solicitudes_prueba" (creada desc)`,
+      `create index if not exists "solicitudes_prueba_correo" on "solicitudes_prueba" ((data->>'correo'), creada)`,
+      `alter table "solicitudes_prueba" enable row level security`,
+      `alter table "solicitudes_prueba" force row level security`,
+      `drop policy if exists alta_publica on "solicitudes_prueba"`,
+      `create policy alta_publica on "solicitudes_prueba" for insert with check (estado = 'nueva')`,
+      `drop policy if exists solo_plataforma on "solicitudes_prueba"`,
+      `create policy solo_plataforma on "solicitudes_prueba" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

@@ -4,6 +4,7 @@ import type { Branding, CourseMaterial, HomeworkSubmission, Payment, PaymentRece
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
 import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoCambioCampus, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
 import type { PlanPago } from '../lib/planes'
+import type { SolicitudGuardada } from '../lib/solicitudPrueba'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
@@ -111,6 +112,9 @@ export const cuentaApi = {
     pedir<{ id: string; estado: 'pagado' | 'pendiente' | 'rechazado'; referencia: string; clabe?: string; codigoOxxo?: string; urlPago?: string; demo: false }>('conekta-orden', { cuerpo: o, token }),
   conektaConfirmar: (token: string | undefined, ordenId: string) =>
     pedir<{ estado: 'pagado' | 'pendiente' | 'rechazado'; pago?: Payment; recibo?: PaymentReceipt }>('conekta-confirmar', { cuerpo: { ordenId }, token }),
+  // Mensaje 61: solicitud de prueba desde el cotizador público (sin sesión) y su lista para la plataforma.
+  solicitarPrueba: (d: Record<string, unknown>) => pedir<{ ok: true; id: string; estado: 'nueva' }>('solicitud-prueba', { cuerpo: d }),
+  plataformaSolicitudes: (token: string) => pedir<{ solicitudes: SolicitudGuardada[]; nuevas: number }>('plataforma-solicitudes', { token }),
   plataformaConekta: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta', { token }),
   plataformaGuardar: (token: string, llavePublica: string, llavePrivada: string) => pedir<ConektaPlataforma>('plataforma-conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token }),
   plataformaProbar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-probar', { cuerpo: {}, token }),
