@@ -56,6 +56,7 @@ import { asignarCicloCampus, borrarMaterial, filtrarCampus, filtrarProducto, ini
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
+import { guardarSolicitud, listarSolicitudes } from './solicitudes.js'
 import {
   avisosDelDia,
   cambiarCampus,
@@ -489,6 +490,8 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST conekta-orden · conekta-confirmar   (familia o alumno) Pago en línea con la cuenta Conekta de la escuela.
  *   POST conekta-aviso?escuela=…   Aviso de pagos (webhook) de Conekta.
  *   GET  plataforma-conekta / POST plataforma-conekta-guardar · -probar · -borrar   (administrador de la plataforma)
+ *   POST solicitud-prueba        (público, reCAPTCHA) Mensaje 61: solicitud de prueba gratuita desde el cotizador.
+ *   GET  plataforma-solicitudes  (administrador de la plataforma) Mensaje 61: solicitudes recibidas.
  *   Mensaje 40 — contratación de EDUGRID (administrador de la escuela):
  *   GET  contratar            Plan, precios con IVA, documentos (versión y hash), aceptación vigente y token de lectura.
  *   POST contratar-orden      Guarda la aceptación (evidencia) y crea la orden en la cuenta Conekta de EDUGRID.
@@ -578,6 +581,11 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       await exigirPlataforma(req, db, op, v)
       return responder(h, 200, await estadoPlataforma(db, v))
     }
+    // Mensaje 61: solicitudes de prueba del sitio público (solo la administración de la plataforma).
+    if (metodo === 'GET' && accion === 'plataforma-solicitudes') {
+      await exigirPlataforma(req, db, op, v)
+      return responder(h, 200, await listarSolicitudes(db))
+    }
     if (metodo === 'GET' && accion === 'invitaciones') {
       const sesion = await sesionDe(req, db, op)
       await exigirArea(db, sesion, ['alumnos', 'docentes'], 'lectura', 'ver las invitaciones', op)
@@ -619,8 +627,12 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     const cuerpo = await leerCuerpo(req)
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
-    if (accion === 'registro' || accion === 'aceptar') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
+    if (accion === 'registro' || accion === 'aceptar' || accion === 'solicitud-prueba') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
     switch (accion) {
+      case 'solicitud-prueba':
+        // Mensaje 61: solicitud de prueba gratuita desde el sitio público. Se guarda con estado «nueva»; no envía correos.
+        await asegurarEsquema(db)
+        return responder(h, 201, await guardarSolicitud(db, cuerpo, op.ahora()))
       case 'registro':
         return responder(h, 201, await registrarEscuela(db, leerRegistro(cuerpo), op, escuelaDe(v)))
       case 'iniciar':

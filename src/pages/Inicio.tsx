@@ -102,6 +102,18 @@ export function Inicio() {
           </div>
         </section>
 
+        {/* Mensaje 61: enlace al cotizador público (precio con IVA incluido y solicitud de prueba gratuita). */}
+        <section className="border-t border-line bg-bg" aria-labelledby="inicio-cotizador" data-inicio-cotizador>
+          <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-4 py-10 text-center sm:px-6">
+            <h2 id="inicio-cotizador" className="text-2xl font-extrabold text-balance text-heading sm:text-3xl">{t.cotizador.enlaceInicioTitulo}</h2>
+            <p className="max-w-2xl text-ink">{t.cotizador.enlaceInicioTexto}</p>
+            <Link to="/cotizador" className={`${boton} bg-[#35c5d9] text-[#101d32] hover:bg-[#5fd3e3]`} data-enlace-cotizador>
+              {t.cotizador.enlaceInicio}
+              <Icon name="flecha" size={20} />
+            </Link>
+          </div>
+        </section>
+
         {/* Mensaje 56: preguntas frecuentes siempre visibles (sin acordeón: cada pregunta es un h3 real y todo queda en el
             HTML prerenderizado). El texto en español coincide con el nodo FAQPage del JSON-LD de index.html. */}
         <section className="border-t border-line bg-bg" aria-labelledby="inicio-preguntas" data-inicio-preguntas>

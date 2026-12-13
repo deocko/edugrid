@@ -6,6 +6,7 @@ import { cuentaApi, hayServidor } from '../data/cuenta'
 import type { ConektaPlataforma } from '../lib/conekta'
 import { useStore } from '../state/context'
 import { AuthLayout } from './cuenta/AuthLayout'
+import { SolicitudesPrueba } from './plataforma/SolicitudesPrueba'
 
 const FUENTE: Record<ConektaPlataforma['fuente'], string> = {
   app: 'Usando llaves guardadas en la app',
@@ -67,6 +68,8 @@ export function PlataformaPage() {
           avisoBorrar={estado.hayEntorno ? 'Llaves de la app borradas. Ahora mandan las variables de entorno.' : 'Llaves borradas.'}
         />
         <p className="text-xs text-muted">Aquí solo se configuran las llaves. El cobro de la suscripción es otro paso.</p>
+        {/* Mensaje 61: solicitudes de prueba del cotizador público. */}
+        <SolicitudesPrueba token={token} />
       </div>
     )
   return (

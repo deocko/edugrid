@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react'
 import { panelEn, panelEs } from './idiomaPanel'
 import { contratacionEn, contratacionEs } from './idiomaContratacion'
+import { cotizadorEn, cotizadorEs } from './idiomaCotizador'
 import type { TipoPerfil } from '../data/cuentaTipos'
 import type { Level } from '../data/types'
 
@@ -239,6 +240,8 @@ const es = {
   panel: panelEs,
   /** Mensaje 40: contratación (/contratar), suscripción y banner de suspensión. */
   contratacion: contratacionEs,
+  /** Mensaje 61: cotizador público y solicitud de prueba gratuita. */
+  cotizador: cotizadorEs,
   recaptcha: {
     errNoDisponible: 'No se pudo cargar la verificación de seguridad (reCAPTCHA). Revisa tu conexión e intenta de nuevo.',
   },
@@ -631,6 +634,7 @@ const en: Textos = {
   },
   panel: panelEn,
   contratacion: contratacionEn,
+  cotizador: cotizadorEn,
   recaptcha: {
     errNoDisponible: 'The security check (reCAPTCHA) could not load. Check your connection and try again.',
   },
