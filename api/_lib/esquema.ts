@@ -585,8 +585,8 @@ end $$`,
       `create index if not exists "cursos_grupo" on "cursos" (school_id, (data->>'groupId'))`,
       `create index if not exists "materiales_curso_curso" on "materiales_curso" (school_id, (data->>'courseId'))`,
     ],
-  },  // Mensaje 54. Si otro PR abierto (por ejemplo, el del Mensaje 49) también toma la 19, al fusionar el segundo se
-  // renumera a la siguiente libre: cada migración se aplica por número faltante y esta solo agrega una columna.
+  },
+  // Mensaje 54.
   {
     version: 19,
     nombre: 'Prueba de 30 días del campus virtual (Mensaje 54): fin de la prueba del campus por escuela',
@@ -596,8 +596,7 @@ end $$`,
       `alter table "suscripcion_estado" add column if not exists campus_prueba_fin timestamptz`,
     ],
   },
-  // Mensaje 49. Es la 20: la 19 la reserva el PR #60 (Mensaje 54, todavía abierto). Como cada migración se aplica por
-  // número faltante, la 19 puede llegar después sin problema (al fusionar, dejarla antes de esta en la lista).
+  // Mensaje 49. Va después de la 19 del campus en prueba (Mensaje 54).
   {
     version: 20,
     nombre: 'Panel de plataforma (Mensaje 49): registro de errores con folio (90 días), bitácora del panel, segundo factor y métricas por escuela',
