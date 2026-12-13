@@ -10,6 +10,7 @@ import { nowISO, uid, usarFechaReal } from '../lib/format'
 import { apagarAlSalir } from '../lib/push'
 import { userKey } from '../lib/scope'
 import { PRODUCTO_PREDETERMINADO } from '../lib/productos'
+import { bloqueoTotal } from '../lib/campusPrueba'
 import { datosDemo, guardarCampusDemo, leerCampusDemo, productoDemo, type SemillaDemo } from '../lib/demoCampus'
 import semillaDemo from '../data/seed.json'
 import { StoreContext, type AuditInput, type StoreValue, type ThemeChoice } from './context'
@@ -124,7 +125,8 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   )
 
   // Carga los datos de la escuela de la sesión (o los del Colegio Demo).
-  const vencida = !!cuenta?.escuela.pruebaVencida
+  // Mensaje 54: con prueba de campus registrada, al terminar la prueba de la gestión se siguen cargando los datos del campus.
+  const vencida = bloqueoTotal(cuenta)
   useEffect(() => {
     if (!necesitaDatos || vencida) {
       setStatus('sin-datos')
@@ -140,7 +142,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           const fresca = await cuentaApi.sesion(token)
           if (!alive) return
           actualizarCuenta(fresca)
-          if (fresca.escuela.pruebaVencida) return
+          if (bloqueoTotal(fresca)) return
         }
         const snap = await repo.snapshot()
         if (!alive) return

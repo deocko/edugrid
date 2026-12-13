@@ -94,8 +94,11 @@ log('Mensaje 52: Usuarios del campus (escuelas con solo el campus)')
 const registrar = async (nombre: string, correo: string, producto: 'campus' | 'ambos' | 'base') => {
   const r = await cuenta<SesionPublica>('registro', { producto, escuela: { nombre, niveles: ['kinder', 'primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: `Dirección ${nombre}`, correo, contrasena: 'Campus-2026' }, aceptaTerminos: true })
   assert.equal(r.status, 201, JSON.stringify(r.body))
-  assert.equal(r.body.escuela.producto, producto)
-  return r.body
+  // Mensaje 54: estas pruebas son de los derechos sin prueba de campus (como las escuelas de antes del Mensaje 54).
+  await enEscuela(ejecutor, r.body.escuela.id, [{ text: `update "suscripcion_estado" set campus_prueba_fin = null where school_id = $1`, params: [r.body.escuela.id] }])
+  const s = (await cuenta<SesionPublica>('sesion', undefined, r.body.token)).body
+  assert.equal(s.escuela.producto, producto)
+  return s
 }
 const C = await registrar('Colegio Solo Campus M52 (prueba)', 'dir@m52-campus.example.com', 'campus')
 const A = await registrar('Colegio Ambos M52 (prueba)', 'dir@m52-ambos.example.com', 'ambos')

@@ -585,6 +585,16 @@ end $$`,
       `create index if not exists "cursos_grupo" on "cursos" (school_id, (data->>'groupId'))`,
       `create index if not exists "materiales_curso_curso" on "materiales_curso" (school_id, (data->>'courseId'))`,
     ],
+  },  // Mensaje 54. Si otro PR abierto (por ejemplo, el del Mensaje 49) también toma la 19, al fusionar el segundo se
+  // renumera a la siguiente libre: cada migración se aplica por número faltante y esta solo agrega una columna.
+  {
+    version: 19,
+    nombre: 'Prueba de 30 días del campus virtual (Mensaje 54): fin de la prueba del campus por escuela',
+    sql: [
+      // Fin de la prueba gratis del campus (alta + 30 días). Al vencer sin campus pagado, el campus queda en solo
+      // lectura. Las escuelas de antes de este mensaje quedan en null: sin prueba de campus, todo sigue como estaba.
+      `alter table "suscripcion_estado" add column if not exists campus_prueba_fin timestamptz`,
+    ],
   },
 ]
 

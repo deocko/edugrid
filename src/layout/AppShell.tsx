@@ -1,4 +1,5 @@
 import { BannerSuscripcion } from '../components/BannerSuscripcion'
+import { BannerCampusPrueba } from '../components/BannerCampusPrueba'
 import { useEffect, useRef, useState } from 'react'
 import { cuentaApi } from '../data/cuenta'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
@@ -272,6 +273,7 @@ export function AppShell() {
             </p>
           )}
           <BannerSuscripcion />
+          <BannerCampusPrueba />
           <Outlet />
           <p className="mt-8 text-center text-xs text-muted lg:hidden">
             {esDemo ? tx.pieDemo : ''}

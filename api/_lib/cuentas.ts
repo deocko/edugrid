@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
-import { consultasResumen, productoDe, resumenDe } from './suscripcion.js'
+import { campusDe, consultasResumen, productoDe, resumenDe } from './suscripcion.js'
+import { finPruebaCampus } from '../../src/lib/campusPrueba.js'
 import { esProducto, PRODUCTO_PREDETERMINADO } from '../../src/lib/productos.js'
 import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAceptacion, insertarFilas, type AceptacionTerminos } from './servicio.js'
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
@@ -211,6 +212,13 @@ where s.school_id = $1 and s.token = $2`,
   const suscripcion = resumenDe(susFilas ?? [], susEstado?.[0], op.ahora())
   const fin = e.trial_ends_at && !suscripcion ? fecha(e.trial_ends_at) : null
   const restante = fin ? fin.getTime() - op.ahora().getTime() : null
+  const pruebaVencida = restante !== null && restante <= 0
+  // Mensaje 54: prueba de 30 días del campus. Mientras dura (o ya vencida, en solo lectura) el campus se muestra
+  // aunque el derecho sea solo gestión. Si además terminó la prueba de la gestión sin pagar nada, lo único que se
+  // abre es el campus (en solo lectura) y la suscripción para contratar: la sesión usa el derecho «campus».
+  const campus = campusDe(susFilas ?? [], susEstado?.[0], op.ahora())
+  let producto = productoDe(susFilas ?? [], susEstado?.[0], op.ahora())
+  if (campus && campus.estado !== 'contratado') producto = pruebaVencida ? 'campus' : producto === 'base' ? 'ambos' : producto
   return {
     token,
     expiraAt: fecha(fila.expira_at).toISOString(),
@@ -223,10 +231,11 @@ where s.school_id = $1 and s.token = $2`,
       subdominio: String(e.subdominio ?? ''),
       trialEndsAt: fin ? fin.toISOString() : null,
       diasRestantes: restante === null ? null : Math.max(0, Math.ceil(restante / DIA)),
-      pruebaVencida: restante !== null && restante <= 0,
+      pruebaVencida,
       suscripcion,
-      // Mensaje 48: derecho de producto que la escuela usa hoy (gestión, campus o ambos).
-      producto: productoDe(susFilas ?? [], susEstado?.[0], op.ahora()),
+      // Mensaje 48: derecho de producto que la escuela usa hoy (gestión, campus o ambos), con la prueba del campus (Mensaje 54).
+      producto,
+      campus,
     },
     puedeSimularPrueba: op.puedeSimularPrueba,
     contacto: op.contacto,
@@ -410,7 +419,8 @@ export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opcio
     { text: `insert into "perfiles" (school_id, id, usuario_id, tipo, personal_id) values ($1, $2, $3, 'administrador', $4)`, params: [escuela, perfilId, usuarioId, adminId] },
     // Mensaje 48: el derecho elegido al registrarse (gestión, gestión + campus o solo campus). Misma escuela,
     // mismos roles y mismo login: solo cambia lo que se muestra y lo que se cobrará al contratar.
-    { text: `insert into "suscripcion_estado" (school_id, producto) values ($1, $2)`, params: [escuela, esProducto(d.producto) ? d.producto : PRODUCTO_PREDETERMINADO] },
+    // Mensaje 54: el campus virtual nace en prueba de 30 días naturales junto con la gestión, sin costo ni datos de pago.
+    { text: `insert into "suscripcion_estado" (school_id, producto, campus_prueba_fin) values ($1, $2, $3)`, params: [escuela, esProducto(d.producto) ? d.producto : PRODUCTO_PREDETERMINADO, finPruebaCampus(ahora)] },
     ses.consulta,
   ]
   try {
@@ -521,10 +531,13 @@ export async function cambiarSubdominio(db: Ejecutor, sesion: SesionPublica, val
 export async function simularPrueba(db: Ejecutor, sesion: SesionPublica, accion: unknown, op: Opciones): Promise<SesionPublica> {
   if (!op.puedeSimularPrueba) throw new ErrorCuenta(403, 'Simular la prueba solo se puede en desarrollo o en la vista previa.')
   if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede hacerlo.')
-  if (accion !== 'vencer' && accion !== 'reiniciar') throw new ErrorCuenta(400, 'Acción desconocida.')
+  if (accion !== 'vencer' && accion !== 'reiniciar' && accion !== 'vencer-campus') throw new ErrorCuenta(400, 'Acción desconocida.')
   const ahora = op.ahora().getTime()
-  const fin = accion === 'vencer' ? new Date(ahora - 60_000) : new Date(ahora + DIAS_PRUEBA * DIA)
-  await enEscuela(db, sesion.escuela.id, [{ text: `update "escuelas" set trial_ends_at = $2 where school_id = $1`, params: [sesion.escuela.id, fin] }])
+  const fin = accion === 'reiniciar' ? new Date(ahora + DIAS_PRUEBA * DIA) : new Date(ahora - 60_000)
+  // Mensaje 54: las dos pruebas nacen juntas; «vencer» y «reiniciar» mueven las dos. «vencer-campus» vence solo la
+  // del campus (para probar el solo lectura con la gestión intacta). Solo escuelas con prueba de campus registrada.
+  const campus = { text: `update "suscripcion_estado" set campus_prueba_fin = $2, actualizado = now() where school_id = $1 and campus_prueba_fin is not null`, params: [sesion.escuela.id, fin] }
+  await enEscuela(db, sesion.escuela.id, accion === 'vencer-campus' ? [campus] : [{ text: `update "escuelas" set trial_ends_at = $2 where school_id = $1`, params: [sesion.escuela.id, fin] }, campus])
   return sesionObligatoria(db, sesion.token, op)
 }
 

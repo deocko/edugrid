@@ -66,8 +66,11 @@ type Producto = 'base' | 'campus' | 'ambos'
 const registrar = async (nombre: string, correo: string, producto: Producto) => {
   const r = await cuenta<SesionPublica>('registro', { producto, escuela: { nombre, niveles: ['primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: `Dirección ${nombre}`, correo, contrasena: 'Producto-2026' }, aceptaTerminos: true })
   assert.equal(r.status, 201, JSON.stringify(r.body))
-  assert.equal(r.body.escuela.producto, producto)
-  return r.body
+  // Mensaje 54: estas pruebas son de los derechos sin prueba de campus (como las escuelas de antes del Mensaje 54).
+  await enEscuela(ejecutor, r.body.escuela.id, [{ text: `update "suscripcion_estado" set campus_prueba_fin = null where school_id = $1`, params: [r.body.escuela.id] }])
+  const s = (await cuenta<SesionPublica>('sesion', undefined, r.body.token)).body
+  assert.equal(s.escuela.producto, producto)
+  return s
 }
 const invitar = async (admin: SesionPublica, tipo: string, referencia: string, correo: string) => {
   const inv = await cuenta<{ resultados: ResultadoInvitacion[] }>('invitar', { personas: [{ tipo, referencia, correo, nombre: correo.split('@')[0] }] }, admin.token)

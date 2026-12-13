@@ -10,6 +10,7 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { hashContrasena, verificarContrasena } from '../api/_lib/cuentas'
 import { NOMBRES_TABLAS } from '../api/_lib/tablas'
+import { enEscuela } from '../api/_lib/servicio'
 import { TODAS_LAS_TABLAS } from '../src/data/escuelaNueva'
 import type { Database } from '../src/data/types'
 import type { InvitacionAdmin, InvitacionPublica, ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos'
@@ -320,6 +321,16 @@ reloj += 86_400_000
 const vencida = await entrarA()
 const adminA = vencida.token
 assert.equal(vencida.escuela.pruebaVencida, true)
+// Mensaje 54: una escuela nueva tiene prueba de campus; al terminar las dos pruebas sin pagar, la gestión queda
+// cerrada (las tablas de gestión llegan vacías y no se escribe nada) y el campus se consulta en solo lectura.
+assert.equal(vencida.escuela.campus?.estado, 'vencida')
+assert.equal(vencida.escuela.producto, 'campus')
+const datosVencida = await datos(adminA)
+assert.equal(datosVencida.status, 200)
+assert.equal((datosVencida.body as unknown as Database).payments.length, 0)
+assert.equal((await datos(adminA, { op: 'insert', tabla: 'students', filas: [{ id: 'st-vencida', firstName: 'X' }] })).status, 403)
+// Una escuela de antes del Mensaje 54 (sin prueba de campus registrada) sigue cerrada por completo (402).
+await enEscuela(ejecutor, a.escuela.id, [{ text: `update "suscripcion_estado" set campus_prueba_fin = null where school_id = $1`, params: [a.escuela.id] }])
 assert.equal((await datos(adminA)).status, 402)
 r = await cuenta('prueba', { accion: 'reiniciar' }, adminA)
 assert.equal((r.body as unknown as SesionPublica).escuela.diasRestantes, 30)
@@ -403,7 +414,7 @@ for (const [id, min] of [['demo', 1], ['colegio-prueba-subdominio-a1b2c3', 2], [
 // Ni las llaves de Conekta ni la columna del proveedor de terminal (Mensaje 29): la 11.
 // Las del campus virtual (Mensaje 47) ya las creó la 1 en esta base; la 18 les pone RLS e índices sin fallar.
 await ej2.consulta('drop table "payment_receipts", "payment_reviews", "staff_roles", "role_assignments", "carreras"')
-assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
 assert.equal((await ej2.consulta(`select count(*)::int as n from pg_class where relname in ('payment_receipts', 'payment_reviews', 'adjuntos', 'staff_roles', 'role_assignments', 'respaldo_config', 'respaldos', 'carreras', 'push_subscriptions', 'conekta_escuela', 'conekta_plataforma', 'monitoreo_escuelas', 'cursos', 'materiales_curso') and relrowsecurity and relforcerowsecurity`))[0]?.n, 14)
 // La columna del proveedor de terminal sale sola del pago guardado (generada, opcional).
 await ej2.consulta(`insert into "payments" (school_id, id, data) values ('demo', 'pg-m29', '{"id":"pg-m29","method":"tarjeta","terminalProveedor":"clip"}'::jsonb)`)
