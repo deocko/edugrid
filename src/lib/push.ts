@@ -5,6 +5,7 @@
 import { apiUrl } from '../data/apiAdapter'
 import type { AppNotification } from '../data/types'
 import { esIos, yaInstalada } from './instalar'
+import { conFolio } from './folio'
 
 /** Llave pública VAPID (Vercel: VITE_VAPID_PUBLIC_KEY). Sin ella, el push está apagado. */
 export const llavePublica = (): string => (import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim()
@@ -52,8 +53,8 @@ async function pedir<T>(accion: string, token: string, cuerpo: unknown): Promise
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify(cuerpo),
   })
-  const r = (await res.json().catch(() => null)) as { error?: string } | null
-  if (!res.ok) throw new Error(r?.error ?? `El servidor respondió con error ${res.status}.`)
+  const r = (await res.json().catch(() => null)) as { error?: string; folio?: string } | null
+  if (!res.ok) throw new Error(conFolio(r?.error ?? `El servidor respondió con error ${res.status}.`, res.status, r?.folio))
   return r as T
 }
 

@@ -1,5 +1,6 @@
 import type { EdugridRepository, EventoRepositorio } from './repository'
 import type { Database, Meta, TableName, Tables } from './types'
+import { conFolio } from '../lib/folio'
 
 const clone = <T,>(value: T): T => structuredClone(value)
 
@@ -81,10 +82,10 @@ export class ApiRepository implements EdugridRepository {
     } catch {
       throw new Error('Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
     }
-    const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null
+    const cuerpo = (await res.json().catch(() => null)) as { error?: string; folio?: string } | null
     if (res.status === 401 && this.token) this.emitir({ tipo: 'sesion' })
     if (res.status === 402) this.emitir({ tipo: 'prueba' })
-    if (!res.ok) throw new Error(cuerpo?.error ?? `El servidor respondió con error ${res.status}.`)
+    if (!res.ok) throw new Error(conFolio(cuerpo?.error ?? `El servidor respondió con error ${res.status}.`, res.status, cuerpo?.folio))
     return cuerpo as T
   }
 
