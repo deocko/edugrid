@@ -74,6 +74,22 @@ import {
   type ContextoSuscripcion,
 } from './suscripcion.js'
 import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, leerMonitoreo, respaldosAtrasados, type Alerta } from './monitoreo.js'
+import { anotarError, anotarEscuela, conRegistro } from './registro.js'
+import {
+  activarFactor,
+  altaFactor,
+  detalleLog,
+  emergencia,
+  ENCABEZADO_PASE,
+  entrarFactor,
+  estadoFactor,
+  exigirPanelConekta,
+  leerBitacora,
+  listarLogs,
+  salirPanel,
+  tablero,
+  type ContextoPlataforma,
+} from './plataforma.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -151,7 +167,8 @@ function encabezados(req: Request, variables: Entorno['variables']): Headers {
   if (origen && permitidos.includes(origen)) {
     h.set('access-control-allow-origin', origen)
     h.set('access-control-allow-methods', 'GET, POST, OPTIONS')
-    h.set('access-control-allow-headers', 'content-type, authorization')
+    h.set('access-control-allow-headers', `content-type, authorization, ${ENCABEZADO_PASE}`)
+    h.set('access-control-expose-headers', 'x-edugrid-folio')
     h.set('vary', 'origin')
   }
   return h
@@ -160,6 +177,8 @@ function encabezados(req: Request, variables: Entorno['variables']): Headers {
 const responder = (h: Headers, estado: number, cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status: estado, headers: h })
 
 function fallo(h: Headers, e: unknown): Response {
+  // Mensaje 49: el error original queda en el registro (clasificado y limpio, con folio); aquí solo la respuesta.
+  anotarError(e)
   if (e instanceof ErrorCuenta) return responder(h, e.estado, { error: e.message, ...(e.extra ?? {}) })
   if (e instanceof Invalida) return responder(h, 400, { error: e.message })
   if (e instanceof NoEncontrado) return responder(h, 404, { error: e.message })
@@ -167,7 +186,6 @@ function fallo(h: Headers, e: unknown): Response {
   if (typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P0002')
     return responder(h, 404, { error: (e as { message?: string }).message ?? 'No se encontró el registro.' })
   if (e instanceof FaltaConfiguracion) return responder(h, 503, { error: e.message })
-  console.error('[edugrid-api]', e)
   return responder(h, 500, { error: 'No se pudo conectar con la base de datos. Intenta de nuevo en un momento.' })
 }
 
@@ -201,6 +219,7 @@ async function sesionDe(req: Request, db: Ejecutor, op: Opciones): Promise<Sesio
   const token = tokenDe(req)
   const s = token ? await leerSesion(db, token, op) : null
   if (!s) throw new ErrorCuenta(401, 'Tu sesión terminó. Vuelve a iniciar sesión.')
+  anotarEscuela(s.escuela.id)
   return s
 }
 
@@ -337,10 +356,32 @@ async function quienConecta(req: Request, db: Ejecutor, op: Opciones): Promise<s
   return s.escuela.id
 }
 
-/** Cuenta Conekta de EDUGRID (Mensaje 29): solo los correos de EDUGRID_ADMINS_PLATAFORMA. */
-async function exigirPlataforma(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables']): Promise<void> {
-  const s = await sesionDe(req, db, op)
-  if (!esAdminPlataforma(s.usuario.correo, v)) throw new ErrorCuenta(403, 'Solo la administración de la plataforma EDUGRID puede ver esta sección.')
+/**
+ * Panel de la plataforma (Mensajes 29 y 49): solo los correos de EDUGRID_ADMINS_PLATAFORMA, con sesión.
+ * El segundo factor (pase en «x-edugrid-pase») lo revisa api/_lib/plataforma.ts en cada acción.
+ */
+async function contextoPlataforma(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables']): Promise<ContextoPlataforma> {
+  const sesion = await sesionDe(req, db, op)
+  return { db, sesion, token: tokenDe(req) ?? '', pase: req.headers.get(ENCABEZADO_PASE), variables: v, ahora: op.ahora() }
+}
+
+/** Cuenta Conekta de EDUGRID (Mensaje 29): administración de la plataforma con segundo factor (Mensaje 49). */
+async function exigirPlataforma(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables'], accion: string): Promise<void> {
+  await exigirPanelConekta(await contextoPlataforma(req, db, op, v), accion)
+}
+
+/**
+ * Solo pruebas (nunca en producción): EDUGRID_PRUEBA_FALLA=<acción>[,<acción>] hace que esa acción de
+ * /api/cuenta falle con un error interno, para probar de punta a punta el folio y el registro. El mensaje
+ * repite a propósito el cuerpo recibido: la prueba comprueba que el registro lo limpia.
+ */
+async function fallaDePrueba(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables'], accion: string): Promise<void> {
+  if (v.VERCEL_ENV === 'production') return
+  const lista = (v.EDUGRID_PRUEBA_FALLA ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+  if (!lista.includes(accion)) return
+  if (tokenDe(req)) await sesionDe(req, db, op)
+  const cuerpo = req.method === 'POST' ? await req.text().catch(() => '') : ''
+  throw new TypeError(`Falla simulada de prueba en ${accion} con el cuerpo ${JSON.stringify(cuerpo)}`)
 }
 
 /** La sesión dice si la persona administra la plataforma (para mostrarle la sección de EDUGRID). */
@@ -389,7 +430,7 @@ async function quienCampus(req: Request, db: Ejecutor, op: Opciones, escribe = f
   return s
 }
 
-export async function manejarDatos(req: Request, entorno: Entorno): Promise<Response> {
+async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
   try {
@@ -562,7 +603,7 @@ async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown
   throw new ErrorCuenta(400, 'No pudimos confirmar que eres una persona (reCAPTCHA). Recarga la página e intenta de nuevo.')
 }
 
-export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Response> {
+async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
   const url = new URL(req.url)
@@ -583,6 +624,27 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, conPlataforma(await sesionDe(req, db, op), v))
     const conekta = (): ContextoConekta => ({ variables: v, cliente: clienteDe(v, entorno.conekta), ahora: op.ahora(), app: ligas.app })
     if (accion.startsWith('conekta') || accion.startsWith('plataforma-')) await asegurarEsquema(db)
+    await fallaDePrueba(req, db, op, v, accion)
+    // Mensaje 49: panel de la plataforma (segundo factor, tablero, registro de errores, bitácora, emergencia).
+    if (accion.startsWith('plataforma-') && !accion.startsWith('plataforma-conekta')) {
+      const ctx = await contextoPlataforma(req, db, op, v)
+      if (metodo === 'GET') {
+        if (accion === 'plataforma-2fa') return responder(h, 200, await estadoFactor(ctx))
+        if (accion === 'plataforma-tablero') return responder(h, 200, await tablero(ctx))
+        if (accion === 'plataforma-logs') return responder(h, 200, await listarLogs(ctx, url.searchParams))
+        if (accion === 'plataforma-log') return responder(h, 200, await detalleLog(ctx, url.searchParams.get('folio')))
+        if (accion === 'plataforma-bitacora') return responder(h, 200, await leerBitacora(ctx))
+      }
+      if (post) {
+        const c = await leerCuerpo(req)
+        if (accion === 'plataforma-2fa-alta') return responder(h, 200, await altaFactor(ctx))
+        if (accion === 'plataforma-2fa-activar') return responder(h, 200, await activarFactor(ctx, c.codigo))
+        if (accion === 'plataforma-2fa-entrar') return responder(h, 200, await entrarFactor(ctx, c.codigo))
+        if (accion === 'plataforma-salir') return responder(h, 200, await salirPanel(ctx))
+        if (accion === 'plataforma-emergencia') return responder(h, 200, await emergencia(ctx, c))
+      }
+      return responder(h, 404, { error: 'Acción desconocida.' })
+    }
     // Mensaje 40: contratación de EDUGRID (solo el administrador de la escuela; funciona aunque la prueba
     // haya terminado o la suscripción esté suspendida, justo para poder pagar).
     if (accion === 'contratar' || accion.startsWith('contratar-') || accion.startsWith('suscripcion')) {
@@ -629,7 +691,7 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     }
     if (metodo === 'GET' && accion === 'conekta') return responder(h, 200, await estadoEscuela(db, await quienConecta(req, db, op)))
     if (metodo === 'GET' && accion === 'plataforma-conekta') {
-      await exigirPlataforma(req, db, op, v)
+      await exigirPlataforma(req, db, op, v, accion)
       return responder(h, 200, await estadoPlataforma(db, v))
     }
     if (metodo === 'GET' && accion === 'invitaciones') {
@@ -805,13 +867,13 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await avisoConekta(db, url.searchParams.get('escuela'), cuerpo, { ...conekta(), cobro: { correo, app: ligas.app, ahora: op.ahora() } }))
       // Mensaje 29: cuenta Conekta de EDUGRID (solo el administrador de la plataforma).
       case 'plataforma-conekta-guardar':
-        await exigirPlataforma(req, db, op, v)
+        await exigirPlataforma(req, db, op, v, accion)
         return responder(h, 200, await guardarPlataforma(db, cuerpo, conekta()))
       case 'plataforma-conekta-probar':
-        await exigirPlataforma(req, db, op, v)
+        await exigirPlataforma(req, db, op, v, accion)
         return responder(h, 200, await probarPlataforma(db, conekta()))
       case 'plataforma-conekta-borrar':
-        await exigirPlataforma(req, db, op, v)
+        await exigirPlataforma(req, db, op, v, accion)
         return responder(h, 200, await borrarPlataforma(db, v))
       default:
         return responder(h, 404, { error: 'Acción desconocida.' })
@@ -842,7 +904,7 @@ function saludConDetalle(req: Request, v: Entorno['variables']): boolean {
  * estado, último tiempo de /api/datos y las alertas. Sin datos personales. El detalle por escuela
  * (su id) solo con el token de monitoreo; sin él, solo totales.
  */
-export async function manejarSalud(req: Request, entorno: Entorno): Promise<Response> {
+async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   const inicio = Date.now()
   const v = entorno.variables
@@ -907,7 +969,7 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
  *   POST enviar      Manda el push de notificaciones que la app ya guardó (espejo, nunca crea filas).
  * Sin llaves VAPID el push queda apagado: suscribir responde 503 y enviar no manda nada.
  */
-export async function manejarPush(req: Request, entorno: Entorno): Promise<Response> {
+async function manejarPushSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
   const accion = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop() ?? ''
@@ -941,3 +1003,13 @@ export async function manejarPush(req: Request, entorno: Entorno): Promise<Respo
     return fallo(h, e)
   }
 }
+
+/**
+ * Mensaje 49: cada manejador del API pasa por el registro de errores (api/_lib/registro.ts). Las respuestas
+ * de error salen con su folio («folio» en el cuerpo y «x-edugrid-folio»); el error queda clasificado por capa,
+ * por escuela (si la sesión era válida) y sin datos personales.
+ */
+export const manejarDatos = conRegistro(manejarDatosSinRegistro)
+export const manejarCuenta = conRegistro(manejarCuentaSinRegistro)
+export const manejarSalud = conRegistro(manejarSaludSinRegistro)
+export const manejarPush = conRegistro(manejarPushSinRegistro)

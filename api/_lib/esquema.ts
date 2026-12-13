@@ -585,8 +585,8 @@ end $$`,
       `create index if not exists "cursos_grupo" on "cursos" (school_id, (data->>'groupId'))`,
       `create index if not exists "materiales_curso_curso" on "materiales_curso" (school_id, (data->>'courseId'))`,
     ],
-  },  // Mensaje 54. Si otro PR abierto (por ejemplo, el del Mensaje 49) también toma la 19, al fusionar el segundo se
-  // renumera a la siguiente libre: cada migración se aplica por número faltante y esta solo agrega una columna.
+  },
+  // Mensaje 54.
   {
     version: 19,
     nombre: 'Prueba de 30 días del campus virtual (Mensaje 54): fin de la prueba del campus por escuela',
@@ -594,6 +594,121 @@ end $$`,
       // Fin de la prueba gratis del campus (alta + 30 días). Al vencer sin campus pagado, el campus queda en solo
       // lectura. Las escuelas de antes de este mensaje quedan en null: sin prueba de campus, todo sigue como estaba.
       `alter table "suscripcion_estado" add column if not exists campus_prueba_fin timestamptz`,
+    ],
+  },
+  // Mensaje 49. Va después de la 19 del campus en prueba (Mensaje 54).
+  {
+    version: 20,
+    nombre: 'Panel de plataforma (Mensaje 49): registro de errores con folio (90 días), bitácora del panel, segundo factor y métricas por escuela',
+    sql: [
+      // Un error del API por fila. Sin datos personales: escuela (id), folio, endpoint sin consulta, código, capa,
+      // severidad, diagnóstico y el mensaje técnico ya limpio (api/_lib/registro.ts). Sin llave foránea a la escuela:
+      // el error de una escuela que se dio de baja también sirve para soporte (y se borra solo a los 90 días).
+      `create table if not exists "registro_errores" (
+  folio text primary key,
+  at timestamptz not null default now(),
+  school_id text,
+  endpoint text not null,
+  metodo text not null,
+  estado integer not null,
+  codigo text,
+  capa text not null check (capa in ('usuario', 'aplicacion', 'base_de_datos', 'proveedor')),
+  severidad text not null check (severidad in ('aviso', 'error', 'critico')),
+  mensaje text not null,
+  traza text,
+  diagnostico text not null,
+  ms integer
+)`,
+      `create index if not exists "registro_errores_fecha" on "registro_errores" (at desc)`,
+      `create index if not exists "registro_errores_escuela" on "registro_errores" (school_id, at desc)`,
+      `alter table "registro_errores" enable row level security`,
+      `alter table "registro_errores" force row level security`,
+      // Cualquier petición puede ANOTAR su error; solo el panel de la plataforma lo lee; nadie lo edita; y borrar
+      // solo se puede lo que ya pasó de 90 días (retención).
+      `drop policy if exists anotar on "registro_errores"`,
+      `create policy anotar on "registro_errores" for insert with check (true)`,
+      `drop policy if exists leer_plataforma on "registro_errores"`,
+      `create policy leer_plataforma on "registro_errores" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+      `drop policy if exists retencion on "registro_errores"`,
+      `create policy retencion on "registro_errores" for delete
+  using (current_setting('edugrid.plataforma', true) = 'si' and at < now() - interval '90 days')`,
+      // Bitácora del panel: qué administrador (huella de su correo, nunca el correo), cuándo, qué escuela y qué
+      // vio; el acceso de emergencia lleva su justificación escrita. Nunca se edita ni se borra.
+      `create table if not exists "bitacora_plataforma" (
+  id text primary key,
+  at timestamptz not null default now(),
+  admin text not null,
+  accion text not null,
+  school_id text,
+  detalle text,
+  justificacion text
+)`,
+      `create index if not exists "bitacora_plataforma_fecha" on "bitacora_plataforma" (at desc)`,
+      `alter table "bitacora_plataforma" enable row level security`,
+      `alter table "bitacora_plataforma" force row level security`,
+      `drop policy if exists solo_plataforma_anotar on "bitacora_plataforma"`,
+      `create policy solo_plataforma_anotar on "bitacora_plataforma" for insert with check (current_setting('edugrid.plataforma', true) = 'si')`,
+      `drop policy if exists solo_plataforma_leer on "bitacora_plataforma"`,
+      `create policy solo_plataforma_leer on "bitacora_plataforma" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+      `create or replace function edugrid_bitacora_inmutable() returns trigger language plpgsql as $$
+begin
+  raise exception using errcode = '42501', message = 'La bitácora del panel de la plataforma no se puede editar ni borrar.';
+end $$`,
+      `drop trigger if exists bitacora_plataforma_inmutable on "bitacora_plataforma"`,
+      `create trigger bitacora_plataforma_inmutable before update or delete on "bitacora_plataforma" for each row execute function edugrid_bitacora_inmutable()`,
+      `drop trigger if exists bitacora_plataforma_sin_truncate on "bitacora_plataforma"`,
+      `create trigger bitacora_plataforma_sin_truncate before truncate on "bitacora_plataforma" for each statement execute function edugrid_bitacora_inmutable()`,
+      // Segundo factor (TOTP) de cada administrador de la plataforma: el secreto va CIFRADO (EDUGRID_CLAVE_CIFRADO),
+      // los códigos de respaldo solo como hash. «ultimo_paso» evita reusar un código; «fallos» bloquea por 15 min.
+      `create table if not exists "plataforma_2fa" (
+  admin text primary key,
+  secreto text,
+  pendiente text,
+  activo boolean not null default false,
+  respaldo jsonb not null default '[]'::jsonb,
+  ultimo_paso bigint not null default 0,
+  fallos integer not null default 0,
+  bloqueado_hasta timestamptz,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+)`,
+      // Pase del panel tras el segundo factor: huella del pase, ligado a la huella de la sesión, con vencimiento.
+      `create table if not exists "plataforma_pases" (
+  token text primary key,
+  admin text not null,
+  sesion text not null,
+  expira_at timestamptz not null,
+  created_at timestamptz not null default now()
+)`,
+      ...['"plataforma_2fa"', '"plataforma_pases"'].flatMap((t) => [
+        `alter table ${t} enable row level security`,
+        `alter table ${t} force row level security`,
+        `drop policy if exists solo_plataforma on ${t}`,
+        `create policy solo_plataforma on ${t}
+  using (current_setting('edugrid.plataforma', true) = 'si')
+  with check (current_setting('edugrid.plataforma', true) = 'si')`,
+      ]),
+      // Tablero: el panel LEE metadatos de todas las escuelas (nombre, subdominio, fechas y suscripción).
+      // Nunca los datos de alumnos: el conteo sale de la función de abajo, escuela por escuela con su RLS.
+      ...['"escuelas"', '"suscripciones"', '"suscripcion_estado"'].flatMap((t) => [
+        `drop policy if exists para_plataforma on ${t}`,
+        `create policy para_plataforma on ${t} for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+      ]),
+      // Conteo de alumnos activos y último inicio de sesión por escuela: solo números y fechas. Fija
+      // «edugrid.escuela» en cada vuelta, así RLS sigue aplicando como en cualquier consulta de esa escuela.
+      `create or replace function edugrid_metricas_plataforma()
+returns table (escuela text, alumnos integer, ultima_sesion timestamptz) language plpgsql as $$
+declare e text;
+begin
+  for e in select x.school_id from "escuelas" x order by x.school_id loop
+    perform set_config('edugrid.escuela', e, true);
+    escuela := e;
+    select count(*)::int into alumnos from "students" s where s.school_id = e and coalesce(s.data->>'status', 'activo') <> 'baja';
+    select max(ss.created_at) into ultima_sesion from "sesiones" ss where ss.school_id = e;
+    return next;
+  end loop;
+  perform set_config('edugrid.escuela', '', true);
+end $$`,
     ],
   },
 ]

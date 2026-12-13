@@ -1,9 +1,11 @@
 import { apiUrl } from './apiAdapter'
+import { conFolio } from '../lib/folio'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
 import type { Branding, CourseMaterial, HomeworkSubmission, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
 import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoCambioCampus, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
 import type { PlanPago } from '../lib/planes'
+import type { AltaSegundoFactor, DiagnosticoEmergencia, EntradaBitacora, EstadoSegundoFactor, FiltrosLogs, PaseSegundoFactor, RegistroErrorPublico, Tablero } from '../lib/plataforma'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
@@ -29,19 +31,21 @@ export class ErrorApi extends Error {
 /** ¿Hay servidor? En GitHub Pages no: ahí solo existe la demo en el navegador. */
 export const hayServidor = () => apiUrl() !== ''
 
-async function pedir<T>(accion: string, o: { cuerpo?: unknown; token?: string; query?: string } = {}): Promise<T> {
+async function pedir<T>(accion: string, o: { cuerpo?: unknown; token?: string; query?: string; pase?: string } = {}): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json' }
   if (o.token) headers.authorization = `Bearer ${o.token}`
+  // Mensaje 49: pase del segundo factor del panel de la plataforma.
+  if (o.pase) headers['x-edugrid-pase'] = o.pase
   let res: Response
   try {
     res = await fetch(`${apiUrl().replace(/\/+$/, '')}/cuenta/${accion}${o.query ?? ''}`, o.cuerpo === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(o.cuerpo) })
   } catch {
     throw new ErrorApi(0, 'Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
   }
-  const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null
+  const cuerpo = (await res.json().catch(() => null)) as { error?: string; folio?: string } | null
   // Sesión que ya no vale (cerrada, vencida o sin acceso a la escuela): la app sale en ese momento.
   if (res.status === 401 && o.token && typeof window !== 'undefined') window.dispatchEvent(new Event(SESION_TERMINADA))
-  if (!res.ok) throw new ErrorApi(res.status, cuerpo?.error ?? `El servidor respondió con error ${res.status}.`, (cuerpo ?? {}) as Record<string, unknown>)
+  if (!res.ok) throw new ErrorApi(res.status, conFolio(cuerpo?.error ?? `El servidor respondió con error ${res.status}.`, res.status, cuerpo?.folio), (cuerpo ?? {}) as Record<string, unknown>)
   return cuerpo as T
 }
 
@@ -111,10 +115,24 @@ export const cuentaApi = {
     pedir<{ id: string; estado: 'pagado' | 'pendiente' | 'rechazado'; referencia: string; clabe?: string; codigoOxxo?: string; urlPago?: string; demo: false }>('conekta-orden', { cuerpo: o, token }),
   conektaConfirmar: (token: string | undefined, ordenId: string) =>
     pedir<{ estado: 'pagado' | 'pendiente' | 'rechazado'; pago?: Payment; recibo?: PaymentReceipt }>('conekta-confirmar', { cuerpo: { ordenId }, token }),
-  plataformaConekta: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta', { token }),
-  plataformaGuardar: (token: string, llavePublica: string, llavePrivada: string) => pedir<ConektaPlataforma>('plataforma-conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token }),
-  plataformaProbar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-probar', { cuerpo: {}, token }),
-  plataformaBorrar: (token: string) => pedir<ConektaPlataforma>('plataforma-conekta-borrar', { cuerpo: {}, token }),
+  // Mensaje 49: todo /plataforma (también las llaves de EDUGRID) pide el pase del segundo factor.
+  plataformaConekta: (token: string, pase?: string) => pedir<ConektaPlataforma>('plataforma-conekta', { token, pase }),
+  plataformaGuardar: (token: string, llavePublica: string, llavePrivada: string, pase?: string) => pedir<ConektaPlataforma>('plataforma-conekta-guardar', { cuerpo: { llavePublica, llavePrivada }, token, pase }),
+  plataformaProbar: (token: string, pase?: string) => pedir<ConektaPlataforma>('plataforma-conekta-probar', { cuerpo: {}, token, pase }),
+  plataformaBorrar: (token: string, pase?: string) => pedir<ConektaPlataforma>('plataforma-conekta-borrar', { cuerpo: {}, token, pase }),
+  plataforma2fa: (token: string, pase?: string) => pedir<EstadoSegundoFactor>('plataforma-2fa', { token, pase }),
+  plataforma2faAlta: (token: string, pase?: string) => pedir<AltaSegundoFactor>('plataforma-2fa-alta', { cuerpo: {}, token, pase }),
+  plataforma2faActivar: (token: string, codigo: string) => pedir<PaseSegundoFactor>('plataforma-2fa-activar', { cuerpo: { codigo }, token }),
+  plataforma2faEntrar: (token: string, codigo: string) => pedir<PaseSegundoFactor>('plataforma-2fa-entrar', { cuerpo: { codigo }, token }),
+  plataformaSalir: (token: string, pase: string) => pedir<{ ok: true }>('plataforma-salir', { cuerpo: {}, token, pase }),
+  plataformaTablero: (token: string, pase: string) => pedir<Tablero>('plataforma-tablero', { token, pase }),
+  plataformaLogs: (token: string, pase: string, f: FiltrosLogs) => {
+    const q = new URLSearchParams(Object.entries(f).filter(([, v]) => typeof v === 'string' && v !== '') as [string, string][]).toString()
+    return pedir<{ registros: RegistroErrorPublico[]; limite: number; retencionDias: number }>('plataforma-logs', { token, pase, query: q ? `?${q}` : '' })
+  },
+  plataformaLog: (token: string, pase: string, folio: string) => pedir<RegistroErrorPublico>('plataforma-log', { token, pase, query: `?folio=${encodeURIComponent(folio)}` }),
+  plataformaBitacora: (token: string, pase: string) => pedir<{ entradas: EntradaBitacora[] }>('plataforma-bitacora', { token, pase }),
+  plataformaEmergencia: (token: string, pase: string, escuela: string, justificacion: string) => pedir<DiagnosticoEmergencia>('plataforma-emergencia', { cuerpo: { escuela, justificacion }, token, pase }),
   // Mensaje 40: contratación de EDUGRID y suscripción (solo la administradora de la escuela).
   contratar: (token: string) => pedir<EstadoContratacion>('contratar', { token }),
   contratarOrden: (token: string, c: { plan: PlanPago; alumnosEstimados?: number; lectura: string; aceptaciones?: AceptacionEnviada[] }) =>
