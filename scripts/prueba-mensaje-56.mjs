@@ -24,7 +24,8 @@ const texto = (s) => s.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#x27|#3
 // 1. HTML prerenderizado: la sección, su h2 y cada pregunta como h3 con su respuesta en <p>.
 const inicio = html.indexOf('data-inicio-estatico')
 ok(inicio > 0, 'el inicio sigue prerenderizado')
-const seccion = html.slice(html.indexOf('data-inicio-preguntas'), html.indexOf('</section>', html.indexOf('data-inicio-preguntas')))
+// Mensaje 64: las preguntas terminan donde empieza la tarjeta de contacto (que también lleva h3 + p).
+const seccion = html.slice(html.indexOf('data-inicio-preguntas'), html.indexOf('data-inicio-contacto', html.indexOf('data-inicio-preguntas')))
 ok(html.indexOf('data-inicio-preguntas') > inicio, 'la sección de preguntas está dentro del HTML prerenderizado')
 ok(html.indexOf('data-inicio-preguntas') < html.indexOf('data-pie-publico'), 'la sección va antes del pie de página')
 ok(/<h2 id="inicio-preguntas"[^>]*>Preguntas frecuentes<\/h2>/.test(seccion), 'h2 «Preguntas frecuentes»')

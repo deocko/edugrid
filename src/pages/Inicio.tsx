@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Isotipo } from '../brand/Logo'
 import { Icon } from '../components/Icon'
-import { useIdioma } from '../lib/idioma'
+import { useIdioma, type CategoriaPregunta } from '../lib/idioma'
 import { ANCHOS_HEROE, BOTON_PUBLICO, MODULOS_PUBLICOS, rutaModulo, srcsetWebp } from '../lib/modulosPublicos'
 import { EncabezadoPublico, PiePublico } from './publico/MarcoPublico'
 
@@ -102,30 +102,110 @@ export function Inicio() {
           </div>
         </section>
 
-        {/* Mensaje 56: preguntas frecuentes siempre visibles (sin acordeón: cada pregunta es un h3 real y todo queda en el
-            HTML prerenderizado). El texto en español coincide con el nodo FAQPage del JSON-LD de index.html. */}
-        <section className="border-t border-line bg-bg" aria-labelledby="inicio-preguntas" data-inicio-preguntas>
-          <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-            <h2 id="inicio-preguntas" className="mb-6 text-center text-3xl font-extrabold text-heading sm:text-4xl">
-              {I.preguntasTitulo}
-            </h2>
-            <div className="grid gap-4 md:grid-cols-2">
-              {I.preguntas.map((p, i) => (
-                <div
-                  key={i}
-                  className={`min-w-0 rounded-2xl border border-line border-l-4 border-l-[#0e8fa0] bg-surface p-5 shadow-sm dark:border-l-[#35c5d9]${i === I.preguntas.length - 1 && I.preguntas.length % 2 ? ' md:col-span-2' : ''}`}
-                  data-inicio-pregunta
-                >
-                  <h3 className="text-lg leading-snug font-bold text-balance break-words text-heading">{p.pregunta}</h3>
-                  <p className="mt-2 leading-relaxed break-words text-ink">{p.respuesta}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <PreguntasFrecuentes />
       </main>
 
       <PiePublico />
     </div>
+  )
+}
+
+/**
+ * Correo de contacto de EDUGRID. Mensaje 64: vacío hasta que Diego lo entregue; mientras tanto, «Contáctanos»
+ * lleva a la solicitud de prueba gratuita (/registro-escuela). No inventar correo ni teléfono.
+ */
+const CORREO_CONTACTO = ''
+
+/** Orden de los botones del filtro (Mensaje 64). */
+const FILTROS: ('todos' | CategoriaPregunta)[] = ['todos', 'general', 'niveles', 'soporte', 'marca']
+
+/** Pastilla de cada categoría: fondo pastel con texto oscuro en claro y al revés en oscuro (≥ 4.5:1 en ambos). */
+const PASTILLA: Record<CategoriaPregunta, string> = {
+  general: 'bg-[#e3eefc] text-[#0f4c9c] dark:bg-[#1c3a63] dark:text-[#cfe2ff]',
+  niveles: 'bg-[#dff3e7] text-[#176334] dark:bg-[#17432b] dark:text-[#c8f0d6]',
+  soporte: 'bg-[#fdeed6] text-[#7a3f00] dark:bg-[#4a3210] dark:text-[#ffe2b8]',
+  marca: 'bg-[#eee6fb] text-[#5a2aa0] dark:bg-[#3a2763] dark:text-[#e5d8ff]',
+}
+
+/**
+ * Mensaje 64 (sobre el Mensaje 56): preguntas frecuentes con filtro por categoría y tarjetas en dos columnas
+ * (una en celular) y una tarjeta de contacto al final. El filtro solo oculta tarjetas con `hidden`: el HTML
+ * prerenderizado trae todas, y el nodo FAQPage de index.html siempre lleva las cinco (texto palabra por palabra).
+ */
+function PreguntasFrecuentes() {
+  const { t } = useIdioma()
+  const I = t.inicio
+  const [filtro, setFiltro] = useState<'todos' | CategoriaPregunta>('todos')
+  const visibles = I.preguntas.filter((p) => filtro === 'todos' || p.categoria === filtro).length
+  const contacto: { className: string; children: ReactNode } = {
+    className:
+      'mt-4 inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full bg-[#101d32] px-6 text-base font-bold text-white no-underline shadow-md transition hover:bg-[#1b2d4a] active:scale-[0.98] dark:bg-[#35c5d9] dark:text-[#101d32] dark:hover:bg-[#5fd3e3]',
+    children: (
+      <>
+        {I.contactoBoton}
+        <Icon name="flecha" size={20} />
+      </>
+    ),
+  }
+  return (
+    <section className="border-t border-line bg-bg" aria-labelledby="inicio-preguntas" data-inicio-preguntas>
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+        <h2 id="inicio-preguntas" className="mb-6 text-center text-3xl font-extrabold text-heading sm:text-4xl">
+          {I.preguntasTitulo}
+        </h2>
+        <div role="group" aria-label={I.preguntasFiltro} className="mb-6 flex flex-wrap justify-center gap-2" data-inicio-filtros>
+          {FILTROS.map((f) => {
+            const activo = filtro === f
+            return (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={activo}
+                onClick={() => setFiltro(f)}
+                className={`min-h-11 cursor-pointer rounded-full border-2 px-4 text-sm font-bold transition sm:px-5 sm:text-base ${
+                  activo
+                    ? 'border-[#101d32] bg-[#101d32] text-white dark:border-[#35c5d9] dark:bg-[#35c5d9] dark:text-[#101d32]'
+                    : 'border-[#c3cedc] bg-surface text-heading hover:border-[#101d32] dark:border-[#3a5070] dark:hover:border-[#35c5d9]'
+                }`}
+                data-inicio-filtro={f}
+              >
+                {I.preguntasCategorias[f]}
+              </button>
+            )
+          })}
+        </div>
+        <p className="sr-only" aria-live="polite" data-inicio-mostrando>
+          {I.preguntasMostrando(visibles)}
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {I.preguntas.map((p, i) => (
+            <div
+              key={i}
+              hidden={filtro !== 'todos' && p.categoria !== filtro}
+              className="flex min-w-0 flex-col items-start rounded-2xl border border-line bg-surface p-5 shadow-sm"
+              data-inicio-pregunta={p.categoria}
+            >
+              <span className={`mb-3 inline-block rounded-full px-3 py-1 text-xs font-bold ${PASTILLA[p.categoria]}`} data-inicio-categoria>
+                {I.preguntasCategorias[p.categoria]}
+              </span>
+              <h3 className="text-lg leading-snug font-bold text-balance break-words text-heading">{p.pregunta}</h3>
+              <p className="mt-2 leading-relaxed break-words text-ink">{p.respuesta}</p>
+            </div>
+          ))}
+          <div className="flex min-w-0 flex-col rounded-2xl border border-[#b9d6f5] bg-[#e6f1fd] p-5 shadow-sm dark:border-[#2a4a73] dark:bg-[#15294a]" data-inicio-contacto>
+            <span aria-hidden="true" className="mb-3 grid size-12 place-items-center rounded-full bg-white text-[#0f4c9c] dark:bg-[#101d32] dark:text-[#8fc3ff]">
+              <Icon name="correo" size={24} />
+            </span>
+            <h3 className="text-lg leading-snug font-bold text-balance text-[#101d32] dark:text-white">{I.contactoTitulo}</h3>
+            <p className="mt-2 leading-relaxed text-[#243247] dark:text-[#e3e9f2]">{I.contactoTexto}</p>
+            {CORREO_CONTACTO ? (
+              <a href={`mailto:${CORREO_CONTACTO}`} {...contacto} data-inicio-contacto-boton="correo" />
+            ) : (
+              <Link to="/registro-escuela" {...contacto} data-inicio-contacto-boton="prueba" />
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
