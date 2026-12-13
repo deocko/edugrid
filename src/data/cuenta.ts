@@ -66,7 +66,7 @@ export const cuentaApi = {
   invitar: (token: string, personas: PersonaInvitada[]) => pedir<{ demo: boolean; resultados: ResultadoInvitacion[] }>('invitar', { cuerpo: { personas }, token }),
   invitaciones: (token: string) => pedir<{ demo: boolean; ligas?: boolean; invitaciones: InvitacionAdmin[] }>('invitaciones', { token }),
   reenviar: (token: string, id: string) => pedir<{ demo: boolean; resultado: ResultadoInvitacion }>('reenviar', { cuerpo: { id }, token }),
-  prueba: (token: string, accion: 'vencer' | 'reiniciar') => pedir<SesionPublica>('prueba', { cuerpo: { accion }, token }),
+  prueba: (token: string, accion: 'vencer' | 'reiniciar' | 'vencer-campus') => pedir<SesionPublica>('prueba', { cuerpo: { accion }, token }),
   // Cobro a las familias (Mensaje 20). Sin token, la API atiende al Colegio Demo.
   cobroRecibo: (token: string | undefined, pagoId: string) => pedir<PaymentReceipt>('cobro-recibo', { cuerpo: { pagoId }, token }),
   cobroRecordatorios: (token: string | undefined, hoy: string) => pedir<{ hoy: string; creados: number }>('cobro-recordatorios', { cuerpo: { hoy }, token }),

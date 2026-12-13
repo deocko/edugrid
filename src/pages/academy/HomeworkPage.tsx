@@ -4,6 +4,7 @@ import { formatDate, formatDateTime, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, isPreschool, levelOfGroup, PRESCHOOL_SCALE, studentName, subjectName } from '../../lib/scope'
 import { revisarCalificacion } from '../../lib/campus'
 import { useApp } from '../../state/context'
+import { useCampusSoloLectura } from '../../state/useCampusSoloLectura'
 import { useManagedGroups } from './useTeacherGroups'
 import { SubjectTag } from '../../components/Subject'
 import { subjectStripe } from '../../lib/subjects'
@@ -41,7 +42,9 @@ function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nomb
   const { revisar } = useEntregas()
   // Mensaje 53: en la demo pública el campus es de muestra: la calificación se ve, pero no se cambia.
   const { esDemo } = useApp()
-  const soloVer = !!campus && esDemo
+  // Mensaje 54: con la prueba del campus vencida, la calificación del campus también se ve pero no se cambia.
+  const campusVencido = useCampusSoloLectura()
+  const soloVer = !!campus && (esDemo || campusVencido)
   const [comentario, setComentario] = useState(e.reviewComment ?? '')
   const [calificacion, setCalificacion] = useState(e.score === undefined ? '' : String(e.score))
   const [error, setError] = useState('')
@@ -64,7 +67,7 @@ function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nomb
       <ArchivoEntrega entrega={e} />
       {soloVer ? (
         <p className="mt-1 text-sm text-muted" data-revision-campus-demo>
-          {e.reviewComment ? `Comentario: «${e.reviewComment}». ` : ''}En la demo, las calificaciones del campus son de muestra y no se cambian.
+          {e.reviewComment ? `Comentario: «${e.reviewComment}». ` : ''}{campusVencido ? 'El campus está en solo lectura: la prueba de 30 días terminó.' : 'En la demo, las calificaciones del campus son de muestra y no se cambian.'}
         </p>
       ) : (
       <form

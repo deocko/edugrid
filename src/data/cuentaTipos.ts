@@ -1,6 +1,7 @@
 import type { Level, Role } from './types'
 import type { ResumenSuscripcion } from '../lib/suscripcion'
 import type { Producto } from '../lib/productos'
+import type { CampusSesion } from '../lib/campusPrueba'
 
 /** Perfiles de una cuenta, como se guardan en la tabla «perfiles». */
 export type TipoPerfil = 'administrador' | 'docente' | 'familia' | 'alumno'
@@ -39,6 +40,11 @@ export interface SesionPublica {
     suscripcion?: ResumenSuscripcion | null
     /** Mensaje 48: derecho de producto que usa hoy (base = solo gestión, campus = solo campus, ambos). Ausente: base. */
     producto?: Producto
+    /**
+     * Mensaje 54: prueba de 30 días del campus virtual (estado, fin, días que faltan, solo lectura y aviso para la
+     * dirección). null o ausente: escuela de antes de este mensaje, sin prueba de campus registrada.
+     */
+    campus?: CampusSesion | null
   }
   /** Solo en desarrollo o vista previa: botón para simular el fin de la prueba. */
   puedeSimularPrueba: boolean

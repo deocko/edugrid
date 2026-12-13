@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon'
 import { homeFor } from '../../layout/nav'
 import { destinoCalificaciones, incluyeCampus, RUTA_CAMPUS, RUTA_USUARIOS_CAMPUS, rutaPermitida } from '../../lib/productos'
 import { useStore } from '../../state/context'
+import { AvisoCampusSoloLectura, BannerCampusPrueba } from '../../components/BannerCampusPrueba'
 
 /** Estado de navegación con el que se llega al Campus desde una ruta de gestión (escuela con solo campus). */
 interface EstadoCampus {
@@ -31,6 +32,9 @@ export function CampusPage() {
           </Notice>
         </div>
       )}
+      {/* Mensaje 54: días que faltan de la prueba del campus (dirección) y aviso de solo lectura (todos). */}
+      <BannerCampusPrueba siempre />
+      <AvisoCampusSoloLectura />
       <AulaVirtual />
     </div>
   )

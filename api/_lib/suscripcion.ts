@@ -25,6 +25,7 @@ import { DOCUMENTOS_ACEPTABLES, esDocumentoAceptable, hashDocumento, type Docume
 import { bandaDe, esPlan, LIMITE_ALUMNOS, sumarMeses, TARIFAS, tablaTarifas, tarifasParaEscuela, type CatalogoTarifas, type Cotizacion, type PlanPago, type TablaTarifas } from '../../src/lib/planes.js'
 import { conCampus, cotizarProducto, esProducto, incluyeCampus, PRODUCTO_PREDETERMINADO, prorrateoCampus, sinCampus, type Producto } from '../../src/lib/productos.js'
 import { modoDeLlave } from '../../src/lib/conekta.js'
+import { estadoCampusPrueba, type CampusSesion } from '../../src/lib/campusPrueba.js'
 import { pdfAcuerdos, pdfLicencia } from '../../src/lib/licenciaPdf.js'
 import {
   AVISOS,
@@ -71,7 +72,7 @@ const objeto = (v: unknown): Record<string, unknown> => (typeof v === 'object' &
 // ───────────────────────── Lectura de la base ─────────────────────────
 
 const SQL_PAGOS = `select * from "suscripciones" where school_id = $1 order by periodo_fin desc, created_at desc`
-const SQL_ESTADO = `select fundadora, cancelada_at, avisos, producto, campus_baja_at from "suscripcion_estado" where school_id = $1`
+const SQL_ESTADO = `select fundadora, cancelada_at, avisos, producto, campus_baja_at, campus_prueba_fin from "suscripcion_estado" where school_id = $1`
 
 const productoDeFila = (v: unknown): Producto => (esProducto(v) ? v : PRODUCTO_PREDETERMINADO)
 
@@ -150,6 +151,24 @@ export function resumenDe(filas: Record<string, unknown>[], estado: Record<strin
 export function productoDe(filas: Record<string, unknown>[], estado: Record<string, unknown> | undefined, ahora: Date): Producto {
   const vigente = filas.find((f) => fecha(f.periodo_inicio) <= ahora && ahora < fecha(f.periodo_fin))
   return vigente ? productoDeFila(vigente.producto) : productoDeFila(estado?.producto)
+}
+
+/**
+ * Mensaje 54 — ¿el campus está pagado hoy? Un periodo pagado que cubre hoy e incluye el campus (también el pago del
+ * campus añadido a mitad del ciclo), o el último periodo con campus en sus días de gracia (la gracia no corta nada).
+ */
+export function campusPagado(filas: Record<string, unknown>[], estado: Record<string, unknown> | undefined, ahora: Date): boolean {
+  const vigentes = filas.filter((f) => fecha(f.periodo_inicio) <= ahora && ahora < fecha(f.periodo_fin))
+  if (vigentes.some((f) => incluyeCampus(productoDeFila(f.producto)))) return true
+  if (vigentes.length) return false
+  const r = resumenDe(filas, estado, ahora)
+  return r?.estado === 'en_gracia' && incluyeCampus(productoDeFila(filas[0]?.producto))
+}
+
+/** Mensaje 54 — estado de la prueba del campus (null: escuela sin prueba de campus registrada, de antes de este mensaje). */
+export function campusDe(filas: Record<string, unknown>[], estado: Record<string, unknown> | undefined, ahora: Date): CampusSesion | null {
+  const fin = estado?.campus_prueba_fin ? fecha(estado.campus_prueba_fin) : null
+  return estadoCampusPrueba(fin, campusPagado(filas, estado, ahora), ahora)
 }
 
 /** Consultas que leerSesion agrega a su transacción (no cuesta otra vuelta a la base). */

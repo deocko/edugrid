@@ -1,5 +1,5 @@
 // Mensaje 48: campus virtual en tres escenarios, de punta a punta en el navegador.
-//   (a) Escuela «base» (solo gestión): no ve la pestaña Campus y #/modulo/campus no abre el aula.
+//   (a) Escuela «base» (solo gestión): menú de gestión; desde el Mensaje 54 ve el Campus en prueba de 30 días.
 //   (b) Escuela «ambos»: la pestaña Campus aparece en los 4 perfiles y el Campus dice que la calificación
 //       pasa al control escolar (el flujo real llega con el aula virtual del Mensaje 47).
 //   (c) Escuela «campus»: /contratar ofrece «Solo campus virtual», el registro crea la escuela con ese derecho
@@ -114,17 +114,19 @@ const personasConCuenta = async (token, etiqueta) => {
 // ── (a) Escuela «base»
 const correoBase = `dir.base.m48.${sufijo}@example.com`
 const escBase = await registrar(`Colegio Base ${sufijo} (prueba)`, correoBase)
-if (escBase.escuela.producto !== 'base') fail('la escuela sin producto no quedó en «base»')
+// Mensaje 54: una escuela nueva de solo gestión tiene el campus en prueba de 30 días, así que ve la pestaña Campus
+// (su derecho contratado sigue en «base»). La escuela «base» sin campus (pantalla «no tiene el campus») ya solo existe
+// para las escuelas de antes del Mensaje 54; esa regla la cubre scripts/prueba-mensaje-48.ts.
+if (escBase.escuela.producto !== 'ambos' || escBase.escuela.campus?.estado !== 'prueba') fail(`la escuela sin producto no quedó en gestión con el campus en prueba: ${JSON.stringify(escBase.escuela).slice(0, 200)}`)
 const pBase = await nuevaPagina()
 await entrar(pBase, correoBase, CLAVE, /#\/admin$/)
 let rutas = await menu(pBase)
-if (rutas.includes('/modulo/campus')) fail('(a) la escuela base ve la pestaña Campus')
+if (!rutas.includes('/modulo/campus')) fail('(a) la escuela base no ve el Campus en prueba')
 if (!rutas.includes('/admin/alumnos') || !rutas.includes('/pagos')) fail(`(a) menú de gestión incompleto: ${rutas}`)
 await pBase.goto(`${BASE}#/modulo/campus`)
-await pBase.locator('[data-sin-campus]').waitFor()
-if (await pBase.locator('[data-campus]').count()) fail('(a) la escuela base abrió el Campus')
-await pBase.screenshot({ path: `${SALIDA}/a-base-sin-campus.png` })
-step('(a) Escuela «base»: sin pestaña Campus; #/modulo/campus muestra «Tu escuela no tiene el campus virtual» y no abre el aula', `menú: ${rutas.length} secciones de gestión`)
+await pBase.locator('[data-banner-campus-prueba="prueba"]').waitFor()
+await pBase.screenshot({ path: `${SALIDA}/a-base-campus-en-prueba.png` })
+step('(a) Escuela «base» nueva: menú de gestión completo y el Campus en prueba de 30 días (Mensaje 54)', `menú: ${rutas.length} secciones`)
 
 // Demo (Colegio Demo, solo gestión): los 4 perfiles sin Campus.
 for (const rol of Object.keys(DEMO)) {

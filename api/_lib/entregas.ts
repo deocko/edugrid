@@ -13,6 +13,7 @@ import type { Consulta, Ejecutor } from './db.js'
 import { enEscuela, insertarFilas } from './servicio.js'
 import { ErrorCuenta } from './cuentas.js'
 import type { AuditEntry, FormatoEntrega, Group, Homework, HomeworkSubmission, SchoolGrade, Student } from '../../src/data/types'
+import { MENSAJE_CAMPUS_VENCIDO } from '../../src/lib/campusPrueba.js'
 import { redondearCalificacion, revisarCalificacion } from '../../src/lib/campus.js'
 import { FORMATOS, MAX_TEXTO, PARTE_BASE64, primerosBytes, revisarArchivo, TIPOS, TOPES, tipoBase, type FormatoArchivo } from '../../src/lib/entregas.js'
 
@@ -28,6 +29,10 @@ export interface QuienEntrega {
   administradora: boolean
   /** Mensaje 51: la escuela contrató solo el campus; solo existen las tareas de curso. */
   soloCampus?: boolean
+  /** Mensaje 54: la prueba del campus venció: sus tareas se consultan, pero no se entregan, revisan ni borran. */
+  campusSoloLectura?: boolean
+  /** Anota en la bitácora un intento rechazado (solo con sesión). */
+  anotar?: (motivo: string) => Promise<void>
 }
 
 const json = (v: unknown) => JSON.stringify(v)
@@ -46,10 +51,18 @@ function exigirDelProducto(q: QuienEntrega, tarea: Homework | null): void {
   if (q.soloCampus && tarea && !tarea.courseId) throw new ErrorCuenta(404, 'No se encontró la tarea.')
 }
 
+/** Mensaje 54: con el campus en solo lectura, una tarea de curso no se entrega, ni se revisa, ni se borra su entrega (403 + bitácora). */
+async function exigirCampusEscribible(q: QuienEntrega, tarea: Homework | null, que: string): Promise<void> {
+  if (!q.campusSoloLectura || !tarea?.courseId) return
+  await q.anotar?.(`Intentó ${que} con la prueba del campus vencida (solo lectura)`)
+  throw new ErrorCuenta(403, MENSAJE_CAMPUS_VENCIDO, { campus: 'solo-lectura' })
+}
+
 async function tareaYAlumno(db: Ejecutor, q: QuienEntrega, tareaId: string, alumnoId: string): Promise<{ tarea: Homework; alumno: Student }> {
   const [tarea, alumno] = await Promise.all([fila<Homework>(db, q.escuela, 'homework', tareaId), fila<Student>(db, q.escuela, 'students', alumnoId)])
   if (!tarea) throw new ErrorCuenta(404, 'No se encontró la tarea.')
   exigirDelProducto(q, tarea)
+  await exigirCampusEscribible(q, tarea, 'entregar una tarea del campus')
   if (!alumno) throw new ErrorCuenta(404, 'No se encontró a la alumna o al alumno.')
   return { tarea, alumno }
 }
@@ -210,6 +223,7 @@ export async function revisarEntrega(db: Ejecutor, q: QuienEntrega, cuerpo: Reco
   const tarea = await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId)
   if (!tarea) throw new ErrorCuenta(404, 'No se encontró la tarea.')
   exigirDelProducto(q, tarea)
+  await exigirCampusEscribible(q, tarea, 'revisar o calificar una entrega del campus')
   if (q.rol !== 'admin' && !(await esDocenteDe(db, q, tarea))) throw new ErrorCuenta(403, 'Solo la maestra o el maestro de la tarea puede revisarla.')
   const comentario = texto(cuerpo.comentario, 1000)
   // Mensaje 47: en una tarea del campus, la revisión puede llevar calificación (la misma escala del control escolar).
@@ -247,7 +261,11 @@ export async function borrarEntrega(db: Ejecutor, q: QuienEntrega, cuerpo: Recor
   if (!q.administradora) throw new ErrorCuenta(403, 'Solo la administración de la escuela puede eliminar una entrega.')
   const entrega = await fila<HomeworkSubmission>(db, q.escuela, 'entregas_tarea', texto(cuerpo.entregaId, 80))
   if (!entrega) throw new ErrorCuenta(404, 'No se encontró la entrega.')
-  if (q.soloCampus) exigirDelProducto(q, await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId))
+  if (q.soloCampus || q.campusSoloLectura) {
+    const tarea = await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId)
+    exigirDelProducto(q, tarea)
+    await exigirCampusEscribible(q, tarea, 'borrar una entrega del campus')
+  }
   const motivo = texto(cuerpo.motivo, 300)
   const registro: AuditEntry = {
     id: `lg-${randomBytes(6).toString('hex')}`,

@@ -4,6 +4,7 @@
 // para cambiarlo antes de enviar.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../state/context'
+import { useCampusSoloLectura } from '../state/useCampusSoloLectura'
 import type { Database, FormatoEntrega, Homework, HomeworkSubmission } from '../data/types'
 import { DURACION_MAX, entregasDe, estadoTarea, formatosDe, MAX_TEXTO, NOMBRE_FORMATO, puedeEntregar, QUE_SE_PIDE, TOPES, type EstadoTarea, type FormatoArchivo } from '../lib/entregas'
 import { ACEPTAR, formatoTamano, prepararArchivo, useEntregas, type ArchivoListo } from '../lib/entregasCliente'
@@ -338,7 +339,9 @@ export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = f
   const [historial, setHistorial] = useState(false)
   // Mensaje 47: la tarea de un curso del campus la entrega la alumna o el alumno; la familia solo la consulta.
   // Mensaje 53: en la demo pública el campus es de muestra (de consulta): sus tareas no se entregan.
-  const soloConsulta = !!tarea.courseId && (session.role === 'familia' || esDemo)
+  // Mensaje 54: con la prueba del campus vencida, sus tareas solo se consultan.
+  const campusVencido = useCampusSoloLectura()
+  const soloConsulta = !!tarea.courseId && (session.role === 'familia' || esDemo || campusVencido)
   const hoy = todayISO()
   const estado = estadoTarea(db, tarea, studentId, hoy)
   const entregas = entregasDe(db, tarea.id, studentId)

@@ -33,6 +33,8 @@ import { formatoTamano } from '../../lib/entregasCliente'
 import { formatDate, nowISO, plural, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, levelOfGroup, studentName, subjectName, teacherName } from '../../lib/scope'
 import { useApp, useStore } from '../../state/context'
+import { AvisoCampusSoloLectura } from '../../components/BannerCampusPrueba'
+import { useCampusSoloLectura } from '../../state/useCampusSoloLectura'
 import { RUTA_USUARIOS_CAMPUS } from '../../lib/productos'
 import { puedeAbrir } from '../../lib/roles'
 import { useDatosAlDia } from '../../state/useAlDia'
@@ -103,7 +105,9 @@ function ListaCursos() {
   const hijo = hijos.find((h) => h.id === hijoId) ?? hijos[0]
   const alumno = session.role === 'alumno' ? alumnosDeLaSesion(db, session)[0] : session.role === 'familia' ? hijo : undefined
   const lista = alumno ? cursos.filter((c) => c.groupId === alumno.groupId) : cursos
-  const puedeCrear = !esDemo && (session.role === 'docente' || (session.role === 'admin' && (!session.permisos || session.permisos.tareas === 'total')))
+  // Mensaje 54: con la prueba del campus vencida, nadie crea cursos (solo lectura).
+  const soloLectura = useCampusSoloLectura()
+  const puedeCrear = !esDemo && !soloLectura && (session.role === 'docente' || (session.role === 'admin' && (!session.permisos || session.permisos.tareas === 'total')))
   return (
     <div data-campus data-aula-virtual>
       <PageHeader
@@ -238,6 +242,7 @@ export function CursoPage() {
 
 function DetalleCurso() {
   const { db, session, esDemo } = useApp()
+  const soloLectura = useCampusSoloLectura()
   const { cursoId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   useDatosAlDia()
@@ -250,7 +255,8 @@ function DetalleCurso() {
     )
   // Mensaje 53: en la demo, quien da el curso lo ve como docente, pero sin agregar ni quitar nada.
   const docente = editaCurso(db, session, curso)
-  const editor = docente && !esDemo
+  // Mensaje 54: con la prueba del campus vencida, se consulta pero no se agrega ni se quita nada.
+  const editor = docente && !esDemo && !soloLectura
   const enCurso = alumnosDeLaSesion(db, session).filter((s) => s.groupId === curso.groupId)
   const alumno = enCurso.find((s) => s.id === params.get('alumno')) ?? enCurso[0]
   const materiales = materialesDe(db, curso.id)
@@ -263,6 +269,7 @@ function DetalleCurso() {
         actions={<LinkButton to="/modulo/campus" variant="secundario" icon="izquierda">Mis cursos</LinkButton>}
       />
       <AvisoCampusDemo />
+      <AvisoCampusSoloLectura />
       {curso.description && <p className="mb-4 whitespace-pre-wrap text-ink">{curso.description}</p>}
       {session.role === 'familia' && (
         <div className="mb-4 grid gap-3">
@@ -526,6 +533,7 @@ function NuevaTarea({ curso }: { curso: Course }) {
 /** Tarea para la persona docente: cuántas entregas hay, cuántas faltan por calificar y la revisión con calificación. */
 function TareaDocente({ tarea }: { tarea: Homework }) {
   const { db, act, esDemo } = useApp()
+  const soloLectura = useCampusSoloLectura()
   const [abierta, setAbierta] = useState(false)
   const alumnado = db.students.filter((s) => s.groupId === tarea.groupId && s.status === 'activo')
   const ultimas = alumnado.map((s) => entregasDe(db, tarea.id, s.id)[0]).filter((e) => !!e)
@@ -545,7 +553,7 @@ function TareaDocente({ tarea }: { tarea: Homework }) {
         </div>
         <div className="flex flex-wrap gap-1">
           <Button variant="secundario" icon="calificaciones" onClick={() => setAbierta(true)} data-calificar-tarea={tarea.id}>Entregas y calificación</Button>
-          {!conEntregas && !esDemo && <Button variant="fantasma" icon="borrar" onClick={() => void act((repo) => repo.remove('homework', tarea.id), { action: 'Eliminó tarea del campus', detail: tarea.title })}>Eliminar</Button>}
+          {!conEntregas && !esDemo && !soloLectura && <Button variant="fantasma" icon="borrar" onClick={() => void act((repo) => repo.remove('homework', tarea.id), { action: 'Eliminó tarea del campus', detail: tarea.title })}>Eliminar</Button>}
         </div>
       </div>
       {abierta && <EntregasDeTarea tarea={tarea} open onClose={() => setAbierta(false)} />}

@@ -17,6 +17,7 @@ import type { SesionPublica } from '../../src/data/cuentaTipos.js'
 import type { Course, CourseMaterial, Database, Homework, Meta, Student, TableName } from '../../src/data/types'
 import { firmaCoincide, PARTE_BASE64, primerosBytes, tipoBase } from '../../src/lib/entregas.js'
 import { CICLO_CAMPUS } from '../../src/lib/usuariosCampus.js'
+import { campusSoloLectura } from '../../src/lib/campusPrueba.js'
 import { docenteDelCurso, MAX_NOMBRE_CURSO, revisarMaterial, TIPOS_MATERIAL, TOPE_MATERIAL } from '../../src/lib/campus.js'
 
 const TABLAS_CAMPUS: TableName[] = ['courses', 'courseMaterials']
@@ -447,4 +448,34 @@ export async function borrarMaterial(db: Ejecutor, s: SesionPublica, cuerpo: Rec
     ...(m.file ? [{ text: `delete from "adjuntos" where school_id = $1 and id = $2 and uso = 'material'`, params: [s.escuela.id, m.file.attachmentId] }] : []),
   ])
   return { ok: true }
+}
+
+// ───────────── Mensaje 54: campus en solo lectura al vencer la prueba de 30 días ─────────────
+
+/**
+ * POST /api/datos con el campus en solo lectura: devuelve el motivo para la bitácora si el cambio toca el campus.
+ *   - Escuela que usa solo el campus (contratado así, o con la prueba de la gestión también vencida): todo cambio es
+ *     del campus (cursos, materiales, tareas, sus listas de usuarios y su configuración). Solo pasa la anotación de
+ *     la bitácora que la app hace al entrar (insertar en «audit»).
+ *   - Escuela con gestión: solo se rechaza lo del campus (cursos, materiales y tareas de curso); la gestión sigue igual.
+ */
+export async function revisarCampusVencido(db: Ejecutor, s: SesionPublica, o: Operacion): Promise<string | null> {
+  if (!campusSoloLectura(s)) return null
+  const escuela = s.escuela.id
+  const motivo = (que: string) => `Intentó ${que} con la prueba del campus vencida (solo lectura)`
+  for (const c of cambiosDe(o)) {
+    if (c.op !== 'meta' && c.tabla === 'audit' && c.op === 'insert') continue
+    if (esSoloCampus(s)) return motivo(c.op === 'meta' ? 'cambiar la configuración' : `cambiar «${c.tabla}» del campus`)
+    if (c.op === 'meta') continue
+    if (TABLAS_CAMPUS.includes(c.tabla)) return motivo(c.tabla === 'courses' ? 'cambiar un curso del campus' : 'cambiar un material del campus')
+    if (c.tabla !== 'homework') continue
+    if (c.op === 'insert' || c.op === 'upsert') {
+      if ((c.filas as Homework[]).some((f) => f.courseId)) return motivo('dejar una tarea en un curso del campus')
+      if (c.op === 'upsert') for (const f of c.filas) if ((await fila<Homework>(db, escuela, 'homework', f.id))?.courseId) return motivo('cambiar una tarea del campus')
+    } else if (c.op === 'update' || c.op === 'remove') {
+      if (c.op === 'update' && 'courseId' in c.cambios) return motivo('mover una tarea al campus')
+      if ((await fila<Homework>(db, escuela, 'homework', c.id))?.courseId) return motivo(c.op === 'remove' ? 'borrar una tarea del campus' : 'cambiar una tarea del campus')
+    }
+  }
+  return null
 }

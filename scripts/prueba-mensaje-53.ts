@@ -160,16 +160,19 @@ const reg = await manejarCuenta(
 )
 assert.equal(reg.status, 201)
 const s = (await reg.json()) as SesionPublica
-assert.equal(s.escuela.producto, 'base')
+// Mensaje 54: una escuela nueva con solo gestión tiene el campus en prueba de 30 días (se ve la pestaña Campus);
+// su derecho contratado sigue en «base» y no hay interruptor de la demo.
+assert.equal(s.escuela.producto, 'ambos')
+assert.equal(s.escuela.campus?.estado, 'prueba')
 assert.ok(!('campusDemo' in s) && !('campusDemo' in s.escuela), 'la sesión de una escuela real no trae el interruptor')
-assert.ok(!navFor({ role: 'admin', producto: s.escuela.producto, conCuenta: true }).some((i) => i.to === RUTA_CAMPUS), 'escuela real base: sin Campus')
-assert.equal(rutaPermitida(s.escuela.producto, RUTA_CAMPUS), false)
+assert.ok(navFor({ role: 'admin', producto: s.escuela.producto, conCuenta: true }).some((i) => i.to === RUTA_CAMPUS), 'escuela real base en prueba del campus: con Campus')
+assert.equal(rutaPermitida(s.escuela.producto, RUTA_CAMPUS), true)
 assert.equal(await productoGuardado(s.escuela.id), 'base')
 const real = await datos(s.token)
 assert.equal(real.status, 200)
 assert.equal((real.body.courses ?? []).length, 0)
 assert.equal(await productoGuardado(s.escuela.id), 'base')
-ok('escuela real «base»: sin Campus ni interruptor, su producto sigue en «base»')
+ok('escuela real «base»: sin interruptor, con el campus en prueba (Mensaje 54) y su producto guardado sigue en «base»')
 
 log(`Mensaje 53: ${pasos} pasos en verde`)
 await pg.close()

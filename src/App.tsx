@@ -65,13 +65,15 @@ import { ProfilePage } from './pages/shared/ProfilePage'
 import { PushSettings } from './pages/shared/PushSettings'
 import { CursoPage } from './pages/campus/AulaVirtual'
 import { CampusPage, GuardaProducto } from './pages/campus/CampusPage'
+import { bloqueoTotal } from './lib/campusPrueba'
 import { UsuariosCampus } from './pages/campus/UsuariosCampus'
 
 export function App() {
   const { status, error, session, resetDemo, esDemo, cuenta, logout } = useStore()
 
-  // La prueba de 30 días terminó: no se entra a los datos de la escuela.
-  if (cuenta?.escuela.pruebaVencida)
+  // La prueba de 30 días terminó: no se entra a los datos de la escuela. Mensaje 54: salvo al campus (en solo
+  // lectura) y a la suscripción, si la escuela tiene prueba de campus registrada; ahí la sesión usa el derecho «campus».
+  if (bloqueoTotal(cuenta))
     return (
       <HashRouter>
         <Routes>

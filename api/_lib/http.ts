@@ -52,7 +52,8 @@ import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchi
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import type { CatalogoTarifas } from '../../src/lib/planes.js'
-import { asignarCicloCampus, borrarMaterial, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
+import { asignarCicloCampus, borrarMaterial, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, revisarCampusVencido, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
+import { bloqueoTotal, campusSoloLectura, MENSAJE_CAMPUS_VENCIDO } from '../../src/lib/campusPrueba.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
@@ -232,7 +233,8 @@ async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Ent
 async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno, como: Record<string, unknown>): Promise<QuienEntrega> {
   if (tokenDe(req)) {
     const s = await sesionDe(req, db, op)
-    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    // Mensaje 54: con prueba de campus registrada, aunque la de la gestión haya terminado se consultan las tareas del campus.
+    if (bloqueoTotal(s)) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
     if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
     const p = permisosDe(s)
     if (p && !puedeVer(p, 'tareas')) {
@@ -240,7 +242,7 @@ async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: E
       throw new ErrorCuenta(403, 'Tu rol no incluye Tareas.')
     }
     const rol = ROL_DE_PERFIL[s.perfil.tipo]
-    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloCampus: s.escuela.producto === 'campus' }
+    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloCampus: s.escuela.producto === 'campus', campusSoloLectura: campusSoloLectura(s), anotar: (motivo: string) => anotarDenegado(db, s, motivo, op.ahora()) }
   }
   const escuela = escuelaDe(entorno.variables)
   await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
@@ -253,6 +255,16 @@ async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: E
 
 /** Fecha de hoy para saber si una entrega va fuera de tiempo: la demo vive en su día simulado; las escuelas, en México. */
 const hoyDeEntrega = (q: QuienEntrega, hoyCliente: unknown, ahora: Date) => (q.demo && typeof hoyCliente === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(hoyCliente) ? hoyCliente : hoyEnMexico(ahora))
+
+/**
+ * Mensaje 54: una escuela que usa solo el campus, con la prueba del campus vencida, tampoco cambia su configuración
+ * (invitaciones, roles y personal): todo es parte del campus en solo lectura. Con gestión, esto sigue igual.
+ */
+async function exigirCampusEscribible(db: Ejecutor, s: SesionPublica, que: string, op: Opciones): Promise<void> {
+  if (!campusSoloLectura(s) || s.escuela.producto !== 'campus') return
+  await anotarDenegado(db, s, `Intentó ${que} con la prueba del campus vencida (solo lectura)`, op.ahora())
+  throw new ErrorCuenta(403, MENSAJE_CAMPUS_VENCIDO, { campus: 'solo-lectura' })
+}
 
 /** Personal con rol: exige el área (consulta o «Todo»); si no, 403 y queda en la bitácora. */
 async function exigirArea(db: Ejecutor, s: SesionPublica, areas: AreaId[], nivel: 'lectura' | 'total', que: string, op: Opciones): Promise<void> {
@@ -269,6 +281,7 @@ async function quienAsigna(req: Request, db: Ejecutor, op: Opciones, entorno: En
     const s = await sesionDe(req, db, op)
     if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
     await exigirAdministrador(db, s, 'asignar roles o dar de alta personal', op.ahora())
+    await exigirCampusEscribible(db, s, 'asignar roles o dar de alta personal', op)
     return { escuela: s.escuela.id, staffId: s.perfil?.referencia ?? null, nombre: s.perfil?.nombre || s.usuario.nombre }
   }
   const escuela = escuelaDe(entorno.variables)
@@ -331,10 +344,15 @@ function cronAutorizado(req: Request, v: Entorno['variables']): boolean {
  * Mensaje 47: quién usa el campus virtual. Siempre con sesión de EDUGRID (sin demo pública ni invitados); el
  * personal con rol necesita «Tareas».
  */
-async function quienCampus(req: Request, db: Ejecutor, op: Opciones): Promise<SesionPublica> {
+async function quienCampus(req: Request, db: Ejecutor, op: Opciones, escribe = false): Promise<SesionPublica> {
   if (!tokenDe(req)) throw new ErrorCuenta(401, 'El campus virtual solo está disponible con la cuenta de tu escuela.')
   const s = await sesionDe(req, db, op)
-  if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  if (bloqueoTotal(s)) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  // Mensaje 54: con la prueba del campus vencida, el material se consulta pero no se sube ni se borra.
+  if (escribe && campusSoloLectura(s)) {
+    await anotarDenegado(db, s, 'Intentó subir o borrar material del campus con la prueba del campus vencida (solo lectura)', op.ahora())
+    throw new ErrorCuenta(403, MENSAJE_CAMPUS_VENCIDO, { campus: 'solo-lectura' })
+  }
   if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
   const p = permisosDe(s)
   if (p && !puedeVer(p, 'tareas')) {
@@ -374,7 +392,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
     const soloCicloActivo = new URL(req.url).searchParams.get('ciclo') === 'activo'
     if (tokenDe(req)) {
       const sesion = await sesionDe(req, db, opcionesDe(entorno.variables, entorno))
-      if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
+      // Mensaje 54: con prueba de campus registrada, al terminar la prueba de la gestión se sigue consultando el campus.
+      if (bloqueoTotal(sesion)) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
       if (!sesion.perfil) return responder(h, 403, { error: 'Elige con qué perfil quieres entrar.' })
       // Restablecer carga la semilla DEMO: en una escuela real borraría sus datos.
       if (operacion?.op === 'reiniciar') return responder(h, 403, { error: 'Restablecer datos demo solo existe en el Colegio Demo.' })
@@ -388,6 +407,12 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
         // Mensaje 51: después, por producto (con solo el campus, solo la lista TABLAS_CAMPUS_PRODUCTO; base y ambos, igual).
         const todo = filtrarProducto(filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion), sesion)
         return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
+      }
+      // Mensaje 54: con la prueba del campus vencida, el campus es de solo lectura (también para la dirección).
+      const campusVencido = await revisarCampusVencido(db, sesion, operacion)
+      if (campusVencido) {
+        await anotarDenegado(db, sesion, campusVencido, (entorno.ahora ?? (() => new Date()))())
+        return responder(h, 403, { error: MENSAJE_CAMPUS_VENCIDO, campus: 'solo-lectura' })
       }
       // Mensaje 51: primero el producto (con solo el campus no se escribe en tablas de gestión, ni la dirección).
       const fueraDelProducto = await revisarProducto(db, sesion, operacion)
@@ -642,6 +667,7 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       case 'invitar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
+        await exigirCampusEscribible(db, sesion, 'invitar personas', op)
         const personas = leerPersonas(cuerpo)
         // Personal: solo el administrador. Docentes: área Docentes. Familias y alumnos: Alumnos.
         if (personas.some((p) => p.tipo === 'administrador')) await exigirAdministrador(db, sesion, 'invitar personal administrativo', op.ahora())
@@ -653,6 +679,7 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
         await exigirArea(db, sesion, ['alumnos', 'docentes'], 'total', 'reenviar invitaciones', op)
+        await exigirCampusEscribible(db, sesion, 'reenviar invitaciones', op)
         return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultado: await reenviarInvitacion(db, sesion, cuerpo.id, ligas, op) })
       }
       case 'aceptar':
@@ -720,13 +747,13 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await borrarEntrega(db, await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {}), cuerpo, op.ahora()))
       // Mensaje 47: material en archivo del campus (PDF o imagen, en partes, igual que las entregas).
       case 'campus-material-iniciar':
-        return responder(h, 201, await iniciarMaterial(db, await quienCampus(req, db, op), cuerpo, op.ahora()))
+        return responder(h, 201, await iniciarMaterial(db, await quienCampus(req, db, op, true), cuerpo, op.ahora()))
       case 'campus-material-parte':
-        return responder(h, 200, await parteMaterial(db, await quienCampus(req, db, op), cuerpo))
+        return responder(h, 200, await parteMaterial(db, await quienCampus(req, db, op, true), cuerpo))
       case 'campus-material-terminar':
-        return responder(h, 201, await terminarMaterial(db, await quienCampus(req, db, op), cuerpo, op.ahora()))
+        return responder(h, 201, await terminarMaterial(db, await quienCampus(req, db, op, true), cuerpo, op.ahora()))
       case 'campus-material-borrar':
-        return responder(h, 200, await borrarMaterial(db, await quienCampus(req, db, op), cuerpo))
+        return responder(h, 200, await borrarMaterial(db, await quienCampus(req, db, op, true), cuerpo))
       // Mensaje 29: cuenta Conekta de la escuela (la llave privada nunca sale del servidor).
       case 'conekta-guardar':
         return responder(h, 200, await guardarEscuela(db, await quienConecta(req, db, op), cuerpo, conekta()))

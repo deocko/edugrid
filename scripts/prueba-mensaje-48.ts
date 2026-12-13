@@ -142,13 +142,18 @@ const datos = async (token: string, cuerpo?: unknown) => {
   const r = await manejarDatos(new Request(`${BASE}/datos`, cuerpo === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(cuerpo) }), entorno)
   return { status: r.status, body: (await r.json()) as Database & { error?: string } }
 }
-const registrar = (nombre: string, correoAdmin: string, producto?: unknown) =>
-  cuenta<SesionPublica>('registro', {
+const registrar = async (nombre: string, correoAdmin: string, producto?: unknown) => {
+  const r = await cuenta<SesionPublica>('registro', {
     aceptaTerminos: true,
     ...(producto === undefined ? {} : { producto }),
     escuela: { nombre, niveles: ['primaria'], correoContacto: 'contacto@example.com' },
     admin: { nombre: 'Dirección DEMO', correo: correoAdmin, contrasena: 'Campus-2026-ok' },
   })
+  if (r.status !== 201) return r
+  // Mensaje 54: estas pruebas son de los derechos sin prueba de campus (como las escuelas de antes del Mensaje 54).
+  await enEscuela(ejecutor, r.body.escuela.id, [{ text: `update "suscripcion_estado" set campus_prueba_fin = null where school_id = $1`, params: [r.body.escuela.id] }])
+  return { status: r.status, body: (await cuenta<SesionPublica>('sesion', undefined, r.body.token)).body }
+}
 const alumnos = async (tok: string, n: number) => {
   const db0 = (await datos(tok)).body
   const filas: Student[] = Array.from({ length: n }, (_, i) => ({ id: `st-${i + 1}`, firstName: 'Ana', lastName: `Prueba ${i + 1}`, birthDate: '2015-01-01', curp: '', groupId: db0.groups[0]!.id, guardianIds: [], enrollmentId: `M48-${i + 1}`, status: 'activo', createdAt: '2026-11-01', qrCode: `q-m48-${i + 1}` }))
