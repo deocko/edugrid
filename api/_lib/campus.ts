@@ -19,6 +19,7 @@ import { firmaCoincide, PARTE_BASE64, primerosBytes, tipoBase } from '../../src/
 import { CICLO_CAMPUS } from '../../src/lib/usuariosCampus.js'
 import { campusSoloLectura } from '../../src/lib/campusPrueba.js'
 import { docenteDelCurso, MAX_NOMBRE_CURSO, revisarMaterial, TIPOS_MATERIAL, TOPE_MATERIAL } from '../../src/lib/campus.js'
+import { incluyeCampus, PRODUCTO_PREDETERMINADO, type Producto } from '../../src/lib/productos.js'
 
 const TABLAS_CAMPUS: TableName[] = ['courses', 'courseMaterials']
 const parse = <T,>(d: unknown): T => (typeof d === 'string' ? JSON.parse(d) : d) as T
@@ -170,15 +171,80 @@ export async function asignarCicloCampus(db: Ejecutor, s: SesionPublica, o: Oper
   return { op: 'lote', operaciones: [...extra, ...(o.op === 'lote' ? o.operaciones : [o as Cambio])] }
 }
 
-/** Con producto «campus», los datos que recibe la sesión; con «base» o «ambos», exactamente los mismos de siempre. */
-export const filtrarProducto = (db: Database, s: SesionPublica): Database => (esSoloCampus(s) ? soloProductoCampus(db) : db)
+// ───────────── Mensaje 59: escuelas con solo la gestión (espejo del Mensaje 51) ─────────────
+
+/** Producto efectivo de la sesión. Sin derecho guardado (escuelas de antes del Mensaje 48): «base», como en la app. */
+export const productoDeSesion = (s: SesionPublica): Producto => s.escuela.producto ?? PRODUCTO_PREDETERMINADO
+
+/** ¿La escuela contrató solo la gestión? (producto «base», o sin derecho guardado). */
+const esSinCampus = (s: SesionPublica) => !incluyeCampus(productoDeSesion(s))
 
 /**
- * POST /api/datos de una escuela con solo el campus: rechaza cualquier cambio fuera de la lista permitida (aunque el
+ * Lo exclusivo del campus, que una escuela con solo la gestión no recibe ni escribe (espejo de TABLAS_CAMPUS_PRODUCTO):
+ *   - courses, courseMaterials: completas.
+ *   - homework: SOLO las tareas de curso (con courseId); las de «Tareas» de gestión siguen igual.
+ *   - homeworkSubmissions: SOLO las entregas de esas tareas de curso.
+ *   - meta.cicloCampus: lo agrega el servidor solo para «campus»; nunca se guarda.
+ * Todo lo demás (incluidas las tablas de referencia que comparte con el aula) es de la gestión y no cambia.
+ */
+export const TABLAS_SOLO_CAMPUS: readonly TableName[] = TABLAS_CAMPUS
+const META_CAMPUS: (keyof Meta)[] = ['cicloCampus']
+
+/** GET /api/datos de una escuela con solo la gestión: lo mismo de siempre, sin cursos, materiales ni tareas de curso. */
+export function soloProductoBase(db: Database): Database {
+  const tareas = (db.homework ?? []).filter((h) => !h.courseId)
+  const ids = new Set(tareas.map((h) => h.id))
+  const out: Database = { ...db, courses: [], courseMaterials: [], homework: tareas, homeworkSubmissions: (db.homeworkSubmissions ?? []).filter((e) => ids.has(e.homeworkId)) }
+  if (db.meta && 'cicloCampus' in db.meta) {
+    const { cicloCampus: _c, ...resto } = db.meta
+    void _c
+    out.meta = resto
+  }
+  return out
+}
+
+/** Datos que recibe la sesión según su producto: «campus» solo el campus; «base» sin el campus; «ambos» todo, como siempre. */
+export const filtrarProducto = (db: Database, s: SesionPublica): Database => (esSoloCampus(s) ? soloProductoCampus(db) : esSinCampus(s) ? soloProductoBase(db) : db)
+
+/** Texto del 403 de /api/datos cuando el cambio no es parte del producto contratado. */
+export const errorProducto = (s: SesionPublica): string =>
+  esSoloCampus(s)
+    ? 'Tu escuela contrató solo el campus virtual: este cambio no es parte del campus. El intento quedó en la bitácora.'
+    : 'Tu escuela no tiene contratado el campus virtual: este cambio es del campus. El intento quedó en la bitácora.'
+
+/**
+ * POST /api/datos de una escuela con solo la gestión: rechaza cualquier cambio a cursos, materiales o tareas de curso
+ * (aunque el rol lo permitiría, incluida la dirección). Espejo de la revisión de «campus» de revisarProducto.
+ */
+async function revisarProductoBase(db: Ejecutor, s: SesionPublica, o: Operacion): Promise<string | null> {
+  for (const c of cambiosDe(o)) {
+    if (c.op === 'meta') {
+      const claves = [...Object.keys(c.cambios), ...(c.quitar ?? [])]
+      if (claves.some((k) => META_CAMPUS.includes(k as keyof Meta))) return 'Intentó cambiar la configuración del campus virtual sin tenerlo contratado'
+      continue
+    }
+    if (TABLAS_SOLO_CAMPUS.includes(c.tabla)) return `Intentó cambiar «${c.tabla}», que es del campus virtual, sin tenerlo contratado`
+    if (c.tabla === 'homework') {
+      if (c.op === 'insert' || c.op === 'upsert') {
+        if ((c.filas as Homework[]).some((f) => 'courseId' in f && f.courseId !== undefined && f.courseId !== null)) return 'Intentó dejar una tarea en un curso del campus virtual sin tenerlo contratado'
+      } else if (c.op === 'update' || c.op === 'remove') {
+        const actual = await fila<Homework>(db, s.escuela.id, 'homework', c.id)
+        if (actual?.courseId) return 'Intentó cambiar una tarea del campus virtual sin tenerlo contratado'
+        if (c.op === 'update' && 'courseId' in c.cambios && c.cambios.courseId) return 'Intentó mover una tarea a un curso del campus virtual sin tenerlo contratado'
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * POST /api/datos según el producto. Con solo el campus: rechaza cualquier cambio fuera de la lista permitida (aunque el
  * rol lo permitiría, incluida la dirección). Las tareas solo si son de curso. La bitácora acepta la anotación que hace
  * la app después de cada acción (solo insertar, como en roles.ts). Devuelve el motivo del rechazo o null.
  */
 export async function revisarProducto(db: Ejecutor, s: SesionPublica, o: Operacion): Promise<string | null> {
+  // Mensaje 59: el espejo, solo la gestión sin nada del campus. «ambos» no cambia.
+  if (esSinCampus(s)) return revisarProductoBase(db, s, o)
   if (!esSoloCampus(s)) return null
   for (const c of cambiosDe(o)) {
     if (c.op === 'meta') {

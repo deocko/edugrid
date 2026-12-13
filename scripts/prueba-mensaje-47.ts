@@ -45,9 +45,10 @@ const datos = async (token?: string, cuerpo?: unknown): Promise<Resp<Database>> 
 
 log('Mensaje 47: campus virtual (aula), de punta a punta en la API')
 
+// Mensaje 59: el campus solo existe para escuelas que lo contrataron («ambos»); con «base» el servidor lo rechaza.
 // ── Dos escuelas de prueba, cada una con su dirección.
 const registrar = async (nombre: string, correo: string) => {
-  const r = await cuenta<SesionPublica>('registro', { escuela: { nombre, niveles: ['primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: `Dirección ${nombre}`, correo, contrasena: 'Campus-2026' }, aceptaTerminos: true })
+  const r = await cuenta<SesionPublica>('registro', { producto: 'ambos', escuela: { nombre, niveles: ['primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: `Dirección ${nombre}`, correo, contrasena: 'Campus-2026' }, aceptaTerminos: true })
   assert.equal(r.status, 201, JSON.stringify(r.body))
   return r.body
 }

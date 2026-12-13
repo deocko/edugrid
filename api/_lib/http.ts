@@ -52,7 +52,8 @@ import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchi
 import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import type { CatalogoTarifas } from '../../src/lib/planes.js'
-import { asignarCicloCampus, borrarMaterial, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, revisarCampusVencido, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
+import { asignarCicloCampus, borrarMaterial, errorProducto, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, productoDeSesion, revisarCampus, revisarCampusVencido, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
+import { incluyeCampus, incluyeGestion } from '../../src/lib/productos.js'
 import { bloqueoTotal, campusSoloLectura, MENSAJE_CAMPUS_VENCIDO } from '../../src/lib/campusPrueba.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
@@ -204,6 +205,26 @@ async function sesionDe(req: Request, db: Ejecutor, op: Opciones): Promise<Sesio
 }
 
 /**
+ * Mensaje 59: el servidor impone el producto contratado en /api/cuenta, no solo la interfaz. Gestión = cobro,
+ * comprobantes, recibos, recordatorios, Conekta de la escuela y respaldos (pantallas que rutaPermitida no abre con
+ * solo el campus); campus = materiales del aula. Si el producto no la incluye: 403 y queda en la bitácora, aunque el
+ * rol lo permitiría (también la dirección). Va antes de revisar el rol, como en /api/datos.
+ */
+type Funcion = 'gestion' | 'campus'
+async function exigirProducto(db: Ejecutor, s: SesionPublica, funcion: Funcion, que: string, op: Opciones): Promise<void> {
+  const p = productoDeSesion(s)
+  if (funcion === 'gestion' ? incluyeGestion(p) : incluyeCampus(p)) return
+  const sin = funcion === 'gestion' ? 'con solo el campus contratado' : 'sin tener contratado el campus virtual'
+  await anotarDenegado(db, s, `Intentó ${que} ${sin}`, op.ahora())
+  throw new ErrorCuenta(
+    403,
+    funcion === 'gestion'
+      ? 'Tu escuela contrató solo el campus virtual: esta función es de la gestión escolar. El intento quedó en la bitácora.'
+      : 'Tu escuela no tiene contratado el campus virtual. El intento quedó en la bitácora.',
+  )
+}
+
+/**
  * Quién usa el cobro: con sesión, su escuela, su rol y su ficha; sin sesión, la escuela demo
  * (igual que /api/datos, la demo es pública y nunca manda correos de verdad).
  */
@@ -212,6 +233,7 @@ async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Ent
     const s = await sesionDe(req, db, op)
     if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
     if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+    await exigirProducto(db, s, 'gestion', 'usar el cobro', op)
     // Personal con rol: el cobro es del área «Pagos» (consultar o, para cambiar, «Todo»).
     const p = permisosDe(s)
     if (p && !(nivel === 'lectura' ? puedeVer(p, 'pagos') : puedeEditar(p, 'pagos'))) {
@@ -242,7 +264,9 @@ async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: E
       throw new ErrorCuenta(403, 'Tu rol no incluye Tareas.')
     }
     const rol = ROL_DE_PERFIL[s.perfil.tipo]
-    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloCampus: s.escuela.producto === 'campus', campusSoloLectura: campusSoloLectura(s), anotar: (motivo: string) => anotarDenegado(db, s, motivo, op.ahora()) }
+    // Mensaje 51: solo campus → solo tareas de curso. Mensaje 59 (espejo): solo gestión → ninguna tarea de curso.
+    const producto = productoDeSesion(s)
+    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloCampus: producto === 'campus', sinCampus: !incluyeCampus(producto), campusSoloLectura: campusSoloLectura(s), anotar: (motivo: string) => anotarDenegado(db, s, motivo, op.ahora()) }
   }
   const escuela = escuelaDe(entorno.variables)
   await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
@@ -294,6 +318,7 @@ async function quienRespalda(req: Request, db: Ejecutor, op: Opciones, entorno: 
   if (tokenDe(req)) {
     const s = await sesionDe(req, db, op)
     if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    await exigirProducto(db, s, 'gestion', 'usar Respaldo y almacenamiento', op)
     await exigirAdministrador(db, s, 'usar Respaldo y almacenamiento', op.ahora())
     return { escuela: s.escuela.id, staffId: s.perfil?.referencia ?? null, nombre: s.perfil?.nombre || s.usuario.nombre }
   }
@@ -307,6 +332,7 @@ async function quienConecta(req: Request, db: Ejecutor, op: Opciones): Promise<s
   if (!tokenDe(req)) throw new ErrorCuenta(401, 'Inicia sesión con la cuenta de tu escuela para conectar Conekta. En el Colegio Demo no se guardan llaves.')
   const s = await sesionDe(req, db, op)
   if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  await exigirProducto(db, s, 'gestion', 'ver o cambiar las llaves de Conekta', op)
   await exigirAdministrador(db, s, 'ver o cambiar las llaves de Conekta', op.ahora())
   return s.escuela.id
 }
@@ -354,6 +380,7 @@ async function quienCampus(req: Request, db: Ejecutor, op: Opciones, escribe = f
     throw new ErrorCuenta(403, MENSAJE_CAMPUS_VENCIDO, { campus: 'solo-lectura' })
   }
   if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+  await exigirProducto(db, s, 'campus', 'usar los materiales del campus virtual', op)
   const p = permisosDe(s)
   if (p && !puedeVer(p, 'tareas')) {
     await anotarDenegado(db, s, 'Intentó usar el campus virtual sin permiso de Tareas', op.ahora())
@@ -404,7 +431,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       if (!operacion) {
         const inicio = Date.now()
         // Mensaje 47: del campus, cada perfil recibe solo los cursos que le tocan.
-        // Mensaje 51: después, por producto (con solo el campus, solo la lista TABLAS_CAMPUS_PRODUCTO; base y ambos, igual).
+        // Mensaje 51: después, por producto (con solo el campus, solo la lista TABLAS_CAMPUS_PRODUCTO).
+        // Mensaje 59: con solo la gestión («base»), sin cursos, materiales ni tareas de curso; «ambos», igual que siempre.
         const todo = filtrarProducto(filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion), sesion)
         return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
       }
@@ -415,10 +443,11 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
         return responder(h, 403, { error: MENSAJE_CAMPUS_VENCIDO, campus: 'solo-lectura' })
       }
       // Mensaje 51: primero el producto (con solo el campus no se escribe en tablas de gestión, ni la dirección).
+      // Mensaje 59: y el espejo (con solo la gestión no se escribe en cursos, materiales ni tareas de curso).
       const fueraDelProducto = await revisarProducto(db, sesion, operacion)
       if (fueraDelProducto) {
         await anotarDenegado(db, sesion, fueraDelProducto, (entorno.ahora ?? (() => new Date()))())
-        return responder(h, 403, { error: 'Tu escuela contrató solo el campus virtual: este cambio no es parte del campus. El intento quedó en la bitácora.' })
+        return responder(h, 403, { error: errorProducto(sesion) })
       }
       const motivo = (await revisarOperacion(db, sesion, operacion)) ?? (await revisarCampus(db, sesion, operacion))
       if (motivo) {
@@ -726,6 +755,8 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         // Al abrir la app los pide cualquiera del personal; si su rol no cobra, no se crea nada.
         if (tokenDe(req)) {
           const s = await sesionDe(req, db, op)
+          // Mensaje 59: el producto antes que el rol (con solo el campus, 403 y bitácora; la app ya no lo pide).
+          await exigirProducto(db, s, 'gestion', 'pedir los recordatorios de cobro', op)
           const p = permisosDe(s)
           if (p && !puedeEditar(p, 'pagos')) return responder(h, 200, { creados: 0, enviados: 0 })
         }

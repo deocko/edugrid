@@ -33,6 +33,8 @@ export interface QuienEntrega {
   campusSoloLectura?: boolean
   /** Anota en la bitácora un intento rechazado (solo con sesión). */
   anotar?: (motivo: string) => Promise<void>
+  /** Mensaje 59 (espejo): la escuela no tiene el campus («base»); las tareas de curso no existen para ella. */
+  sinCampus?: boolean
 }
 
 const json = (v: unknown) => JSON.stringify(v)
@@ -46,9 +48,13 @@ async function fila<T>(db: Ejecutor, escuela: string, tabla: string, id: string)
   return d ? parse<T>(d) : null
 }
 
-/** Mensaje 51: con solo el campus, una tarea que no es de curso no existe para esta escuela (como en /api/datos). */
+/**
+ * Mensaje 51: con solo el campus, una tarea que no es de curso no existe para esta escuela (como en /api/datos).
+ * Mensaje 59 (espejo): sin el campus, una tarea de curso tampoco existe.
+ */
 function exigirDelProducto(q: QuienEntrega, tarea: Homework | null): void {
   if (q.soloCampus && tarea && !tarea.courseId) throw new ErrorCuenta(404, 'No se encontró la tarea.')
+  if (q.sinCampus && tarea?.courseId) throw new ErrorCuenta(404, 'No se encontró la tarea.')
 }
 
 /** Mensaje 54: con el campus en solo lectura, una tarea de curso no se entrega, ni se revisa, ni se borra su entrega (403 + bitácora). */
@@ -261,7 +267,7 @@ export async function borrarEntrega(db: Ejecutor, q: QuienEntrega, cuerpo: Recor
   if (!q.administradora) throw new ErrorCuenta(403, 'Solo la administración de la escuela puede eliminar una entrega.')
   const entrega = await fila<HomeworkSubmission>(db, q.escuela, 'entregas_tarea', texto(cuerpo.entregaId, 80))
   if (!entrega) throw new ErrorCuenta(404, 'No se encontró la entrega.')
-  if (q.soloCampus || q.campusSoloLectura) {
+  if (q.soloCampus || q.sinCampus || q.campusSoloLectura) {
     const tarea = await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId)
     exigirDelProducto(q, tarea)
     await exigirCampusEscribible(q, tarea, 'borrar una entrega del campus')
@@ -294,7 +300,7 @@ export async function leerArchivoEntrega(
 ): Promise<{ nombre: string; tipo: string; tamano: number; partes: number; parte: number; datos: string }> {
   const entrega = entregaId ? await fila<HomeworkSubmission>(db, q.escuela, 'entregas_tarea', entregaId) : null
   if (!entrega?.file) throw new ErrorCuenta(404, 'No se encontró el archivo de la entrega.')
-  if (q.soloCampus) exigirDelProducto(q, await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId))
+  if (q.soloCampus || q.sinCampus) exigirDelProducto(q, await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId))
   let puede = q.rol === 'admin'
   if (q.rol === 'docente') {
     const tarea = await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId)
