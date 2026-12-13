@@ -229,6 +229,13 @@ step('(g) Emergencia: sin justificación no abre; con ella, diagnóstico técnic
 // Conekta de EDUGRID dentro del panel (Mensaje 29) y salida
 await pp.getByRole('tab', { name: 'Conekta de EDUGRID' }).click()
 await pp.locator('[data-conekta-plataforma] [data-fuente]').waitFor()
+// Mensaje 62: «Restablecer datos de la demo» vive en el panel, detrás del segundo factor, y queda en la bitácora.
+await pp.getByRole('tab', { name: 'Demo pública' }).click()
+await pp.getByRole('button', { name: 'Restablecer datos de la demo' }).click()
+await pp.getByRole('button', { name: 'Sí, restablecer' }).click()
+await pp.locator('[data-plataforma-demo] [role="status"]').waitFor()
+if (!(await api('cuenta/plataforma-bitacora', undefined, tokenPlat, pase)).body.entradas?.some((b) => b.accion === 'demo-restablecer')) fail('restablecer la demo no quedó en la bitácora')
+if ((await api('cuenta/plataforma-demo-restablecer', {}, tokenPlat)).status !== 403) fail('restablecer la demo sin pase no respondió 403')
 await pp.getByRole('button', { name: 'Salir del panel' }).click()
 await pp.locator('[data-segundo-factor="entrar"]').waitFor()
 if ((await api('cuenta/plataforma-tablero', undefined, tokenPlat, pase)).body.segundoFactor !== 'requerido') fail('el pase siguió sirviendo después de «Salir del panel»')
@@ -237,7 +244,7 @@ await new Promise((r) => setTimeout(r, Math.max(0, 30000 - (Date.now() % 30000))
 await pp.getByLabel('Código de verificación').fill(totp(secreto))
 await pp.getByRole('button', { name: 'Entrar al panel' }).click()
 await pp.locator('[data-tablero]').waitFor()
-step('La cuenta Conekta de EDUGRID vive en el panel; «Salir del panel» invalida el pase y se vuelve a entrar con el código de la app')
+step('La cuenta Conekta de EDUGRID y «Restablecer datos de la demo» (con bitácora) viven en el panel; «Salir del panel» invalida el pase y se vuelve a entrar con el código de la app')
 
 // Móvil
 const pm = await nuevaPagina({ width: 390, height: 844 })
@@ -247,11 +254,12 @@ await pm.locator('[data-segundo-factor="entrar"]').waitFor()
 await pm.screenshot({ path: `${SALIDA}/09-movil-segundo-factor.png` })
 step('En el celular, una sesión nueva vuelve a pedir el segundo factor (el pase es de cada sesión de la pantalla)')
 
-// ── Restricciones: archivos que no se tocan
-const intactos = ['src/cfdi', 'src/pages/cfdi', 'src/pages/Login.tsx', 'src/pages/cuenta/AuthLayout.tsx', 'src/pages/DemoLogin.tsx', 'src/lib/planes.ts', 'src/lib/productos.ts', 'api/_lib/campus.ts', 'src/pages/campus']
+// ── Restricciones: archivos que no se tocan. Login, AuthLayout y DemoLogin salieron de la lista con el Mensaje 62,
+// que los corrige a propósito (enlaces del aviso, pie y demo de solo lectura).
+const intactos = ['src/cfdi', 'src/pages/cfdi', 'src/lib/planes.ts', 'src/lib/productos.ts', 'api/_lib/campus.ts', 'src/pages/campus']
 const cambios = execFileSync('git', ['diff', '--name-only', 'origin/main', '--', ...intactos]).toString().trim()
 if (cambios) fail(`cambió algo que no se debía tocar:\n${cambios}`)
-step('CFDI, Login, AuthLayout, DemoLogin, precios (planes.ts), derechos (productos.ts) y aula virtual sin cambios', 'git diff vacío')
+step('CFDI, precios (planes.ts), derechos (productos.ts) y aula virtual sin cambios', 'git diff vacío')
 
 if (errors.length) fail(`errores en la página: ${errors.join(' | ')}`)
 await browser.close()
