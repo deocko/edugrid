@@ -1,22 +1,25 @@
 import { Link } from 'react-router'
 import { Card, DemoBadge } from '../components/ui'
 import { useStore } from '../state/context'
+import { useTituloPagina } from '../lib/titulo'
 import { SchoolLogo } from '../brand/SchoolBrand'
 
 export function Privacy() {
-  const { session } = useStore()
+  const { session, esDemo } = useStore()
+  useTituloPagina(esDemo ? 'Aviso de ejemplo (demo)' : 'Aviso de privacidad')
   return (
-    <div className={session ? '' : 'min-h-dvh bg-bg px-4 py-6'}>
+    <div className={session ? '' : 'min-h-dvh bg-bg px-4 py-6 pb-24'}>
       <div className="mx-auto max-w-3xl">
         {!session && (
           <div className="mb-6 flex items-center justify-between gap-3">
-            <SchoolLogo height={30} />
+            <Link to="/" aria-label="EDUGRID, ir al inicio" className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} /></Link>
             <Link to="/" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">
               Volver al inicio
             </Link>
           </div>
         )}
-        <h1 className="text-2xl font-extrabold text-heading sm:text-3xl">Aviso de privacidad</h1>
+        {/* Mensaje 62: es el aviso del Colegio Demo, no el de EDUGRID (ese está en /aviso-privacidad). */}
+        <h1 className="text-2xl font-extrabold text-heading sm:text-3xl">{esDemo ? 'Aviso de ejemplo (demo)' : 'Aviso de privacidad'}</h1>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-muted">
           <DemoBadge /> Texto de ejemplo para la demo. Cada escuela debe publicar su propio aviso con apoyo legal.
         </p>

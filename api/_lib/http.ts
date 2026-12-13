@@ -78,11 +78,13 @@ import { anotarError, anotarEscuela, conRegistro } from './registro.js'
 import {
   activarFactor,
   altaFactor,
+  anotarBitacora,
   detalleLog,
   emergencia,
   ENCABEZADO_PASE,
   entrarFactor,
   estadoFactor,
+  exigirPanel,
   exigirPanelConekta,
   leerBitacora,
   listarLogs,
@@ -168,7 +170,7 @@ function encabezados(req: Request, variables: Entorno['variables']): Headers {
     h.set('access-control-allow-origin', origen)
     h.set('access-control-allow-methods', 'GET, POST, OPTIONS')
     h.set('access-control-allow-headers', `content-type, authorization, ${ENCABEZADO_PASE}`)
-    h.set('access-control-expose-headers', 'x-edugrid-folio')
+    h.set('access-control-expose-headers', 'x-edugrid-folio, x-edugrid-demo')
     h.set('vary', 'origin')
   }
   return h
@@ -188,6 +190,20 @@ function fallo(h: Headers, e: unknown): Response {
   if (e instanceof FaltaConfiguracion) return responder(h, 503, { error: e.message })
   return responder(h, 500, { error: 'No se pudo conectar con la base de datos. Intenta de nuevo en un momento.' })
 }
+
+/**
+ * Mensaje 62: la demo pública (sin sesión) es de solo lectura. El servidor rechaza cualquier escritura del
+ * Colegio Demo, no solo la app que oculta botones. Solo para pruebas locales, EDUGRID_DEMO_ESCRITURA=si la
+ * vuelve a abrir; en producción nunca.
+ */
+export const demoSoloLectura = (v: Entorno['variables']) => !((v.EDUGRID_DEMO_ESCRITURA ?? '').trim().toLowerCase() === 'si' && v.VERCEL_ENV !== 'production')
+export const MENSAJE_DEMO_SOLO_LECTURA = 'La demo pública es de solo lectura: puedes explorar todo, pero los cambios no se guardan. Registra tu escuela para probar EDUGRID con tus datos.'
+/** Acciones de /api/cuenta que sin sesión escribirían en el Colegio Demo. */
+const ESCRIBEN_EN_DEMO = new Set([
+  'respaldo-destino', 'respaldo-probar', 'respaldo-ahora', 'respaldo-programacion', 'respaldo-simular-falla', 'respaldo-restaurar', 'respaldo-restaurar-externa',
+  'rol-asignar', 'rol-personal', 'cobro-recibo', 'cobro-adjunto', 'tarea-archivo-iniciar', 'tarea-archivo-parte', 'tarea-entregar', 'tarea-revisar',
+  'tarea-entrega-borrar', 'conekta-orden', 'conekta-confirmar',
+])
 
 const cargarDemo = (v: Entorno['variables']) => (v.EDUGRID_SEMILLA_DEMO ?? 'si').toLowerCase() !== 'no'
 
@@ -450,6 +466,8 @@ async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<
         return responder(h, 403, { error: 'Las entregas de tareas se guardan desde «Entregar tarea».' })
       // Mensaje 47: el campus virtual exige sesión de EDUGRID; la demo pública no lo escribe.
       if (!tokenDe(req) && tocaCampus(operacion)) return responder(h, 403, { error: 'El campus virtual solo está disponible con la cuenta de tu escuela.' })
+      // Mensaje 62: sin sesión es la demo pública, de solo lectura (también «reiniciar»).
+      if (!tokenDe(req) && demoSoloLectura(entorno.variables)) return responder(h, 403, { error: MENSAJE_DEMO_SOLO_LECTURA, demo: 'solo-lectura' })
       if (operacion.op === 'reiniciar' && (entorno.variables.EDUGRID_PERMITIR_REINICIO ?? 'si').toLowerCase() === 'no')
         return responder(h, 403, { error: 'Restablecer los datos demo está desactivado en este servidor.' })
     }
@@ -501,6 +519,8 @@ async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<
       operacion = await asignarCicloCampus(db, sesion, operacion, (entorno.ahora ?? (() => new Date()))())
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
+    // Mensaje 62: la app lee este encabezado para no mandar cambios de la demo (se quedan solo en el navegador).
+    if (demo && demoSoloLectura(entorno.variables)) h.set('x-edugrid-demo', 'solo-lectura')
     if (!operacion) {
       const inicio = Date.now()
       // Mensaje 47: sin sesión (demo pública) no viaja nada del campus.
@@ -642,6 +662,17 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-2fa-entrar') return responder(h, 200, await entrarFactor(ctx, c.codigo))
         if (accion === 'plataforma-salir') return responder(h, 200, await salirPanel(ctx))
         if (accion === 'plataforma-emergencia') return responder(h, 200, await emergencia(ctx, c))
+        // Mensaje 62: la demo pública ya no se restablece desde la demo; solo la administración de la plataforma,
+        // con su segundo factor, vuelve a cargar la semilla del Colegio Demo (por ejemplo, después de actualizarla).
+        if (accion === 'plataforma-demo-restablecer') {
+          const admin = await exigirPanel(ctx)
+          if ((v.EDUGRID_PERMITIR_REINICIO ?? 'si').toLowerCase() === 'no') return responder(h, 403, { error: 'Restablecer los datos demo está desactivado en este servidor.' })
+          const demo = escuelaDe(v)
+          await prepararBase(db, demo, entorno.semilla, false)
+          await aplicar(db, demo, { op: 'reiniciar' }, entorno.semilla)
+          await anotarBitacora(db, admin, 'demo-restablecer', ctx.ahora, { escuela: demo, detalle: 'Restableció los datos del Colegio Demo' })
+          return responder(h, 200, { ok: true })
+        }
       }
       return responder(h, 404, { error: 'Acción desconocida.' })
     }
@@ -733,6 +764,11 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     if (metodo === 'GET' && accion === 'campus-material-archivo')
       return responder(h, 200, await leerArchivoMaterial(db, await quienCampus(req, db, op), url.searchParams.get('id'), Number(url.searchParams.get('parte') ?? '0')))
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
+    // Mensaje 62: la demo pública no escribe (los recordatorios automáticos solo responden que no hay nada).
+    if (!tokenDe(req) && demoSoloLectura(v)) {
+      if (accion === 'cobro-recordatorios') return responder(h, 200, { creados: 0, enviados: 0 })
+      if (ESCRIBEN_EN_DEMO.has(accion)) return responder(h, 403, { error: MENSAJE_DEMO_SOLO_LECTURA, demo: 'solo-lectura' })
+    }
     const cuerpo = await leerCuerpo(req)
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
     if (accion === 'registro' || accion === 'aceptar') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)

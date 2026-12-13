@@ -160,7 +160,7 @@ const reloj = Date.parse('2026-12-02T08:00:00Z')
 const buzon: Mensaje[] = []
 const correo: AdaptadorCorreo = { nombre: 'Buzón de prueba', demo: false, enviar: async (m) => (buzon.push(...m), m.map((x) => ({ para: x.para, enviado: true }))) }
 const carpeta = mkdtempSync(join(tmpdir(), 'edugrid-m30-'))
-const variables: Record<string, string | undefined> = { EDUGRID_CORREO_ALERTAS: 'alertas@edugrid.test' }
+const variables: Record<string, string | undefined> = { EDUGRID_DEMO_ESCRITURA: 'si', EDUGRID_CORREO_ALERTAS: 'alertas@edugrid.test' }
 const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables, ahora: () => new Date(reloj), correo, copiaExterna: new CopiaCarpeta(carpeta) }
 const BASE = 'https://edugrid.test/api'
 const pedir = async (ruta: 'datos' | `cuenta/${string}`, token?: string, cuerpo?: unknown, conEntorno: Entorno = entorno) => {

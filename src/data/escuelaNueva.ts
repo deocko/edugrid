@@ -4,7 +4,7 @@ import type { Database, Level, SubjectColor, TableName } from './types'
 /** Grados de cada nivel, con los mismos nombres que la escuela demo. */
 export const GRADOS_POR_NIVEL: Record<Level, string[]> = {
   maternal: ['Maternal'],
-  kinder: ['1° de kinder', '2° de kinder', '3° de kinder'],
+  kinder: ['1° de kínder', '2° de kínder', '3° de kínder'],
   primaria: ['1° de primaria', '2° de primaria', '3° de primaria', '4° de primaria', '5° de primaria', '6° de primaria'],
   secundaria: ['1° de secundaria', '2° de secundaria', '3° de secundaria'],
   preparatoria: ['1° de preparatoria', '2° de preparatoria', '3° de preparatoria'],

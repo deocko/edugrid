@@ -119,7 +119,7 @@ ok('el botón dice «Campus virtual: activado / desactivado» y explica «Gesti�
 // ───────────── 3–4. API: nada se escribe; la escuela real no cambia ─────────────
 const pg = new PGlite()
 const ejecutor = ejecutorPglite(pg)
-const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => copia(semilla) as Database, variables: { EDUGRID_SIMULAR_PRUEBA: 'si' }, ahora: () => new Date('2026-12-07T21:00:00Z') }
+const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => copia(semilla) as Database, variables: { EDUGRID_DEMO_ESCRITURA: 'si', EDUGRID_SIMULAR_PRUEBA: 'si' }, ahora: () => new Date('2026-12-07T21:00:00Z') }
 const BASE = 'https://edugrid.test/api'
 const datos = async (token?: string, cuerpo?: unknown) => {
   const headers: Record<string, string> = { 'content-type': 'application/json' }

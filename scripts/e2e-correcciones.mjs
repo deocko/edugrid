@@ -80,7 +80,7 @@ step(`Cada uno de los ${active.length} docentes es titular de un solo grupo; nin
 await as('familia', '/avisos')
 const avisos = await page.locator('main').innerText()
 for (const t of ['Feria de ciencias de primaria', 'Junta de Consejo Técnico']) if (!avisos.includes(t)) fail(`Laura no ve «${t}»`)
-for (const t of ['Nuevo horario de entrada en kinder', 'Campaña de vacunación en secundaria']) if (avisos.includes(t)) fail(`Laura ve «${t}» y no le corresponde`)
+for (const t of ['Nuevo horario de entrada en kínder', 'Campaña de vacunación en secundaria']) if (avisos.includes(t)) fail(`Laura ve «${t}» y no le corresponde`)
 await page.getByRole('tab', { name: /Mensajes de grupo/ }).click()
 const mensajes = await page.locator('main').innerText()
 if (!mensajes.includes('Recuerden que el viernes 27 no hay clases')) fail('Laura no ve el mensaje de 2° de primaria A')
@@ -112,7 +112,7 @@ const lvl = (s) => d1.grades.find((g) => g.id === d1.groups.find((x) => x.id ===
 const activeSt = d1.students.filter((s) => s.status === 'activo')
 const expected = {
   'Junta de Consejo Técnico: no hay clases': familiesOf(activeSt).size,
-  'Nuevo horario de entrada en kinder': familiesOf(activeSt.filter((s) => ['kinder', 'maternal'].includes(lvl(s)))).size,
+  'Nuevo horario de entrada en kínder': familiesOf(activeSt.filter((s) => ['kinder', 'maternal'].includes(lvl(s)))).size,
   'Campaña de vacunación en secundaria': familiesOf(activeSt.filter((s) => lvl(s) === 'secundaria')).size,
 }
 for (const [title, n] of Object.entries(expected)) {

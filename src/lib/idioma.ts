@@ -19,6 +19,9 @@ const es = {
     /** Eslogan de las pantallas de acceso (Mensaje 17; sin «EDUGRID: » desde el Mensaje 33). Mismo texto que `eslogan` a propósito. */
     esloganAcceso: 'La gestión escolar, en un solo lugar.',
     irAIniciar: (escuela: string | null) => (escuela ? `${escuela}, ir a iniciar sesión` : 'EDUGRID, ir a iniciar sesión'),
+    /** Mensaje 62: el logo siempre lleva al inicio. */
+    irAlInicio: (escuela: string | null) => (escuela ? `${escuela}, ir al inicio` : 'EDUGRID, ir al inicio'),
+    terminos: 'Términos y condiciones',
     avisoPrivacidad: 'Aviso de privacidad',
     /** Nombre del interruptor claro/oscuro (M2). */
     modoOscuro: 'Modo oscuro',
@@ -58,7 +61,7 @@ const es = {
     verDemo: 'Ver demo',
     prueba30: '30 días de prueba gratis, sin tarjeta. ',
     verDemoAyuda: '«Ver demo» abre el Colegio Demo con datos ficticios (DEMO), sin contraseña.',
-    privacidad: 'Privacidad',
+    privacidad: 'Aviso de privacidad',
     errEscribeCorreoYContrasena: 'Escribe tu correo y tu contraseña.',
     errNoSePudoIniciar: 'No se pudo iniciar sesión.',
     errEscribeCorreo: 'Escribe el correo con el que entras.',
@@ -72,6 +75,8 @@ const es = {
   },
   demo: {
     cargando: 'Cargando la demo…',
+    /** Mensaje 62: título de la pestaña. */
+    tituloPestana: 'Demostración',
     volverACuenta: '← Iniciar sesión con tu cuenta',
     portal: 'Portal escolar',
     // Mensaje 17: identidad institucional (Colegio Demo sin logo propio)
@@ -97,7 +102,9 @@ const es = {
     entrando: 'Entrando…',
     restablecido: 'Listo: los datos demo se restablecieron. Todo volvió a como estaba al inicio.',
     cuidamos: 'Cuidamos los datos de niñas, niños y adolescentes.',
-    leeAviso: 'Lee el aviso de privacidad',
+    /** Mensaje 62: /privacidad es el aviso de ejemplo del Colegio Demo, no el aviso real de EDUGRID. */
+    leeAviso: 'Aviso de ejemplo (demo)',
+    soloLectura: 'Demo de solo lectura: puedes explorar y probar todo, pero los cambios no se guardan y se pierden al recargar.',
     datos: 'Datos:',
     seguroRestablecer: '¿Seguro que quieres restablecer los datos demo?',
     seBorran: 'Se borran los cambios que hiciste y se vuelven a cargar los datos de ejemplo.',
@@ -164,7 +171,7 @@ const es = {
     errConsentimiento: 'Marca el consentimiento de las familias para registrar al alumnado.',
     teProponemos: (s: string) => `Te proponemos «${s}».`,
     errCrear: 'No se pudo crear la escuela.',
-    niveles_: { maternal: 'Maternal', kinder: 'Kinder', primaria: 'Primaria', secundaria: 'Secundaria', preparatoria: 'Preparatoria', universidad: 'Universidad' } as Record<Level, string>,
+    niveles_: { maternal: 'Maternal', kinder: 'Kínder', primaria: 'Primaria', secundaria: 'Secundaria', preparatoria: 'Preparatoria', universidad: 'Universidad' } as Record<Level, string>,
     tipos: { alumnos: ['alumna o alumno', 'alumnas y alumnos'], docentes: ['docente', 'docentes'], familias: ['familia', 'familias'] } as Record<'alumnos' | 'docentes' | 'familias', [string, string]>,
   },
   terminos: {
@@ -248,13 +255,15 @@ const es = {
     iniciarSesion: 'Iniciar sesión',
     /** Titular del héroe (Mensaje 44): sin «en un solo lugar», que ya dice el lema de la barra. */
     titulo: 'Todo tu entorno educativo',
-    explorar: 'Explorar Plataforma',
-    demo: 'Acceder a Demostración',
+    /** Mensaje 62: título de la pestaña del inicio (igual al <title> de index.html). */
+    tituloPestana: 'EDUGRID · Administra tu escuela',
+    /** Mensaje 62: el botón lleva al registro, así que dice lo que es (mayúsculas en español). */
+    explorar: 'Prueba 30 días gratis',
+    demo: 'Acceder a la demostración',
     ilustracion: 'Maestras, maestros, familias y estudiantes, con su perro y su gato, frente a su escuela',
     franjaAntes: 'En',
     franjaResaltado: '1 plataforma',
     tarjetas: { academico: 'Académico', alumnos: 'Alumnado', asistencia: 'Asistencia', administracion: 'Administración' },
-    /** Descripción de una línea de cada tarjeta del inicio (Mensaje 44); /modulo/:id conserva la larga. */
     /** Mensaje 56: preguntas frecuentes del inicio. El texto en español debe coincidir palabra por palabra con el
      *  nodo FAQPage del JSON-LD de index.html (Google exige que el marcado sea igual al texto visible). */
     preguntasTitulo: 'Preguntas frecuentes',
@@ -280,12 +289,6 @@ const es = {
         respuesta: 'Puedes registrar tu escuela desde esta página y conocer la plataforma con tus propios grupos. La migración de tus datos desde Excel está incluida en la implementación.',
       },
     ] as { pregunta: string; respuesta: string }[],
-    tarjetasDescripcion: {
-      academico: 'Gestiona cursos, materias y evaluación.',
-      alumnos: 'Consulta y administra la información del alumnado.',
-      asistencia: 'Controla y da seguimiento a la asistencia.',
-      administracion: 'Configura, organiza y gestiona la plataforma.',
-    },
     /** Nombre accesible de cada tarjeta (enlace a su página de información, Mensaje 36). */
     verModulo: (modulo: string) => `${modulo}: ver información del módulo`,
     /** Páginas de información por módulo (/modulo/:id, Mensaje 36). Nombres en `tarjetas`. */
@@ -337,7 +340,7 @@ const es = {
           { nombre: 'Alertas', texto: 'La familia recibe un aviso en cuanto su hija o hijo entra o sale de la escuela.', captura: 'Notificaciones de entrada a la escuela que recibe una familia' },
           { nombre: 'Bitácora', texto: 'Registro de accesos y cambios en la plataforma. Solo la dirección puede consultarlo.', captura: 'Bitácora de accesos y cambios' },
         ],
-        imagen: 'Docente con lentes y tableta frente a una lista de asistencia con palomitas y un lector de huella',
+        imagen: 'Docente con lentes y tableta frente a una lista de asistencia con palomitas y un lector de credenciales QR',
       },
       administracion: {
         descripcion: 'Centraliza la gestión institucional, recursos y procesos administrativos de tu escuela.',
@@ -352,7 +355,14 @@ const es = {
     },
     terminos: 'Términos y condiciones',
     avisoPrivacidad: 'Aviso de privacidad',
-    derechos: (anio: number) => `© ${anio} EDUGRID`,
+    /** Mensaje 62: titular mientras no exista sociedad (sin ®). */
+    derechos: (anio: number) => `© ${anio} Diego Alonso Dávila Juárez · EDUGRID`,
+  },
+  /** Mensaje 62: página de error para una ruta que no existe. */
+  noEncontrada: {
+    titulo: 'No encontramos esta página',
+    texto: 'La dirección no existe o cambió. Revisa que esté bien escrita o regresa al inicio.',
+    volver: 'Ir al inicio',
   },
   /** Mensaje 41: botón de accesibilidad (en todas las páginas) y página /accesibilidad. */
   accesibilidad: {
@@ -418,6 +428,8 @@ const en: Textos = {
     eslogan: 'School management, all in one place.',
     esloganAcceso: 'School management, all in one place.',
     irAIniciar: (escuela) => (escuela ? `${escuela}, go to sign in` : 'EDUGRID, go to sign in'),
+    irAlInicio: (escuela) => (escuela ? `${escuela}, go to the home page` : 'EDUGRID, go to the home page'),
+    terminos: 'Terms and conditions',
     avisoPrivacidad: 'Privacy notice',
     modoOscuro: 'Dark mode',
     mostrar: 'Show',
@@ -456,7 +468,7 @@ const en: Textos = {
     verDemo: 'View demo',
     prueba30: '30-day free trial, no card required. ',
     verDemoAyuda: '“View demo” opens Colegio Demo with fictitious data (DEMO), no password.',
-    privacidad: 'Privacy',
+    privacidad: 'Privacy notice',
     errEscribeCorreoYContrasena: 'Enter your email and password.',
     errNoSePudoIniciar: 'Could not sign in.',
     errEscribeCorreo: 'Enter the email you sign in with.',
@@ -470,6 +482,7 @@ const en: Textos = {
   },
   demo: {
     cargando: 'Loading the demo…',
+    tituloPestana: 'Demo',
     volverACuenta: '← Sign in with your account',
     portal: 'School portal',
     identificador: 'Comprehensive school management platform',
@@ -492,7 +505,8 @@ const en: Textos = {
     entrando: 'Signing in…',
     restablecido: 'Done: the demo data was reset. Everything is back to how it started.',
     cuidamos: 'We take care of children’s and young people’s data.',
-    leeAviso: 'Read the privacy notice',
+    leeAviso: 'Sample notice (demo)',
+    soloLectura: 'Read-only demo: you can explore and try everything, but changes are not saved and are lost when you reload.',
     datos: 'Data:',
     seguroRestablecer: 'Are you sure you want to reset the demo data?',
     seBorran: 'Your changes are deleted and the sample data is loaded again.',
@@ -638,8 +652,9 @@ const en: Textos = {
     legal: 'Legal',
     iniciarSesion: 'Sign in',
     titulo: 'Your whole educational environment',
-    explorar: 'Explore the Platform',
-    demo: 'Try the Demo',
+    tituloPestana: 'EDUGRID · Manage your school',
+    explorar: 'Try 30 days free',
+    demo: 'Try the demo',
     ilustracion: 'Teachers, families and students, with their dog and cat, in front of their school',
     franjaAntes: 'In',
     franjaResaltado: '1 platform',
@@ -667,12 +682,6 @@ const en: Textos = {
         respuesta: 'You can register your school from this page and get to know the platform with your own groups. Migrating your data from Excel is included in the implementation.',
       },
     ],
-    tarjetasDescripcion: {
-      academico: 'Manage courses, subjects and assessment.',
-      alumnos: 'View and manage student information.',
-      asistencia: 'Track and follow up on attendance.',
-      administracion: 'Set up, organize and manage the platform.',
-    },
     verModulo: (modulo: string) => `${modulo}: see module information`,
     modulos: {
       volverInicioAria: 'Back to the home page',
@@ -720,7 +729,7 @@ const en: Textos = {
           { nombre: 'Alerts', texto: 'Families get a notice as soon as their child arrives at or leaves school.', captura: 'School arrival notifications a family receives' },
           { nombre: 'Log', texto: 'A record of access and changes on the platform. Only the principal’s office can see it.', captura: 'Access and change log' },
         ],
-        imagen: 'Teacher with glasses and a tablet in front of an attendance list with check marks and a fingerprint reader',
+        imagen: 'Teacher with glasses and a tablet in front of an attendance list with check marks and a QR badge reader',
       },
       administracion: {
         descripcion: 'Bring your school’s institutional management, resources and administrative processes together in one place.',
@@ -735,7 +744,13 @@ const en: Textos = {
     },
     terminos: 'Terms and conditions',
     avisoPrivacidad: 'Privacy notice',
-    derechos: (anio: number) => `© ${anio} EDUGRID`,
+    /** Mensaje 62: titular mientras no exista sociedad (sin ®). */
+    derechos: (anio: number) => `© ${anio} Diego Alonso Dávila Juárez · EDUGRID`,
+  },
+  noEncontrada: {
+    titulo: 'We couldn’t find this page',
+    texto: 'This address doesn’t exist or has changed. Check that it’s spelled correctly or go back to the home page.',
+    volver: 'Go to the home page',
   },
   accesibilidad: {
     boton: 'Accessibility options',

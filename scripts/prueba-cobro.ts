@@ -20,7 +20,7 @@ const ejecutor = ejecutorPglite(new PGlite())
 const reloj = Date.parse('2026-11-25T16:00:00Z')
 const buzon: Mensaje[] = []
 const correo: AdaptadorCorreo = { nombre: 'Buzón de prueba', demo: false, enviar: async (m) => (buzon.push(...m), m.map((x) => ({ para: x.para, enviado: true }))) }
-const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: {}, ahora: () => new Date(reloj), correo }
+const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: { EDUGRID_DEMO_ESCRITURA: 'si' }, ahora: () => new Date(reloj), correo }
 const BASE = 'https://edugrid.test/api'
 const log = console.log
 console.warn = () => undefined

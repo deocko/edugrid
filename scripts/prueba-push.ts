@@ -27,7 +27,7 @@ const simulado: EnviadorPush = {
     return estado
   },
 }
-const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: {}, push: simulado }
+const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: { EDUGRID_DEMO_ESCRITURA: 'si' }, push: simulado }
 /** Mismo servidor sin llaves VAPID: el push queda apagado. */
 const sinLlaves: Entorno = { ...entorno, push: undefined }
 const BASE = 'https://edugrid.test/api'
