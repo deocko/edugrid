@@ -122,6 +122,8 @@ Variables del servidor (solo en el hosting, nunca en el código):
 | Variable | Para qué |
 | --- | --- |
 | `DATABASE_URL` | Cadena de conexión de Neon (obligatoria) |
+| `EDUGRID_BASE_PRODUCCION` | Endpoint `ep-…` de la base de producción (obligatoria): una vista previa sin ella o con la base de producción responde 503. Ver [docs/BASES-PRUEBAS-PRODUCCION.md](docs/BASES-PRUEBAS-PRODUCCION.md) |
+| `EDUGRID_ENTORNO` | Solo fuera de Vercel: `production`, `preview` o `development` (por omisión) |
 | `EDUGRID_ESCUELA` | Escuela que atiende este servidor (opcional, `demo`) |
 | `EDUGRID_SEMILLA_DEMO=no` | No cargar los datos de ejemplo en una base vacía |
 | `EDUGRID_PERMITIR_REINICIO=no` | Apagar «Restablecer datos demo» |
@@ -141,7 +143,7 @@ node scripts/e2e-mensaje-11.mjs              # capturas en qa-output/m11/
 
 Las fotos se guardan por ahora dentro de los datos; más adelante irán a un almacenamiento de archivos (R2/S3).
 
-Guía para publicar en Vercel paso a paso: [docs/GUIA-VERCEL-NEON.md](docs/GUIA-VERCEL-NEON.md).
+Guía para publicar en Vercel paso a paso: [docs/GUIA-VERCEL-NEON.md](docs/GUIA-VERCEL-NEON.md). Separar la base de pruebas de la de producción: [docs/BASES-PRUEBAS-PRODUCCION.md](docs/BASES-PRUEBAS-PRODUCCION.md).
 
 ## Permisos y datos de menores
 

@@ -63,30 +63,11 @@ La primera vez tarda unos segundos más: es cuando se crean las tablas y se carg
 | La pantalla de inicio dice «Datos: Local (demo en este navegador)» | Estás en GitHub Pages o en el despliegue de `main`, no en el del mensaje 9. |
 | Aparece «No se guardó el cambio» | Se perdió la conexión o falló el servidor. El cambio no se guardó; inténtalo de nuevo. |
 
-## Separar la vista previa de producción (Mensaje 30) — antes de la segunda escuela
+## Separar la vista previa de producción (Mensajes 30 y 60) — obligatorio
 
-Hoy `DATABASE_URL` tiene **la misma cadena en Production y en Preview**: una prueba en una vista previa puede tocar datos reales. El código ya se protege (una vista previa que apunte a la base de producción **se niega a conectarse** y `/api/salud` dice qué base usa cada entorno), pero la separación solo existe cuando haces estos pasos:
+Las vistas previas (Preview) y producción deben usar **bases distintas**, y `EDUGRID_BASE_PRODUCCION` es **obligatoria**: sin ella las vistas previas responden 503 y producción muestra una alerta crítica en `/api/salud`. Los pasos exactos en Neon y Vercel, y cómo comprobarlo con `/api/salud`, están en **[BASES-PRUEBAS-PRODUCCION.md](BASES-PRUEBAS-PRODUCCION.md)**.
 
-**En Neon** (console.neon.tech → proyecto **edugrid** → **Branches**)
-
-1. Averigua cuál rama usa hoy Vercel: en Vercel → **Settings → Environment Variables** → `DATABASE_URL` → el ojo para ver el valor. El host empieza con `ep-…` (por ejemplo `ep-nombre-123456-pooler.us-east-2…`). En Neon, cada rama muestra su endpoint `ep-…` en **Branches → (rama) → Computes**. La rama que coincida es la que tiene los datos de hoy: **esa es producción** y no se toca.
-2. Para la vista previa usa la **otra** rama (la `dev` o la `production`, la que NO tenga los datos de hoy) o crea una nueva: **Branches → New branch**, nombre `preview`, rama madre la de producción. Si Neon ofrece **Schema only**, elígelo (la vista previa queda vacía, sin copias de datos de familias). Una rama nueva vacía también sirve: EDUGRID crea las tablas solo en la primera visita.
-3. En esa rama de vista previa toca **Connect** y copia su cadena (empieza con `postgresql://`). Anota también su endpoint `ep-…` y el de producción (el endpoint no es secreto; la cadena sí).
-
-**En Vercel** (proyecto **edugrid** → **Settings → Environment Variables**)
-
-4. Edita `DATABASE_URL`: deja la cadena de **producción** marcada **solo en Production** (quita la palomita de Preview y Development).
-5. **Add New** → `DATABASE_URL` → pega la cadena de la **vista previa** → marca **solo Preview** (y Development si lo usas) → **Sensitive** → Save.
-6. **Add New** → `EDUGRID_BASE_PRODUCCION` → el endpoint de producción, por ejemplo `ep-nombre-123456` (sin `-pooler`, sin contraseña) → marca **Production y Preview** → Save. Con esto, si algún día la vista previa vuelve a apuntar a producción, no arranca.
-7. **Deployments** → los tres puntos del último despliegue de Production → **Redeploy**; y lo mismo con una vista previa.
-
-**Comprobar** (toma 3 minutos)
-
-8. Abre `/api/salud` en producción y en la vista previa. En `base` verás `separacion: "produccion"` en producción y `separacion: "separada"` en la vista previa, con **huellas distintas**. Si la vista previa dice `"sin-comprobar"`, falta el paso 6.
-9. En la vista previa registra una escuela de prueba (por ejemplo «Escuela Preview M30»). En producción intenta entrar con ese correo: debe decir que no existe. Y al revés: una cuenta de producción no entra en la vista previa.
-**Servidor propio** (`npm run servidor`, VPS o computadora): la misma guarda aplica. Si no dices nada, el servidor se considera de desarrollo y con la base de producción responde 503. Un servidor que SÍ es producción se arranca con `EDUGRID_ENTORNO=production`.
-
-10. En el log de Vercel (**Deployments → Functions / Logs**) cada arranque escribe una línea `[edugrid-base] entorno=… base=ep-…/neondb huella=… separacion=…`. Nunca escribe la cadena ni la contraseña.
+**Servidor propio** (`npm run servidor`, VPS o computadora): la misma guarda aplica. El entorno sale de `EDUGRID_ENTORNO` (por omisión `development`); con la base de producción responde 503. Un servidor que SÍ es producción se arranca con `EDUGRID_ENTORNO=production`; uno de pruebas, con `EDUGRID_ENTORNO=preview` y `EDUGRID_BASE_PRODUCCION`.
 
 ## Copia de los respaldos fuera de Neon (Mensaje 30)
 
@@ -113,7 +94,7 @@ Los respaldos de cada escuela viven en la tabla `respaldos`, dentro de Neon: si 
 
 ## Monitoreo y alertas (Mensaje 30)
 
-- **`/api/salud`** trae: migración vigente y esperada, **versión desplegada** (commit), la **base** de este entorno (huella y separación), la **copia externa** de respaldos, el **monitoreo** (escuelas medidas, mediana y máximo de `/api/datos`, último respaldo automático, fallidos y atrasados) y las **alertas**. Sin datos personales. El detalle por escuela solo aparece con el token: agrega en Vercel `EDUGRID_TOKEN_SALUD` (un texto largo al azar, 16+ caracteres, **Sensitive**) y abre `/api/salud?token=<ese texto>`.
+- **`/api/salud`** trae: migración vigente y esperada, **versión desplegada** (commit), la **base** de este entorno (entorno, host sin credenciales, huella y separación), la **copia externa** de respaldos, el **monitoreo** (escuelas medidas, mediana y máximo de `/api/datos`, último respaldo automático, fallidos y atrasados) y las **alertas**. Sin datos personales. El detalle por escuela solo aparece con el token: agrega en Vercel `EDUGRID_TOKEN_SALUD` (un texto largo al azar, 16+ caracteres, **Sensitive**) y abre `/api/salud?token=<ese texto>`.
 - Cada respuesta de `/api/datos` trae el encabezado **`Server-Timing`** con su tiempo y tamaño (se ve en las herramientas del navegador → Red). Cada 5 minutos por escuela se guarda la última medición.
 - **La app avisa** «Hay una versión nueva. Recarga para usarla.» cuando se publica otra versión (compara su versión con `/version.json`).
 - **Alerta externa:** el flujo **Salud de producción** de GitHub Actions (`.github/workflows/salud.yml`) revisa `/api/salud` cada 15 minutos desde fuera de Vercel. Si no responde, tarda más de 5 s, dice `ok: false` o hay alertas críticas (un respaldo que falló o no corrió), el flujo falla y **GitHub te manda un correo**. Para activarlo (solo corre desde `main`, después de fusionar; **mientras falte la variable, el flujo falla** para que no parezca que se está monitoreando): GitHub → repositorio → **Settings → Secrets and variables → Actions** → pestaña **Variables** → `EDUGRID_URL_SALUD` = `https://<tu-dominio>/api/salud`. Opcionales en **Secrets**: `EDUGRID_TOKEN_SALUD` (el mismo de Vercel) y `EDUGRID_CRON_SECRET` (el `CRON_SECRET` de Vercel: así los respaldos automáticos pendientes corren cada hora y no solo una vez al día). Revisa que en tu perfil de GitHub → **Settings → Notifications → Actions** esté activado «Notify me for failed workflows only». Para probarlo: **Actions → Salud de producción → Run workflow**; con una URL equivocada debe fallar y llegarte el correo.
@@ -128,7 +109,7 @@ Solo si las necesitas, en **Settings → Environment Variables**:
 | `EDUGRID_PERMITIR_REINICIO` | `no` | Que nadie pueda usar «Restablecer datos demo». |
 | `EDUGRID_SEMILLA_DEMO` | `no` | Que una base vacía no se llene con los datos de ejemplo. |
 | `EDUGRID_ESCUELA` | p. ej. `montesol` | Escuela que atiende este despliegue (por omisión `demo`). |
-| `EDUGRID_BASE_PRODUCCION` | el endpoint `ep-…` de la base de producción | Guarda del Mensaje 30: una vista previa que apunte a esa base se niega a conectarse. No es secreto (no lleva contraseña). |
+| `EDUGRID_BASE_PRODUCCION` | el endpoint `ep-…` de la base de producción | **Obligatoria** (Mensaje 60), en Production, Preview y Development. Una vista previa sin ella o que apunte a esa base se niega a conectarse; producción sin ella da alerta crítica en `/api/salud`. No es secreto (no lleva contraseña). Ver [BASES-PRUEBAS-PRODUCCION.md](BASES-PRUEBAS-PRODUCCION.md). |
 
 ### Cuentas reales y correos (Mensaje 10)
 

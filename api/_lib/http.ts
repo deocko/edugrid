@@ -1,6 +1,6 @@
 import type { Database } from '../../src/data/types'
 import { FaltaConfiguracion, type Ejecutor } from './db.js'
-import { baseParaSalud } from './base.js'
+import { alertaBase, baseParaSalud } from './base.js'
 import { MIGRACIONES } from './esquema.js'
 import { aislamiento, aplicar, asegurarEsquema, contar, leerTodo, NoEncontrado, prepararBase, type Cambio, type Operacion } from './servicio.js'
 import {
@@ -164,7 +164,7 @@ function fallo(h: Headers, e: unknown): Response {
   // edugrid_exigir: un registro del lote no existe; Postgres ya deshizo todo el lote.
   if (typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P0002')
     return responder(h, 404, { error: (e as { message?: string }).message ?? 'No se encontró el registro.' })
-  if (e instanceof FaltaConfiguracion) return responder(h, 503, { error: e.message })
+  if (e instanceof FaltaConfiguracion) return responder(h, 503, { error: e.message, ...(e.codigo ? { codigo: e.codigo } : {}) })
   console.error('[edugrid-api]', e)
   return responder(h, 500, { error: 'No se pudo conectar con la base de datos. Intenta de nuevo en un momento.' })
 }
@@ -801,6 +801,10 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
     const lentoMs = Number(v.EDUGRID_DATOS_LENTO_MS) || 3000
     const alertas = alertasDe(filas, atrasados, lentoMs)
     if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}` })
+    // Mensaje 60: producción sin EDUGRID_BASE_PRODUCCION (o con otra base) no se detiene, pero es alerta crítica.
+    const base = baseParaSalud(v)
+    const sinSeparar = alertaBase(base)
+    if (sinSeparar) alertas.push({ nivel: 'critica', texto: sinSeparar })
     const tiempos = filas.flatMap((f) => (f.datos ? [f.datos.ms] : [])).sort((a, b) => a - b)
     const respaldos = filas.flatMap((f) => (f.respaldo ? [f.respaldo] : []))
     const detalle = saludConDetalle(req, v)
@@ -814,8 +818,8 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
       // Mensaje 28: si las llaves VAPID están completas (nunca se muestra ningún valor).
       push: entorno.push || pushActivo(entorno.variables) ? 'activo' : 'apagado (faltan llaves VAPID)',
       registros: conteos,
-      // Mensaje 30: qué base usa este entorno (solo una huella, nunca la dirección) y si la vista previa está separada de producción.
-      base: baseParaSalud(v),
+      // Mensajes 30 y 60: entorno, host sin credenciales, nombre y huella de la base, y si la vista previa está separada de producción.
+      base,
       version: versionDe(v),
       copiaExterna: { destino: copia.nombre, configurada: copia.configurada },
       monitoreo: {
@@ -837,7 +841,8 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
   } catch (e) {
     const r = fallo(h, e)
     const cuerpo = (await r.json()) as { error: string }
-    return responder(h, r.status, { ok: false, ...cuerpo, version: versionDe(v), msRespuesta: Date.now() - inicio })
+    // Mensaje 60: si la guarda detuvo este entorno, la salud dice a qué host apunta (sin credenciales) y por qué.
+    return responder(h, r.status, { ok: false, ...cuerpo, base: baseParaSalud(v), version: versionDe(v), msRespuesta: Date.now() - inicio })
   }
 }
 
