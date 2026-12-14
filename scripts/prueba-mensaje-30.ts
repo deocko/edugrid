@@ -143,14 +143,10 @@ assert.equal(copiaExternaDe({ EDUGRID_S3_BUCKET: 'b' }).configurada, false)
 assert.equal(copiaExternaDe({ EDUGRID_RESPALDO_DIR: '/tmp/x', VERCEL: '1' }).configurada, false)
 assert.equal(copiaExternaDe({ EDUGRID_RESPALDO_DIR: '/tmp/x' }).nombre, 'Carpeta del servidor')
 assert.equal(copiaExternaDe({ EDUGRID_S3_ENDPOINT: 'https://a.r2.cloudflarestorage.com', EDUGRID_S3_BUCKET: 'b', EDUGRID_S3_ACCESS_KEY_ID: 'k', EDUGRID_S3_SECRET_ACCESS_KEY: 's' }).configurada, true)
-// Retención: al menos 10 paquetes y todo lo de los últimos 30 días.
+// Retención: desde el Mensaje 66 son copias diarias y semanales (se prueba en prueba-mensaje-66).
 const dias = (n: number) => claveDe('x', new Date(Date.parse('2026-12-31T08:00:00Z') - n * 86_400_000).toISOString(), `rsp-${n}`)
-const hoy = new Date('2026-12-31T09:00:00Z')
-assert.deepEqual(aDepurar([0, 1, 2].map(dias), hoy), [])
-// 12 paquetes cada 5 días: se borran solo los 2 más viejos (los únicos que no están entre los 10 más nuevos, y tienen más de 30 días).
-assert.deepEqual(aDepurar(Array.from({ length: 12 }, (_, i) => dias(i * 5)), hoy), [dias(50), dias(55)])
-assert.deepEqual(aDepurar(Array.from({ length: 40 }, (_, i) => dias(i)), hoy), Array.from({ length: 10 }, (_, i) => dias(30 + i)))
-ok('copia externa: firma SigV4 igual al ejemplo de Amazon; el adaptador R2/S3 guarda, lista con páginas, lee y borra; sin variables queda «pendiente»; retención 10 paquetes o 30 días')
+assert.deepEqual(aDepurar([0, 1, 2].map(dias), new Date('2026-12-31T09:00:00Z')), [])
+ok('copia externa: firma SigV4 igual al ejemplo de Amazon; el adaptador R2/S3 guarda, lista con páginas, lee y borra; sin variables queda «pendiente»')
 
 // Flujo completo con la API y Postgres en memoria.
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database

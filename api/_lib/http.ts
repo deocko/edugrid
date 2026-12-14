@@ -57,7 +57,7 @@ import { incluyeCampus, incluyeGestion } from '../../src/lib/productos.js'
 import { bloqueoTotal, campusSoloLectura, MENSAJE_CAMPUS_VENCIDO } from '../../src/lib/campusPrueba.js'
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
-import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
+import { copiaExternaDe, retencionDe, type CopiaExterna } from './copiaExterna.js'
 import {
   avisosDelDia,
   cambiarCampus,
@@ -73,7 +73,7 @@ import {
   simularSuscripcion,
   type ContextoSuscripcion,
 } from './suscripcion.js'
-import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, leerMonitoreo, respaldosAtrasados, type Alerta } from './monitoreo.js'
+import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, horasDesde, leerMonitoreo, respaldosAtrasados, type Alerta, type FilaMonitoreo } from './monitoreo.js'
 import { anotarError, anotarEscuela, conRegistro } from './registro.js'
 import {
   activarFactor,
@@ -635,6 +635,8 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     const correo = entorno.correo ?? correoDe(v)
     // Mensaje 30: cada respaldo se copia además fuera de Neon (R2/S3; «pendiente» si no está configurado).
     const copia = entorno.copiaExterna ?? copiaExternaDe(v)
+    // Mensaje 66: cuántas copias externas diarias y semanales se conservan.
+    const retencion = retencionDe(v)
     // La liga de invitación se muestra en pantalla fuera de producción: con correo demo, y también en las
     // vistas previas y en desarrollo aunque haya RESEND_API_KEY (el correo de prueba no llega a nadie).
     // En producción nunca: ahí la liga solo viaja por correo.
@@ -742,19 +744,23 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
       if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
       const c = post ? await leerCuerpo(req) : {}
       const ahora = op.ahora()
-      const r = await respaldosAutomaticos(db, ahora, c.forzar === true && v.VERCEL_ENV !== 'production', { copia, presupuestoMs: Number(v.EDUGRID_PRESUPUESTO_CRON_MS) || 20_000 })
+      const r = await respaldosAutomaticos(db, ahora, c.forzar === true && v.VERCEL_ENV !== 'production', { copia, retencion, presupuestoMs: Number(v.EDUGRID_PRESUPUESTO_CRON_MS) || 20_000 })
       // Nunca en silencio: cada fallo (y cada escuela atrasada) se avisa por correo o, sin correo, en el log y en /api/salud.
       const alertas: Alerta[] = alertasDe(
         r.resultados.map((x) => ({ escuela: x.escuela, respaldo: { at: ahora.toISOString(), estado: x.estado, motivo: x.motivo, ...(x.externa ? { externa: x.externa } : {}) }, datos: null })),
         await respaldosAtrasados(db, ahora),
         Number.POSITIVE_INFINITY,
       ).filter((a) => a.nivel === 'critica')
+      // Mensaje 66: además, las escuelas cuya copia externa lleva más de 48 horas sin éxito (según el monitoreo).
+      for (const a of alertasDe(await leerMonitoreo(db), [], Number.POSITIVE_INFINITY, { ahora, configurada: copia.configurada }))
+        if (a.tipo === 'copia-externa' && /horas sin éxito/.test(a.texto)) alertas.push(a)
       const aviso = await avisarFallos(correo, destinatariosAlertas(v), alertas, ahora)
-      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso })
+      const bitacora = await bitacoraCopiaExterna(db, copia, alertas, ahora)
+      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso, bitacora })
     }
     if (metodo === 'GET' && accion === 'respaldo') {
       const q = await quienRespalda(req, db, op, entorno)
-      await pendienteDeEscuela(db, q, op.ahora(), { copia })
+      await pendienteDeEscuela(db, q, op.ahora(), { copia, retencion })
       return responder(h, 200, await estadoRespaldos(db, q.escuela, op.ahora()))
     }
     if (metodo === 'GET' && accion === 'respaldo-descargar')
@@ -826,9 +832,9 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         return responder(h, 200, await cambiarDestino(db, q.escuela, cuerpo, op.ahora()))
       }
       case 'respaldo-probar':
-        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora(), { copia }))
+        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora(), { copia, retencion }))
       case 'respaldo-ahora':
-        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora(), { copia }))
+        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora(), { copia, retencion }))
       case 'respaldo-programacion': {
         const q = await quienRespalda(req, db, op, entorno)
         return responder(h, 200, await cambiarPrograma(db, q.escuela, cuerpo, op.ahora()))
@@ -840,7 +846,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         return responder(h, 200, await simularFalla(db, q.escuela, cuerpo.falla, op.ahora()))
       }
       case 'respaldo-restaurar':
-        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), { copia }))
+        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), { copia, retencion }))
       case 'respaldo-restaurar-externa':
         return responder(h, 200, await restaurarExterna(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), copia))
       case 'rol-asignar':
@@ -926,6 +932,41 @@ const versionDe = (v: Entorno['variables']) => ({
   ...(v.VERCEL_DEPLOYMENT_ID ? { despliegue: v.VERCEL_DEPLOYMENT_ID } : {}),
 })
 
+/**
+ * Mensaje 66: la copia externa que falla, que lleva más de 48 horas sin éxito o que no está configurada
+ * queda en la bitácora de la plataforma (panel de /plataforma), además del correo de alertas. Nunca
+ * rompe el cron: si la bitácora no se puede escribir, queda en el log.
+ */
+async function bitacoraCopiaExterna(db: Ejecutor, copia: CopiaExterna, alertas: Alerta[], ahora: Date): Promise<number> {
+  const entradas: { accion: string; escuela?: string; detalle: string }[] = alertas
+    .filter((a) => a.tipo === 'copia-externa')
+    .map((a) => ({ accion: /horas sin éxito/.test(a.texto) ? 'copia-externa-vencida' : 'copia-externa-fallo', escuela: a.escuela, detalle: a.texto }))
+  if (!copia.configurada) entradas.push({ accion: 'copia-externa-pendiente', detalle: `Copia externa no configurada: ${copia.motivo ?? 'faltan las variables EDUGRID_S3_*'}` })
+  let n = 0
+  for (const e of entradas)
+    await anotarBitacora(db, 'sistema:respaldos', e.accion, ahora, { escuela: e.escuela ?? null, detalle: e.detalle }).then(
+      () => void n++,
+      (err: unknown) => console.error('[edugrid-alerta] no se anotó en la bitácora de la plataforma:', e.accion, err instanceof Error ? err.message : err),
+    )
+  return n
+}
+
+/** Mensaje 66: la copia externa en /api/salud, sin llaves, bucket ni rutas (el detalle por escuela solo con token). */
+function saludCopiaExterna(copia: CopiaExterna, filas: FilaMonitoreo[], ahora: Date, retencion: ReturnType<typeof retencionDe>) {
+  const okAt = filas.flatMap((f) => (f.respaldo?.externaOkAt ? [f.respaldo.externaOkAt] : [])).sort()
+  const ultima = okAt.at(-1) ?? null
+  return {
+    destino: copia.nombre.replace(/\s*\([^)]*\)/g, ''),
+    configurada: copia.configurada,
+    proteccion: !copia.configurada ? null : copia.cifrada ? 'cifrada (AES-256-GCM) en un bucket privado' : 'bucket privado con llaves de acceso (sin cifrado propio)',
+    ...(copia.configurada ? {} : { aviso: copia.motivo ?? 'pendiente de configurar' }),
+    retencion,
+    ultima: ultima ? { at: ultima, horas: horasDesde(ultima, ahora) } : null,
+    // La escuela con la copia buena más vieja: si pasa de 48 horas hay alerta crítica.
+    masAtrasada: okAt[0] ? { at: okAt[0], horas: horasDesde(okAt[0], ahora) } : null,
+  }
+}
+
 /** /api/salud con detalle por escuela: «Authorization: Bearer <EDUGRID_TOKEN_SALUD>» (o ?token=). */
 function saludConDetalle(req: Request, v: Entorno['variables']): boolean {
   const token = (v.EDUGRID_TOKEN_SALUD ?? '').trim()
@@ -955,8 +996,8 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
     const filas = await leerMonitoreo(db)
     const atrasados = await respaldosAtrasados(db, ahora)
     const lentoMs = Number(v.EDUGRID_DATOS_LENTO_MS) || 3000
-    const alertas = alertasDe(filas, atrasados, lentoMs)
-    if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}` })
+    const alertas = alertasDe(filas, atrasados, lentoMs, { ahora, configurada: copia.configurada })
+    if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}`, tipo: 'copia-externa' })
     const tiempos = filas.flatMap((f) => (f.datos ? [f.datos.ms] : [])).sort((a, b) => a - b)
     const respaldos = filas.flatMap((f) => (f.respaldo ? [f.respaldo] : []))
     const detalle = saludConDetalle(req, v)
@@ -973,13 +1014,14 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       // Mensaje 30: qué base usa este entorno (solo una huella, nunca la dirección) y si la vista previa está separada de producción.
       base: baseParaSalud(v),
       version: versionDe(v),
-      copiaExterna: { destino: copia.nombre, configurada: copia.configurada },
+      copiaExterna: saludCopiaExterna(copia, filas, ahora, retencionDe(v)),
       monitoreo: {
         escuelas: filas.length,
         datos: tiempos.length ? { medidas: tiempos.length, msMediana: tiempos[Math.floor(tiempos.length / 2)], msMaximo: tiempos.at(-1), lentoMs } : null,
         respaldos: {
           conRespaldo: respaldos.length,
           ultimo: respaldos.map((r) => r.at).sort().at(-1) ?? null,
+          horasDesdeUltimo: horasDesde(respaldos.map((r) => r.at).sort().at(-1), ahora),
           masViejo: respaldos.map((r) => r.at).sort()[0] ?? null,
           fallidos: respaldos.filter((r) => r.estado === 'fallo' || r.externa?.estado === 'fallo').length,
           atrasados: atrasados.length,

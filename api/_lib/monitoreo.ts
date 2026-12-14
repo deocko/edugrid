@@ -16,6 +16,8 @@ export interface MonitoreoRespaldo {
   estado: EstadoRespaldo | 'fallo'
   motivo?: string
   externa?: CopiaExternaRegistro
+  /** Mensaje 66: última vez que la copia externa salió bien (se conserva aunque los siguientes fallen). */
+  externaOkAt?: string
 }
 
 export interface MonitoreoDatos {
@@ -36,7 +38,9 @@ export async function anotarRespaldo(db: Ejecutor, escuela: string, r: Monitoreo
   await enEscuela(db, escuela, [
     {
       text: `insert into "monitoreo_escuelas" (school_id, respaldo) values ($1, $2::jsonb)
-on conflict (school_id) do update set respaldo = excluded.respaldo, actualizado = now()`,
+on conflict (school_id) do update set respaldo = excluded.respaldo || case
+  when excluded.respaldo ? 'externaOkAt' or "monitoreo_escuelas".respaldo->'externaOkAt' is null then '{}'::jsonb
+  else jsonb_build_object('externaOkAt', "monitoreo_escuelas".respaldo->'externaOkAt') end, actualizado = now()`,
       params: [escuela, JSON.stringify(r)],
     },
   ])
@@ -81,16 +85,39 @@ export interface Alerta {
   nivel: 'critica' | 'aviso'
   escuela?: string
   texto: string
+  /** Mensaje 66: alertas de la copia fuera de Neon (van también a la bitácora de la plataforma). */
+  tipo?: 'copia-externa'
 }
 
-/** Lo que debe ver Diego. «critica» hace fallar el monitor externo; «aviso» solo se muestra. */
-export function alertasDe(filas: FilaMonitoreo[], atrasados: { escuela: string; proximo: string }[], lentoMs: number): Alerta[] {
+/** Mensaje 66: horas sin una copia externa buena a partir de las cuales hay alerta crítica. */
+export const HORAS_SIN_COPIA_EXTERNA = 48
+
+/** Horas completas entre una fecha ISO y ahora (null si no hay fecha). */
+export const horasDesde = (iso: string | null | undefined, ahora: Date): number | null =>
+  iso ? Math.max(0, Math.floor((ahora.getTime() - Date.parse(iso)) / 3_600_000)) : null
+
+/**
+ * Lo que debe ver Diego. «critica» hace fallar el monitor externo; «aviso» solo se muestra.
+ * Mensaje 66: con `externa` (destino configurado), cada escuela cuya última copia externa buena tiene
+ * más de 48 horas también es crítica.
+ */
+export function alertasDe(
+  filas: FilaMonitoreo[],
+  atrasados: { escuela: string; proximo: string }[],
+  lentoMs: number,
+  externa?: { ahora: Date; configurada: boolean },
+): Alerta[] {
   const a: Alerta[] = []
   for (const f of filas) {
     const r = f.respaldo
     if (r?.estado === 'fallo') a.push({ nivel: 'critica', escuela: f.escuela, texto: `El respaldo automático falló: ${r.motivo ?? 'sin motivo'}` })
     else if (r?.estado === 'en-edugrid') a.push({ nivel: 'aviso', escuela: f.escuela, texto: `El destino de la escuela falló y el respaldo quedó en EDUGRID: ${r.motivo ?? ''}`.trim() })
-    if (r?.externa?.estado === 'fallo') a.push({ nivel: 'critica', escuela: f.escuela, texto: `La copia fuera de Neon falló: ${r.externa.motivo ?? 'sin motivo'}` })
+    if (r?.externa?.estado === 'fallo') a.push({ nivel: 'critica', escuela: f.escuela, texto: `La copia fuera de Neon falló: ${r.externa.motivo ?? 'sin motivo'}`, tipo: 'copia-externa' })
+    const horas = horasDesde(r?.externaOkAt, externa?.ahora ?? new Date())
+    // Solo si después de la última copia buena hubo respaldos sin copia buena (si la escuela dejó de
+    // respaldar, eso ya lo avisa «no corrió en su horario»).
+    if (externa?.configurada && horas !== null && horas > HORAS_SIN_COPIA_EXTERNA && r!.at !== r!.externaOkAt)
+      a.push({ nivel: 'critica', escuela: f.escuela, texto: `La copia fuera de Neon lleva ${horas} horas sin éxito (la última buena fue el ${r!.externaOkAt!.slice(0, 16).replace('T', ' ')} UTC)`, tipo: 'copia-externa' })
     if (f.datos && f.datos.ms > lentoMs) a.push({ nivel: 'aviso', escuela: f.escuela, texto: `/api/datos tardó ${f.datos.ms} ms (${Math.round(f.datos.bytes / 1024)} KB)` })
   }
   for (const t of atrasados) a.push({ nivel: 'critica', escuela: t.escuela, texto: `El respaldo automático no corrió en su horario (tocaba el ${t.proximo.slice(0, 16).replace('T', ' ')} UTC)` })
