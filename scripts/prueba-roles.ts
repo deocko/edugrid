@@ -18,7 +18,7 @@ import { PLANTILLAS } from '../src/lib/roles'
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database
 const ejecutor = ejecutorPglite(new PGlite())
 const reloj = Date.parse('2026-12-01T16:00:00Z')
-const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: {}, ahora: () => new Date(reloj) }
+const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: { EDUGRID_DEMO_ESCRITURA: 'si' }, ahora: () => new Date(reloj) }
 const BASE = 'https://edugrid.test/api'
 const log = console.log
 console.warn = () => undefined

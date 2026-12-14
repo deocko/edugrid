@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon'
 import { useIdioma, type CategoriaPregunta } from '../lib/idioma'
 import { ANCHOS_HEROE, BOTON_PUBLICO, MODULOS_PUBLICOS, rutaModulo, srcsetWebp } from '../lib/modulosPublicos'
 import { EncabezadoPublico, PiePublico } from './publico/MarcoPublico'
+import { useTituloPagina } from '../lib/titulo'
 
 /** Las 4 tarjetas de «En 1 plataforma» (ícono y color de cada una); cada una abre su página de información (Mensaje 36). */
 const TARJETAS = MODULOS_PUBLICOS
@@ -34,13 +35,14 @@ function IlustracionHeroe({ alt }: { alt: string }) {
 
 /**
  * Página de inicio pública de edugrid.mx (Mensaje 35; rediseño del Mensaje 44: titular visible, tarjetas con
- * descripción de una línea y flecha). Solo en el dominio sin escuela y sin sesión; «Iniciar sesión» → /iniciar-sesion, «Explorar Plataforma» → /registro-escuela y
- * «Acceder a Demostración» → /demo.
+ * descripción de una línea y flecha). Solo en el dominio sin escuela y sin sesión; «Iniciar sesión» → /iniciar-sesion, «Prueba 30 días gratis» → /registro-escuela y
+ * «Acceder a la demostración» → /demo (Mensaje 62).
  */
 export function Inicio() {
   const { idioma, t } = useIdioma()
   const I = t.inicio
   const boton = BOTON_PUBLICO
+  useTituloPagina(I.tituloPestana, true)
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className="acceso flex min-h-dvh flex-col bg-bg" data-inicio-publico>
       <EncabezadoPublico />
@@ -84,17 +86,18 @@ export function Inicio() {
                   <Link
                     to={rutaModulo(c.id)}
                     aria-label={I.verModulo(I.tarjetas[c.id])}
-                    className={`${c.color} card-tint flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-2xl border p-5 text-inherit no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}
+                    className={`${c.color} card-tint flex min-w-0 flex-1 cursor-pointer items-start gap-4 rounded-2xl border p-5 text-inherit no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}
                     data-inicio-tarjeta={c.id}
                   >
-                    {/* Ícono de línea en el color del módulo, sin pastilla (Mensaje 44). */}
-                    <Icon name={c.icon} size={44} className="text-[var(--s-ink)]" />
+                    {/* Ícono de línea en el color del módulo, sin pastilla (Mensaje 44). Mensaje 62: contenido arriba para que
+                        los títulos de las 4 tarjetas queden a la misma altura aunque la descripción ocupe más renglones. */}
+                    <Icon name={c.icon} size={44} className="shrink-0 text-[var(--s-ink)]" />
                     <div className="min-w-0 flex-1">
                       <h3 className="text-xl font-bold text-heading">{I.tarjetas[c.id]}</h3>
-                      <p className="mt-1 text-sm leading-snug text-ink" data-inicio-descripcion>{I.tarjetasDescripcion[c.id]}</p>
+                      <p className="mt-1 text-sm leading-snug text-ink" data-inicio-descripcion>{I.modulos[c.id].descripcion}</p>
                       <span aria-hidden="true" className="mt-3 block h-1.5 w-full max-w-24 rounded-full bg-[var(--s)]" />
                     </div>
-                    <Icon name="derecha" size={28} className="text-[var(--s-ink)]" />
+                    <Icon name="derecha" size={28} className="shrink-0 self-center text-[var(--s-ink)]" />
                   </Link>
                 </li>
               ))}

@@ -215,7 +215,7 @@ export function RegistroEscuela() {
                     <input type="radio" name="producto" className="mt-1 size-5 accent-[var(--c-primary)]" checked={producto === p} onChange={() => setProducto(p)} data-producto={p} />
                     <span className="grid">
                       <span className="font-semibold text-heading">{C.productos[p].nombre}</span>
-                      <span className="text-xs text-muted">{p === 'base' ? C.productos.base.detalle.split('. ')[0] + '.' : C.campusPrecio}</span>
+                      <span className="text-xs text-muted" data-registro-precio={p}>{C.registroPrecio[p]}</span>
                     </span>
                   </label>
                 ))}

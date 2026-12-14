@@ -34,7 +34,7 @@ const today = new Date('2026-11-24T12:00:00')
 // Niveles, grados y grupos
 const levelDefs = [
   { level: 'maternal', grades: ['Maternal'], age: 2 },
-  { level: 'kinder', grades: ['1° de kinder', '2° de kinder', '3° de kinder'], age: 3 },
+  { level: 'kinder', grades: ['1° de kínder', '2° de kínder', '3° de kínder'], age: 3 },
   { level: 'primaria', grades: ['1° de primaria','2° de primaria','3° de primaria','4° de primaria','5° de primaria','6° de primaria'], age: 6 },
   { level: 'secundaria', grades: ['1° de secundaria','2° de secundaria','3° de secundaria'], age: 12 },
   { level: 'preparatoria', grades: ['1° de preparatoria','2° de preparatoria','3° de preparatoria'], age: 15 },
@@ -271,7 +271,7 @@ const announcements = [
   { id: 'av1', kind: 'aviso', title: 'Junta de Consejo Técnico: no hay clases', body: 'El viernes 27 de noviembre no habrá clases por la sesión de Consejo Técnico Escolar. Las actividades se reanudan el lunes 30.', audience: { type: 'escuela' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-20T09:00:00', requiresAck: true },
   { id: 'av2', kind: 'aviso', title: 'Festival de invierno', body: 'Les invitamos al festival de invierno el sábado 12 de diciembre a las 10:00 en el patio principal. Cada grupo presentará un número.', audience: { type: 'escuela' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-18T12:00:00', requiresAck: false },
   { id: 'av3', kind: 'aviso', title: 'Recordatorio de colegiatura de noviembre', body: 'La colegiatura de noviembre vence el día 10. Si ya pagaste, gracias. Puedes consultar tu estado de cuenta en el portal.', audience: { type: 'escuela' }, authorId: 'adm2', authorName: 'Lic. Andrés Cabrera', authorRole: 'admin', createdAt: '2026-11-05T08:00:00', requiresAck: false },
-  { id: 'av4', kind: 'aviso', title: 'Nuevo horario de entrada en kinder', body: 'A partir del lunes 30 de noviembre la entrada de kinder será de 8:15 a 8:30 por la puerta de preescolar.', audience: { type: 'nivel', level: 'kinder' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-19T10:00:00', requiresAck: true },
+  { id: 'av4', kind: 'aviso', title: 'Nuevo horario de entrada en kínder', body: 'A partir del lunes 30 de noviembre la entrada de kínder será de 8:15 a 8:30 por la puerta de preescolar.', audience: { type: 'nivel', level: 'kinder' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-19T10:00:00', requiresAck: true },
   { id: 'av5', kind: 'aviso', title: 'Feria de ciencias de primaria', body: 'Los grupos de 1° a 6° de primaria presentarán sus proyectos el jueves 3 de diciembre. Familias bienvenidas de 9:00 a 11:00.', audience: { type: 'nivel', level: 'primaria' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-19T12:00:00', requiresAck: false },
   { id: 'av6', kind: 'aviso', title: 'Campaña de vacunación en secundaria', body: 'El martes 1 de diciembre habrá campaña de vacunación para secundaria. Firma y entrega el formato de autorización.', audience: { type: 'nivel', level: 'secundaria' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-17T10:00:00', requiresAck: true },
 ]
@@ -472,7 +472,7 @@ homeworkSubmissions.push({ id: `en-demo-ciencias-${otraAlumna.id}`, homeworkId: 
 
 const db = {
   meta: {
-    seedVersion: 9,
+    seedVersion: 10,
     school: { id: 'esc1', name: 'Colegio Demo EDUGRID', shortName: 'Colegio Demo', cct: 'DEMO-CCT-0000', rvoe: 'DEMO-RVOE-0000', address: 'Av. Ejemplo 123, Col. Demostración, Ciudad de México (DEMO)', phone: '55 0000 0000', email: 'contacto@demo.edugrid.mx', demo: true },
     cfdiConfig: { rfcEmisor: 'DEMO123456T78', razonSocial: 'COLEGIO DEMO EDUGRID S.A. DE C.V.', regimenFiscal: '601', codigoPostal: '03100', serie: 'CFDI-DEMO', nextFolio: 1, pacProvider: 'demo', demo: true },
     branding: { logo: null, primary: '#1769d2', accent: '#35c5d9' },

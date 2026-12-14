@@ -133,6 +133,8 @@ export const cuentaApi = {
   plataformaLog: (token: string, pase: string, folio: string) => pedir<RegistroErrorPublico>('plataforma-log', { token, pase, query: `?folio=${encodeURIComponent(folio)}` }),
   plataformaBitacora: (token: string, pase: string) => pedir<{ entradas: EntradaBitacora[] }>('plataforma-bitacora', { token, pase }),
   plataformaEmergencia: (token: string, pase: string, escuela: string, justificacion: string) => pedir<DiagnosticoEmergencia>('plataforma-emergencia', { cuerpo: { escuela, justificacion }, token, pase }),
+  /** Mensaje 62: vuelve a cargar la semilla del Colegio Demo (la demo pública es de solo lectura). Pide el pase del segundo factor. */
+  plataformaDemoRestablecer: (token: string, pase: string) => pedir<{ ok: true }>('plataforma-demo-restablecer', { cuerpo: {}, token, pase }),
   // Mensaje 40: contratación de EDUGRID y suscripción (solo la administradora de la escuela).
   contratar: (token: string) => pedir<EstadoContratacion>('contratar', { token }),
   contratarOrden: (token: string, c: { plan: PlanPago; alumnosEstimados?: number; lectura: string; aceptaciones?: AceptacionEnviada[] }) =>

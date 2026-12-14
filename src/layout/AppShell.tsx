@@ -16,6 +16,7 @@ import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
 import { barFor, esRutaActiva, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
+import { useTituloPagina } from '../lib/titulo'
 import { MenuAgrupado } from './MenuAgrupado'
 import { InterruptorCampusDemo } from './InterruptorCampusDemo'
 import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
@@ -109,6 +110,9 @@ export function AppShell() {
   const items = navFor(session, tx)
   const groups = navGroupsFor(session, tx)
   const moduleName = moduleForPath(location.pathname)
+  // Mensaje 62: la pestaña dice en qué página está (la opción del menú que más se parece a la ruta).
+  const paginaActual = items.filter((i) => esRutaActiva(i, location.pathname)).sort((a, b) => b.to.length - a.to.length)[0]?.label ?? moduleName
+  useTituloPagina(paginaActual)
   const usuario = userKey(session)
   const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === usuario)).length
   const notes = db.notifications.filter((n) => n.userKey === usuario && !n.readAt).length
@@ -164,7 +168,7 @@ export function AppShell() {
           <div className="px-5 pt-5 pb-4">
             {/* Logo centrado en el bloque (Mensaje 34); el botón de contraer va en la esquina sin moverlo. */}
             <div className="relative flex justify-center">
-              <SchoolLogo height={34} onDark />
+              <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={34} onDark /></Link>
               <button type="button" onClick={alternarCompacto} className="absolute -top-1 -right-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
                 <Icon name="contraerMenu" />
               </button>
@@ -198,7 +202,7 @@ export function AppShell() {
             <Icon name="ajustes" size={18} className={onProfile ? '' : 'text-nav-ink group-hover:text-white'} />
           </Link>
           <p className="mt-2 px-2 text-xs text-nav-ink">
-            <Link to="/privacidad" className="font-semibold text-nav-ink underline">{tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
+            <Link to="/privacidad" className="font-semibold text-nav-ink underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
           </p>
         </div>
         )}
@@ -228,7 +232,7 @@ export function AppShell() {
               {pendientesFuera > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-primary ring-2 ring-surface" />}
             </button>
             <span className="shrink-0 lg:hidden">
-              <SchoolLogo height={28} />
+              <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={28} /></Link>
             </span>
             <span className="hidden lg:inline">
               <DemoBadge label={tx.modoDemo} soloDemo />
@@ -278,7 +282,7 @@ export function AppShell() {
           <p className="mt-8 text-center text-xs text-muted lg:hidden">
             {esDemo ? tx.pieDemo : ''}
             <Link to="/privacidad" className="font-semibold text-link underline">
-              {tx.avisoPrivacidad}
+              {esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}
             </Link>
             {' · '}
             <Link to="/accesibilidad" className="font-semibold text-link underline">
@@ -293,7 +297,7 @@ export function AppShell() {
         <footer className="mx-auto hidden w-full max-w-6xl px-4 pb-6 text-xs text-muted lg:block">
           <span className="block">{brandingOf(db.meta).logo || !esDemo ? db.meta.school.name : tx.pieEdugrid}{esDemo ? tx.pieDemoLargo : ''}</span>
           <span className="mt-1 block">
-            <Link to="/privacidad" className="font-semibold text-link underline">{tx.avisoPrivacidad}</Link>
+            <Link to="/privacidad" className="font-semibold text-link underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>
             {' · '}
             <Link to="/accesibilidad" className="font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>
           </span>
@@ -316,7 +320,7 @@ export function AppShell() {
         <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           <div className="flex items-start gap-2 px-4 pt-4 pb-3">
             <span className="min-w-0 flex-1">
-              <SchoolLogo height={30} onDark />
+              <Link to="/" onClick={cerrarCajon} aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} onDark /></Link>
               <span className="mt-2 block text-sm font-semibold text-white">{db.meta.school.name}</span>
             </span>
             <button type="button" onClick={cerrarCajon} className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.cerrar}>
@@ -345,7 +349,7 @@ export function AppShell() {
               </button>
             </div>
             <p className="px-1 text-xs text-nav-ink">
-              <Link to="/privacidad" onClick={cerrarCajon} className="font-semibold text-nav-ink underline">{tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
+              <Link to="/privacidad" onClick={cerrarCajon} className="font-semibold text-nav-ink underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
             </p>
           </div>
         </div>

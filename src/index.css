@@ -285,6 +285,12 @@ html.a11y-foco label:has(> input:focus-visible) {
 .boton-accesibilidad {
   bottom: calc(env(safe-area-inset-bottom) + 1rem);
 }
+/* Mensaje 62: en el celular, si la pantalla trae el botón en la pastilla de idioma y tema, no hay flotante. */
+@media (max-width: 639.98px) {
+  body:has([data-accesibilidad='pastilla']) .boton-accesibilidad {
+    display: none;
+  }
+}
 @media (max-width: 1023.98px) {
   body:has([data-barra-inferior]) .boton-accesibilidad {
     bottom: calc(env(safe-area-inset-bottom) + 5.25rem);

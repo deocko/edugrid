@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon'
 import { IdiomaSwitch } from '../../components/IdiomaSwitch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { useIdioma } from '../../lib/idioma'
+import { BotonAccesibilidadPastilla } from '../../components/BotonAccesibilidad'
 import { BOTON_PUBLICO } from '../../lib/modulosPublicos'
 
 /**
@@ -34,6 +35,7 @@ export function EncabezadoPublico() {
         <div className="order-5 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line sm:order-3 sm:ml-auto dark:ring-0" data-tema-acceso>
           <IdiomaSwitch />
           <ThemeSwitch className="" />
+          <BotonAccesibilidadPastilla />
         </div>
         <Link
           to="/iniciar-sesion"
@@ -73,7 +75,7 @@ export function PiePublico() {
   )
 }
 
-/** Franja con las 3 acciones del inicio: «Iniciar sesión», «Explorar Plataforma» y «Acceder a Demostración». */
+/** Franja con las 3 acciones del inicio: «Iniciar sesión», «Prueba 30 días gratis» y «Acceder a la demostración». */
 export function AccionesPublicas() {
   const { t } = useIdioma()
   const I = t.inicio

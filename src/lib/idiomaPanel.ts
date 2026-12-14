@@ -383,7 +383,11 @@ export const panelEs = {
   /** Pie en el celular. */
   pieDemo: 'Datos de ejemplo (DEMO). ',
   /** Pie en escritorio. */
-  pieEdugrid: 'EDUGRID · Administra tu Escuela',
+  pieEdugrid: 'EDUGRID · Administra tu escuela',
+  /** Mensaje 62: el logo lleva al inicio. */
+  irAlInicio: 'Ir al inicio',
+  /** Mensaje 62: en la demo, /privacidad es un aviso de ejemplo. */
+  avisoEjemplo: 'Aviso de ejemplo (demo)',
   pieDemoLargo: ' · Datos de ejemplo (DEMO), no corresponden a personas reales.',
   /** Rol de la dirección cuando no tiene puesto ni rol del personal (los puestos y roles son datos de la escuela). */
   rolDireccion: 'Dirección / Administración',
@@ -504,7 +508,9 @@ export const panelEn: typeof panelEs = {
   salirDemo: 'Leave the demo account',
   cerrarSesion: 'Sign out',
   pieDemo: 'Sample data (DEMO). ',
-  pieEdugrid: 'EDUGRID · Run your School',
+  pieEdugrid: 'EDUGRID · Run your school',
+  irAlInicio: 'Go to the home page',
+  avisoEjemplo: 'Sample notice (demo)',
   pieDemoLargo: ' · Sample data (DEMO), not real people.',
   rolDireccion: 'School administration',
   comunes: {

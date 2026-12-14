@@ -13,6 +13,8 @@ import { ThemeSwitch } from '../components/ThemeSwitch'
 import { brandingOf } from '../lib/branding'
 import { IdiomaSwitch } from '../components/IdiomaSwitch'
 import { useIdioma } from '../lib/idioma'
+import { useTituloPagina } from '../lib/titulo'
+import { BotonAccesibilidadPastilla } from '../components/BotonAccesibilidad'
 
 interface RoleCard {
   role: Role
@@ -32,14 +34,13 @@ const CARDS: RoleCard[] = [
 
 /** «Ver demo»: entra al Colegio Demo EDUGRID como cualquier persona, sin contraseña. Todo es DEMO. */
 export function DemoLogin() {
-  const { db, login, resetDemo, repo, pedirDemo, status, error } = useStore()
+  const { db, login, pedirDemo, status, error } = useStore()
   const navigate = useNavigate()
   const { idioma, t } = useIdioma()
   const D = t.demo
+  useTituloPagina(D.tituloPestana)
   const [choice, setChoice] = useState<Record<Role, string>>({ admin: 'adm1', docente: 't14', familia: 'tu0', alumno: 'al1' })
   const [busy, setBusy] = useState<Role | null>(null)
-  const [resetDone, setResetDone] = useState(false)
-  const [confirmReset, setConfirmReset] = useState(false)
   useEffect(() => pedirDemo(), [pedirDemo])
   if (!db) return status === 'error' ? <div className="mx-auto max-w-lg p-6"><Notice tone="peligro">{error}</Notice></div> : <LoadingState label={D.cargando} />
 
@@ -89,9 +90,9 @@ export function DemoLogin() {
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className="acceso min-h-dvh bg-bg">
       <div className="border-b border-line bg-surface text-heading dark:border-transparent dark:bg-navy dark:text-white">
         <div className="relative mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line sm:top-6 dark:ring-0" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /></div>
+          <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line sm:top-6 dark:ring-0" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /><BotonAccesibilidadPastilla /></div>
           <Link to="/iniciar-sesion" className="w-fit text-sm font-semibold text-acento-publico underline">{D.volverACuenta}</Link>
-          <span className="flex flex-wrap items-center justify-center gap-4"><SchoolLogo height={48} /><ByEdugrid /></span>
+          <span className="flex flex-wrap items-center justify-center gap-4"><Link to="/" aria-label={t.layout.irAlInicio(null)} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={48} /></Link><ByEdugrid /></span>
           <div>
             <p className="text-sm font-semibold tracking-wide text-acento-publico uppercase">{branded ? D.portal : D.identificador}</p>
             <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{branded ? db.meta.school.name : D.titulo}</h1>
@@ -157,45 +158,22 @@ export function DemoLogin() {
           ))}
         </div>
 
-        {resetDone && (
-          <div className="mt-6" role="status">
-            <Notice tone="exito" icon="check">{D.restablecido}</Notice>
-          </div>
-        )}
-
-        <div className="mt-8 flex flex-col items-start gap-3 border-t border-line pt-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+        {/* Mensaje 62: la demo pública es de solo lectura (el servidor rechaza escrituras): sin «Restablecer datos demo»
+            ni la etiqueta técnica del origen de los datos. */}
+        <div className="mt-8 flex flex-col items-start gap-3 border-t border-line pt-6 text-sm text-muted">
           <div className="flex items-center gap-2">
             <Isotipo size={22} />
             <span>
               {D.cuidamos}{' '}
-              <Link to="/privacidad" className="font-semibold text-link underline">
+              <Link to="/privacidad" className="font-semibold text-link underline" data-aviso-demo>
                 {D.leeAviso}
               </Link>
-              <span className="mt-1 block text-xs" data-testid="origen-datos">{D.datos} {repo.name}</span>
             </span>
           </div>
-          {confirmReset ? (
-            <div role="alertdialog" aria-labelledby="reset-pregunta" className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 sm:items-end">
-              <p id="reset-pregunta" className="font-semibold text-heading">{D.seguroRestablecer}</p>
-              <p className="text-xs">{D.seBorran}</p>
-              <div className="flex gap-2">
-                <Button variant="secundario" onClick={() => setConfirmReset(false)}>{D.cancelar}</Button>
-                <Button
-                  variant="peligro"
-                  onClick={() => {
-                    setConfirmReset(false)
-                    void resetDemo().then(() => setResetDone(true))
-                  }}
-                >
-                  {D.siRestablecer}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button variant="secundario" onClick={() => { setResetDone(false); setConfirmReset(true) }}>
-              {D.restablecer}
-            </Button>
-          )}
+          <p className="flex items-start gap-2" data-demo-solo-lectura>
+            <Icon name="candado" size={16} className="mt-0.5 shrink-0" />
+            <span>{D.soloLectura}</span>
+          </p>
         </div>
       </main>
     </div>

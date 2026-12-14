@@ -233,7 +233,7 @@ function IdentityForm() {
                   by <Logo height={12} tone="color" />
                 </>
               ) : (
-                'EDUGRID · Administra tu Escuela'
+                'EDUGRID · Administra tu escuela'
               )}
             </div>
           </div>

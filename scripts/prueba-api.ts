@@ -32,7 +32,7 @@ const ejecutor: Ejecutor = {
   transaccion: (qs) => (consultas++, base.transaccion(qs)),
 }
 
-const variables: Record<string, string | undefined> = { EDUGRID_ORIGENES: 'https://deocko.github.io' }
+const variables: Record<string, string | undefined> = { EDUGRID_DEMO_ESCRITURA: 'si', EDUGRID_ORIGENES: 'https://deocko.github.io' }
 const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables }
 const BASE = 'https://edugrid.test/api'
 

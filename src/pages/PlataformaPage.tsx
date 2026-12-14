@@ -222,7 +222,7 @@ function SegundoFactor({ token, estado, onPase }: { token: string; estado: Estad
 
 // ───────────────────────── Panel ─────────────────────────
 
-type Pestana = 'escuelas' | 'errores' | 'bitacora' | 'emergencia' | 'conekta'
+type Pestana = 'escuelas' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'demo'
 
 function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduca: () => void }) {
   const [pestana, setPestana] = useState<Pestana>('escuelas')
@@ -265,6 +265,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
           { value: 'bitacora', label: 'Bitácora' },
           { value: 'emergencia', label: 'Acceso de emergencia' },
           { value: 'conekta', label: 'Conekta de EDUGRID' },
+          { value: 'demo', label: 'Demo pública' },
         ]}
       />
       {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
@@ -273,6 +274,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
       {pestana === 'bitacora' && <TabBitacora token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'emergencia' && <TabEmergencia token={token} pase={pase} escuelas={tablero?.escuelas ?? []} onFallo={fallo} />}
       {pestana === 'conekta' && <TabConekta token={token} pase={pase} onFallo={fallo} />}
+      {pestana === 'demo' && <TabDemo token={token} pase={pase} onFallo={fallo} />}
     </div>
   )
 }
@@ -634,6 +636,48 @@ function TabConekta({ token, pase, onFallo }: { token: string; pase: string; onF
         />
         <p className="text-xs text-muted">Aquí solo se configuran las llaves. El cobro de la suscripción es otro paso.</p>
       </div>
+    </Card>
+  )
+}
+
+/**
+ * Mensaje 62: la demo pública es de solo lectura para visitantes; solo aquí, con el segundo factor, se vuelve a
+ * cargar su semilla (por ejemplo, después de una actualización de los datos de ejemplo). Queda en la bitácora.
+ */
+function TabDemo({ token, pase, onFallo }: { token: string; pase: string; onFallo: (e: unknown) => void }) {
+  const [confirmar, setConfirmar] = useState(false)
+  const [estado, setEstado] = useState<'' | 'ocupado' | 'listo'>('')
+  const [error, setError] = useState('')
+  const restablecer = async () => {
+    setEstado('ocupado')
+    setError('')
+    try {
+      await cuentaApi.plataformaDemoRestablecer(token, pase)
+      setEstado('listo')
+      setConfirmar(false)
+    } catch (e) {
+      setEstado('')
+      if (pidePase(e)) onFallo(e)
+      else setError(mensajeDe(e))
+    }
+  }
+  return (
+    <Card>
+      <section className="grid gap-3" aria-labelledby="demo-publica" data-plataforma-demo>
+        <h2 id="demo-publica" className="text-lg font-bold text-heading">Demo pública</h2>
+        <p className="text-sm text-muted">Las personas que visitan la demo solo pueden consultar: el servidor no guarda sus cambios. Aquí puedes volver a cargar los datos de ejemplo del Colegio Demo.</p>
+        {estado === 'listo' && <div role="status"><Notice tone="exito" icon="check">Listo: el Colegio Demo volvió a sus datos de ejemplo.</Notice></div>}
+        {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
+        {confirmar ? (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirmar">
+            <span className="text-sm font-semibold text-heading">Se borran los datos actuales de la demo. ¿Continuar?</span>
+            <Button variant="secundario" onClick={() => setConfirmar(false)}>Cancelar</Button>
+            <Button variant="peligro" disabled={estado === 'ocupado'} onClick={() => void restablecer()}>{estado === 'ocupado' ? 'Restableciendo…' : 'Sí, restablecer'}</Button>
+          </div>
+        ) : (
+          <Button variant="secundario" className="w-fit" onClick={() => { setEstado(''); setConfirmar(true) }}>Restablecer datos de la demo</Button>
+        )}
+      </section>
     </Card>
   )
 }
