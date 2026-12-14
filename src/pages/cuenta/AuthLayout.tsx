@@ -5,6 +5,8 @@ import { Icon } from '../../components/Icon'
 import { IdiomaSwitch } from '../../components/IdiomaSwitch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { useIdioma } from '../../lib/idioma'
+import { useTituloPagina } from '../../lib/titulo'
+import { BotonAccesibilidadPastilla } from '../../components/BotonAccesibilidad'
 import { brandCss, DEFAULT_BRANDING } from '../../lib/branding'
 import { useEscuelaDeDireccion } from '../../lib/direccion'
 
@@ -15,6 +17,8 @@ import { useEscuelaDeDireccion } from '../../lib/direccion'
  * Si la app entró por la dirección de una escuela (<subdominio>.edugrid.mx o ?escuela=), usa su logo y sus colores.
  */
 export function AuthLayout({ title, subtitle, children, wide = false }: { title: string; subtitle?: ReactNode; children: ReactNode; wide?: boolean }) {
+  // Mensaje 62: la pestaña lleva el título de la pantalla (Login lo cambia por «Iniciar sesión»).
+  useTituloPagina(title)
   const direccion = useEscuelaDeDireccion()
   const { idioma, t } = useIdioma()
   const escuela = direccion.estado === 'existe' ? direccion : null
@@ -31,8 +35,10 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
           <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line lg:top-6 lg:right-6 dark:ring-0" data-tema-acceso>
             <IdiomaSwitch />
             <ThemeSwitch className="" />
+            <BotonAccesibilidadPastilla />
           </div>
-          <Link to="/iniciar-sesion" className="inline-flex w-fit self-center no-underline" aria-label={t.layout.irAIniciar(escuela?.nombre ?? null)}>
+          {/* Mensaje 62: el logo lleva al inicio (#/) en todas las pantallas. */}
+          <Link to="/" className="inline-flex w-fit self-center no-underline" aria-label={t.layout.irAlInicio(escuela?.nombre ?? null)} data-logo-inicio>
             {marca.logo ? (
               // Los logos de escuela suelen venir para fondo blanco: van sobre una placa clara (patrón SchoolLogo).
               <span className="inline-flex items-center rounded-2xl bg-white px-3 py-2 shadow-sm">
@@ -61,9 +67,14 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
           {children}
         </div>
         <footer className={`mx-auto mt-6 w-full ${ancho} text-center text-xs text-muted`}>
-          <p>
-            <Link to="/privacidad" className="font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link> · <Link to="/accesibilidad" className="font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link> · {t.layout.esloganAcceso}
-          </p>
+          {/* Mensaje 62: aviso real de la plataforma y términos (el de ejemplo, /privacidad, queda solo en la demo). */}
+          <nav aria-label={t.inicio.legal} className="flex flex-wrap items-center justify-center gap-x-3" data-pie-acceso>
+            <Link to="/aviso-privacidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link>
+            <Link to="/terminos" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.layout.terminos}</Link>
+            <Link to="/accesibilidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>
+          </nav>
+          <p>{t.layout.esloganAcceso}</p>
+          <p className="mt-1" data-derechos>{t.inicio.derechos(new Date().getFullYear())}</p>
           {marca.logo && (
             <p className="mt-2 inline-flex items-center gap-1.5" data-by-edugrid>
               by <span className="sr-only">EDUGRID</span>

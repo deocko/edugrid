@@ -24,7 +24,7 @@ const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Databa
 const pg = new PGlite()
 const ejecutor = ejecutorPglite(pg)
 let reloj = Date.parse('2026-11-25T10:00:00Z')
-const variables: Record<string, string | undefined> = { EDUGRID_SIMULAR_PRUEBA: 'si' }
+const variables: Record<string, string | undefined> = { EDUGRID_DEMO_ESCRITURA: 'si', EDUGRID_SIMULAR_PRUEBA: 'si' }
 const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables, ahora: () => new Date(reloj) }
 const BASE = 'https://edugrid.test/api'
 let pasos = 0

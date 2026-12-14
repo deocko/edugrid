@@ -33,8 +33,10 @@ for (const c of casos) {
   })
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errores.push(`${c.nombre}: ${e.message}`))
-  await p.goto(`${BASE}#/`)
-  const boton = p.locator('[data-boton-accesibilidad]')
+  // Mensaje 62: a 390 px las páginas con pastilla de idioma y tema llevan el botón ahí; el flotante (el que se
+  // revisa aquí) sigue en las que no la tienen, como /accesibilidad.
+  await p.goto(`${BASE}#${c.viewport.width < 640 ? '/accesibilidad' : '/'}`)
+  const boton = p.locator('[data-boton-accesibilidad="flotante"]')
   await boton.waitFor()
 
   // El pictograma: cabeza de anillo, brazos en sonrisa, cuerpo corto y piernas en V invertida.
@@ -90,7 +92,7 @@ for (const c of casos) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
   const p = await ctx.newPage()
   await p.goto(`${BASE}#/`)
-  const boton = p.locator('[data-boton-accesibilidad]')
+  const boton = p.locator('[data-boton-accesibilidad="flotante"]')
   await boton.hover()
   await p.waitForTimeout(300)
   const t = await boton.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)

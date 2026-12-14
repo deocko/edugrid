@@ -4,6 +4,7 @@ import { brandCss, brandingOf, brandTokens } from '../lib/branding'
 import { useStore } from '../state/context'
 import type { Meta } from '../data/types'
 import { Logo } from './Logo'
+import { fijarMarcaTitulo, TITULO_BASE } from '../lib/titulo'
 
 const useMeta = (): Meta | null => useStore().db?.meta ?? null
 
@@ -18,7 +19,8 @@ export function BrandStyle() {
   const logo = !!b.logo
   const nav = css ? brandTokens(b).nav : '#101D32'
   useEffect(() => {
-    document.title = logo ? `${shortName} · by EDUGRID` : 'EDUGRID · Administra tu Escuela'
+    // Mensaje 62: el título base y la marca de las páginas los arma lib/titulo (cada pantalla pone su nombre).
+    fijarMarcaTitulo(logo ? `${shortName} · by EDUGRID` : TITULO_BASE, logo ? shortName : 'EDUGRID')
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nav)
   }, [logo, nav, shortName])
   return css ? <style data-marca-escuela>{css}</style> : null

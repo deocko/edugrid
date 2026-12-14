@@ -101,13 +101,13 @@ export const userKey = (session: Session) => `${session.role}:${session.personId
 
 export const audienceLabel = (db: Database, a: Announcement['audience']) => {
   if (a.type === 'escuela') return 'Toda la escuela'
-  if (a.type === 'nivel') return a.level === 'kinder' ? 'Preescolar (maternal y kinder)' : `Nivel ${LEVEL_LABEL[a.level].toLowerCase()}`
+  if (a.type === 'nivel') return a.level === 'kinder' ? 'Preescolar (maternal y kínder)' : `Nivel ${LEVEL_LABEL[a.level].toLowerCase()}`
   return groupLabel(db, a.groupId)
 }
 
 export const LEVEL_LABEL: Record<Level, string> = {
   maternal: 'Maternal',
-  kinder: 'Kinder',
+  kinder: 'Kínder',
   primaria: 'Primaria',
   secundaria: 'Secundaria',
   preparatoria: 'Preparatoria',

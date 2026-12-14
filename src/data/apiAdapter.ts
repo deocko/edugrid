@@ -51,6 +51,14 @@ export class ApiRepository implements EdugridRepository {
   private otraVez = false
   private readonly oyentes = new Set<(e: EventoRepositorio) => void>()
 
+  /**
+   * Mensaje 62: la demo pública es de solo lectura (el servidor lo avisa con «x-edugrid-demo: solo-lectura» y
+   * rechaza las escrituras). Así, cada cambio se queda solo en este navegador y no se manda.
+   */
+  soloLectura = false
+  /** Hubo cambios solo locales (demo): no se reemplazan con lo del servidor hasta restablecer o recargar. */
+  private cambiosLocales = false
+
   /** Token de la sesión real. Sin token, la API atiende al Colegio Demo. */
   private readonly token: string | null
 
@@ -83,6 +91,7 @@ export class ApiRepository implements EdugridRepository {
       throw new Error('Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
     }
     const cuerpo = (await res.json().catch(() => null)) as { error?: string; folio?: string } | null
+    if (!this.token && (!init?.method || init.method === 'GET') && res.ok) this.soloLectura = res.headers.get('x-edugrid-demo') === 'solo-lectura'
     if (res.status === 401 && this.token) this.emitir({ tipo: 'sesion' })
     if (res.status === 402) this.emitir({ tipo: 'prueba' })
     if (!res.ok) throw new Error(conFolio(cuerpo?.error ?? `El servidor respondió con error ${res.status}.`, res.status, cuerpo?.folio))
@@ -100,6 +109,11 @@ export class ApiRepository implements EdugridRepository {
   /** Pone el cambio en el lote que sale en cuanto termine el anterior. */
   private encolar(cambio: Cambio): void {
     this.version++
+    // Demo pública de solo lectura: el cambio ya está en la copia local y no viaja al servidor.
+    if (this.soloLectura) {
+      this.cambiosLocales = true
+      return
+    }
     this.lote.push(cambio)
     if (this.loteActual) return
     const envio = this.cola.then(async () => {
@@ -161,7 +175,7 @@ export class ApiRepository implements EdugridRepository {
   }
 
   private async leerDeNuevo(): Promise<void> {
-    if (this.ocupada() || !this.cache) return
+    if (this.ocupada() || !this.cache || this.cambiosLocales) return
     const version = this.version
     try {
       const db = await this.pedir<Database>()
@@ -237,6 +251,13 @@ export class ApiRepository implements EdugridRepository {
   async reset(): Promise<void> {
     await this.cola
     this.version++
+    if (this.soloLectura) {
+      // Sin escrituras: «restablecer» solo descarta los cambios que se hicieron en este navegador.
+      this.cache = await this.pedir<Database>()
+      this.cargadoEn = Date.now()
+      this.cambiosLocales = false
+      return
+    }
     await this.pedir({ method: 'POST', body: JSON.stringify({ op: 'reiniciar' }) })
     this.cache = await this.pedir<Database>()
     this.cargadoEn = Date.now()

@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, Route, Routes } from 'react-router'
+import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import { RequireRole } from './components/guards'
 import { Button, ErrorState, LoadingState } from './components/ui'
 import { AppShell } from './layout/AppShell'
@@ -50,6 +50,7 @@ import { Contratar } from './pages/cuenta/Contratar'
 import { SuscripcionPage } from './pages/admin/SuscripcionPage'
 import { AvisoPrivacidad } from './pages/AvisoPrivacidad'
 import { Accesibilidad } from './pages/Accesibilidad'
+import { NoEncontrada } from './pages/NoEncontrada'
 import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './pages/student/StudentPages'
 import { useStore } from './state/context'
 import { BrandStyle } from './brand/SchoolBrand'
@@ -69,7 +70,7 @@ import { bloqueoTotal } from './lib/campusPrueba'
 import { UsuariosCampus } from './pages/campus/UsuariosCampus'
 
 export function App() {
-  const { status, error, session, resetDemo, esDemo, cuenta, logout } = useStore()
+  const { status, error, session, esDemo, cuenta, logout } = useStore()
 
   // La prueba de 30 días terminó: no se entra a los datos de la escuela. Mensaje 54: salvo al campus (en solo
   // lectura) y a la suscripción, si la escuela tiene prueba de campus registrada; ahí la sesión usa el derecho «campus».
@@ -96,8 +97,8 @@ export function App() {
           title={esDemo ? 'No pudimos abrir los datos de la demo' : 'No pudimos abrir los datos de tu escuela'}
           action={
             esDemo ? (
-              <Button variant="secundario" onClick={() => void resetDemo().then(() => location.reload())}>
-                Restablecer datos demo
+              <Button variant="secundario" onClick={() => location.reload()}>
+                Volver a cargar
               </Button>
             ) : (
               <Button variant="secundario" onClick={logout}>
@@ -140,9 +141,11 @@ export function App() {
         {!session && <Route path="/privacidad" element={<Privacy />} />}
         {/* Mensaje 41: declaración y ayuda de accesibilidad (sin sesión aquí; con sesión dentro del marco de la app). */}
         {!session && <Route path="/accesibilidad" element={<Accesibilidad />} />}
-        <Route element={session ? <AppShell /> : <Navigate to="/iniciar-sesion" replace />}>
+        {/* Mensaje 62: sin sesión, una ruta de la app pide iniciar sesión y una ruta que no existe muestra «No encontramos
+            esta página» (antes mandaba al inicio de sesión). */}
+        <Route element={session ? <AppShell /> : <Outlet />}>
           {/* Mensaje 48: el derecho de la escuela (gestión, campus o ambos) decide qué rutas se abren. */}
-          <Route element={<GuardaProducto />}>
+          <Route element={session ? <GuardaProducto /> : <Navigate to="/iniciar-sesion" replace />}>
           {/* Mensaje 47: aula virtual del campus (solo con la cuenta de la escuela; sin sesión, /modulo/campus sigue siendo la página pública).
               Mensaje 48: CampusPage es el aula del 47 más el aviso de solo campus. */}
           {session && <Route path="/modulo/campus" element={<CampusPage />} />}
@@ -207,8 +210,8 @@ export function App() {
           <Route path="/pagos/recibo/:id" element={<RequireRole roles={['admin', 'familia', 'alumno']}><ReceiptPage /></RequireRole>} />
           <Route path="/facturacion" element={<RequireRole roles={['admin']}><InvoicesPage /></RequireRole>} />
           <Route path="/facturacion/configuracion" element={<RequireRole roles={['admin']}><CfdiConfigPage /></RequireRole>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
+          <Route path="*" element={<NoEncontrada />} />
         </Route>
       </Routes>
     </HashRouter>

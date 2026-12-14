@@ -22,8 +22,22 @@ export function BotonAccesibilidadFlotante() {
 /** Margen mínimo entre el desplegable y la orilla de la ventana (0.75rem, como el ancho máximo del panel). */
 const ORILLA = 12
 
-export function BotonAccesibilidad({ variante = 'flotante' }: { variante?: 'flotante' | 'barra' }) {
-  const enBarra = variante === 'barra'
+/**
+ * Mensaje 62: en el celular (menos de 640 px), las pantallas públicas llevan el botón dentro de la pastilla de
+ * idioma y tema (variante «pastilla»), así nunca tapa flechas de tarjetas ni el texto del pie. Desde 640 px
+ * sigue el flotante. La regla de index.css oculta el flotante en el celular cuando hay pastilla.
+ */
+export function BotonAccesibilidadPastilla() {
+  return (
+    <span className="inline-flex sm:hidden" data-accesibilidad-pastilla>
+      <BotonAccesibilidad variante="pastilla" />
+    </span>
+  )
+}
+
+export function BotonAccesibilidad({ variante = 'flotante' }: { variante?: 'flotante' | 'barra' | 'pastilla' }) {
+  const enBarra = variante !== 'flotante'
+  const pastilla = variante === 'pastilla'
   const { t } = useIdioma()
   const A = t.accesibilidad
   const o = useAccesibilidad()
@@ -90,7 +104,7 @@ export function BotonAccesibilidad({ variante = 'flotante' }: { variante?: 'flot
   return (
     <div
       className={enBarra ? 'relative inline-flex' : 'boton-accesibilidad no-print fixed right-3 z-[45] flex flex-col items-end gap-2 sm:right-4'}
-      data-accesibilidad={enBarra ? 'barra' : 'flotante'}
+      data-accesibilidad={variante}
     >
       {abierto && (
         <div
@@ -148,10 +162,10 @@ export function BotonAccesibilidad({ variante = 'flotante' }: { variante?: 'flot
         aria-controls={abierto ? `${id}-panel` : undefined}
         aria-label={A.boton}
         title={A.boton}
-        className={enBarra ? `${BOTON_BARRA} inline-flex` : 'boton-a11y inline-flex size-12 items-center justify-center rounded-full text-white shadow-[0_6px_20px_rgb(16_29_50/0.3)]'}
-        data-boton-accesibilidad={enBarra ? 'barra' : 'flotante'}
+        className={pastilla ? 'inline-flex size-9 items-center justify-center rounded-full text-heading hover:bg-surface-2' : enBarra ? `${BOTON_BARRA} inline-flex` : 'boton-a11y inline-flex size-12 items-center justify-center rounded-full text-white shadow-[0_6px_20px_rgb(16_29_50/0.3)]'}
+        data-boton-accesibilidad={variante}
       >
-        <Icon name="accesibilidad" size={enBarra ? undefined : 26} />
+        <Icon name="accesibilidad" size={pastilla ? 20 : enBarra ? undefined : 26} />
       </button>
     </div>
   )
