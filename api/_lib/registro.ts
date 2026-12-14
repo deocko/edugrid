@@ -298,3 +298,45 @@ export function conRegistro<E extends OpcionesRegistro>(manejador: (req: Request
     return new Response(JSON.stringify({ ...cuerpo, folio: traza.folio }), { status: res.status, statusText: res.statusText, headers: h })
   }
 }
+
+/**
+ * Mensaje 65 — un correo que no salió NO es un error de la respuesta (recuperar contraseña siempre responde
+ * 200 con el mismo texto, para no revelar qué correos existen), pero sí debe quedar diagnosticado. Anota en
+ * «registro_errores» un renglón por cada causa distinta: estado y código del proveedor, su mensaje ya limpio y
+ * el diagnóstico en español. Nunca el destinatario, la liga ni la llave; tampoco la escuela (no hay sesión).
+ * Devuelve los folios anotados.
+ */
+export async function anotarFallosCorreo(
+  db: Ejecutor | null,
+  req: Request,
+  ahora: Date,
+  fallos: { estado: number; codigo: string; mensaje: string; causa: string; diagnostico: string }[],
+  produccion: boolean,
+): Promise<string[]> {
+  const unicos = [...new Map(fallos.map((f) => [`${f.causa}|${f.codigo}|${f.estado}`, f])).values()]
+  const folios: string[] = []
+  for (const f of unicos) {
+    const configuracion = f.causa === 'llave-ausente' || f.causa === 'remitente-invalido'
+    const severidad: Severidad =
+      f.causa === 'llave-ausente' ? (produccion ? 'critico' : 'aviso') : configuracion || f.causa === 'llave-invalida' || f.causa === 'dominio-sin-verificar' || f.causa === 'remitente-rechazado' ? 'critico' : 'error'
+    const folio = nuevoFolio(ahora)
+    folios.push(folio)
+    await guardarError(db, {
+      folio,
+      at: ahora.toISOString(),
+      escuela: null,
+      endpoint: endpointDe(req),
+      metodo: req.method.slice(0, 10),
+      // Sin respuesta del proveedor (falta configuración o no hubo red): 503, como el resto de faltas de configuración.
+      estado: f.estado || 503,
+      codigo: `RESEND_${f.codigo}`.slice(0, 40),
+      capa: configuracion ? 'aplicacion' : 'proveedor',
+      severidad,
+      mensaje: limpiar(`Correo no enviado (Resend ${f.estado || 'sin llamada'} ${f.codigo}): ${f.mensaje}`),
+      traza: null,
+      diagnostico: f.diagnostico,
+      ms: 0,
+    })
+  }
+  return folios
+}

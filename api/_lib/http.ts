@@ -21,7 +21,7 @@ import {
   type ContextoConekta,
 } from './conekta.js'
 import { esTabla } from './tablas.js'
-import { correoDe, type AdaptadorCorreo } from './correo.js'
+import { correoDe, estadoCorreo, type AdaptadorCorreo } from './correo.js'
 import { recaptchaDe, type VerificadorRecaptcha } from './recaptcha.js'
 import {
   aceptarInvitacion,
@@ -74,7 +74,7 @@ import {
   type ContextoSuscripcion,
 } from './suscripcion.js'
 import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, leerMonitoreo, respaldosAtrasados, type Alerta } from './monitoreo.js'
-import { anotarError, anotarEscuela, conRegistro } from './registro.js'
+import { anotarError, anotarEscuela, anotarFallosCorreo, conRegistro } from './registro.js'
 import {
   activarFactor,
   altaFactor,
@@ -112,7 +112,15 @@ export interface Entorno {
   copiaExterna?: CopiaExterna
   /** Solo pruebas: catálogo de tarifas para simular un cambio de tarifas (si no, TARIFAS de src/lib/planes.ts). */
   tarifas?: CatalogoTarifas
+  /** Solo pruebas: tiempo mínimo de respuesta de «recuperar» (por omisión RECUPERAR_MINIMO_MS). */
+  recuperarMinimoMs?: number
 }
+
+/**
+ * Mensaje 65: «recuperar» tarda al menos esto exista o no la cuenta. Con cuenta se escribe en la base y se llama
+ * a Resend; sin cuenta no; sin este piso, el tiempo de respuesta revelaría qué correos están registrados.
+ */
+export const RECUPERAR_MINIMO_MS = 1200
 
 class Invalida extends Error {}
 
@@ -785,8 +793,14 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
       case 'perfil':
         return responder(h, 200, conPlataforma(await cambiarPerfil(db, await sesionDe(req, db, op), cuerpo.perfilId, op), v))
       case 'recuperar': {
-        // Misma respuesta exista o no el correo, y nunca con la liga (solo viaja por correo).
-        await recuperar(db, cuerpo.correo, ligas, op)
+        // Misma respuesta exista o no el correo, salga o no el correo, y nunca con la liga (solo viaja por correo).
+        // Mensaje 65: si el correo no salió, el motivo queda en el registro de errores (con folio, sin datos personales).
+        const inicio = Date.now()
+        const envios = await recuperar(db, cuerpo.correo, ligas, op)
+        const fallos = envios.flatMap((e) => (!e.enviado && e.error ? [e.error] : []))
+        if (fallos.length) await anotarFallosCorreo(db, req, op.ahora(), fallos, v.VERCEL_ENV === 'production')
+        const espera = (entorno.recuperarMinimoMs ?? RECUPERAR_MINIMO_MS) - (Date.now() - inicio)
+        if (espera > 0) await new Promise((listo) => setTimeout(listo, espera))
         return responder(h, 200, { ok: true, demo: correo.demo, mensaje: 'Si el correo existe, recibirás una liga para restablecer tu contraseña.' })
       }
       case 'restablecer':
@@ -957,6 +971,8 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
     const lentoMs = Number(v.EDUGRID_DATOS_LENTO_MS) || 3000
     const alertas = alertasDe(filas, atrasados, lentoMs)
     if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}` })
+    const salCorreo = estadoCorreo(v)
+    if (!salCorreo.listo) alertas.push({ nivel: v.VERCEL_ENV === 'production' ? 'critica' : 'aviso', texto: `Correo: ${salCorreo.diagnostico}` })
     const tiempos = filas.flatMap((f) => (f.datos ? [f.datos.ms] : [])).sort((a, b) => a - b)
     const respaldos = filas.flatMap((f) => (f.respaldo ? [f.respaldo] : []))
     const detalle = saludConDetalle(req, v)
@@ -969,6 +985,9 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       migracionEsperada: MIGRACIONES.at(-1)?.version ?? 0,
       // Mensaje 28: si las llaves VAPID están completas (nunca se muestra ningún valor).
       push: entorno.push || pushActivo(entorno.variables) ? 'activo' : 'apagado (faltan llaves VAPID)',
+      // Mensaje 65: si el correo puede salir (llave presente/ausente, remitente configurado/por omisión/inválido y su
+      // dominio). Nunca la llave ni la dirección completa. Que el dominio esté verificado solo lo sabe Resend.
+      correo: salCorreo,
       registros: conteos,
       // Mensaje 30: qué base usa este entorno (solo una huella, nunca la dirección) y si la vista previa está separada de producción.
       base: baseParaSalud(v),

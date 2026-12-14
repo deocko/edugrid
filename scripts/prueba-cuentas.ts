@@ -201,8 +201,8 @@ reloj += 61 * 60_000
 await cuenta('recuperar', { correo: 'dir@faro.demo' })
 const tokVence = ultimoToken('dir@faro.demo', 'restablecer')
 reloj += 61 * 60_000
-assert.equal((await cuenta('restablecer', { token: tokVence, contrasena: 'Otra-Mas-2026' })).status, 410) // vence en 1 hora
-ok('recuperar contraseña: la liga llega solo por correo, sirve una vez y vence en 1 hora; la pantalla no revela si el correo existe')
+assert.equal((await cuenta('restablecer', { token: tokVence, contrasena: 'Otra-Mas-2026' })).status, 410) // vence a los 30 minutos (Mensaje 65)
+ok('recuperar contraseña: la liga llega solo por correo, sirve una vez y vence a los 30 minutos; la pantalla no revela si el correo existe')
 
 // 6b. Resend: la llave sale de RESEND_API_KEY; sin llave, modo demo
 assert.equal(correoDe({}).demo, true)
