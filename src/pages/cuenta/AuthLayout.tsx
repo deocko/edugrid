@@ -69,6 +69,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
         <footer className={`mx-auto mt-6 w-full ${ancho} text-center text-xs text-muted`}>
           {/* Mensaje 62: aviso real de la plataforma y términos (el de ejemplo, /privacidad, queda solo en la demo). */}
           <nav aria-label={t.inicio.legal} className="flex flex-wrap items-center justify-center gap-x-3" data-pie-acceso>
+            <Link to="/precios" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-precios>{t.precios.enlace}</Link>
             <Link to="/aviso-privacidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link>
             <Link to="/terminos" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.layout.terminos}</Link>
             <Link to="/accesibilidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>

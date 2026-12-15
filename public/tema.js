@@ -1,3 +1,15 @@
+// Mensaje 71: las páginas públicas con dirección propia (dist/precios/index.html…, para los buscadores) traen
+// <meta name="edugrid-ruta">. Quien las abre pasa a la misma pantalla de la app (#/precios).
+try {
+  var marca = document.querySelector('meta[name="edugrid-ruta"]')
+  var destino = marca && marca.getAttribute('content')
+  if (destino && /^\/[a-z0-9/-]+$/.test(destino)) {
+    var camino = location.pathname.replace(/\/+$/, '')
+    var raiz = camino.slice(0, camino.length - destino.length) + '/'
+    if (camino.slice(-destino.length) === destino) location.replace(raiz + location.search + '#' + destino)
+  }
+} catch (e) {}
+
 // Aplica el tema oscuro antes de pintar la página (sin parpadeo). Va en archivo aparte, no en línea,
 // para que la política de seguridad de contenido (CSP) pueda exigir scripts solo del mismo sitio.
 // Mensaje 41: también aplica las opciones de accesibilidad guardadas en este navegador (el contraste alto

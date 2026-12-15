@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react'
 import { panelEn, panelEs } from './idiomaPanel'
 import { contratacionEn, contratacionEs } from './idiomaContratacion'
+import { preciosEn, preciosEs } from './idiomaPrecios'
 import type { TipoPerfil } from '../data/cuentaTipos'
 import type { Level } from '../data/types'
 
@@ -242,12 +243,16 @@ const es = {
     licenciaTitulo: 'Licencia de Uso',
     licenciaSub: 'Se emite con folio tras cada pago',
     version: (v: string) => `Versión ${v}`,
+    /** Mensaje 71: enlaces a los documentos que se citan entre sí. */
+    relacionados: 'Documentos relacionados',
     borrador: 'BORRADOR — pendiente de revisión legal antes de la primera venta real. Los datos entre corchetes ([RAZÓN SOCIAL], [DOMICILIO], [CORREO], [TELÉFONO]) se completarán antes de publicarse.',
     soloEspanol: '',
   },
   panel: panelEs,
   /** Mensaje 40: contratación (/contratar), suscripción y banner de suspensión. */
   contratacion: contratacionEs,
+  /** Mensaje 71: página pública de precios (/precios). */
+  precios: preciosEs,
   recaptcha: {
     errNoDisponible: 'No se pudo cargar la verificación de seguridad (reCAPTCHA). Revisa tu conexión e intenta de nuevo.',
   },
@@ -273,7 +278,7 @@ const es = {
       {
         categoria: 'general',
         pregunta: '¿Qué es EDUGRID?',
-        respuesta: 'EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con aula virtual y campus virtual como módulos opcionales.',
+        respuesta: 'EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con el campus virtual como módulo opcional.',
       },
       {
         categoria: 'niveles',
@@ -287,8 +292,8 @@ const es = {
       },
       {
         categoria: 'general',
-        pregunta: '¿EDUGRID incluye aula virtual?',
-        respuesta: 'Sí, como módulo opcional: cursos con materiales, tareas y calificaciones, y un campus virtual para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela.',
+        pregunta: '¿EDUGRID incluye campus virtual?',
+        respuesta: 'Sí, como módulo opcional: el campus virtual reúne cursos con materiales, tareas y calificaciones para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela.',
       },
       {
         categoria: 'soporte',
@@ -300,9 +305,12 @@ const es = {
     preguntasCategorias: { todos: 'Todos', general: 'General', niveles: 'Niveles escolares', soporte: 'Soporte', marca: 'Sobre la marca' } as Record<'todos' | CategoriaPregunta, string>,
     preguntasFiltro: 'Filtrar preguntas por categoría',
     preguntasMostrando: (n: number) => (n === 1 ? 'Se muestra 1 pregunta' : `Se muestran ${n} preguntas`),
-    contactoTitulo: '¿Aún tienes dudas? Contáctanos',
-    contactoTexto: 'Escríbenos y te respondemos sobre gestión escolar, precios y la prueba gratuita.',
-    contactoBoton: 'Contáctanos',
+    /** Mensaje 71: sin correo ni WhatsApp reales todavía, la tarjeta no promete respuesta: lleva a precios y prueba. */
+    contactoTitulo: '¿Aún tienes dudas?',
+    contactoTexto: 'Todavía no tenemos un canal de contacto directo. Mientras tanto, consulta los precios completos o prueba EDUGRID 30 días gratis, sin tarjeta.',
+    contactoBoton: 'Ver precios y prueba gratuita',
+    /** Texto del botón cuando ya exista CORREO_CONTACTO (Inicio.tsx). */
+    contactoBotonCorreo: 'Contáctanos',
     /** Nombre accesible de cada tarjeta (enlace a su página de información, Mensaje 36). */
     verModulo: (modulo: string) => `${modulo}: ver información del módulo`,
     /** Páginas de información por módulo (/modulo/:id, Mensaje 36). Nombres en `tarjetas`. */
@@ -654,11 +662,13 @@ const en: Textos = {
     licenciaTitulo: 'License of Use',
     licenciaSub: 'Issued with a folio after each payment',
     version: (v) => `Version ${v}`,
+    relacionados: 'Related documents',
     borrador: 'DRAFT — pending review by a lawyer before the first real sale. The data in brackets ([RAZÓN SOCIAL], [DOMICILIO], [CORREO], [TELÉFONO]) will be completed before publication.',
     soloEspanol: 'The legal text is available in Spanish only for now.',
   },
   panel: panelEn,
   contratacion: contratacionEn,
+  precios: preciosEn,
   recaptcha: {
     errNoDisponible: 'The security check (reCAPTCHA) could not load. Check your connection and try again.',
   },
@@ -678,7 +688,7 @@ const en: Textos = {
       {
         categoria: 'general',
         pregunta: 'What is EDUGRID?',
-        respuesta: 'EDUGRID is a Mexican online school management platform. It brings school administration together in one place: students, teachers, grades, payments and communication with families, with a virtual classroom and a virtual campus as optional modules.',
+        respuesta: 'EDUGRID is a Mexican online school management platform. It brings school administration together in one place: students, teachers, grades, payments and communication with families, with the virtual campus as an optional module.',
       },
       {
         categoria: 'niveles',
@@ -692,8 +702,8 @@ const en: Textos = {
       },
       {
         categoria: 'general',
-        pregunta: 'Does EDUGRID include a virtual classroom?',
-        respuesta: 'Yes, as an optional module: courses with materials, assignments and grades, plus a virtual campus so the school can also exist online. Only students and staff registered by the school itself can enter.',
+        pregunta: 'Does EDUGRID include a virtual campus?',
+        respuesta: 'Yes, as an optional module: the virtual campus brings together courses with materials, assignments and grades so the school can also exist online. Only students and staff registered by the school itself can enter.',
       },
       {
         categoria: 'soporte',
@@ -704,9 +714,10 @@ const en: Textos = {
     preguntasCategorias: { todos: 'All', general: 'General', niveles: 'School levels', soporte: 'Support', marca: 'About the brand' },
     preguntasFiltro: 'Filter questions by category',
     preguntasMostrando: (n: number) => (n === 1 ? 'Showing 1 question' : `Showing ${n} questions`),
-    contactoTitulo: 'Still have questions? Contact us',
-    contactoTexto: 'Write to us and we will answer your questions about school management, pricing and the free trial.',
-    contactoBoton: 'Contact us',
+    contactoTitulo: 'Still have questions?',
+    contactoTexto: 'We do not have a direct contact channel yet. In the meantime, see the full pricing or try EDUGRID free for 30 days, no card required.',
+    contactoBoton: 'See pricing and free trial',
+    contactoBotonCorreo: 'Contact us',
     verModulo: (modulo: string) => `${modulo}: see module information`,
     modulos: {
       volverInicioAria: 'Back to the home page',

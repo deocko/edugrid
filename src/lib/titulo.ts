@@ -39,3 +39,20 @@ export function useTituloPagina(texto: string | null | undefined, completo = fal
     }
   }, [texto, completo])
 }
+
+/**
+ * Mensaje 71: <meta name="description"> de una página pública mientras está montada (la misma de su página estática,
+ * src/lib/paginasPublicas.ts). Al salir regresa la del inicio.
+ */
+export function useDescripcionPagina(texto: string | null | undefined) {
+  useEffect(() => {
+    if (!texto || typeof document === 'undefined') return
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    if (!meta) return
+    const antes = meta.content
+    meta.content = texto
+    return () => {
+      meta.content = antes
+    }
+  }, [texto])
+}

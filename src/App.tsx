@@ -68,6 +68,7 @@ import { CursoPage } from './pages/campus/AulaVirtual'
 import { CampusPage, GuardaProducto } from './pages/campus/CampusPage'
 import { bloqueoTotal } from './lib/campusPrueba'
 import { UsuariosCampus } from './pages/campus/UsuariosCampus'
+import { Precios } from './pages/Precios'
 
 export function App() {
   const { status, error, session, esDemo, cuenta, logout } = useStore()
@@ -85,6 +86,7 @@ export function App() {
           <Route path="/acuerdo-tratamiento-datos" element={<AcuerdoTratamiento />} />
           <Route path="/licencia-uso" element={<LicenciaUso />} />
           <Route path="/accesibilidad" element={<Accesibilidad />} />
+          <Route path="/precios" element={<Precios />} />
           <Route path="*" element={<PruebaTerminada />} />
         </Routes>
       </HashRouter>
@@ -124,6 +126,8 @@ export function App() {
         {/* Mensaje 36: páginas públicas de información de cada módulo del inicio (con o sin sesión). */}
         <Route path="/modulo/:id" element={<Modulo />} />
         <Route path="/modulo/:id/:funcion" element={<FuncionModulo />} />
+        {/* Mensaje 71: precios públicos (con o sin sesión). */}
+        <Route path="/precios" element={<Precios />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
         <Route path="/invitacion/:token" element={<Invitacion />} />
         <Route path="/restablecer/:token" element={<Restablecer />} />

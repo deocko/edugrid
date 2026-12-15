@@ -6,13 +6,15 @@ import { Icon } from '../components/Icon'
 import { useStore } from '../state/context'
 import { SchoolLogo } from '../brand/SchoolBrand'
 import { useIdioma } from '../lib/idioma'
-import { useTituloPagina } from '../lib/titulo'
+import { useDescripcionPagina, useTituloPagina } from '../lib/titulo'
+import { descripcionPublica } from '../lib/paginasPublicas'
 
 export function Accesibilidad() {
   const { session } = useStore()
   const { t, idioma } = useIdioma()
   const P = t.accesibilidad.pagina
   useTituloPagina(t.accesibilidad.titulo)
+  useDescripcionPagina(descripcionPublica('/accesibilidad'))
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className={session ? '' : 'min-h-dvh bg-bg px-4 py-6 pb-24'}>
       <div className="mx-auto max-w-3xl">
