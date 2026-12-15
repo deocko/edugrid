@@ -37,7 +37,7 @@ console.error = (...a: unknown[]) => void lineas.push(a.map(String).join(' '))
 let pasos = 0
 const ok = (m: string) => log(`✓ M49 ${++pasos}. ${m}`)
 
-assert.equal(MIGRACIONES.at(-1)?.version, 20, 'la migración del Mensaje 49 es la 20 (la 19 es del PR #60)')
+assert.equal(MIGRACIONES.find((m) => m.version === 20)?.version, 20, 'la migración del Mensaje 49 es la 20 (la 19 es del PR #60)')
 
 // ───────────── 1. Registro: folio, clasificación y limpieza ─────────────
 const f0 = nuevoFolio(new Date('2026-12-13T04:00:00Z'))

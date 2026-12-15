@@ -59,6 +59,7 @@ import { bloqueoTotal, campusSoloLectura, MENSAJE_CAMPUS_VENCIDO } from '../../s
 import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, retencionDe, type CopiaExterna } from './copiaExterna.js'
+import { cancelarFactura, comprobantesPlataforma, descargarCfdi, estadoPublico as estadoFacturacionPublico, guardarDatosFiscales, panelFacturacion, reintentarFactura, solicitarFactura } from './facturacion.js'
 import {
   avisosDelDia,
   cambiarCampus,
@@ -67,6 +68,7 @@ import {
   crearOrdenSuscripcion,
   estadoContratacion,
   exigirOperable,
+  pagoPorId,
   panelSuscripcion,
   reanudarSuscripcion,
   reenviarLicencia,
@@ -115,6 +117,8 @@ export interface Entorno {
   tarifas?: CatalogoTarifas
   /** Solo pruebas: tiempo mínimo de respuesta de «recuperar» (por omisión RECUPERAR_MINIMO_MS). */
   recuperarMinimoMs?: number
+  /** Mensaje 67 — solo pruebas: fetch simulado de Facturama (si no, el fetch real con las variables EDUGRID_FACTURAMA_*). */
+  facturama?: typeof fetch
 }
 
 /**
@@ -693,6 +697,18 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-logs') return responder(h, 200, await listarLogs(ctx, url.searchParams))
         if (accion === 'plataforma-log') return responder(h, 200, await detalleLog(ctx, url.searchParams.get('folio')))
         if (accion === 'plataforma-bitacora') return responder(h, 200, await leerBitacora(ctx))
+        // Mensaje 67: comprobantes (CFDI) de la suscripción de todas las escuelas.
+        if (accion === 'plataforma-facturas') {
+          await exigirPanel(ctx)
+          return responder(h, 200, { estado: estadoFacturacionPublico(v), comprobantes: await comprobantesPlataforma(db) })
+        }
+        if (accion === 'plataforma-factura-descargar') {
+          const admin = await exigirPanel(ctx)
+          const escuelaCfdi = url.searchParams.get('escuela') ?? ''
+          const archivo = await descargarCfdi(db, escuelaCfdi, url.searchParams.get('id'), url.searchParams.get('formato'), { variables: v, ahora: ctx.ahora, pedir: entorno.facturama, actor: admin })
+          await anotarBitacora(db, admin, 'cfdi-descargar', ctx.ahora, { escuela: escuelaCfdi, detalle: `Descargó ${archivo.nombre}` })
+          return responder(h, 200, archivo)
+        }
       }
       if (post) {
         const c = await leerCuerpo(req)
@@ -700,6 +716,13 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-2fa-activar') return responder(h, 200, await activarFactor(ctx, c.codigo))
         if (accion === 'plataforma-2fa-entrar') return responder(h, 200, await entrarFactor(ctx, c.codigo))
         if (accion === 'plataforma-salir') return responder(h, 200, await salirPanel(ctx))
+        if (accion === 'plataforma-factura-reintentar' || accion === 'plataforma-factura-cancelar') {
+          const admin = await exigirPanel(ctx)
+          const escuelaCfdi = typeof c.escuela === 'string' ? c.escuela : ''
+          const fctx = { variables: v, ahora: ctx.ahora, pedir: entorno.facturama, actor: admin }
+          if (accion === 'plataforma-factura-reintentar') return responder(h, 200, await reintentarFactura(db, escuelaCfdi, c.id, (id) => pagoPorId(db, escuelaCfdi, id), fctx))
+          return responder(h, 200, await cancelarFactura(db, escuelaCfdi, c, fctx))
+        }
         if (accion === 'plataforma-emergencia') return responder(h, 200, await emergencia(ctx, c))
         // Mensaje 62: la demo pública ya no se restablece desde la demo; solo la administración de la plataforma,
         // con su segundo factor, vuelve a cargar la semilla del Colegio Demo (por ejemplo, después de actualizarla).
@@ -717,7 +740,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     }
     // Mensaje 40: contratación de EDUGRID (solo el administrador de la escuela; funciona aunque la prueba
     // haya terminado o la suscripción esté suspendida, justo para poder pagar).
-    if (accion === 'contratar' || accion.startsWith('contratar-') || accion.startsWith('suscripcion')) {
+    if (accion === 'contratar' || accion.startsWith('contratar-') || accion.startsWith('suscripcion') || accion.startsWith('facturacion')) {
       await asegurarEsquema(db)
       const sus = (): ContextoSuscripcion => ({
         variables: v,
@@ -729,6 +752,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         agente: req.headers.get('user-agent'),
         puedeSimular: op.puedeSimularPrueba && v.VERCEL_ENV !== 'production',
         tarifas: entorno.tarifas,
+        pedirFacturama: entorno.facturama,
       })
       if (accion === 'suscripcion-avisos' && (metodo === 'GET' || post)) {
         if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
@@ -738,6 +762,23 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
       await exigirAdministrador(db, s, 'contratar o administrar la suscripción a EDUGRID', op.ahora())
       if (metodo === 'GET' && accion === 'contratar') return responder(h, 200, await estadoContratacion(db, s, sus()))
       if (metodo === 'GET' && accion === 'suscripcion') return responder(h, 200, await panelSuscripcion(db, s, sus()))
+      // Mensaje 67: datos fiscales de la escuela y sus comprobantes (CFDI) de la suscripción.
+      if (accion.startsWith('facturacion')) {
+        const fctx = { variables: v, ahora: op.ahora(), pedir: entorno.facturama }
+        if (metodo === 'GET' && accion === 'facturacion') return responder(h, 200, await panelFacturacion(db, s.escuela.id, v))
+        if (metodo === 'GET' && accion === 'facturacion-descargar') return responder(h, 200, await descargarCfdi(db, s.escuela.id, url.searchParams.get('id'), url.searchParams.get('formato'), fctx))
+        if (!post) return responder(h, 405, { error: 'Método no permitido.' })
+        const c = await leerCuerpo(req)
+        if (accion === 'facturacion-datos') {
+          await guardarDatosFiscales(db, s.escuela.id, c, op.ahora())
+          return responder(h, 200, await panelFacturacion(db, s.escuela.id, v))
+        }
+        if (accion === 'facturacion-solicitar') {
+          const pagoId = typeof c.pagoId === 'string' ? c.pagoId : ''
+          return responder(h, 200, await solicitarFactura(db, s.escuela.id, pagoId ? await pagoPorId(db, s.escuela.id, pagoId) : null, fctx))
+        }
+        return responder(h, 404, { error: 'Acción desconocida.' })
+      }
       if (!post) return responder(h, 405, { error: 'Método no permitido.' })
       const c = await leerCuerpo(req)
       switch (accion) {
@@ -1060,6 +1101,8 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       // Mensaje 65: si el correo puede salir (llave presente/ausente, remitente configurado/por omisión/inválido y su
       // dominio). Nunca la llave ni la dirección completa. Que el dominio esté verificado solo lo sabe Resend.
       correo: salCorreo,
+      // Mensaje 67: facturación (CFDI con Facturama): configurada o no, modo y qué variable falta; nunca las llaves.
+      facturacion: estadoFacturacionPublico(v),
       registros: conteos,
       // Mensaje 30: qué base usa este entorno (solo una huella, nunca la dirección) y si la vista previa está separada de producción.
       base: baseParaSalud(v),
