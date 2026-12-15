@@ -60,6 +60,13 @@
               "https://edugrid.mx/marca/edugrid-1200x675.png"
             ],
             "slogan": "La gestión escolar, en un solo lugar.",
+            "brand": {
+              "@type": "Brand",
+              "@id": "https://edugrid.mx/#marca",
+              "name": "EDUGRID",
+              "slogan": "La gestión escolar, en un solo lugar.",
+              "logo": { "@id": "https://edugrid.mx/#logo" }
+            },
             "description": "EDUGRID es una plataforma mexicana de gestión escolar en la nube para escuelas en México, públicas y privadas, de educación inicial, preescolar, primaria, secundaria, media superior y superior: control escolar, calificaciones, asistencia, cobranza a familias, comunicación con la comunidad escolar y campus virtual.",
             "disambiguatingDescription": "Software de gestión escolar (SaaS) hecho en México para escuelas públicas y privadas, desde educación inicial hasta educación superior; opera en edugrid.mx y en el subdominio de cada escuela (nombre.edugrid.mx).",
             "areaServed": { "@type": "Country", "name": "México" },
@@ -104,6 +111,12 @@
             "description": "La gestión escolar, en un solo lugar. Para escuelas en México, públicas y privadas, de educación inicial, preescolar, primaria, secundaria, media superior y superior: control escolar, calificaciones, asistencia, cobranza a familias, comunicación y campus virtual.",
             "inLanguage": "es-MX",
             "countriesSupported": "MX",
+            "audience": {
+              "@type": "Audience",
+              "audienceType": "Escuelas en México, públicas y privadas, de educación inicial, preescolar, primaria, secundaria, media superior y superior",
+              "geographicArea": { "@type": "Country", "name": "México" }
+            },
+            "featureList": ["Control escolar", "Calificaciones", "Asistencia", "Cobranza a familias", "Comunicación con la comunidad escolar", "Campus virtual"],
             "publisher": { "@id": "https://edugrid.mx/#organizacion" },
             "provider": { "@id": "https://edugrid.mx/#organizacion" }
           },
@@ -170,7 +183,9 @@
     <link rel="icon" type="image/png" sizes="96x96" href="%BASE_URL%icons/favicon-96.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%icons/icon-192.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%icons/favicon-32.png" />
-    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="%BASE_URL%icons/favicon-16.png" />
+    <!-- Mensaje 73: 180 px con fondo blanco opaco (iOS pinta de negro lo transparente). -->
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%icons/apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <!-- Tipografía: Sora (títulos) e Inter (texto). Sin internet se usa la del sistema (display=swap). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

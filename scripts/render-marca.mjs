@@ -1,7 +1,6 @@
-// Mensaje 55: genera las imágenes de marca para buscadores y redes a partir de public/logo.svg e
-// public/icons/icon.svg (usa Playwright local, sin dependencias nuevas):
-//   - public/favicon.ico (16, 32 y 48 px en un solo archivo; Google lo pide en la raíz del dominio)
-//   - public/icons/favicon-48.png y favicon-96.png (Google pide múltiplos de 48 px)
+// Mensaje 55: genera las imágenes de marca para buscadores y redes a partir de public/logo.svg
+// (usa Playwright local, sin dependencias nuevas):
+//   (Mensaje 73: favicon.ico y los PNG de íconos los genera scripts/render-icons.mjs.)
 //   - public/marca/edugrid-1200x630.png (og:image / twitter:image, proporción 1.91:1)
 //   - public/marca/edugrid-1200x675.png, -1200x900.png y -1200x1200.png (16:9, 4:3 y 1:1 para schema.org)
 // Uso: node scripts/render-marca.mjs
@@ -14,7 +13,6 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const ruta = (p) => new URL(`../public/${p}`, import.meta.url).pathname
 const b64 = (p) => readFileSync(ruta(p)).toString('base64')
 const LOGO = `data:image/svg+xml;base64,${b64('logo.svg')}`
-const ICONO = `data:image/svg+xml;base64,${b64('icons/icon.svg')}`
 
 const fuentes = process.env.FUENTE_SORA
   ? `<style>@font-face{font-family:Sora;font-weight:600 800;src:url(data:font/woff2;base64,${readFileSync(process.env.FUENTE_SORA).toString('base64')}) format('woff2')}</style>`
@@ -48,35 +46,8 @@ function tarjeta(ancho, alto) {
   </main><div class="franja"></div></body></html>`
 }
 
-/** Un .ico con imágenes PNG dentro (válido desde Windows Vista y en todos los navegadores actuales). */
-function ico(pngs) {
-  const cabecera = Buffer.alloc(6)
-  cabecera.writeUInt16LE(0, 0); cabecera.writeUInt16LE(1, 2); cabecera.writeUInt16LE(pngs.length, 4)
-  let desplazamiento = 6 + 16 * pngs.length
-  const entradas = pngs.map(({ lado, datos }) => {
-    const e = Buffer.alloc(16)
-    e.writeUInt8(lado >= 256 ? 0 : lado, 0); e.writeUInt8(lado >= 256 ? 0 : lado, 1)
-    e.writeUInt8(0, 2); e.writeUInt8(0, 3); e.writeUInt16LE(1, 4); e.writeUInt16LE(32, 6)
-    e.writeUInt32LE(datos.length, 8); e.writeUInt32LE(desplazamiento, 12)
-    desplazamiento += datos.length
-    return e
-  })
-  return Buffer.concat([cabecera, ...entradas, ...pngs.map((p) => p.datos)])
-}
-
 const navegador = await chromium.launch()
 const pagina = await navegador.newPage()
-
-async function icono(lado) {
-  await pagina.setViewportSize({ width: lado, height: lado })
-  await pagina.setContent(`<style>html,body{margin:0;background:transparent}</style><img src="${ICONO}" width="${lado}" height="${lado}">`)
-  return pagina.screenshot({ omitBackground: true })
-}
-
-for (const lado of [48, 96]) writeFileSync(ruta(`icons/favicon-${lado}.png`), await icono(lado))
-const capas = []
-for (const lado of [16, 32, 48]) capas.push({ lado, datos: await icono(lado) })
-writeFileSync(ruta('favicon.ico'), ico(capas))
 
 mkdirSync(ruta('marca'), { recursive: true })
 for (const [ancho, alto] of [[1200, 630], [1200, 675], [1200, 900], [1200, 1200]]) {
@@ -86,4 +57,4 @@ for (const [ancho, alto] of [[1200, 630], [1200, 675], [1200, 900], [1200, 1200]
   await pagina.screenshot({ path: ruta(`marca/edugrid-${ancho}x${alto}.png`) })
 }
 await navegador.close()
-console.log('Imágenes de marca generadas (favicon.ico, favicon-48/96, marca/edugrid-*.png)')
+console.log('Imágenes de marca generadas (marca/edugrid-*.png)')

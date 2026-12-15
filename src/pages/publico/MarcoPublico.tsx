@@ -6,7 +6,7 @@ import { IdiomaSwitch } from '../../components/IdiomaSwitch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { useIdioma } from '../../lib/idioma'
 import { BotonAccesibilidadPastilla } from '../../components/BotonAccesibilidad'
-import { BOTON_PUBLICO } from '../../lib/modulosPublicos'
+import { BOTON_PUBLICO, MODULOS_PUBLICOS, rutaModulo } from '../../lib/modulosPublicos'
 
 /**
  * Encabezado de las páginas públicas de edugrid.mx (inicio, Mensaje 35, y páginas de módulo, Mensaje 36):
@@ -60,13 +60,22 @@ export function PiePublico() {
   const I = t.inicio
   return (
     <footer className="border-t border-line bg-surface" data-pie-publico>
-      <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] text-sm text-muted sm:flex-row sm:justify-between sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] text-sm text-muted sm:px-6 lg:flex-row lg:flex-wrap lg:justify-between">
         <span className="flex items-center gap-2">
           <Isotipo size={20} />
           {I.derechos(new Date().getFullYear())}
         </span>
-        <nav aria-label={I.legal} className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+        {/* Mensaje 73: precios, preguntas frecuentes y los módulos, enlazados desde el pie de toda página pública. */}
+        <nav aria-label={I.pieExplorar} className="flex flex-wrap justify-center gap-x-4 gap-y-1" data-pie-explorar>
           <Link to="/precios" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-precios>{t.precios.enlace}</Link>
+          <Link to="/preguntas-frecuentes" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-preguntas>{I.preguntasTitulo}</Link>
+          {MODULOS_PUBLICOS.map((m) => (
+            <Link key={m.id} to={rutaModulo(m.id)} className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-modulo={m.id}>
+              {I.tarjetas[m.id]}
+            </Link>
+          ))}
+        </nav>
+        <nav aria-label={I.legal} className="flex flex-wrap justify-center gap-x-4 gap-y-1">
           <Link to="/aviso-privacidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.avisoPrivacidad}</Link>
           <Link to="/terminos" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.terminos}</Link>
           <Link to="/accesibilidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>

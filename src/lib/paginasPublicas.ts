@@ -33,6 +33,13 @@ export const PAGINAS_PUBLICAS: PaginaPublica[] = [
     prioridad: '0.9',
     frecuencia: 'monthly',
   },
+  {
+    ruta: '/preguntas-frecuentes',
+    titulo: conMarca(es.inicio.preguntasTitulo),
+    descripcion: 'Preguntas frecuentes sobre EDUGRID, la plataforma mexicana de gestión escolar: para qué escuelas es, campus virtual, cómo empezar y en qué se distingue de otros proyectos con nombre parecido.',
+    prioridad: '0.7',
+    frecuencia: 'monthly',
+  },
   ...MODULOS.map(
     (id): PaginaPublica => ({
       ruta: `/modulo/${id}`,

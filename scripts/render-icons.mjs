@@ -1,18 +1,60 @@
-// Genera los PNG de la PWA a partir de los SVG de public/icons (usa Playwright local).
+// Genera todos los íconos de EDUGRID a partir del símbolo oficial del logotipo, sin recolorear
+// (public/icons/icon.svg y public/icons/maskable.svg: los mismos trazos y colores de public/logo.svg).
+// Mensaje 73: juego completo para Google, navegadores y la PWA:
+//   - public/favicon.ico con 16, 32 y 48 px (Google lo busca en la raíz; pide 48 px o múltiplos)
+//   - public/icons/favicon-16/32/48/96.png
+//   - public/icons/icon-144/192/256/384/512.png (manifiesto, propósito «any»)
+//   - public/icons/maskable-192/512.png (manifiesto, propósito «maskable»: el símbolo dentro de la zona segura)
+//   - public/icons/apple-touch-icon.png (180 px, fondo blanco opaco: iOS pinta de negro lo transparente)
+// Uso: node scripts/render-icons.mjs   (Playwright local, sin dependencias nuevas)
 import { createRequire } from 'node:module'
+import { readFileSync, writeFileSync } from 'node:fs'
 const { chromium } = createRequire(import.meta.url)('playwright')
-import { readFileSync } from 'node:fs'
-const out = [
-  ['icon.svg', 'icon-192.png', 192], ['icon.svg', 'icon-512.png', 512], ['icon.svg', 'apple-touch-icon.png', 180],
-  ['maskable.svg', 'maskable-512.png', 512], ['icon.svg', 'favicon-32.png', 32],
-]
-const browser = await chromium.launch()
-const page = await browser.newPage()
-for (const [src, dest, size] of out) {
-  const svg = readFileSync(new URL(`../public/icons/${src}`, import.meta.url), 'utf8')
-  await page.setViewportSize({ width: size, height: size })
-  await page.setContent(`<style>html,body{margin:0;background:transparent}</style><img src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}" width="${size}" height="${size}">`)
-  await page.screenshot({ path: new URL(`../public/icons/${dest}`, import.meta.url).pathname, omitBackground: true })
+
+const ruta = (p) => new URL(`../public/${p}`, import.meta.url).pathname
+const svg = (p) => `data:image/svg+xml;base64,${readFileSync(ruta(p)).toString('base64')}`
+const ICONO = svg('icons/icon.svg')
+const MASCARA = svg('icons/maskable.svg')
+
+/** Un .ico con imágenes PNG dentro (válido desde Windows Vista y en todos los navegadores actuales). */
+function ico(pngs) {
+  const cabecera = Buffer.alloc(6)
+  cabecera.writeUInt16LE(0, 0)
+  cabecera.writeUInt16LE(1, 2)
+  cabecera.writeUInt16LE(pngs.length, 4)
+  let desplazamiento = 6 + 16 * pngs.length
+  const entradas = pngs.map(({ lado, datos }) => {
+    const e = Buffer.alloc(16)
+    e.writeUInt8(lado >= 256 ? 0 : lado, 0)
+    e.writeUInt8(lado >= 256 ? 0 : lado, 1)
+    e.writeUInt16LE(1, 4)
+    e.writeUInt16LE(32, 6)
+    e.writeUInt32LE(datos.length, 8)
+    e.writeUInt32LE(desplazamiento, 12)
+    desplazamiento += datos.length
+    return e
+  })
+  return Buffer.concat([cabecera, ...entradas, ...pngs.map((p) => p.datos)])
 }
-await browser.close()
-console.log('Íconos generados')
+
+const navegador = await chromium.launch()
+const pagina = await navegador.newPage()
+async function png(fuente, lado, fondo = 'transparent') {
+  await pagina.setViewportSize({ width: lado, height: lado })
+  await pagina.setContent(`<style>html,body{margin:0;background:${fondo}}img{display:block}</style><img src="${fuente}" width="${lado}" height="${lado}">`)
+  await pagina.locator('img').evaluate((i) => i.decode())
+  return pagina.screenshot({ omitBackground: fondo === 'transparent' })
+}
+
+const generados = []
+const guardar = (archivo, datos) => {
+  writeFileSync(ruta(archivo), datos)
+  generados.push(archivo)
+}
+for (const lado of [16, 32, 48, 96]) guardar(`icons/favicon-${lado}.png`, await png(ICONO, lado))
+for (const lado of [144, 192, 256, 384, 512]) guardar(`icons/icon-${lado}.png`, await png(ICONO, lado))
+for (const lado of [192, 512]) guardar(`icons/maskable-${lado}.png`, await png(MASCARA, lado, '#FFFFFF'))
+guardar('icons/apple-touch-icon.png', await png(ICONO, 180, '#FFFFFF'))
+guardar('favicon.ico', ico(await Promise.all([16, 32, 48].map(async (lado) => ({ lado, datos: await png(ICONO, lado) })))))
+await navegador.close()
+console.log(`Íconos generados: ${generados.join(', ')}`)

@@ -124,7 +124,8 @@ for (const t of [es, en]) {
   assert.ok(!/aula virtual|virtual classroom/i.test(texto), 'sin «aula virtual» como módulo aparte')
 }
 assert.ok(!/aula virtual/i.test(leer('index.html')), 'JSON-LD sin «aula virtual»')
-const inicio = leer('src/pages/Inicio.tsx')
+// Mensaje 73: las preguntas frecuentes (y su tarjeta de dudas) viven en su propio componente, en el inicio y en /preguntas-frecuentes.
+const inicio = leer('src/pages/publico/PreguntasFrecuentes.tsx')
 assert.match(inicio, /const CORREO_CONTACTO = ''/, 'sin correo de contacto inventado')
 assert.match(inicio, /<Link to="\/precios" \{\.\.\.contacto\(I\.contactoBoton\)\}/)
 assert.ok(!/registro-escuela" \{\.\.\.contacto/.test(inicio), 'el botón de contacto ya no abre el registro')

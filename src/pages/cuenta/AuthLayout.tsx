@@ -9,6 +9,7 @@ import { useTituloPagina } from '../../lib/titulo'
 import { BotonAccesibilidadPastilla } from '../../components/BotonAccesibilidad'
 import { brandCss, DEFAULT_BRANDING } from '../../lib/branding'
 import { useEscuelaDeDireccion } from '../../lib/direccion'
+import { MODULOS_PUBLICOS, rutaModulo } from '../../lib/modulosPublicos'
 
 /**
  * Marco de las pantallas sin sesión (iniciar sesión, alta de escuela, invitación…): mobile-first.
@@ -68,6 +69,17 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
         </div>
         <footer className={`mx-auto mt-6 w-full ${ancho} text-center text-xs text-muted`}>
           {/* Mensaje 62: aviso real de la plataforma y términos (el de ejemplo, /privacidad, queda solo en la demo). */}
+          {/* Mensaje 73: preguntas frecuentes y módulos de EDUGRID (no en el acceso con la marca de una escuela). */}
+          {!escuela && (
+            <nav aria-label={t.inicio.pieExplorar} className="flex flex-wrap items-center justify-center gap-x-3" data-pie-explorar>
+              <Link to="/preguntas-frecuentes" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-preguntas>{t.inicio.preguntasTitulo}</Link>
+              {MODULOS_PUBLICOS.map((m) => (
+                <Link key={m.id} to={rutaModulo(m.id)} className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-modulo={m.id}>
+                  {t.inicio.tarjetas[m.id]}
+                </Link>
+              ))}
+            </nav>
+          )}
           <nav aria-label={t.inicio.legal} className="flex flex-wrap items-center justify-center gap-x-3" data-pie-acceso>
             <Link to="/precios" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-precios>{t.precios.enlace}</Link>
             <Link to="/aviso-privacidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.layout.avisoPrivacidad}</Link>
