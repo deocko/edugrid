@@ -1,5 +1,5 @@
 // Service worker sencillo: guarda en caché la app para que abra sin conexión.
-const CACHE = 'edugrid-v2'
+const CACHE = 'edugrid-v3'
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icons/icon-192.png'])))
   self.skipWaiting()
@@ -14,8 +14,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin) return
   // Los datos de la API siempre se piden al servidor: nunca se guardan en caché.
   if (url.pathname.startsWith('/api/')) return
+  // Mensaje 70: la página (index.html) siempre se revalida con el servidor, sin la caché HTTP del
+  // navegador, para que una versión publicada llegue en la siguiente apertura. Los archivos con
+  // huella (assets/*-hash.js) sí pueden venir de la caché: su nombre cambia con cada versión.
+  const pagina = req.mode === 'navigate'
   event.respondWith(
-    fetch(req)
+    fetch(pagina ? new Request(req, { cache: 'no-cache' }) : req)
       .then((res) => {
         const copy = res.clone()
         caches.open(CACHE).then((c) => c.put(req, copy))
