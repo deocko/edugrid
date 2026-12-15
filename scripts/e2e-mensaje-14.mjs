@@ -90,6 +90,7 @@ await globoCon(p, dlg.locator('[data-fila="2"] [data-nombre-vista-previa]'), 'el
 const g1 = await globoCon(p, dlg.locator('[data-fila="2"] [data-correo-vista-previa]'), 'el correo de la vista previa')
 await p.screenshot({ path: `${SALIDA}/01-globo-vista-previa-movil.png` })
 await dlg.getByLabel(/consentimiento/).check()
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 const rep = dlg.locator('[data-reporte-importacion]')
 await rep.locator('[data-liga-invitacion]').first().waitFor()
@@ -113,6 +114,7 @@ await dlg.locator('[data-sin-columna-materia]').getByText('El archivo no trae la
 await dlg.locator('[data-fila="2"] [data-materia-aviso="exito"]').getByText('Materia tomada de Especialidad. Se le asigna: Inglés en los 6 grupos de Primaria', { exact: false }).waitFor()
 await dlg.locator('[data-fila="3"] [data-materia-aviso="aviso"]').getByText('«Titular de primaria» no es una materia de la escuela: queda solo como Especialidad y el docente entra SIN materias asignadas', { exact: false }).waitFor()
 await p.screenshot({ path: `${SALIDA}/03-vista-previa-sin-columna-materia-movil.png` })
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 await rep.locator('[data-docentes-sin-materia]').getByText('1 docente entró sin materias asignadas', { exact: false }).waitFor()
 await dlg.getByRole('button', { name: 'Listo' }).click()
@@ -126,6 +128,7 @@ await subirExcel(p, 'docentes.xlsx', [
 await dlg.locator('[data-fila="3"][data-estado="lista"] [data-materia-aviso="aviso"]').getByText('«Titular de primaria» no es una materia de la escuela: el docente entra sin materias asignadas', { exact: false }).waitFor()
 await dlg.locator('[data-fila="2"] [data-materia-aviso="exito"]').getByText('Se le asigna: Matemáticas en los 6 grupos de Primaria', { exact: false }).waitFor()
 await p.screenshot({ path: `${SALIDA}/04-vista-previa-materia-no-coincide-movil.png` })
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 await rep.locator('[data-materias-asignadas]').waitFor()
 await dlg.getByRole('button', { name: 'Listo' }).click()

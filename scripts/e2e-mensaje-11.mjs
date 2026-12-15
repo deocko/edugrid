@@ -122,6 +122,7 @@ await dlg.locator('[data-fila="4"][data-estado="error"]').getByText('La escuela 
 await revisarCorreos(m, 'alumnos')
 await m.screenshot({ path: `${SALIDA}/03-vista-previa-alumnos-movil.png` })
 await dlg.getByLabel(/consentimiento/).check()
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 const rep = dlg.locator('[data-reporte-importacion]')
 await rep.getByText('Entraron 2 alumnos.', { exact: false }).waitFor()
@@ -149,6 +150,7 @@ await dlg.getByText('2 filas listas para importar').waitFor()
 await dlg.locator('[data-fila="2"][data-estado="lista"]').getByText('se reutiliza', { exact: false }).waitFor()
 await revisarCorreos(m, 'familias')
 await m.screenshot({ path: `${SALIDA}/05-vista-previa-familias-movil.png` })
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 await rep.getByText('1 familia ya existía con ese correo', { exact: false }).waitFor()
 await dlg.getByRole('button', { name: 'Listo' }).click()

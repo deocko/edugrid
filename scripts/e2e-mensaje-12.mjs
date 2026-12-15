@@ -161,6 +161,7 @@ await revisarCorreosEnTextos(m, 'los errores de la vista previa', 1)
 await dlg.locator('[data-fila="3"]').screenshot({ path: `${SALIDA}/06-error-correo-largo-movil.png` })
 await m.screenshot({ path: `${SALIDA}/07-vista-previa-alumnos-movil.png` })
 await dlg.getByLabel(/consentimiento/).check()
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 3 filas válidas' }).click()
 const rep = dlg.locator('[data-reporte-importacion]')
 await rep.getByText('Entraron 3 alumnos.', { exact: false }).waitFor()
@@ -196,6 +197,7 @@ const archivoDocentes = [D.titulos, D.fila({ 'Nombre(s)': 'Jorge', Apellidos: 'M
 await subirExcel(m, 'docentes.xlsx', archivoDocentes)
 // Mensaje 15: la materia inexistente ya no rechaza la fila; la docente entra sin materias (avisado).
 await dlg.locator('[data-fila="3"][data-estado="lista"] [data-materia-aviso="aviso"]').getByText('«Astronomía» no es una materia de la escuela: el docente entra sin materias asignadas', { exact: false }).waitFor()
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 await rep.getByText('Se asignaron 2 materias a los docentes importados', { exact: false }).waitFor()
 await dlg.getByRole('button', { name: 'Listo' }).click()

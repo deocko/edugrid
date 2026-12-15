@@ -21,6 +21,7 @@ import {
   type ContextoConekta,
 } from './conekta.js'
 import { esTabla } from './tablas.js'
+import { importarExcel, leerImportacion } from './importacion.js'
 import { correoDe, estadoCorreo, type AdaptadorCorreo } from './correo.js'
 import { recaptchaDe, type VerificadorRecaptcha } from './recaptcha.js'
 import {
@@ -456,6 +457,34 @@ async function quienCampus(req: Request, db: Ejecutor, op: Opciones, escribe = f
     throw new ErrorCuenta(403, 'Tu rol no incluye Tareas.')
   }
   return s
+}
+
+/**
+ * Mensaje 68: importación desde Excel. Solo el personal administrativo de la escuela con sesión (la demo pública no
+ * escribe); pasa por los mismos filtros que /api/datos (producto, rol, suscripción) y se escribe en UNA transacción.
+ */
+async function importar(req: Request, db: Ejecutor, op: Opciones, cuerpo: Record<string, unknown>) {
+  const s = await sesionDe(req, db, op)
+  if (bloqueoTotal(s)) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  if (s.perfil?.tipo !== 'administrador') {
+    await anotarDenegado(db, s, 'Intentó importar desde Excel sin ser personal administrativo', op.ahora())
+    throw new ErrorCuenta(403, 'Solo la administración de la escuela puede importar desde Excel.')
+  }
+  const peticion = leerImportacion(cuerpo)
+  const operacion: Operacion = { op: 'lote', operaciones: peticion.cambios }
+  const fuera = await revisarProducto(db, s, operacion)
+  if (fuera) {
+    await anotarDenegado(db, s, fuera, op.ahora())
+    throw new ErrorCuenta(403, errorProducto(s))
+  }
+  const motivo = await revisarOperacion(db, s, operacion)
+  if (motivo) {
+    await anotarDenegado(db, s, `Importación desde Excel: ${motivo}`, op.ahora())
+    throw new ErrorCuenta(403, 'Tu rol no permite esta importación. El intento quedó en la bitácora.')
+  }
+  // Con la suscripción suspendida no entran alumnos nuevos (402), igual que en /api/datos.
+  await revisarAltas(db, s.escuela.id, operacion, op.ahora())
+  return importarExcel(db, s, peticion, op.ahora())
 }
 
 async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
@@ -904,6 +933,8 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), { copia, retencion }))
       case 'respaldo-restaurar-externa':
         return responder(h, 200, await restaurarExterna(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), copia))
+      case 'importar':
+        return responder(h, 200, await importar(req, db, op, cuerpo))
       case 'rol-asignar':
         return responder(h, 200, await asignarRol(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
       case 'rol-personal':

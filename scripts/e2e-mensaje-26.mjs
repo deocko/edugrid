@@ -166,6 +166,7 @@ await imp.locator('[data-fila="4"][data-estado="error"]').getByText('La carrera 
 for (const n of [2, 3, 5]) await imp.locator(`[data-fila="${n}"][data-estado="lista"]`).waitFor()
 await p.screenshot({ path: `${SALIDA}/05-importar-con-carrera.png`, fullPage: true })
 await imp.getByLabel(/consentimiento/).check()
+await imp.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await imp.getByRole('button', { name: 'Importar 3 filas válidas' }).click()
 await imp.getByRole('heading', { name: 'Importación terminada' }).waitFor()
 await p.keyboard.press('Escape')
