@@ -66,6 +66,7 @@ export function PiePublico() {
           {I.derechos(new Date().getFullYear())}
         </span>
         <nav aria-label={I.legal} className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+          <Link to="/precios" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-precios>{t.precios.enlace}</Link>
           <Link to="/aviso-privacidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.avisoPrivacidad}</Link>
           <Link to="/terminos" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.terminos}</Link>
           <Link to="/accesibilidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>

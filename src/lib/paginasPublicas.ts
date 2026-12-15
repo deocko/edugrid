@@ -1,0 +1,56 @@
+// Páginas públicas de edugrid.mx con dirección propia para los buscadores (Mensaje 71).
+//
+// La app navega con HashRouter (#/precios) y Google descarta todo lo que va después de «#». Por eso, al compilar,
+// scripts/prerender-inicio.mjs escribe una página real por cada una de estas rutas (dist/precios/index.html…) con
+// su <title>, su descripción, su canonical y el HTML de la pantalla ya escrito; public/tema.js manda a quien la abre
+// a la misma pantalla de la app (#/precios). El sitemap (public/sitemap.xml) debe listar exactamente estas rutas:
+// la compilación falla si no coinciden.
+import { textosDe } from './idioma'
+import type { ModuloPublico } from './modulosPublicos'
+
+export const DOMINIO = 'https://edugrid.mx'
+
+export interface PaginaPublica {
+  /** Ruta de la app, sin «#» ni diagonal final: '/precios', '/modulo/academico'. */
+  ruta: string
+  /** <title> de la página (el mismo que pone useTituloPagina en el navegador). */
+  titulo: string
+  /** <meta name="description">. Para los módulos, la misma descripción que se ve en el inicio y en su página. */
+  descripcion: string
+  prioridad: string
+  frecuencia: 'weekly' | 'monthly'
+}
+
+const es = textosDe('es')
+const conMarca = (t: string) => `${t} · EDUGRID`
+const MODULOS: ModuloPublico[] = ['academico', 'alumnos', 'asistencia', 'administracion']
+
+export const PAGINAS_PUBLICAS: PaginaPublica[] = [
+  {
+    ruta: '/precios',
+    titulo: conMarca(es.precios.tituloPestana),
+    descripcion: 'Precios de EDUGRID con IVA incluido: escalera proporcional por alumno, ejemplos de 50 a 1,000 alumnos, campus virtual, pago anual a 10 mensualidades y Piloto Fundador.',
+    prioridad: '0.9',
+    frecuencia: 'monthly',
+  },
+  ...MODULOS.map(
+    (id): PaginaPublica => ({
+      ruta: `/modulo/${id}`,
+      titulo: conMarca(es.inicio.tarjetas[id]),
+      descripcion: es.inicio.modulos[id].descripcion,
+      prioridad: '0.8',
+      frecuencia: 'monthly',
+    }),
+  ),
+  { ruta: '/terminos', titulo: conMarca(es.legal.terminosTitulo), descripcion: 'Términos y condiciones de uso de la plataforma EDUGRID (borrador pendiente de revisión legal).', prioridad: '0.3', frecuencia: 'monthly' },
+  { ruta: '/aviso-privacidad', titulo: conMarca(es.legal.avisoTitulo), descripcion: 'Aviso de privacidad de la plataforma EDUGRID conforme a la LFPDPPP (borrador pendiente de revisión legal).', prioridad: '0.3', frecuencia: 'monthly' },
+  { ruta: '/acuerdo-tratamiento-datos', titulo: conMarca(es.legal.acuerdoTitulo), descripcion: 'Acuerdo de Tratamiento de Datos de EDUGRID: la escuela es responsable de los datos y EDUGRID, encargado (borrador).', prioridad: '0.3', frecuencia: 'monthly' },
+  { ruta: '/licencia-uso', titulo: conMarca(es.legal.licenciaTitulo), descripcion: 'Texto de la Licencia de Uso de EDUGRID que se emite con folio tras cada pago (borrador).', prioridad: '0.3', frecuencia: 'monthly' },
+  { ruta: '/accesibilidad', titulo: conMarca(es.accesibilidad.titulo), descripcion: es.accesibilidad.pagina.intro, prioridad: '0.3', frecuencia: 'monthly' },
+]
+
+/** Dirección pública de una página, con diagonal final (así la sirve el hosting como carpeta). */
+export const urlPublica = (ruta: string) => `${DOMINIO}${ruta === '/' ? '/' : `${ruta}/`}`
+
+/** Descripción de la página pública con esa ruta (para useDescripcionPagina); null si no es una de ellas. */
+export const descripcionPublica = (ruta: string) => PAGINAS_PUBLICAS.find((p) => p.ruta === ruta)?.descripcion ?? null

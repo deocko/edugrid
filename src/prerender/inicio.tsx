@@ -2,8 +2,13 @@
 // (scripts/prerender-inicio.mjs); en el navegador la app monta igual que siempre sobre #root.
 import { StrictMode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createPath, Router, type Navigator } from 'react-router'
+import { createPath, Route, Router, Routes, type Navigator } from 'react-router'
+import { Accesibilidad } from '../pages/Accesibilidad'
+import { AvisoPrivacidad } from '../pages/AvisoPrivacidad'
 import { Inicio } from '../pages/Inicio'
+import { Modulo } from '../pages/Modulo'
+import { Precios } from '../pages/Precios'
+import { AcuerdoTratamiento, LicenciaUso, Terminos } from '../pages/Terminos'
 import { StoreContext, type StoreValue } from '../state/context'
 
 /** El inicio público solo usa el tema del almacén (interruptor claro/oscuro); sin sesión ni datos. */
@@ -23,15 +28,26 @@ const navegadorConHash: Navigator = {
 /** Marca del contenedor estático: public/tema.js lo oculta cuando la dirección no abre el inicio público. */
 export const ATRIBUTO = 'data-inicio-estatico'
 
-export function render(): string {
+/** HTML estático de una página pública: el inicio ('/') o una de PAGINAS_PUBLICAS (Mensaje 71). */
+export function render(ruta = '/'): string {
   const html = renderToStaticMarkup(
     <StrictMode>
       <StoreContext.Provider value={almacenSinSesion}>
-        <Router location="/" navigator={navegadorConHash}>
-          <Inicio />
+        <Router location={ruta} navigator={navegadorConHash}>
+          <Routes>
+            <Route path="/" element={<Inicio />} />
+            <Route path="/precios" element={<Precios />} />
+            <Route path="/modulo/:id" element={<Modulo />} />
+            <Route path="/terminos" element={<Terminos />} />
+            <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
+            <Route path="/acuerdo-tratamiento-datos" element={<AcuerdoTratamiento />} />
+            <Route path="/licencia-uso" element={<LicenciaUso />} />
+            <Route path="/accesibilidad" element={<Accesibilidad />} />
+          </Routes>
         </Router>
       </StoreContext.Provider>
     </StrictMode>,
   )
+  if (!html) throw new Error(`No se pudo prerenderizar ${ruta}`)
   return `<div ${ATRIBUTO}>${html}</div>`
 }

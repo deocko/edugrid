@@ -414,6 +414,40 @@ for (let i = 1; i <= 10; i++) {
   groups.push({ id: `gr-car-isc-${i}A`, gradeId: `g-car-isc-${i}`, cycleId: cycle.id, name: 'A', homeroomTeacherId: '', room: '' })
 }
 
+// Mensaje 71: nivel superior visible en la demo. 1° semestre A de ISC con una docente titular, tres materias,
+// horario y cuatro estudiantes (DEMO, ficticios). Todo literal, sin azar: el resto de la semilla sale idéntico.
+// Sin CURP inventada («PENDIENTE», como en una importación sin CURP) y sin tutor: son estudiantes mayores de edad.
+const UNI_GRUPO = 'gr-car-isc-1A'
+const UNI_DOCENTE = 't17'
+teachers.push({ id: UNI_DOCENTE, firstName: 'Andrea', lastName: 'Villanueva Rocha', email: 'docente17@demo.edugrid.mx', phone: '55 0000 0017', specialty: 'Ingeniería en Sistemas Computacionales', active: true })
+groups.find((g) => g.id === UNI_GRUPO).homeroomTeacherId = UNI_DOCENTE
+const materiasUni = [
+  { name: 'Fundamentos de programación', color: 'azul' },
+  { name: 'Cálculo diferencial', color: 'morado' },
+  { name: 'Matemáticas discretas', color: 'turquesa' },
+]
+const idsMateriasUni = materiasUni.map((m, i) => {
+  const id = `s-universidad-${i + 1}`
+  subjects.push({ id, name: m.name, level: 'universidad', color: m.color })
+  assignments.push({ id: `a-uni-${i + 1}`, groupId: UNI_GRUPO, subjectId: id, teacherId: UNI_DOCENTE })
+  return id
+})
+// Lunes a viernes: una materia por bloque de 2 horas, de 7:00 a 13:00, en rotación.
+for (let dia = 1; dia <= 5; dia++)
+  ['07:00', '09:00', '11:00'].forEach((inicio, b) => {
+    const fin = `${String(Number(inicio.slice(0, 2)) + 1).padStart(2, '0')}:50`
+    schedule.push({ id: `h-uni-${dia}-${b + 1}`, groupId: UNI_GRUPO, subjectId: idsMateriasUni[(dia + b) % idsMateriasUni.length], teacherId: UNI_DOCENTE, day: dia, start: inicio, end: fin })
+  })
+const estudiantesUni = [
+  ['Daniela', 'Fuentes Arriaga', '2007-03-14', 'UNIQR001'],
+  ['Emiliano', 'Rangel Torres', '2007-07-02', 'UNIQR002'],
+  ['Ximena', 'Cervantes Lugo', '2006-11-21', 'UNIQR003'],
+  ['Santiago', 'Ibarra Medina', '2007-01-30', 'UNIQR004'],
+]
+estudiantesUni.forEach(([firstName, lastName, birthDate, qrCode], i) =>
+  students.push({ id: `al-uni-${i + 1}`, firstName, lastName, birthDate, curp: 'PENDIENTE', groupId: UNI_GRUPO, guardianIds: [], enrollmentId: `DEMO-U${String(i + 1).padStart(3, '0')}`, status: 'activo', createdAt: '2026-08-10T09:00:00', qrCode }),
+)
+
 // Mensaje 53: campus virtual de muestra para la demo (se ve solo con el interruptor «Campus virtual» prendido).
 // 4° de primaria A con la maestra Carmen (t14) y Regina Méndez Ortega (al1). Todo literal, sin azar: el resto de
 // la semilla sale idéntico. Los videos son búsquedas de YouTube (enlaces https que no apuntan a un video en particular).
@@ -472,7 +506,7 @@ homeworkSubmissions.push({ id: `en-demo-ciencias-${otraAlumna.id}`, homeworkId: 
 
 const db = {
   meta: {
-    seedVersion: 10,
+    seedVersion: 11,
     school: { id: 'esc1', name: 'Colegio Demo EDUGRID', shortName: 'Colegio Demo', cct: 'DEMO-CCT-0000', rvoe: 'DEMO-RVOE-0000', address: 'Av. Ejemplo 123, Col. Demostración, Ciudad de México (DEMO)', phone: '55 0000 0000', email: 'contacto@demo.edugrid.mx', demo: true },
     cfdiConfig: { rfcEmisor: 'DEMO123456T78', razonSocial: 'COLEGIO DEMO EDUGRID S.A. DE C.V.', regimenFiscal: '601', codigoPostal: '03100', serie: 'CFDI-DEMO', nextFolio: 1, pacProvider: 'demo', demo: true },
     branding: { logo: null, primary: '#1769d2', accent: '#35c5d9' },

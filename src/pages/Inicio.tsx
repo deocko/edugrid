@@ -68,6 +68,11 @@ export function Inicio() {
                 {I.demo}
               </Link>
             </div>
+            {/* Mensaje 71: precios públicos a la vista desde el inicio. */}
+            <Link to="/precios" className="mt-4 inline-flex min-h-11 items-center gap-1.5 font-bold text-link underline" data-inicio-precios>
+              {t.precios.enlaceRegistro}
+              <Icon name="derecha" size={18} />
+            </Link>
           </div>
         </section>
 
@@ -114,8 +119,8 @@ export function Inicio() {
 }
 
 /**
- * Correo de contacto de EDUGRID. Mensaje 64: vacío hasta que Diego lo entregue; mientras tanto, «Contáctanos»
- * lleva a la solicitud de prueba gratuita (/registro-escuela). No inventar correo ni teléfono.
+ * Correo de contacto de EDUGRID. Mensaje 64: vacío hasta que Diego lo entregue. Mensaje 71: mientras tanto la tarjeta
+ * no dice «Contáctanos» ni abre el registro: lleva a /precios (precios y prueba gratuita). No inventar correo ni teléfono.
  */
 const CORREO_CONTACTO = ''
 
@@ -140,16 +145,16 @@ function PreguntasFrecuentes() {
   const I = t.inicio
   const [filtro, setFiltro] = useState<'todos' | CategoriaPregunta>('todos')
   const visibles = I.preguntas.filter((p) => filtro === 'todos' || p.categoria === filtro).length
-  const contacto: { className: string; children: ReactNode } = {
+  const contacto = (texto: string): { className: string; children: ReactNode } => ({
     className:
       'mt-4 inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full bg-[#101d32] px-6 text-base font-bold text-white no-underline shadow-md transition hover:bg-[#1b2d4a] active:scale-[0.98] dark:bg-[#35c5d9] dark:text-[#101d32] dark:hover:bg-[#5fd3e3]',
     children: (
       <>
-        {I.contactoBoton}
+        {texto}
         <Icon name="flecha" size={20} />
       </>
     ),
-  }
+  })
   return (
     <section className="border-t border-line bg-bg" aria-labelledby="inicio-preguntas" data-inicio-preguntas>
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
@@ -202,9 +207,9 @@ function PreguntasFrecuentes() {
             <h3 className="text-lg leading-snug font-bold text-balance text-[#101d32] dark:text-white">{I.contactoTitulo}</h3>
             <p className="mt-2 leading-relaxed text-[#243247] dark:text-[#e3e9f2]">{I.contactoTexto}</p>
             {CORREO_CONTACTO ? (
-              <a href={`mailto:${CORREO_CONTACTO}`} {...contacto} data-inicio-contacto-boton="correo" />
+              <a href={`mailto:${CORREO_CONTACTO}`} {...contacto(I.contactoBotonCorreo)} data-inicio-contacto-boton="correo" />
             ) : (
-              <Link to="/registro-escuela" {...contacto} data-inicio-contacto-boton="prueba" />
+              <Link to="/precios" {...contacto(I.contactoBoton)} data-inicio-contacto-boton="precios" />
             )}
           </div>
         </div>

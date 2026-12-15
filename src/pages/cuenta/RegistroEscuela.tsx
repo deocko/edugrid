@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AceptarTerminos } from '../../components/AceptarTerminos'
 import { BotonCopiar } from '../../components/BotonCopiar'
 import { CampoSubdominio } from '../../components/CampoSubdominio'
@@ -299,6 +299,8 @@ export function RegistroEscuela() {
           <section className="grid gap-3 rounded-xl border border-line p-4" aria-labelledby="registro-plan" data-registro-plan>
             <h3 id="registro-plan" className="font-bold text-heading">{C.registroPlanTitulo}</h3>
             <p className="text-sm text-muted">{C.registroPlanAyuda}</p>
+            {/* Mensaje 71: los precios completos, en otra pestaña para no perder lo que ya se escribió. */}
+            <Link to="/precios" target="_blank" rel="noopener" className="inline-flex min-h-11 w-fit items-center font-semibold text-link underline" data-registro-precios>{t.precios.enlaceRegistro}</Link>
             <div className="flex flex-wrap items-end gap-4">
               <Field label={C.alumnosEstimados}>
                 {(id) => <Input id={id} type="number" inputMode="numeric" min={1} max={100000} value={estimados || (tipo === 'alumnos' && validas ? String(validas) : '')} onChange={(e) => setEstimados(e.target.value)} className="max-w-40" data-registro-alumnos />}
