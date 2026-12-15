@@ -2,7 +2,10 @@ import { RefreshCw } from 'lucide-react'
 import { useIdioma } from '../lib/idioma'
 import { useVersionNueva } from '../lib/version'
 
-/** «Hay una versión nueva, recarga para usarla» (Mensaje 30). Arriba y al centro, sin tapar la barra de abajo. */
+/**
+ * «Hay una versión nueva» (Mensaje 30). Desde el Mensaje 70 la app se actualiza sola; este aviso solo
+ * aparece mientras hay algo a medio capturar, y se aplica solo al terminar. Arriba y al centro.
+ */
 export function AvisoVersion() {
   const nueva = useVersionNueva()
   const { idioma } = useIdioma()
@@ -16,7 +19,7 @@ export function AvisoVersion() {
     >
       <RefreshCw size={22} aria-hidden className="shrink-0 text-link" />
       <p className="min-w-0 flex-1 text-sm leading-snug">
-        <strong className="text-heading">{en ? 'A new version is available.' : 'Hay una versión nueva.'}</strong> {en ? 'Reload to use it.' : 'Recarga para usarla.'}
+        <strong className="text-heading">{en ? 'A new version is available.' : 'Hay una versión nueva.'}</strong> {en ? 'It will apply when you finish, or reload now.' : 'Se aplica sola al terminar, o recarga ahora.'}
       </p>
       <button
         type="button"

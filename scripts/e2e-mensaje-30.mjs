@@ -163,7 +163,7 @@ if (!process.env.QA_URL) {
     writeFileSync(versionJson, original)
     await browser.close()
   }
-  step('la app avisa «Hay una versión nueva. Recarga para usarla.» cuando /version.json cambia (celular y escritorio)')
+  step('con /version.json cambiado y el código viejo, la app recarga una vez y deja el aviso «Hay una versión nueva» (celular y escritorio; ver e2e-mensaje-70)')
   anotar('Aviso de versión nueva en la app', '✅ celular y escritorio')
 }
 
