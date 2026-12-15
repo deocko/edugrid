@@ -6,6 +6,7 @@ import { apiUrl } from '../data/apiAdapter'
 import type { AppNotification } from '../data/types'
 import { esIos, yaInstalada } from './instalar'
 import { conFolio } from './folio'
+import { decidirRenovacion, type DecisionRenovacion, type EstadoRenovacion } from './pushRenovacion'
 
 /** Llave pública VAPID (Vercel: VITE_VAPID_PUBLIC_KEY). Sin ella, el push está apagado. */
 export const llavePublica = (): string => (import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim()
@@ -84,23 +85,87 @@ export function nombreDispositivo(): string {
   return `${nav} en ${so}${yaInstalada() ? ' (app instalada)' : ''}`
 }
 
-/** ¿Está activo el push de esta persona en este dispositivo? Lo confirma el servidor. */
+// ───────────── Mensaje 69: renovación de suscripciones vencidas ─────────────
+
+export { decidirRenovacion, RENOVAR_ANTES_MS, type DecisionRenovacion, type EstadoRenovacion } from './pushRenovacion'
+
+const mismaLlave = (sub: PushSubscription): boolean => {
+  const k = sub.options?.applicationServerKey
+  // Navegadores que no dicen con qué llave se suscribió: se da por buena (el servidor avisará con 404/410).
+  if (!k) return true
+  const a = new Uint8Array(k)
+  const b = bytesDeLlave(llavePublica())
+  return a.length === b.length && a.every((x, i) => x === b[i])
+}
+
+const suscribirNavegador = (reg: ServiceWorkerRegistration) => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesDeLlave(llavePublica()) })
+
+async function registrarEnServidor(token: string, escuela: string, usuario: string, sub: PushSubscription, anterior: string | null): Promise<void> {
+  const j = sub.toJSON()
+  await pedir('suscribir', token, { endpoint: sub.endpoint, keys: { p256dh: j.keys?.p256dh, auth: j.keys?.auth }, dispositivo: nombreDispositivo(), ...(anterior && anterior !== sub.endpoint ? { anterior } : {}) })
+  ponerLocal(clave(escuela, usuario), sub.endpoint)
+}
+
+/**
+ * Revisa la suscripción de esta persona en ESTE dispositivo y la renueva si hace falta, sin pedir permiso
+ * (solo si la persona ya lo había activado aquí y el permiso sigue dado). Devuelve si quedó activa.
+ * Se llama al entrar a la app, al abrir «Notificaciones» y cuando el service worker avisa que el navegador
+ * cambió la suscripción (evento «pushsubscriptionchange»).
+ */
+export async function sincronizarPush(token: string, escuela: string, usuario: string): Promise<{ decision: DecisionRenovacion; activo: boolean }> {
+  if (soportePush() !== 'si') return { decision: 'nada', activo: false }
+  const activoAqui = leerLocal(clave(escuela, usuario))
+  const reg = await navigator.serviceWorker.getRegistration()
+  let sub = (await reg?.pushManager.getSubscription()) ?? null
+  let servidor: EstadoRenovacion['servidor'] = null
+  if (sub && (!activoAqui || sub.endpoint === activoAqui) && Notification.permission === 'granted') {
+    servidor = await pedir<{ suscrito: boolean; deOtraPersona?: boolean }>('estado', token, { endpoint: sub.endpoint }).then(
+      (r) => ({ suscrito: r.suscrito, deOtraPersona: r.deOtraPersona === true }),
+      () => null,
+    )
+  }
+  // Sin marca local (por ejemplo, se borró el almacenamiento del navegador) pero el servidor la tiene: se recupera la marca.
+  if (!activoAqui && sub && servidor?.suscrito) {
+    ponerLocal(clave(escuela, usuario), sub.endpoint)
+    return { decision: 'nada', activo: true }
+  }
+  const decision = decidirRenovacion({
+    activoAqui,
+    permiso: Notification.permission,
+    endpointActual: sub?.endpoint ?? null,
+    llaveCoincide: sub ? mismaLlave(sub) : true,
+    restanteMs: sub?.expirationTime ? sub.expirationTime - Date.now() : null,
+    servidor,
+  })
+  try {
+    if (decision === 'olvidar') {
+      ponerLocal(clave(escuela, usuario), null)
+      // Sin permiso, la suscripción ya no sirve: se borra del servidor (si el dispositivo es de otra persona, no se toca).
+      if (Notification.permission !== 'granted' && activoAqui) await pedir('cancelar', token, { endpoint: activoAqui }).catch(() => undefined)
+      return { decision, activo: false }
+    }
+    if (decision === 'registrar' && sub) {
+      await registrarEnServidor(token, escuela, usuario, sub, activoAqui)
+      return { decision, activo: true }
+    }
+    if (decision === 'renovar') {
+      const listo = reg ?? (await registro())
+      if (sub) await sub.unsubscribe().catch(() => false)
+      sub = await suscribirNavegador(listo)
+      await registrarEnServidor(token, escuela, usuario, sub, activoAqui)
+      return { decision, activo: true }
+    }
+  } catch {
+    // Sin red o el servicio push no respondió: se intenta otra vez la próxima vez que se abra la app.
+    return { decision, activo: false }
+  }
+  return { decision, activo: !!activoAqui && servidor?.suscrito !== false && !!sub }
+}
+
+/** ¿Está activo el push de esta persona en este dispositivo? Lo confirma el servidor (y lo renueva si venció). */
 export async function pushActivoAqui(token: string, escuela: string, usuario: string): Promise<boolean> {
   if (soportePush() !== 'si' || Notification.permission !== 'granted') return false
-  const reg = await navigator.serviceWorker.getRegistration()
-  const sub = await reg?.pushManager.getSubscription()
-  if (!sub) {
-    ponerLocal(clave(escuela, usuario), null)
-    return false
-  }
-  try {
-    const r = await pedir<{ suscrito: boolean }>('estado', token, { endpoint: sub.endpoint })
-    ponerLocal(clave(escuela, usuario), r.suscrito ? sub.endpoint : null)
-    return r.suscrito
-  } catch {
-    // Sin red: lo último que se supo en este dispositivo.
-    return leerLocal(clave(escuela, usuario)) === sub.endpoint
-  }
+  return (await sincronizarPush(token, escuela, usuario)).activo
 }
 
 /** Activa el push: pide el permiso del navegador (solo aquí, cuando la persona lo pide) y suscribe. */
@@ -110,10 +175,14 @@ export async function activarPush(token: string, escuela: string, usuario: strin
   if (permiso !== 'granted')
     throw new Error(permiso === 'denied' ? 'El navegador tiene bloqueadas las notificaciones de EDUGRID. Permítelas en los ajustes del navegador y vuelve a intentarlo.' : 'No se dio el permiso para mandar notificaciones.')
   const reg = await registro()
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesDeLlave(llavePublica()) }))
-  const j = sub.toJSON()
-  await pedir('suscribir', token, { endpoint: sub.endpoint, keys: { p256dh: j.keys?.p256dh, auth: j.keys?.auth }, dispositivo: nombreDispositivo() })
-  ponerLocal(clave(escuela, usuario), sub.endpoint)
+  let sub = await reg.pushManager.getSubscription()
+  // Una suscripción vieja con otra llave VAPID (cambiaron las llaves) no sirve: se cambia por una nueva.
+  if (sub && !mismaLlave(sub)) {
+    await sub.unsubscribe().catch(() => false)
+    sub = null
+  }
+  sub ??= await suscribirNavegador(reg)
+  await registrarEnServidor(token, escuela, usuario, sub, null)
 }
 
 /** Apaga el push en este dispositivo: lo borra del servidor y del navegador. */
@@ -150,10 +219,15 @@ export function espejarEnPush(token: string | null | undefined, notas: AppNotifi
   })()
 }
 
+/** Evento de ventana que pide revisar la suscripción (lo escucha StoreProvider). */
+export const EVENTO_RENOVAR = 'edugrid-push-renovar'
+
 // Al tocar una notificación con la app abierta, el service worker pide ir a su liga sin recargar.
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
     const d = e.data as { tipo?: string; link?: unknown } | null
     if (d?.tipo === 'edugrid-abrir' && typeof d.link === 'string' && d.link.startsWith('/')) window.location.hash = d.link
+    // Mensaje 69: el navegador cambió la suscripción (pushsubscriptionchange); la app la registra con la sesión abierta.
+    if (d?.tipo === 'edugrid-push-renovar') window.dispatchEvent(new Event(EVENTO_RENOVAR))
   })
 }

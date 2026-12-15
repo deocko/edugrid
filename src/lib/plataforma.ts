@@ -2,6 +2,7 @@
  * Mensaje 49 — tipos del panel de la plataforma EDUGRID (/plataforma), compartidos por la API y la app.
  * Todo es metadato o técnico: ninguna lista de personas, ningún nombre, correo ni CURP.
  */
+import type { Role } from '../data/types'
 import type { Producto } from './productos'
 
 export type CapaError = 'usuario' | 'aplicacion' | 'base_de_datos' | 'proveedor'
@@ -153,3 +154,45 @@ export interface DiagnosticoEmergencia {
 
 /** Lo mínimo que debe tener la justificación de un acceso de emergencia. */
 export const JUSTIFICACION_MINIMA = 30
+
+// ───────────── Mensaje 69: notificaciones push (diagnóstico y envío de prueba) ─────────────
+
+export type VariablePush = 'VITE_VAPID_PUBLIC_KEY' | 'VAPID_PRIVATE_KEY' | 'VAPID_SUBJECT' | 'VAPID_PUBLIC_KEY'
+
+export interface DiagnosticoPush {
+  /** true: el servidor puede firmar y mandar push. */
+  configurado: boolean
+  /** activo · apagado (ninguna variable) · incompleto (faltan algunas) · invalido (alguna no sirve). */
+  estado: 'activo' | 'apagado' | 'incompleto' | 'invalido'
+  /** Variables que no existen (o están vacías) en este entorno. */
+  faltan: VariablePush[]
+  /** Variables presentes pero con un valor que no sirve, y por qué. Nunca el valor. */
+  invalidas: { variable: VariablePush; motivo: string }[]
+  /** Qué hacer, en palabras simples. */
+  pasos: string[]
+}
+
+export type ResultadoDispositivo = 'entregado' | 'vencida' | 'error'
+
+export interface PruebaDispositivo {
+  /** Navegador y sistema («Chrome en Android»), como lo guardó la app. */
+  dispositivo: string
+  perfil: Role
+  resultado: ResultadoDispositivo
+  /** Código HTTP del servicio push (0 = sin respuesta). */
+  codigo: number
+  /** Servicio push (fcm.googleapis.com, web.push.apple.com…), sin la ruta del endpoint. */
+  servicio: string
+}
+
+export interface ResultadoPrueba {
+  escuela?: string
+  nombre?: string
+  apagado: boolean
+  perfiles: number
+  dispositivos: PruebaDispositivo[]
+  entregados: number
+  vencidas: number
+  fallidos: number
+}
+

@@ -146,7 +146,7 @@ Solo si las necesitas, en **Settings → Environment Variables**:
 | `VAPID_PRIVATE_KEY` | la **Private Key** VAPID (márcala **Sensitive**) | Firma cada push. Nunca va en el código, en el PR ni en el chat. |
 | `VAPID_SUBJECT` | `mailto:contacto@edugrid.mx` | Contacto que Google, Apple y Mozilla ven en cada push. |
 
-**Llaves VAPID (push):** en cualquier computadora con Node corre `npx web-push generate-vapid-keys`; muestra «Public Key» y «Private Key». Pon las tres variables en **Production** y **Preview** y vuelve a desplegar. Si falta cualquiera, el push queda **apagado** sin romper nada: Configuración → Notificaciones lo dice, las notificaciones de la campana siguen igual y `/api/salud` responde `push: "apagado (faltan llaves VAPID)"`. Si cambias las llaves, cada persona tiene que volver a activar el interruptor en sus dispositivos.
+**Llaves VAPID (push):** en cualquier computadora con Node corre `npx web-push generate-vapid-keys`; muestra «Public Key» y «Private Key». Pon las tres variables en **Production** y **Preview** y vuelve a desplegar. Si falta cualquiera, el push queda **apagado** sin romper nada: Configuración → Notificaciones lo dice, las notificaciones de la campana siguen igual y `/api/salud` dice cuál falta (`push: "apagado (faltan VAPID_PRIVATE_KEY)"` y `pushDiagnostico`). Si cambias las llaves, cada dispositivo se vuelve a suscribir solo la próxima vez que abran la app. Pasos completos y prueba en teléfono: [PUSH-VAPID.md](PUSH-VAPID.md).
 
 Las contraseñas se guardan solo como hash (scrypt) en la tabla `usuarios`; los tokens de sesión, invitación y recuperación, solo como huella (sha-256). Ninguna llave va en el código.
 

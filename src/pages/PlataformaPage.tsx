@@ -5,6 +5,7 @@ import { ConektaLlaves } from '../components/ConektaLlaves'
 import { QrCode } from '../components/QrCode'
 import { Badge, Button, Card, Field, Input, LoadingState, Modal, Notice, Select, Stat, TD, TH, Table, Tabs, Textarea, type Tone } from '../components/ui'
 import { cuentaApi, ErrorApi, hayServidor } from '../data/cuenta'
+import { NOMBRE_PERFIL, PERFIL_DE_ROL } from '../data/cuentaTipos'
 import type { ConektaPlataforma } from '../lib/conekta'
 import { blobDeArchivo, ETIQUETA_ESTADO_CFDI, MOTIVOS_CANCELACION_SAT, TONO_ESTADO_CFDI, type CfdiPublico, type EstadoFacturacionPublico } from '../lib/facturacion'
 import { saveFile } from '../lib/env'
@@ -16,11 +17,14 @@ import {
   type AltaSegundoFactor,
   type CapaError,
   type DiagnosticoEmergencia,
+  type DiagnosticoPush,
   type EntradaBitacora,
   type EstadoSegundoFactor,
   type EstatusPago,
   type FiltrosLogs,
   type RegistroErrorPublico,
+  type ResultadoDispositivo,
+  type ResultadoPrueba,
   type SeveridadError,
   type Tablero,
 } from '../lib/plataforma'
@@ -30,7 +34,7 @@ import { useStore } from '../state/context'
  * /plataforma — panel de la plataforma EDUGRID (Mensajes 29 y 49). Solo para las cuentas de
  * EDUGRID_ADMINS_PLATAFORMA y solo con segundo factor (app autenticadora o código de respaldo).
  * Escuelas (metadatos), registro de errores con folio, bitácora del panel, diagnóstico de emergencia
- * con justificación escrita y las llaves de Conekta de EDUGRID. Nada de listas de personas.
+ * con justificación escrita, las llaves de Conekta de EDUGRID y el push (Mensaje 69). Nada de listas de personas.
  */
 
 const CLAVE_PASE = 'edugrid.plataforma.pase'
@@ -224,7 +228,7 @@ function SegundoFactor({ token, estado, onPase }: { token: string; estado: Estad
 
 // ───────────────────────── Panel ─────────────────────────
 
-type Pestana = 'escuelas' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'facturas' | 'demo'
+type Pestana = 'escuelas' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'push' | 'facturas' | 'demo'
 
 function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduca: () => void }) {
   const [pestana, setPestana] = useState<Pestana>('escuelas')
@@ -267,6 +271,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
           { value: 'bitacora', label: 'Bitácora' },
           { value: 'emergencia', label: 'Acceso de emergencia' },
           { value: 'conekta', label: 'Conekta de EDUGRID' },
+          { value: 'push', label: 'Notificaciones push' },
           { value: 'facturas', label: 'Facturas (CFDI)' },
           { value: 'demo', label: 'Demo pública' },
         ]}
@@ -277,6 +282,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
       {pestana === 'bitacora' && <TabBitacora token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'emergencia' && <TabEmergencia token={token} pase={pase} escuelas={tablero?.escuelas ?? []} onFallo={fallo} />}
       {pestana === 'conekta' && <TabConekta token={token} pase={pase} onFallo={fallo} />}
+      {pestana === 'push' && <TabPush token={token} pase={pase} escuelas={tablero?.escuelas ?? []} onFallo={fallo} />}
       {pestana === 'facturas' && <TabFacturas token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'demo' && <TabDemo token={token} pase={pase} onFallo={fallo} />}
     </div>
@@ -592,6 +598,136 @@ function TabEmergencia({ token, pase, escuelas, onFallo }: { token: string; pase
           </div>
         </Card>
       )}
+    </div>
+  )
+}
+
+const ESTADO_PUSH: Record<DiagnosticoPush['estado'], { tono: Tone; texto: string }> = {
+  activo: { tono: 'exito', texto: 'Activo: el servidor puede mandar notificaciones push.' },
+  apagado: { tono: 'aviso', texto: 'Apagado: no hay ninguna llave VAPID en este entorno. La app funciona igual, sin avisos en el celular.' },
+  incompleto: { tono: 'peligro', texto: 'Incompleto: hay llaves VAPID, pero falta alguna variable. El push sigue apagado.' },
+  invalido: { tono: 'peligro', texto: 'Con un error: alguna variable VAPID no sirve. El push sigue apagado.' },
+}
+const RESULTADO: Record<ResultadoDispositivo, { tono: Tone; texto: string }> = {
+  entregado: { tono: 'exito', texto: 'Entregado' },
+  vencida: { tono: 'aviso', texto: 'Suscripción vencida (borrada)' },
+  error: { tono: 'peligro', texto: 'Error del servicio' },
+}
+
+/**
+ * Mensaje 69: diagnóstico de las llaves VAPID y push de prueba a una persona (escuela + correo de su cuenta).
+ * El resultado queda en la bitácora sin el correo; aquí solo se ve el tipo de dispositivo y su resultado.
+ */
+function TabPush({ token, pase, escuelas, onFallo }: { token: string; pase: string; escuelas: Tablero['escuelas']; onFallo: (e: unknown) => void }) {
+  const [diag, setDiag] = useState<(DiagnosticoPush & { servicio: string | null }) | null>(null)
+  const [escuela, setEscuela] = useState('')
+  const [correo, setCorreo] = useState('')
+  const [perfil, setPerfil] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [r, setR] = useState<ResultadoPrueba | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    cuentaApi.plataformaPush(token, pase).then(setDiag, onFallo)
+  }, [token, pase, onFallo])
+  const mandar = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setR(null)
+    setOcupado(true)
+    try {
+      setR(await cuentaApi.plataformaPushPrueba(token, pase, { escuela, correo, ...(perfil ? { perfil } : {}) }))
+    } catch (x) {
+      if (x instanceof ErrorApi && (x.estado === 400 || x.estado === 404)) setError(x.message)
+      else onFallo(x)
+    } finally {
+      setOcupado(false)
+    }
+  }
+  if (!diag) return <LoadingState label="Revisando las llaves…" />
+  const est = ESTADO_PUSH[diag.estado]
+  return (
+    <div className="space-y-4" data-plataforma-push={diag.estado}>
+      <Card title="Diagnóstico del push">
+        <div className="space-y-3 text-sm">
+          <Notice tone={est.tono} icon={diag.configurado ? 'check' : 'alerta'}>{est.texto}</Notice>
+          {diag.faltan.length > 0 && (
+            <p data-push-faltan>
+              <strong className="text-heading">Faltan en este entorno: </strong>
+              {diag.faltan.map((f, i) => <span key={f}>{i > 0 && ', '}<code className="font-mono">{f}</code></span>)}
+            </p>
+          )}
+          {diag.invalidas.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5" data-push-invalidas>
+              {diag.invalidas.map((i) => <li key={i.variable}><code className="font-mono">{i.variable}</code>: {i.motivo}</li>)}
+            </ul>
+          )}
+          {diag.pasos.length > 0 && (
+            <ol className="list-decimal space-y-1 pl-5 text-muted">
+              {diag.pasos.map((p) => <li key={p}>{p}</li>)}
+            </ol>
+          )}
+          <p className="text-xs text-muted">Nunca se muestra ninguna llave. El mismo diagnóstico está en <code className="font-mono">/api/salud</code> («pushDiagnostico»). Guía completa: docs/PUSH-VAPID.md.</p>
+        </div>
+      </Card>
+      <Card title="Mandar una notificación de prueba">
+        <p className="text-sm text-muted">Llega a todos los dispositivos donde esa persona activó «Notificaciones». En la bitácora queda la escuela, el perfil y el resultado, nunca el correo.</p>
+        <form onSubmit={(e) => void mandar(e)} className="mt-4 grid gap-3 sm:grid-cols-3">
+          <Field label="Escuela">
+            {(id) => (
+              <Select id={id} value={escuela} onChange={(e) => setEscuela(e.target.value)} required>
+                <option value="">Elige la escuela</option>
+                {escuelas.map((e) => <option key={e.escuela} value={e.escuela}>{e.nombre}</option>)}
+              </Select>
+            )}
+          </Field>
+          <Field label="Correo de su cuenta">
+            {(id) => <Input id={id} type="email" autoComplete="off" value={correo} onChange={(e) => setCorreo(e.target.value)} required />}
+          </Field>
+          <Field label="Perfil">
+            {(id) => (
+              <Select id={id} value={perfil} onChange={(e) => setPerfil(e.target.value)}>
+                <option value="">Todos sus perfiles</option>
+                {(['admin', 'docente', 'familia', 'alumno'] as const).map((r) => <option key={r} value={PERFIL_DE_ROL[r]}>{NOMBRE_PERFIL[PERFIL_DE_ROL[r]]}</option>)}
+              </Select>
+            )}
+          </Field>
+          <div className="sm:col-span-3">
+            <Button type="submit" icon="campana" disabled={!escuela || !correo || ocupado}>{ocupado ? 'Mandando…' : 'Mandar prueba'}</Button>
+          </div>
+        </form>
+        {error && <div role="alert" className="mt-3"><Notice tone="peligro">{error}</Notice></div>}
+        {r && (
+          <div role="status" className="mt-4 space-y-3" data-push-resultado={r.apagado ? 'apagado' : `${r.entregados}/${r.dispositivos.length}`}>
+            {r.apagado ? (
+              <Notice tone="aviso">No se mandó: el push está apagado en este entorno. Revisa el diagnóstico de arriba.</Notice>
+            ) : r.dispositivos.length === 0 ? (
+              <Notice tone="info">Esa cuenta no tiene ningún dispositivo con las notificaciones activas. Pídele que entre a Configuración → Notificaciones en su celular y active el interruptor.</Notice>
+            ) : (
+              <>
+                <Notice tone={r.entregados ? 'exito' : 'aviso'} icon={r.entregados ? 'check' : 'alerta'}>
+                  {r.entregados} de {r.dispositivos.length} {r.dispositivos.length === 1 ? 'dispositivo recibió' : 'dispositivos recibieron'} la prueba en {r.nombre}.
+                  {r.vencidas > 0 && ` ${r.vencidas} ${r.vencidas === 1 ? 'suscripción estaba vencida y se borró' : 'suscripciones estaban vencidas y se borraron'}: esa persona debe volver a activar el interruptor en ese dispositivo.`}
+                </Notice>
+                <Table>
+                  <thead>
+                    <tr><th className={TH}>Dispositivo</th><th className={TH}>Perfil</th><th className={TH}>Servicio</th><th className={TH}>Resultado</th></tr>
+                  </thead>
+                  <tbody>
+                    {r.dispositivos.map((d, i) => (
+                      <tr key={i}>
+                        <td className={TD}>{d.dispositivo}</td>
+                        <td className={TD}>{NOMBRE_PERFIL[PERFIL_DE_ROL[d.perfil]]}</td>
+                        <td className={`${TD} font-mono text-xs`}>{d.servicio}</td>
+                        <td className={TD}><Badge tone={RESULTADO[d.resultado].tono}>{RESULTADO[d.resultado].texto}{d.codigo ? ` (${d.codigo})` : ''}</Badge></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </>
+            )}
+          </div>
+        )}
+      </Card>
     </div>
   )
 }
