@@ -15,8 +15,8 @@ import { CLAVE_ACEPTACIONES, enContexto, enEscuela, insertarFilas, leerTodo } fr
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { MIGRACIONES } from './esquema.js'
 import { ErrorCuenta } from './cuentas.js'
-import { aDepurar, claveDe, comprimir, CopiaPendiente, descomprimir, prefijoEscuela, fechaDeClave, sha256, type CopiaExterna } from './copiaExterna.js'
-import { anotarRespaldo } from './monitoreo.js'
+import { aDepurar, claveDe, comprimir, CopiaPendiente, descomprimir, prefijoEscuela, fechaDeClave, sha256, type CopiaExterna, type Retencion } from './copiaExterna.js'
+import { anotarRespaldo, type MonitoreoRespaldo } from './monitoreo.js'
 import type { AuditEntry, Database } from '../../src/data/types'
 import {
   CONFIG_INICIAL,
@@ -58,6 +58,8 @@ export interface PaqueteRespaldo {
 /** Mensaje 30: a dónde va la copia fuera de Neon. Sin ella, cada respaldo queda «pendiente de configurar». */
 export interface OpcionesRespaldo {
   copia?: CopiaExterna
+  /** Mensaje 66: cuántas copias diarias y semanales se conservan fuera (por omisión 7 y 4). */
+  retencion?: Retencion
 }
 
 const SIN_COPIA = new CopiaPendiente('Falta configurar el destino externo (Cloudflare R2 con las variables EDUGRID_S3_*).')
@@ -277,7 +279,7 @@ export async function respaldar(db: Ejecutor, q: QuienRespalda, tipo: RegistroRe
     if (!(e instanceof DestinoNoDisponible)) throw e
     r = await new AlmacenEdugrid().guardar(db, q.escuela, { ...base, destino: 'edugrid', cuenta: 'EDUGRID', estado: 'en-edugrid', motivo: `${e.message} Se guardó en EDUGRID.` }, paquete)
   }
-  r = await copiarFuera(db, q.escuela, r, paquete, ahora, op.copia ?? SIN_COPIA)
+  r = await copiarFuera(db, q.escuela, r, paquete, ahora, op.copia ?? SIN_COPIA, op.retencion)
   await bitacora(db, q, tipo === 'automatico' ? 'Respaldo automático' : tipo === 'antes-de-restaurar' ? 'Respaldo antes de restaurar' : 'Respaldó la escuela', `${nombreDestino(r.destino)} · ${r.estado === 'en-edugrid' ? 'el destino falló' : 'correcto'}`, ahora)
   return r
 }
@@ -291,7 +293,7 @@ export async function probarDestino(db: Ejecutor, q: QuienRespalda, ahora: Date,
   const prueba = await armarPaquete(db, q.escuela, ahora)
   const base: RegistroRespaldo = { id: nuevoId(), at: ahora.toISOString(), tipo: 'prueba', destino: config.destino, cuenta: config.cuenta, tamano: Buffer.byteLength(JSON.stringify(prueba)), estado: 'ok', disponible: true, por: q.nombre }
   try {
-    const registro = await copiarFuera(db, q.escuela, await almacenDe(config).guardar(db, q.escuela, base, prueba), prueba, ahora, op.copia ?? SIN_COPIA)
+    const registro = await copiarFuera(db, q.escuela, await almacenDe(config).guardar(db, q.escuela, base, prueba), prueba, ahora, op.copia ?? SIN_COPIA, op.retencion)
     const leido = await almacenDe(config).leer(db, q.escuela, registro.id)
     if (leido.registro.id !== registro.id) throw new DestinoNoDisponible('El respaldo de prueba no se pudo leer de vuelta.')
     const n = { ...config, probadoAt: ahora.toISOString() }
@@ -387,7 +389,7 @@ from jsonb_array_elements($2::jsonb) as a`,
  * Copia el paquete fuera de Neon y anota el resultado en el registro del historial. Si la copia
  * falla, el respaldo sigue guardado en EDUGRID; el registro dice por qué y el cron lo avisa.
  */
-async function copiarFuera(db: Ejecutor, escuela: string, r: RegistroRespaldo, paquete: PaqueteRespaldo, ahora: Date, copia: CopiaExterna): Promise<RegistroRespaldo> {
+async function copiarFuera(db: Ejecutor, escuela: string, r: RegistroRespaldo, paquete: PaqueteRespaldo, ahora: Date, copia: CopiaExterna, retencion?: Retencion): Promise<RegistroRespaldo> {
   let externa: CopiaExternaRegistro
   if (!copia.configurada) externa = { estado: 'pendiente', destino: copia.nombre, motivo: copia.motivo ?? 'Sin destino externo.' }
   else {
@@ -399,14 +401,18 @@ async function copiarFuera(db: Ejecutor, escuela: string, r: RegistroRespaldo, p
       // La huella también queda fuera, junto a la copia: si se perdiera la base (y con ella el
       // historial), la restauración sigue pudiendo comprobar que el archivo llegó íntegro.
       await copia.guardar(`${clave}.sha256`, new TextEncoder().encode(huellaCopia))
-      externa = { estado: 'ok', destino: copia.nombre, clave, sha256: huellaCopia }
+      // Mensaje 66: copia verificable. Se lee de vuelta (y se descifra, si va cifrada) y su huella debe
+      // ser la del paquete; si no, la copia cuenta como fallida aunque el almacenamiento haya dicho «ok».
+      const devuelta = await copia.leer(clave)
+      if (!devuelta || sha256(devuelta) !== huellaCopia) throw new Error('La copia externa se subió pero al leerla de vuelta no coincide con su huella.')
+      externa = { estado: 'ok', destino: copia.nombre, clave, sha256: huellaCopia, verificada: true, ...(copia.cifrada ? { cifrada: true } : {}) }
     } catch (e) {
       console.error('[edugrid-respaldo] copia externa', escuela, e instanceof Error ? e.message : e)
       externa = { estado: 'fallo', destino: copia.nombre, motivo: e instanceof Error ? e.message : 'No se pudo copiar fuera de Neon.' }
     }
     // La depuración va aparte: si falla, la copia que SÍ se guardó conserva su estado, clave y huella.
     if (externa.estado === 'ok')
-      await depurarExterna(copia, escuela, ahora).catch((e: unknown) => console.warn('[edugrid-respaldo] no se depuraron copias externas viejas', escuela, e instanceof Error ? e.message : e))
+      await depurarExterna(copia, escuela, ahora, retencion).catch((e: unknown) => console.warn('[edugrid-respaldo] no se depuraron copias externas viejas', escuela, e instanceof Error ? e.message : e))
   }
   await enEscuela(db, escuela, [
     { text: `update "respaldos" set data = data || jsonb_build_object('externa', $3::jsonb) where school_id = $1 and id = $2`, params: [escuela, r.id, JSON.stringify(externa)] },
@@ -414,12 +420,23 @@ async function copiarFuera(db: Ejecutor, escuela: string, r: RegistroRespaldo, p
   return { ...r, externa }
 }
 
-/** Retención de la copia externa: al menos los últimos 10 paquetes y todos los de los últimos 30 días. */
-async function depurarExterna(copia: CopiaExterna, escuela: string, ahora: Date): Promise<void> {
+/** Mensaje 66: retención de la copia externa (copias diarias y semanales; ver aDepurar en copiaExterna). */
+async function depurarExterna(copia: CopiaExterna, escuela: string, ahora: Date, retencion?: Retencion): Promise<void> {
   const claves = (await copia.listar(prefijoEscuela(escuela))).map((o) => o.clave)
-  for (const c of aDepurar(claves, ahora)) {
+  for (const c of aDepurar(claves, ahora, retencion)) {
     await copia.borrar(c)
     await copia.borrar(`${c}.sha256`)
+  }
+}
+
+/** Lo que se anota en el monitoreo; «externaOkAt» solo cuando la copia externa salió bien (Mensaje 66). */
+function paraMonitoreo(r: RegistroRespaldo): MonitoreoRespaldo {
+  return {
+    at: r.at,
+    estado: r.estado,
+    ...(r.motivo ? { motivo: r.motivo } : {}),
+    ...(r.externa ? { externa: r.externa } : {}),
+    ...(r.externa?.estado === 'ok' ? { externaOkAt: r.at } : {}),
   }
 }
 
@@ -519,7 +536,7 @@ export async function respaldosAutomaticos(
       const c = await leerConfig(db, escuela)
       await guardarConfig(db, escuela, c, new Date(ahora.getTime() + 60_000))
       resultados.push({ escuela, estado: r.estado, ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.externa ? { externa: r.externa } : {}) })
-      await anotarRespaldo(db, escuela, { at: r.at, estado: r.estado, ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.externa ? { externa: r.externa } : {}) })
+      await anotarRespaldo(db, escuela, paraMonitoreo(r))
     } catch (e) {
       console.error('[edugrid-respaldo]', escuela, e)
       const motivo = e instanceof Error ? e.message.slice(0, 300) : 'Error desconocido'
@@ -541,7 +558,7 @@ export async function pendienteDeEscuela(db: Ejecutor, q: QuienRespalda, ahora: 
   if (!f?.length) return
   const r = await respaldar(db, { ...q, nombre: 'Respaldo automático' }, 'automatico', ahora, op)
   await guardarConfig(db, q.escuela, await leerConfig(db, q.escuela), new Date(ahora.getTime() + 60_000))
-  await anotarRespaldo(db, q.escuela, { at: r.at, estado: r.estado, ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.externa ? { externa: r.externa } : {}) })
+  await anotarRespaldo(db, q.escuela, paraMonitoreo(r))
 }
 
 async function bitacora(db: Ejecutor, q: QuienRespalda, action: string, detail: string, ahora: Date): Promise<void> {

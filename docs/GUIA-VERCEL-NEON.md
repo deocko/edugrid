@@ -107,7 +107,7 @@ Los respaldos de cada escuela viven en la tabla `respaldos`, dentro de Neon: si 
 
 4. **Redeploy**. En «Configuración → Respaldo y almacenamiento» toca **Respaldar ahora** y revisa en R2 que aparezca `respaldos/<escuela>/<fecha>_<id>.json.gz`.
 
-**Retención:** por escuela se conservan **todos los paquetes de los últimos 30 días y, como mínimo, los últimos 10** (lo que sea mayor). Lo más viejo se borra solo al guardar uno nuevo.
+**Mensaje 66:** la guía completa y vigente (cifrado, retención diaria y semanal, alertas, restauración probada) está en [`docs/RESPALDOS-R2.md`](RESPALDOS-R2.md). **Retención:** desde el Mensaje 66 se conservan la copia más nueva de cada uno de los **últimos 7 días** y una por **semana** de las últimas 4 (más todo lo de las últimas 24 horas).
 
 **Restaurar desde la copia externa:** `GET /api/cuenta/respaldo-externa` lista las copias de la escuela y `POST /api/cuenta/respaldo-restaurar-externa` con `{ "clave": "…", "confirmacion": "RESTAURAR" }` restaura (solo el administrador, solo su escuela; antes guarda un respaldo de lo actual). La huella sha-256 es **obligatoria**: se compara con la del historial o, si la base se perdió, con el archivo `.sha256` que se guarda junto a cada copia; si no coincide o no hay huella, no se restaura. El paquete trae los datos y los comprobantes de la escuela; las cuentas y contraseñas no viajan en él (para perder Neon completo, Neon tiene además su propia restauración por fecha).
 
