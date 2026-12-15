@@ -6,7 +6,7 @@ import { esProducto, PRODUCTO_PREDETERMINADO } from '../../src/lib/productos.js'
 import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAceptacion, insertarFilas, type AceptacionTerminos } from './servicio.js'
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
-import { mensajeConLiga, type AdaptadorCorreo } from './correo.js'
+import { mensajeConLiga, type AdaptadorCorreo, type ResultadoEnvio } from './correo.js'
 import { datosEscuelaNueva } from '../../src/data/escuelaNueva.js'
 import {
   CONTRASENA_MINIMA,
@@ -41,7 +41,9 @@ export class ErrorCuenta extends Error {
 const DIA = 86_400_000
 export const DURACION_SESION_MS = 14 * DIA
 export const DURACION_INVITACION_MS = 7 * DIA
-export const DURACION_RECUPERACION_MS = 60 * 60 * 1000
+/** Mensaje 65: vigencia corta de la liga para crear contraseña nueva (antes 1 hora). */
+export const MINUTOS_RECUPERACION = 30
+export const DURACION_RECUPERACION_MS = MINUTOS_RECUPERACION * 60 * 1000
 export const DIAS_PRUEBA = 30
 
 const CORREO_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -926,8 +928,10 @@ values ($1, $2, $3, (select p.id from "perfiles" p where p.school_id = $1 and p.
 /**
  * Manda la liga para crear una contraseña nueva a cada escuela donde ese correo
  * tiene cuenta. Responde igual exista o no la cuenta (no revela quién está registrado).
+ * Devuelve el resultado de cada envío SOLO para el registro de errores (Mensaje 65);
+ * la respuesta a la pantalla nunca lo usa.
  */
-export async function recuperar(db: Ejecutor, correoBruto: unknown, ligas: Ligas, op: Opciones): Promise<void> {
+export async function recuperar(db: Ejecutor, correoBruto: unknown, ligas: Ligas, op: Opciones): Promise<ResultadoEnvio[]> {
   const correo = normalizarCorreo(correoBruto)
   if (!correoValido(correo)) throw new ErrorCuenta(400, 'Escribe un correo con formato válido.')
   await asegurarEsquema(db)
@@ -960,11 +964,11 @@ export async function recuperar(db: Ejecutor, correoBruto: unknown, ligas: Ligas
         parrafos: [`Pediste crear una contraseña nueva para entrar a ${String(c.escuela)} en EDUGRID.`],
         boton: 'Crear contraseña nueva',
         liga,
-        pie: 'La liga vence en 1 hora y solo se puede usar una vez. Si no fuiste tú, ignora este correo: tu contraseña no cambia.',
+        pie: `La liga vence en ${MINUTOS_RECUPERACION} minutos y solo se puede usar una vez. Si no fuiste tú, ignora este correo: tu contraseña no cambia.`,
       }),
     )
   }
-  if (mensajes.length) await ligas.correo.enviar(mensajes)
+  return mensajes.length ? ligas.correo.enviar(mensajes) : []
 }
 
 /** Con la liga de recuperación: pone la contraseña nueva, cierra las demás sesiones y entra. */
@@ -983,14 +987,25 @@ export async function restablecer(db: Ejecutor, cuerpo: { token?: unknown; contr
   const usuarioId = String(f.usuario_id)
   const hash = await hashContrasena(contrasena)
   const ses = nuevoToken(escuela)
-  await enEscuela(db, escuela, [
-    { text: `update "usuarios" set hash_contrasena = $3, estado = 'activo' where school_id = $1 and id = $2`, params: [escuela, usuarioId, hash] },
-    { text: `update "recuperaciones" set usada_at = $3 where school_id = $1 and id = $2`, params: [escuela, String(f.id), ahora] },
-    { text: `update "sesiones" set cerrada_at = $3 where school_id = $1 and usuario_id = $2 and cerrada_at is null`, params: [escuela, usuarioId, ahora] },
-    {
-      text: `insert into "sesiones" (school_id, id, usuario_id, perfil_id, token, expira_at) values ($1, $3, $2, ${PRIMER_PERFIL}, $4, $5)`,
-      params: [escuela, usuarioId, nuevoId('ses'), huella(ses), new Date(ahora.getTime() + DURACION_SESION_MS)],
-    },
-  ])
+  try {
+    await enEscuela(db, escuela, [
+      // Mensaje 65: un solo uso aunque lleguen dos peticiones a la vez. Se «gasta» la liga primero y solo si
+      // seguía sin usar y vigente; si otra petición ya la gastó, todo el lote se deshace (410).
+      {
+        text: `with u as (update "recuperaciones" set usada_at = $3 where school_id = $1 and id = $2 and usada_at is null and expira_at > $3 returning 1)
+select edugrid_exigir(count(*), 'Liga de recuperación ya usada o vencida.') from u`,
+        params: [escuela, String(f.id), ahora],
+      },
+      { text: `update "usuarios" set hash_contrasena = $3, estado = 'activo' where school_id = $1 and id = $2`, params: [escuela, usuarioId, hash] },
+      { text: `update "sesiones" set cerrada_at = $3 where school_id = $1 and usuario_id = $2 and cerrada_at is null`, params: [escuela, usuarioId, ahora] },
+      {
+        text: `insert into "sesiones" (school_id, id, usuario_id, perfil_id, token, expira_at) values ($1, $3, $2, ${PRIMER_PERFIL}, $4, $5)`,
+        params: [escuela, usuarioId, nuevoId('ses'), huella(ses), new Date(ahora.getTime() + DURACION_SESION_MS)],
+      },
+    ])
+  } catch (e) {
+    if (typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P0002') throw invalida
+    throw e
+  }
   return sesionObligatoria(db, ses, op)
 }
