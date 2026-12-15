@@ -14,7 +14,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
 import { contar, enContexto, enEscuela } from './servicio.js'
-import { ErrorCuenta, huella } from './cuentas.js'
+import { ErrorCuenta, huella, normalizarCorreo } from './cuentas.js'
+import { diagnosticoPush, enviarPrueba, type EnviadorPush } from './push.js'
+import { ROL_DE_PERFIL, NOMBRE_PERFIL, type TipoPerfil } from '../../src/data/cuentaTipos.js'
 import { cifrar, descifrar, esAdminPlataforma } from './conekta.js'
 import { leerMonitoreo } from './monitoreo.js'
 import { productoDe, resumenDe } from './suscripcion.js'
@@ -36,6 +38,8 @@ import {
   type RegistroErrorPublico,
   type SeveridadError,
   type Tablero,
+  type DiagnosticoPush,
+  type ResultadoPrueba,
 } from '../../src/lib/plataforma.js'
 
 type Variables = Record<string, string | undefined>
@@ -483,4 +487,59 @@ export async function exigirPanelConekta(ctx: ContextoPlataforma, accion: string
   const admin = await exigirPanel(ctx)
   const que: Record<string, string> = { 'plataforma-conekta': 'consultó el estado', 'plataforma-conekta-guardar': 'guardó llaves nuevas', 'plataforma-conekta-probar': 'probó la conexión', 'plataforma-conekta-borrar': 'borró las llaves guardadas' }
   await anotarBitacora(ctx.db, admin, accion === 'plataforma-conekta' ? 'conekta-ver' : 'conekta-cambiar', ctx.ahora, { detalle: `Cuenta Conekta de EDUGRID: ${que[accion] ?? accion}` })
+}
+
+// ───────────────────────── Mensaje 69: notificaciones push ─────────────────────────
+
+/** Diagnóstico de las llaves VAPID para el panel (nunca ningún valor). Con un servicio simulado (pruebas), activo. */
+export async function diagnosticoPushPanel(ctx: ContextoPlataforma, simulado: EnviadorPush | undefined): Promise<DiagnosticoPush & { servicio: string | null }> {
+  await exigirPanel(ctx)
+  const d = diagnosticoPush(ctx.variables)
+  if (simulado) return { configurado: true, estado: 'activo', faltan: [], invalidas: [], pasos: [], servicio: simulado.nombre }
+  return { ...d, servicio: d.configurado ? 'web-push' : null }
+}
+
+/**
+ * Envío de prueba a una persona elegida: la escuela (del tablero) y el correo de su cuenta. Llega a todos los
+ * dispositivos donde esa cuenta activó las notificaciones, con cualquiera de sus perfiles (o solo el elegido).
+ * La bitácora guarda la escuela, el perfil y los totales: nunca el correo, el nombre ni el endpoint.
+ */
+export async function pruebaPush(ctx: ContextoPlataforma, cuerpo: Record<string, unknown>, enviador: EnviadorPush | null): Promise<ResultadoPrueba> {
+  const admin = await exigirPanel(ctx)
+  const escuela = idEscuela(cuerpo.escuela)
+  const correo = normalizarCorreo(cuerpo.correo)
+  const tipo = typeof cuerpo.perfil === 'string' && cuerpo.perfil in ROL_DE_PERFIL ? (cuerpo.perfil as TipoPerfil) : null
+  if (!escuela) throw new ErrorCuenta(400, 'Elige la escuela.')
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo) || correo.length > 200) throw new ErrorCuenta(400, 'Escribe el correo con el que esa persona entra a EDUGRID.')
+  const [esc] = (await enPlataforma(ctx.db, [{ text: `select nombre from "escuelas" where school_id = $1`, params: [escuela] }]))[0] ?? []
+  if (!esc) throw new ErrorCuenta(404, 'No existe esa escuela.')
+  const nombre = String(esc.nombre ?? escuela)
+  const que = tipo ? `perfil ${NOMBRE_PERFIL[tipo]}` : 'todos sus perfiles'
+  if (!enviador) {
+    const d = diagnosticoPush(ctx.variables)
+    await anotarBitacora(ctx.db, admin, 'push-prueba', ctx.ahora, { escuela, detalle: `Envío de prueba push (${que}): no se mandó, el push está apagado (${d.faltan.length ? `faltan ${d.faltan.join(', ')}` : `revisa ${d.invalidas.map((i) => i.variable).join(', ')}`})` })
+    return { escuela, nombre, apagado: true, perfiles: 0, dispositivos: [], entregados: 0, vencidas: 0, fallidos: 0 }
+  }
+  const [perfiles] = await enEscuela(ctx.db, escuela, [
+    {
+      text: `select p.tipo, coalesce(p.personal_id, p.docente_id, p.tutor_id, p.alumno_id) as referencia from "perfiles" p
+join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id
+where p.school_id = $1 and u.correo = $2 ${tipo ? 'and p.tipo = $3' : ''}`,
+      params: tipo ? [escuela, correo, tipo] : [escuela, correo],
+    },
+  ])
+  const usuarios = (perfiles ?? []).map((f) => `${ROL_DE_PERFIL[f.tipo as TipoPerfil]}:${String(f.referencia)}`)
+  if (!usuarios.length) {
+    await anotarBitacora(ctx.db, admin, 'push-prueba', ctx.ahora, { escuela, detalle: `Envío de prueba push (${que}): no hay ninguna cuenta con ese correo en la escuela` })
+    throw new ErrorCuenta(404, tipo ? `En ${nombre} no hay ninguna cuenta con ese correo y el perfil ${NOMBRE_PERFIL[tipo]}.` : `En ${nombre} no hay ninguna cuenta con ese correo.`)
+  }
+  const r = await enviarPrueba(ctx.db, escuela, usuarios, enviador, ctx.ahora)
+  const tipos = [...new Set(usuarios.map((u) => u.split(':')[0]))].join(', ')
+  await anotarBitacora(ctx.db, admin, 'push-prueba', ctx.ahora, {
+    escuela,
+    detalle: r.dispositivos.length
+      ? `Envío de prueba push (${que}; perfiles: ${tipos}): ${r.dispositivos.length} dispositivos, ${r.entregados} entregados, ${r.vencidas} vencidas (borradas), ${r.fallidos} con error`
+      : `Envío de prueba push (${que}; perfiles: ${tipos}): la cuenta no tiene ningún dispositivo con notificaciones activas`,
+  })
+  return { escuela, nombre, apagado: false, ...r }
 }

@@ -55,7 +55,7 @@ import type { CatalogoTarifas } from '../../src/lib/planes.js'
 import { asignarCicloCampus, borrarMaterial, errorProducto, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, productoDeSesion, revisarCampus, revisarCampusVencido, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
 import { incluyeCampus, incluyeGestion } from '../../src/lib/productos.js'
 import { bloqueoTotal, campusSoloLectura, MENSAJE_CAMPUS_VENCIDO } from '../../src/lib/campusPrueba.js'
-import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
+import { cancelar as cancelarPush, diagnosticoPush, enviar as enviarPush, estado as estadoPush, pushDe, suscribir as suscribirPush, textoPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, retencionDe, type CopiaExterna } from './copiaExterna.js'
 import {
@@ -80,6 +80,7 @@ import {
   altaFactor,
   anotarBitacora,
   detalleLog,
+  diagnosticoPushPanel,
   emergencia,
   ENCABEZADO_PASE,
   entrarFactor,
@@ -88,6 +89,7 @@ import {
   exigirPanelConekta,
   leerBitacora,
   listarLogs,
+  pruebaPush,
   salirPanel,
   tablero,
   type ContextoPlataforma,
@@ -664,6 +666,8 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-logs') return responder(h, 200, await listarLogs(ctx, url.searchParams))
         if (accion === 'plataforma-log') return responder(h, 200, await detalleLog(ctx, url.searchParams.get('folio')))
         if (accion === 'plataforma-bitacora') return responder(h, 200, await leerBitacora(ctx))
+        // Mensaje 69: estado de las llaves VAPID (sin valores).
+        if (accion === 'plataforma-push') return responder(h, 200, await diagnosticoPushPanel(ctx, entorno.push))
       }
       if (post) {
         const c = await leerCuerpo(req)
@@ -672,6 +676,8 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-2fa-entrar') return responder(h, 200, await entrarFactor(ctx, c.codigo))
         if (accion === 'plataforma-salir') return responder(h, 200, await salirPanel(ctx))
         if (accion === 'plataforma-emergencia') return responder(h, 200, await emergencia(ctx, c))
+        // Mensaje 69: push de prueba a una persona elegida (escuela + correo); el resultado queda en la bitácora.
+        if (accion === 'plataforma-push-prueba') return responder(h, 200, await pruebaPush(ctx, c, entorno.push ?? pushDe(v)))
         // Mensaje 62: la demo pública ya no se restablece desde la demo; solo la administración de la plataforma,
         // con su segundo factor, vuelve a cargar la semilla del Colegio Demo (por ejemplo, después de actualizarla).
         if (accion === 'plataforma-demo-restablecer') {
@@ -1012,6 +1018,11 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
     const lentoMs = Number(v.EDUGRID_DATOS_LENTO_MS) || 3000
     const alertas = alertasDe(filas, atrasados, lentoMs, { ahora, configurada: copia.configurada })
     if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}`, tipo: 'copia-externa' })
+    // Mensaje 69: push a medio configurar (alguna variable puesta pero falta otra o no sirve) es un aviso; sin
+    // ninguna variable es el estado normal antes de activarlo y solo se informa en «pushDiagnostico».
+    const diagPush = diagnosticoPush(v)
+    if (!entorno.push && (diagPush.estado === 'incompleto' || diagPush.estado === 'invalido'))
+      alertas.push({ nivel: 'aviso', texto: `Notificaciones push: ${textoPush(diagPush)}. ${diagPush.pasos[0] ?? ''}`.trim() })
     const salCorreo = estadoCorreo(v)
     if (!salCorreo.listo) alertas.push({ nivel: v.VERCEL_ENV === 'production' ? 'critica' : 'aviso', texto: `Correo: ${salCorreo.diagnostico}` })
     const tiempos = filas.flatMap((f) => (f.datos ? [f.datos.ms] : [])).sort((a, b) => a - b)
@@ -1025,7 +1036,9 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       migracion: Number(ver?.v ?? 0),
       migracionEsperada: MIGRACIONES.at(-1)?.version ?? 0,
       // Mensaje 28: si las llaves VAPID están completas (nunca se muestra ningún valor).
-      push: entorno.push || pushActivo(entorno.variables) ? 'activo' : 'apagado (faltan llaves VAPID)',
+      push: entorno.push ? 'activo' : textoPush(diagPush),
+      // Mensaje 69: qué variable falta o no sirve, y qué hacer (nunca ningún valor ni parte de las llaves).
+      pushDiagnostico: entorno.push ? { configurado: true, estado: 'activo', faltan: [], invalidas: [], pasos: [], servicio: entorno.push.nombre } : { ...diagPush, servicio: diagPush.configurado ? 'web-push' : null },
       // Mensaje 65: si el correo puede salir (llave presente/ausente, remitente configurado/por omisión/inválido y su
       // dominio). Nunca la llave ni la dirección completa. Que el dominio esté verificado solo lo sabe Resend.
       correo: salCorreo,

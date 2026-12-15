@@ -5,7 +5,7 @@ import type { Branding, CourseMaterial, HomeworkSubmission, Payment, PaymentRece
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
 import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoCambioCampus, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
 import type { PlanPago } from '../lib/planes'
-import type { AltaSegundoFactor, DiagnosticoEmergencia, EntradaBitacora, EstadoSegundoFactor, FiltrosLogs, PaseSegundoFactor, RegistroErrorPublico, Tablero } from '../lib/plataforma'
+import type { AltaSegundoFactor, DiagnosticoEmergencia, DiagnosticoPush, EntradaBitacora, EstadoSegundoFactor, FiltrosLogs, PaseSegundoFactor, RegistroErrorPublico, ResultadoPrueba, Tablero } from '../lib/plataforma'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
 /**
@@ -135,6 +135,9 @@ export const cuentaApi = {
   plataformaEmergencia: (token: string, pase: string, escuela: string, justificacion: string) => pedir<DiagnosticoEmergencia>('plataforma-emergencia', { cuerpo: { escuela, justificacion }, token, pase }),
   /** Mensaje 62: vuelve a cargar la semilla del Colegio Demo (la demo pública es de solo lectura). Pide el pase del segundo factor. */
   plataformaDemoRestablecer: (token: string, pase: string) => pedir<{ ok: true }>('plataforma-demo-restablecer', { cuerpo: {}, token, pase }),
+  /** Mensaje 69: estado de las llaves VAPID (sin valores) y envío de prueba a una persona (escuela + correo). */
+  plataformaPush: (token: string, pase: string) => pedir<DiagnosticoPush & { servicio: string | null }>('plataforma-push', { token, pase }),
+  plataformaPushPrueba: (token: string, pase: string, c: { escuela: string; correo: string; perfil?: string }) => pedir<ResultadoPrueba>('plataforma-push-prueba', { cuerpo: c, token, pase }),
   // Mensaje 40: contratación de EDUGRID y suscripción (solo la administradora de la escuela).
   contratar: (token: string) => pedir<EstadoContratacion>('contratar', { token }),
   contratarOrden: (token: string, c: { plan: PlanPago; alumnosEstimados?: number; lectura: string; aceptaciones?: AceptacionEnviada[] }) =>
