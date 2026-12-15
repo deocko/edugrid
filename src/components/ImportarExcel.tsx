@@ -2,6 +2,7 @@ import { BotonCopiar } from './BotonCopiar'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { NOMBRE_PERFIL, type ResultadoInvitacion } from '../data/cuentaTipos'
+import { cuentaApi } from '../data/cuenta'
 import { enviarInvitaciones } from '../lib/invitar'
 import { saveFile } from '../lib/env'
 import { plural } from '../lib/format'
@@ -274,12 +275,14 @@ export function BotonPlantilla({ tipo }: { tipo: TipoImportacion }) {
   )
 }
 
-/** «Descargar plantilla» + «Importar Excel» de Alumnos, Docentes y Familias (el mismo importador en los 3). */
+/** «Descargar plantilla» + «Importar Excel» de Alumnos, Docentes, Familias y Grupos (el mismo importador en los 4). */
 export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
-  const { db, act, esDemo, cuenta } = useApp()
+  const { db, act, esDemo, cuenta, repo } = useApp()
   const [filas, setFilas] = useState<FilaRevisada[] | null>(null)
   const [error, setError] = useState('')
   const [consentimiento, setConsentimiento] = useState(false)
+  // Mensaje 68: confirmación explícita de la administración antes de escribir (además del botón).
+  const [revisado, setRevisado] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [reporte, setReporte] = useState<Reporte | null>(null)
   const abierto = filas !== null || reporte !== null || error !== ''
@@ -291,6 +294,7 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
     setReporte(null)
     setError('')
     setConsentimiento(false)
+    setRevisado(false)
   }
 
   const abrir = async (archivo: File) => {
@@ -307,7 +311,14 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
     setError('')
     try {
       const plan = planear(db, tipo, filas, { demo: esDemo })
-      await act(plan.aplicar, { action: `Importó ${n.plural} desde Excel`, detail: plural(plan.importadas, n.singular, n.plural) })
+      if (cuenta && plan.cambios.length) {
+        // Mensaje 68: con cuenta real, todo viaja junto y el servidor lo guarda en UNA transacción (todo o nada) y anota
+        // la bitácora. Antes, lo pendiente de otras pantallas termina de guardarse; después, se traen los datos nuevos.
+        await repo.confirmar?.()
+        const reales = filas.filter((f) => !f.ejemplo)
+        await cuentaApi.importar(cuenta.token, { tipo, cambios: plan.cambios, filasArchivo: reales.length, filasRechazadas: reales.filter((f) => f.errores.length).length })
+        await repo.actualizar?.()
+      } else await act(plan.aplicar, { action: `Importó ${n.plural} desde Excel`, detail: plural(plan.importadas, n.singular, n.plural) })
       const validasFilas = filas.filter((f) => !f.ejemplo && !f.errores.length)
       const r: Reporte = {
         importadas: plan.importadas,
@@ -340,7 +351,7 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
   return (
     <>
       <BotonPlantilla tipo={tipo} />
-      <FilePickButton icon="subir" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onFile={(f) => void abrir(f)}>
+      <FilePickButton icon="subir" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onFile={(f) => void abrir(f)}>
         Importar Excel
       </FilePickButton>
       <Modal open={abierto} onClose={cerrar} title={reporte ? 'Importación terminada' : `Importar ${n.plural} desde Excel`}>
@@ -353,11 +364,19 @@ export function ImportarExcel({ tipo }: { tipo: TipoImportacion }) {
               <span>La escuela tiene el consentimiento de las madres, los padres, las tutoras o los tutores para registrar a estos menores (aviso de privacidad).</span>
             </label>
           )}
+          {filas && validas > 0 && (
+            <label className="flex min-h-11 items-start gap-2 text-sm" data-confirmar-importacion>
+              <input type="checkbox" className="mt-1 size-4" checked={revisado} onChange={(e) => setRevisado(e.target.checked)} />
+              <span>
+                Revisé la vista previa y confirmo que se guarden {plural(validas, `${n.singular}`, `${n.plural}`)}{cuenta ? ` en ${cuenta.escuela.nombre}` : ''}. Las filas con errores no se importan. Si algo falla al guardar, no se guarda nada.
+              </span>
+            </label>
+          )}
           {esDemo && filas && <Notice tone="info">En la demo los datos se importan, pero no se mandan invitaciones.</Notice>}
           {filas && (
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secundario" onClick={cerrar}>Cancelar</Button>
-              <Button icon="check" disabled={ocupado || validas === 0 || (tipo === 'alumnos' && !consentimiento)} onClick={() => void confirmar()}>
+              <Button icon="check" disabled={ocupado || validas === 0 || !revisado || (tipo === 'alumnos' && !consentimiento)} onClick={() => void confirmar()}>
                 {ocupado ? 'Importando…' : `Importar ${plural(validas, 'fila válida', 'filas válidas')}`}
               </Button>
             </div>

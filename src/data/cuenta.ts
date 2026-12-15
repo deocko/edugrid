@@ -5,6 +5,7 @@ import type { Branding, CourseMaterial, HomeworkSubmission, Payment, PaymentRece
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
 import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoCambioCampus, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
 import type { PlanPago } from '../lib/planes'
+import type { CambioImportacion, TipoImportacion } from '../lib/importar'
 import type { AltaSegundoFactor, DiagnosticoEmergencia, DiagnosticoPush, EntradaBitacora, EstadoSegundoFactor, FiltrosLogs, PaseSegundoFactor, RegistroErrorPublico, ResultadoPrueba, Tablero } from '../lib/plataforma'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
 
@@ -67,6 +68,12 @@ export const cuentaApi = {
   /** aceptaTerminos solo se pide al crear una cuenta nueva; recaptcha es null en modo demo. */
   aceptar: (token: string, contrasena: string, extra: { aceptaTerminos?: boolean; recaptcha?: string | null } = {}) =>
     pedir<SesionPublica>('aceptar', { cuerpo: { token, contrasena, ...extra } }),
+  /**
+   * Mensaje 68: guarda una importación de Excel ya confirmada en UNA transacción del servidor (todo o nada).
+   * Solo viajan los registros y cuántas filas traía el archivo; la escuela sale de la sesión.
+   */
+  importar: (token: string, d: { tipo: TipoImportacion; cambios: CambioImportacion[]; filasArchivo: number; filasRechazadas: number }) =>
+    pedir<{ importadas: number; registros: number; bitacora: string }>('importar', { cuerpo: { ...d, confirmado: true }, token }),
   invitar: (token: string, personas: PersonaInvitada[]) => pedir<{ demo: boolean; resultados: ResultadoInvitacion[] }>('invitar', { cuerpo: { personas }, token }),
   invitaciones: (token: string) => pedir<{ demo: boolean; ligas?: boolean; invitaciones: InvitacionAdmin[] }>('invitaciones', { token }),
   reenviar: (token: string, id: string) => pedir<{ demo: boolean; resultado: ResultadoInvitacion }>('reenviar', { cuerpo: { id }, token }),
