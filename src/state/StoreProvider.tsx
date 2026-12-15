@@ -7,7 +7,7 @@ import { LocalStorageRepository } from '../data/localAdapter'
 import type { EdugridRepository } from '../data/repository'
 import type { Database, Session } from '../data/types'
 import { nowISO, uid, usarFechaReal } from '../lib/format'
-import { apagarAlSalir } from '../lib/push'
+import { apagarAlSalir, EVENTO_RENOVAR, sincronizarPush } from '../lib/push'
 import { userKey } from '../lib/scope'
 import { PRODUCTO_PREDETERMINADO } from '../lib/productos'
 import { bloqueoTotal } from '../lib/campusPrueba'
@@ -197,6 +197,18 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       void repo.snapshot().then(setDb)
     })
   }, [repo, token, salirLocal, actualizarCuenta])
+
+  // Mensaje 69: al entrar (y cuando el navegador cambia la suscripción) se revisa el push de esta persona en este
+  // dispositivo y se renueva si venció. Nunca pide permiso: solo si ya lo había activado aquí.
+  const escuelaId = cuenta?.escuela.id ?? ''
+  const usuarioPush = cuenta && session ? userKey(session) : ''
+  useEffect(() => {
+    if (!token || !escuelaId || !usuarioPush) return
+    const revisar = () => void sincronizarPush(token, escuelaId, usuarioPush).catch(() => undefined)
+    revisar()
+    window.addEventListener(EVENTO_RENOVAR, revisar)
+    return () => window.removeEventListener(EVENTO_RENOVAR, revisar)
+  }, [token, escuelaId, usuarioPush])
 
   // Mensaje 53: la demo ve sus datos sin nada del campus, o con el campus de muestra si el interruptor está prendido.
   const dbVisible = useMemo(() => (db && !cuenta ? datosDemo(db, campusDemo, semillaDemo as unknown as SemillaDemo) : db), [db, cuenta, campusDemo])

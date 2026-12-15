@@ -67,3 +67,21 @@ self.addEventListener('notificationclick', (event) => {
     }),
   )
 })
+
+// ── Mensaje 69: renovación de la suscripción ───────────────────────────────────
+// El servicio push (Google, Apple, Mozilla) puede vencer o cambiar la suscripción. Aquí se pide una nueva
+// con la misma llave VAPID para no perder avisos, y se avisa a la app abierta: ella la registra en el
+// servidor con la sesión (el service worker no tiene sesión). Si no hay ninguna ventana abierta, la app
+// lo hace la próxima vez que se abra (src/lib/push.ts, sincronizarPush).
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      const llave = event.oldSubscription && event.oldSubscription.options ? event.oldSubscription.options.applicationServerKey : null
+      if (!event.newSubscription && llave) {
+        await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llave }).catch(() => null)
+      }
+      const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      for (const v of ventanas) v.postMessage({ tipo: 'edugrid-push-renovar' })
+    })(),
+  )
+})

@@ -29,7 +29,7 @@ EDUGRID es una plataforma web de gestión escolar para escuelas privadas en Méx
 - **Chat:** conversaciones privadas entre cada docente y las familias de sus grupos, con acuse «Visto».
 - **Admin:** Familias (alta de mamá, papá o tutor con uno o varios hijos), Aulas (cupo y grupo que la ocupa) y Clases (materias, docentes y horario sin empalmes). Avisos sigue en Connect.
 
-> En esta demo las notificaciones aparecen dentro de la app. Las notificaciones push al celular necesitan un servidor (por ejemplo Supabase) y se conectarán con el adaptador de datos real.
+> En la demo pública las notificaciones aparecen solo dentro de la app. Con una cuenta real, cada persona puede activar las notificaciones push en su celular (Configuración → Notificaciones). El push se enciende con tres variables VAPID en Vercel; mientras falten, queda apagado sin romper nada y `/api/salud` dice cuál falta. Pasos y prueba en teléfono: [docs/PUSH-VAPID.md](docs/PUSH-VAPID.md).
 
 ## Inicio de sesión y alta de escuelas
 
