@@ -8,6 +8,7 @@ import { LEVEL_LABEL, groupLabel, homeroomName, levelOfGroup, schoolLevels, subj
 import { SUBJECT_COLORS, suggestColor } from '../../lib/subjects'
 import { useApp } from '../../state/context'
 import { DateInput } from '../../components/DateInput'
+import { ImportarExcel } from '../../components/ImportarExcel'
 import { MAX_SEMESTRES, alumnosDeCarrera, carrerasDe, estructuraDeCarrera, gradosDeCarrera, validarCarrera } from '../../lib/carreras'
 
 type View = 'grupos' | 'ciclos' | 'materias' | 'carreras'
@@ -20,7 +21,7 @@ export function SchoolStructure() {
   const actual = view === 'carreras' && !conUniversidad ? 'grupos' : view
   return (
     <>
-      <PageHeader title="Ciclos y grupos" subtitle="Organiza ciclos escolares, grados, grupos y materias." />
+      <PageHeader title="Ciclos y grupos" subtitle="Organiza ciclos escolares, grados, grupos y materias." actions={<ImportarExcel tipo="grupos" />} />
       <Tabs
         label="Secciones"
         value={actual}

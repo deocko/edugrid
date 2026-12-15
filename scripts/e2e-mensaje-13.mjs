@@ -75,6 +75,7 @@ await subirExcel(m, 'alumnos.xlsx', [
 ])
 const dlg = m.getByRole('dialog')
 await dlg.getByLabel(/consentimiento/).check()
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 2 filas válidas' }).click()
 await dlg.getByRole('heading', { name: 'Importación terminada' }).waitFor()
 const rep = dlg.locator('[data-reporte-importacion]')
@@ -116,6 +117,7 @@ await dlg.locator('[data-fila="3"][data-estado="lista"] [data-materia-aviso="avi
 await dlg.locator('[data-fila="2"]').getByText('Se le asigna: Matemáticas en los 6 grupos de Primaria; Inglés en los 6 grupos de Primaria.', { exact: false }).waitFor()
 await dlg.locator('[data-fila="4"]').getByText('Inglés: todos sus grupos ya tienen docente, queda en su ficha sin grupo', { exact: false }).waitFor()
 await m.screenshot({ path: `${SALIDA}/02-vista-previa-docentes-movil.png` })
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 3 filas válidas' }).click()
 await rep.locator('[data-docentes-sin-materia]').getByText('1 docente entró sin materias asignadas', { exact: false }).waitFor()
 await rep.locator('[data-materias-asignadas]').getByText('Se asignaron 2 materias a los docentes importados, en 6 grupos', { exact: false }).waitFor()
@@ -125,6 +127,7 @@ await dlg.getByRole('button', { name: 'Listo' }).click()
 // Segundo archivo: «Grupos» explícito cambia el docente de esa materia en ese grupo (avisado antes)
 await subirExcel(m, 'docentes-2.xlsx', [D.titulos, D.fila({ 'Nombre(s)': 'Carmen', Apellidos: 'Salinas Ruiz (DEMO)', Materia: 'Matemáticas', Grupos: '3° A' })])
 await dlg.locator('[data-fila="2"]').getByText('Matemáticas en 3° de primaria A (en lugar de Jorge Medina Paz (DEMO))', { exact: false }).waitFor()
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 1 fila válida' }).click()
 await rep.locator('[data-materias-asignadas]').getByText('Se asignó 1 materia a los docentes importados, en 1 grupo', { exact: false }).waitFor()
 await dlg.getByRole('button', { name: 'Listo' }).click()

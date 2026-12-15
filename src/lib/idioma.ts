@@ -174,7 +174,7 @@ const es = {
     teProponemos: (s: string) => `Te proponemos «${s}».`,
     errCrear: 'No se pudo crear la escuela.',
     niveles_: { maternal: 'Maternal', kinder: 'Kínder', primaria: 'Primaria', secundaria: 'Secundaria', preparatoria: 'Preparatoria', universidad: 'Universidad' } as Record<Level, string>,
-    tipos: { alumnos: ['alumna o alumno', 'alumnas y alumnos'], docentes: ['docente', 'docentes'], familias: ['familia', 'familias'] } as Record<'alumnos' | 'docentes' | 'familias', [string, string]>,
+    tipos: { alumnos: ['alumna o alumno', 'alumnas y alumnos'], docentes: ['docente', 'docentes'], familias: ['familia', 'familias'], grupos: ['grupo', 'grupos'] } as Record<'alumnos' | 'docentes' | 'familias' | 'grupos', [string, string]>,
   },
   terminos: {
     // El texto exacto lo pidió Diego (Mensaje 23).
@@ -587,7 +587,7 @@ const en: Textos = {
     teProponemos: (s) => `We suggest “${s}”.`,
     errCrear: 'Could not create the school.',
     niveles_: { maternal: 'Nursery', kinder: 'Kindergarten', primaria: 'Elementary', secundaria: 'Middle school', preparatoria: 'High school', universidad: 'University' },
-    tipos: { alumnos: ['student', 'students'], docentes: ['teacher', 'teachers'], familias: ['family', 'families'] },
+    tipos: { alumnos: ['student', 'students'], docentes: ['teacher', 'teachers'], familias: ['family', 'families'], grupos: ['group', 'groups'] },
   },
   terminos: {
     antes: 'I have read and accept the ',

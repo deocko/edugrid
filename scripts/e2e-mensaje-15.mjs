@@ -80,6 +80,7 @@ await dlg.locator('[data-fila="2"] [data-materia-aviso="exito"]').getByText('Se 
 await dlg.locator('[data-fila="3"][data-estado="lista"] [data-materia-aviso="aviso"]').getByText('«Titular de primaria» no es una materia de la escuela: el docente entra sin materias asignadas', { exact: false }).waitFor()
 await dlg.locator('[data-fila="4"] [data-materia-aviso="aviso"]').getByText('Se le asigna: Matemáticas en los 6 grupos de Primaria. «Astronomía» no es una materia de la escuela: no se asigna.', { exact: false }).waitFor()
 await p.screenshot({ path: `${SALIDA}/01-vista-previa.png`, fullPage: true })
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 3 filas válidas' }).click()
 const rep = dlg.locator('[data-reporte-importacion]')
 await rep.getByText('Entraron 3 docentes.', { exact: false }).waitFor()

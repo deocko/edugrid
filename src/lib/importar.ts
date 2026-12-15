@@ -2,7 +2,8 @@ import type { EdugridRepository } from '../data/repository'
 import type { PersonaInvitada } from '../data/cuentaTipos'
 import { GRADOS_POR_NIVEL } from '../data/escuelaNueva'
 import { carreraPorTexto, carrerasDe, gradosUniversidadSinCarrera } from './carreras'
-import type { Carrera, Database, Group, Guardian, Level, SchoolGrade, Student, Subject, Teacher, TeachingAssignment } from '../data/types'
+import type { Carrera, Database, Group, Guardian, Level, SchoolGrade, Student, Subject, TableName, Teacher, TeachingAssignment } from '../data/types'
+import { LIMITE_BYTES, LIMITE_CELDA, LIMITE_FILAS, limpiarCelda, pareceFormula } from './celdas'
 import { nowISO, uid } from './format'
 import { EMAIL_RE } from './profile'
 import { newQrCode } from './qr'
@@ -12,7 +13,19 @@ import { groupLabel, isPreschool, LEVEL_LABEL, schoolLevels, teacherName } from 
  * Importar desde Excel: alumnos, docentes y familias. Las columnas se definen UNA
  * sola vez aquí y las usan tanto la plantilla que se descarga como el importador.
  */
-export type TipoImportacion = 'alumnos' | 'docentes' | 'familias'
+export type TipoImportacion = 'alumnos' | 'docentes' | 'familias' | 'grupos'
+
+/**
+ * Mensaje 68: validación de formato que la plantilla lleva dentro de Excel (lista desplegable, número entero, largo
+ * exacto, fecha, correo o teléfono). Excel avisa al capturar; el importador vuelve a revisar todo de cualquier forma.
+ */
+export type Validacion =
+  | { tipo: 'lista'; valores: string[] }
+  | { tipo: 'entero'; min: number; max: number }
+  | { tipo: 'largo'; min: number; max: number }
+  | { tipo: 'fecha' }
+  | { tipo: 'correo' }
+  | { tipo: 'telefono' }
 
 export interface Columna {
   clave: string
@@ -23,6 +36,8 @@ export interface Columna {
   ayuda: string
   /** Valores de las 2 filas de ejemplo de la plantilla. */
   ejemplo: [string, string]
+  /** Mensaje 68: validación de formato dentro de la plantilla de Excel. */
+  validacion?: Validacion
 }
 
 const PARENTESCOS: Guardian['relation'][] = ['Madre', 'Padre', 'Tutor', 'Tutora']
@@ -32,18 +47,18 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
   alumnos: [
     { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres de la alumna o el alumno.', ejemplo: ['EJEMPLO Sofía', 'EJEMPLO Diego'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Ramírez López (DEMO)', 'Ramírez López (DEMO)'] },
-    { clave: 'fechaNacimiento', titulo: 'Fecha de nacimiento', obligatoria: true, ayuda: 'AAAA-MM-DD o DD/MM/AAAA.', ejemplo: ['2017-03-14', '2019-09-02'] },
-    { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kínder, Primaria, Secundaria, Preparatoria o Universidad (también se entiende «Licenciatura»).', ejemplo: ['Primaria', 'Primaria'] },
-    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kínder, secundaria y preparatoria, 1 a 10 en universidad (semestres), 1 en maternal. Con carrera, hasta su duración.', ejemplo: ['3', '1'] },
-    { clave: 'grupo', titulo: 'Grupo', obligatoria: true, ayuda: 'Letra del grupo, por ejemplo A. Si no existe, se crea.', ejemplo: ['A', 'B'] },
+    { clave: 'fechaNacimiento', titulo: 'Fecha de nacimiento', obligatoria: true, ayuda: 'AAAA-MM-DD o DD/MM/AAAA.', ejemplo: ['2017-03-14', '2019-09-02'], validacion: { tipo: 'fecha' } },
+    { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kínder, Primaria, Secundaria, Preparatoria o Universidad (también se entiende «Licenciatura»).', ejemplo: ['Primaria', 'Primaria'], validacion: { tipo: 'lista', valores: ['Maternal', 'Kínder', 'Primaria', 'Secundaria', 'Preparatoria', 'Universidad'] } },
+    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kínder, secundaria y preparatoria, 1 a 10 en universidad (semestres), 1 en maternal. Con carrera, hasta su duración.', ejemplo: ['3', '1'], validacion: { tipo: 'entero', min: 1, max: 10 } },
+    { clave: 'grupo', titulo: 'Grupo', obligatoria: true, ayuda: 'Letra del grupo, por ejemplo A. Si no existe, se crea.', ejemplo: ['A', 'B'], validacion: { tipo: 'largo', min: 1, max: 3 } },
     { clave: 'carrera', titulo: 'Carrera', obligatoria: false, ayuda: 'Solo universidad: nombre o clave de la carrera (por ejemplo ISC), como aparece en Ciclos y grupos → Carreras. Déjala vacía en los demás niveles.', ejemplo: ['', ''] },
-    { clave: 'curp', titulo: 'CURP', obligatoria: false, ayuda: '18 caracteres. Se puede capturar después.', ejemplo: ['', ''] },
-    { clave: 'correo', titulo: 'Correo de la alumna o alumno', alias: ['Correo del alumno'], obligatoria: false, ayuda: 'Si tiene correo propio, ahí le llega su invitación. Si no, le llega a su familia.', ejemplo: ['', ''] },
+    { clave: 'curp', titulo: 'CURP', obligatoria: false, ayuda: '18 caracteres. Se puede capturar después. Si la CURP ya está en la escuela o se repite en el archivo, esa fila no se importa.', ejemplo: ['', ''], validacion: { tipo: 'largo', min: 18, max: 18 } },
+    { clave: 'correo', titulo: 'Correo de la alumna o alumno', alias: ['Correo del alumno'], obligatoria: false, ayuda: 'Si tiene correo propio, ahí le llega su invitación. Si no, le llega a su familia.', ejemplo: ['', ''], validacion: { tipo: 'correo' } },
     { clave: 'tutorNombre', titulo: 'Nombre de la persona tutora', alias: ['Nombre del tutor'], obligatoria: false, ayuda: 'Madre, padre, tutora o tutor. Hermanas y hermanos con el mismo correo quedan con la misma familia.', ejemplo: ['EJEMPLO Laura', 'EJEMPLO Laura'] },
     { clave: 'tutorApellidos', titulo: 'Apellidos de la persona tutora', alias: ['Apellidos del tutor'], obligatoria: false, ayuda: 'Obligatorio si escribiste el nombre de la persona tutora.', ejemplo: ['López Ortega (DEMO)', 'López Ortega (DEMO)'] },
-    { clave: 'tutorParentesco', titulo: 'Parentesco', obligatoria: false, ayuda: 'Madre, Padre, Tutor o Tutora. Si se deja vacío: Tutor.', ejemplo: ['Madre', 'Madre'] },
-    { clave: 'tutorCorreo', titulo: 'Correo de la persona tutora', alias: ['Correo del tutor'], obligatoria: false, ayuda: 'Ahí le llega la invitación a la familia.', ejemplo: ['laura.ejemplo@demo.edugrid.mx', 'laura.ejemplo@demo.edugrid.mx'] },
-    { clave: 'tutorTelefono', titulo: 'Teléfono de la persona tutora', alias: ['Teléfono del tutor'], obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000000', '5500000000'] },
+    { clave: 'tutorParentesco', titulo: 'Parentesco', obligatoria: false, ayuda: 'Madre, Padre, Tutor o Tutora. Si se deja vacío: Tutor.', ejemplo: ['Madre', 'Madre'], validacion: { tipo: 'lista', valores: ['Madre', 'Padre', 'Tutor', 'Tutora'] } },
+    { clave: 'tutorCorreo', titulo: 'Correo de la persona tutora', alias: ['Correo del tutor'], obligatoria: false, ayuda: 'Ahí le llega la invitación a la familia.', ejemplo: ['laura.ejemplo@demo.edugrid.mx', 'laura.ejemplo@demo.edugrid.mx'], validacion: { tipo: 'correo' } },
+    { clave: 'tutorTelefono', titulo: 'Teléfono de la persona tutora', alias: ['Teléfono del tutor'], obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000000', '5500000000'], validacion: { tipo: 'telefono' } },
   ],
   docentes: [
     { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres.', ejemplo: ['EJEMPLO Carmen', 'EJEMPLO Jorge'] },
@@ -59,15 +74,24 @@ export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
       ejemplo: ['3° A', ''],
     },
     { clave: 'especialidad', titulo: 'Especialidad', obligatoria: false, ayuda: 'Opcional. Dato complementario, por ejemplo: Licenciada en Educación Primaria. No asigna materias: para eso está la columna Materia.', ejemplo: ['Titular de primaria', 'Idiomas'] },
-    { clave: 'correo', titulo: 'Correo', obligatoria: false, ayuda: 'Ahí le llega su invitación para crear su contraseña.', ejemplo: ['carmen.ejemplo@demo.edugrid.mx', 'jorge.ejemplo@demo.edugrid.mx'] },
-    { clave: 'telefono', titulo: 'Teléfono', obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000001', '5500000002'] },
+    { clave: 'correo', titulo: 'Correo', obligatoria: false, ayuda: 'Ahí le llega su invitación para crear su contraseña.', ejemplo: ['carmen.ejemplo@demo.edugrid.mx', 'jorge.ejemplo@demo.edugrid.mx'], validacion: { tipo: 'correo' } },
+    { clave: 'telefono', titulo: 'Teléfono', obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000001', '5500000002'], validacion: { tipo: 'telefono' } },
   ],
   familias: [
     { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre de la madre, padre, tutora o tutor.', ejemplo: ['EJEMPLO Laura', 'EJEMPLO Ricardo'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['López Ortega (DEMO)', 'Ramírez Soto (DEMO)'] },
-    { clave: 'parentesco', titulo: 'Parentesco', obligatoria: true, ayuda: 'Madre, Padre, Tutor o Tutora.', ejemplo: ['Madre', 'Padre'] },
-    { clave: 'correo', titulo: 'Correo', obligatoria: false, ayuda: 'Ahí le llega su invitación.', ejemplo: ['laura.ejemplo@demo.edugrid.mx', 'ricardo.ejemplo@demo.edugrid.mx'] },
-    { clave: 'telefono', titulo: 'Teléfono', obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000003', '5500000004'] },
+    { clave: 'parentesco', titulo: 'Parentesco', obligatoria: true, ayuda: 'Madre, Padre, Tutor o Tutora.', ejemplo: ['Madre', 'Padre'], validacion: { tipo: 'lista', valores: ['Madre', 'Padre', 'Tutor', 'Tutora'] } },
+    { clave: 'correo', titulo: 'Correo', obligatoria: false, ayuda: 'Ahí le llega su invitación.', ejemplo: ['laura.ejemplo@demo.edugrid.mx', 'ricardo.ejemplo@demo.edugrid.mx'], validacion: { tipo: 'correo' } },
+    { clave: 'telefono', titulo: 'Teléfono', obligatoria: false, ayuda: '10 dígitos.', ejemplo: ['5500000003', '5500000004'], validacion: { tipo: 'telefono' } },
+  ],
+  // Mensaje 68: grupos del ciclo actual (antes de importar alumnado, o para dejar listos los grupos vacíos).
+  grupos: [
+    { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kínder, Primaria, Secundaria, Preparatoria o Universidad (también se entiende «Licenciatura»).', ejemplo: ['EJEMPLO Primaria', 'EJEMPLO Secundaria'], validacion: { tipo: 'lista', valores: ['Maternal', 'Kínder', 'Primaria', 'Secundaria', 'Preparatoria', 'Universidad'] } },
+    { clave: 'grado', titulo: 'Grado', obligatoria: true, ayuda: 'Número del grado: 1 a 6 en primaria, 1 a 3 en kínder, secundaria y preparatoria, 1 a 10 en universidad (semestres), 1 en maternal.', ejemplo: ['3', '1'], validacion: { tipo: 'entero', min: 1, max: 10 } },
+    { clave: 'grupo', titulo: 'Grupo', obligatoria: true, ayuda: 'Letra del grupo, por ejemplo A. Si el grupo ya existe en el ciclo actual, esa fila no se importa.', ejemplo: ['A', 'B'], validacion: { tipo: 'largo', min: 1, max: 3 } },
+    { clave: 'carrera', titulo: 'Carrera', obligatoria: false, ayuda: 'Solo universidad: nombre o clave de la carrera, como aparece en Ciclos y grupos → Carreras.', ejemplo: ['', ''] },
+    { clave: 'salon', titulo: 'Salón', obligatoria: false, ayuda: 'Opcional. Nombre del salón, por ejemplo «Salón 3».', ejemplo: ['Salón 3 (DEMO)', 'Laboratorio (DEMO)'] },
+    { clave: 'titularCorreo', titulo: 'Correo de la persona titular', alias: ['Correo del titular', 'Titular'], obligatoria: false, ayuda: 'Opcional. Correo de una persona docente que ya está registrada en Docentes. Vacío: el grupo queda sin titular.', ejemplo: ['', ''], validacion: { tipo: 'correo' } },
   ],
 }
 
@@ -75,6 +99,7 @@ export const NOMBRE_TIPO: Record<TipoImportacion, { plural: string; singular: st
   alumnos: { plural: 'alumnas y alumnos', singular: 'alumna o alumno' },
   docentes: { plural: 'docentes', singular: 'docente' },
   familias: { plural: 'familias', singular: 'familia' },
+  grupos: { plural: 'grupos', singular: 'grupo' },
 }
 
 const titulo = (c: Columna) => (c.obligatoria ? `${c.titulo} *` : c.titulo)
@@ -87,12 +112,70 @@ const normal = (t: string) =>
     .trim()
     .toLowerCase()
 /** Las filas de ejemplo de la plantilla empiezan con EJEMPLO y no se importan. */
-export const esEjemplo = (fila: Record<string, string>) => /^ejemplo\b/i.test((fila.nombre ?? '').trim())
+export const esEjemplo = (fila: Record<string, string>) => /^ejemplo\b/i.test((fila.nombre ?? fila.nivel ?? '').trim())
 
 const cargarXlsx = () => import('xlsx')
 
-/** Plantilla .xlsx: columnas exactas, 2 filas de ejemplo y una hoja con instrucciones. */
-export async function plantilla(tipo: TipoImportacion): Promise<Blob> {
+export { LIMITE_BYTES, LIMITE_CELDA, LIMITE_FILAS, limpiarCelda, pareceFormula }
+
+/** Hasta esta fila de Excel llegan las validaciones de la plantilla (títulos + LIMITE_FILAS). */
+const ULTIMA_FILA_PLANTILLA = LIMITE_FILAS + 1
+
+const columnaExcel = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : columnaExcel(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26)))
+const xml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+/** Días de Excel (serie 1900) de una fecha, para la validación de «Fecha de nacimiento». */
+const serieExcel = (iso: string) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse('1899-12-30T00:00:00Z')) / 86_400_000)
+
+/** Una regla <dataValidation> de Excel para la columna i (de la fila 2 a la última de la plantilla). */
+function reglaExcel(c: Columna, i: number): string {
+  const v = c.validacion
+  if (!v) return ''
+  const col = columnaExcel(i)
+  const celda = `${col}2`
+  const rango = `${col}2:${col}${ULTIMA_FILA_PLANTILLA}`
+  const msg = (titulo: string, texto: string) => `showErrorMessage="1" showInputMessage="1" errorTitle="${xml(titulo)}" error="${xml(texto)}" promptTitle="${xml(c.titulo.slice(0, 32))}" prompt="${xml(c.ayuda.slice(0, 250))}"`
+  const f = (uno: string, dos?: string) => `<formula1>${xml(uno)}</formula1>${dos === undefined ? '' : `<formula2>${xml(dos)}</formula2>`}`
+  switch (v.tipo) {
+    case 'lista':
+      return `<dataValidation type="list" allowBlank="1" ${msg('Valor no válido', `Elige uno de la lista: ${v.valores.join(', ')}.`)} sqref="${rango}">${f(`"${v.valores.join(',')}"`)}</dataValidation>`
+    case 'entero':
+      return `<dataValidation type="whole" operator="between" allowBlank="1" ${msg('Número no válido', `Escribe un número entero de ${v.min} a ${v.max}.`)} sqref="${rango}">${f(String(v.min), String(v.max))}</dataValidation>`
+    case 'largo':
+      return v.min === v.max
+        ? `<dataValidation type="textLength" operator="equal" allowBlank="1" ${msg('Largo no válido', `Lleva exactamente ${v.min} caracteres.`)} sqref="${rango}">${f(String(v.min))}</dataValidation>`
+        : `<dataValidation type="textLength" operator="between" allowBlank="1" ${msg('Largo no válido', `Lleva de ${v.min} a ${v.max} caracteres.`)} sqref="${rango}">${f(String(v.min), String(v.max))}</dataValidation>`
+    case 'fecha':
+      return `<dataValidation type="date" operator="between" allowBlank="1" ${msg('Fecha no válida', 'Escribe una fecha entre 1950 y hoy, por ejemplo 2017-03-14.')} sqref="${rango}">${f(String(serieExcel('1950-01-01')), 'TODAY()')}</dataValidation>`
+    case 'correo':
+      return `<dataValidation type="custom" allowBlank="1" ${msg('Correo no válido', 'Escribe un correo como nombre@dominio.mx, sin espacios.')} sqref="${rango}">${f(`AND(ISNUMBER(SEARCH("@",${celda})),ISNUMBER(SEARCH(".",${celda})),ISERROR(SEARCH(" ",${celda})))`)}</dataValidation>`
+    case 'telefono':
+      return `<dataValidation type="custom" allowBlank="1" ${msg('Teléfono no válido', 'Escribe 10 dígitos, sin espacios ni guiones.')} sqref="${rango}">${f(`AND(LEN(${celda})=10,ISNUMBER(VALUE(${celda})))`)}</dataValidation>`
+  }
+}
+
+/**
+ * Mete las validaciones de formato en la primera hoja del .xlsx. La versión libre de SheetJS no las escribe, así que se
+ * agregan al XML de la hoja (van justo después de <sheetData>, como pide el formato de Excel).
+ */
+async function conValidaciones(datos: ArrayBuffer, cols: Columna[]): Promise<Uint8Array> {
+  const XLSX = await cargarXlsx()
+  const CFB = (XLSX as unknown as { CFB?: XlsxCfb }).CFB ?? (XLSX as unknown as { default: { CFB: XlsxCfb } }).default.CFB
+  const zip = CFB.read(new Uint8Array(datos), { type: 'array' })
+  const i = zip.FullPaths.findIndex((p) => p.endsWith('/xl/worksheets/sheet1.xml'))
+  const reglas = cols.map(reglaExcel).filter(Boolean)
+  if (i < 0 || !reglas.length) return new Uint8Array(datos)
+  const hoja = new TextDecoder().decode(zip.FileIndex[i]!.content)
+  const bloque = `<dataValidations count="${reglas.length}">${reglas.join('')}</dataValidations>`
+  zip.FileIndex[i]!.content = new TextEncoder().encode(hoja.replace('</sheetData>', `</sheetData>${bloque}`))
+  return CFB.write(zip, { fileType: 'zip', type: 'array' }) as Uint8Array
+}
+interface XlsxCfb {
+  read: (d: Uint8Array, o: { type: 'array' }) => { FullPaths: string[]; FileIndex: { content: Uint8Array }[] }
+  write: (z: unknown, o: { fileType: 'zip'; type: 'array' }) => Uint8Array | number[]
+}
+
+/** Plantilla .xlsx: columnas exactas, 2 filas de ejemplo, validaciones de formato y una hoja con instrucciones. */
+export async function plantillaBytes(tipo: TipoImportacion): Promise<Uint8Array> {
   const XLSX = await cargarXlsx()
   const cols = COLUMNAS[tipo]
   const hoja = XLSX.utils.aoa_to_sheet([cols.map(titulo), cols.map((c) => c.ejemplo[0]), cols.map((c) => c.ejemplo[1])])
@@ -101,8 +184,10 @@ export async function plantilla(tipo: TipoImportacion): Promise<Blob> {
     [`Plantilla de ${NOMBRE_TIPO[tipo].plural} para EDUGRID`],
     [''],
     ['Las columnas con * son obligatorias. No cambies los títulos de la primera fila.'],
-    ['Las 2 filas que empiezan con EJEMPLO son de muestra (datos DEMO): no se importan, puedes borrarlas.'],
-    ['Cada persona con correo recibe una invitación para crear su contraseña. Sin correo, se registra sin cuenta y la invitas después.'],
+    [`Las 2 filas que empiezan con EJEMPLO son de muestra (datos DEMO): no se importan, puedes borrarlas.`],
+    [tipo === 'grupos' ? 'Los grupos se crean en el ciclo escolar actual. Un grupo que ya existe no se duplica.' : 'Cada persona con correo recibe una invitación para crear su contraseña. Sin correo, se registra sin cuenta y la invitas después.'],
+    ['Excel te avisa si un valor no tiene el formato correcto (lista, número, fecha, correo o teléfono). EDUGRID vuelve a revisar todo y te muestra los errores por fila ANTES de guardar.'],
+    [`Hasta ${LIMITE_FILAS.toLocaleString('es-MX')} filas y 5 MB por archivo. No escribas fórmulas: una celda que empieza con =, +, - o @ no se importa.`],
     [''],
     ['Columna', '¿Obligatoria?', 'Qué escribir'],
     ...cols.map((c) => [c.titulo, c.obligatoria ? 'Sí' : 'No', c.ayuda]),
@@ -112,17 +197,33 @@ export async function plantilla(tipo: TipoImportacion): Promise<Blob> {
   XLSX.utils.book_append_sheet(libro, hoja, NOMBRE_TIPO[tipo].plural[0]!.toUpperCase() + NOMBRE_TIPO[tipo].plural.slice(1))
   XLSX.utils.book_append_sheet(libro, instrucciones, 'Instrucciones')
   const datos = XLSX.write(libro, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
-  return new Blob([datos], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  return conValidaciones(datos, cols)
+}
+
+export async function plantilla(tipo: TipoImportacion): Promise<Blob> {
+  const bytes = await plantillaBytes(tipo)
+  return new Blob([new Uint8Array(bytes)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
 }
 
 const p2 = (n: number) => String(n).padStart(2, '0')
 const celda = (v: unknown): string => {
   if (v instanceof Date) return `${v.getFullYear()}-${p2(v.getMonth() + 1)}-${p2(v.getDate())}`
-  return v === null || v === undefined ? '' : String(v).trim()
+  return v === null || v === undefined ? '' : limpiarCelda(String(v))
+}
+
+/** Mensaje 68: qué clase de archivo es por sus primeros bytes (no por la extensión, que se puede cambiar). */
+export function tipoDeArchivo(buf: ArrayBuffer, nombre = ''): 'xlsx' | 'xls' | 'csv' | null {
+  const b = new Uint8Array(buf.slice(0, 4096))
+  const ext = /\.([a-z0-9]+)$/i.exec(nombre)?.[1]?.toLowerCase() ?? ''
+  if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) return !ext || ext === 'xlsx' ? 'xlsx' : null
+  if (b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0) return !ext || ext === 'xls' ? 'xls' : null
+  // CSV: texto sin bytes nulos y con la extensión .csv (o sin nombre, en las pruebas).
+  if ((!ext || ext === 'csv') && b.length > 0 && !b.includes(0)) return 'csv'
+  return null
 }
 
 export interface Lectura {
-  filas: { numero: number; datos: Record<string, string> }[]
+  filas: { numero: number; datos: Record<string, string>; problemas?: string[] }[]
   /** Problemas de todo el archivo (por ejemplo, falta una columna obligatoria). */
   errores: string[]
   /** Claves de las columnas que sí trae el archivo (para avisar si falta una opcional importante, como Materia). */
@@ -132,17 +233,27 @@ export interface Lectura {
 /** Lee la primera hoja del Excel (o CSV) y la convierte a filas con las claves de COLUMNAS. */
 export async function leerExcel(tipo: TipoImportacion, archivo: File | ArrayBuffer): Promise<Lectura> {
   const XLSX = await cargarXlsx()
+  const nombre = archivo instanceof ArrayBuffer ? '' : archivo.name
+  if (!(archivo instanceof ArrayBuffer) && archivo.size > LIMITE_BYTES) return { filas: [], errores: ['El archivo pesa más de 5 MB. Divide la lista en varios archivos.'] }
   const buf = archivo instanceof ArrayBuffer ? archivo : await archivo.arrayBuffer()
-  if (buf.byteLength > 5 * 1024 * 1024) return { filas: [], errores: ['El archivo pesa más de 5 MB. Divide la lista en varios archivos.'] }
+  if (buf.byteLength > LIMITE_BYTES) return { filas: [], errores: ['El archivo pesa más de 5 MB. Divide la lista en varios archivos.'] }
+  if (buf.byteLength === 0) return { filas: [], errores: ['El archivo está vacío.'] }
+  if (!tipoDeArchivo(buf, nombre)) return { filas: [], errores: ['Ese archivo no es un Excel (.xlsx o .xls) ni un CSV. Descarga la plantilla y copia ahí tus datos.'] }
   let libro
   try {
-    libro = XLSX.read(buf, { type: 'array', cellDates: true })
+    // Sin fórmulas, HTML ni macros: solo el valor que muestra cada celda. sheetRows corta archivos enormes antes de procesarlos.
+    libro = XLSX.read(buf, { type: 'array', cellDates: true, cellFormula: false, cellHTML: false, bookVBA: false, sheetRows: LIMITE_FILAS + 2 })
   } catch {
-    return { filas: [], errores: ['No se pudo leer el archivo. Usa la plantilla en formato Excel (.xlsx).'] }
+    return { filas: [], errores: ['No se pudo leer el archivo: parece dañado o no es un Excel. Ábrelo en Excel, guárdalo como .xlsx e intenta de nuevo.'] }
   }
   const hoja = libro.Sheets[libro.SheetNames[0] ?? '']
   if (!hoja) return { filas: [], errores: ['El archivo no tiene hojas.'] }
-  const matriz = XLSX.utils.sheet_to_json<unknown[]>(hoja, { header: 1, raw: true, defval: '', blankrows: false })
+  let matriz: unknown[][]
+  try {
+    matriz = XLSX.utils.sheet_to_json<unknown[]>(hoja, { header: 1, raw: true, defval: '', blankrows: false })
+  } catch {
+    return { filas: [], errores: ['No se pudo leer el archivo: parece dañado o no es un Excel. Ábrelo en Excel, guárdalo como .xlsx e intenta de nuevo.'] }
+  }
   const encabezados = (matriz[0] ?? []).map((h) => normal(celda(h)))
   const cols = COLUMNAS[tipo]
   const indice = new Map<string, number>()
@@ -155,13 +266,24 @@ export async function leerExcel(tipo: TipoImportacion, archivo: File | ArrayBuff
   }
   const faltan = cols.filter((c) => c.obligatoria && !indice.has(c.clave)).map((c) => `«${c.titulo}»`)
   if (faltan.length) return { filas: [], errores: [`Faltan columnas obligatorias: ${faltan.join(', ')}. Descarga la plantilla y copia ahí tus datos.`] }
+  if (matriz.length - 1 > LIMITE_FILAS) return { filas: [], errores: [`El archivo tiene más de ${LIMITE_FILAS.toLocaleString('es-MX')} filas. Divide la lista en varios archivos.`] }
   const filas: Lectura['filas'] = []
   matriz.slice(1).forEach((r, k) => {
     const datos: Record<string, string> = {}
-    for (const c of cols) datos[c.clave] = celda(indice.has(c.clave) ? r[indice.get(c.clave)!] : '')
-    if (Object.values(datos).some((v) => v !== '')) filas.push({ numero: k + 2, datos })
+    const problemas: string[] = []
+    for (const c of cols) {
+      const v = celda(indice.has(c.clave) ? r[indice.get(c.clave)!] : '')
+      // Una fórmula o un texto que lo parece no se guarda: al exportar la lista otra vez se ejecutaría en Excel.
+      if (v && pareceFormula(v, c.clave)) {
+        problemas.push(`La celda «${c.titulo}» empieza con «${v[0]}»: no se aceptan fórmulas ni textos que empiecen con =, +, - o @.`)
+        datos[c.clave] = ''
+      } else if (v.length > LIMITE_CELDA) {
+        problemas.push(`La celda «${c.titulo}» tiene más de ${LIMITE_CELDA} caracteres.`)
+        datos[c.clave] = v.slice(0, LIMITE_CELDA)
+      } else datos[c.clave] = v
+    }
+    if (Object.values(datos).some((v) => v !== '') || problemas.length) filas.push({ numero: k + 2, datos, ...(problemas.length ? { problemas } : {}) })
   })
-  if (filas.length > 2000) return { filas: [], errores: ['El archivo tiene más de 2,000 filas. Divide la lista en varios archivos.'] }
   return { filas, errores: [], columnas: [...indice.keys()] }
 }
 
@@ -345,6 +467,82 @@ function materiasDeDocente(db: Database, datos: Record<string, string>, tomadas:
   return { errores, materiaIds, asignaciones, aviso: `${origen}Se le asigna: ${partes.join('; ')}.${extra}`, tono: extra || partes.some((t) => t.includes('sin grupo')) ? ('aviso' as const) : ('exito' as const) }
 }
 
+/**
+ * Nivel, grado (o semestre), carrera y letra de grupo de una fila (alumnos y grupos). Agrega los errores a `e` y dice si
+ * con eso ya se puede ubicar el grupo (`listo`), cuál grado de la base le toca y cómo se llama («3° de primaria A»).
+ */
+function revisarNivelGrado(db: Database, datos: Record<string, string>, e: string[]) {
+  const niveles = schoolLevels(db)
+  const nivel = datos.nivel ? nivelDe(datos.nivel) : null
+  if (datos.nivel && !nivel) e.push(`El nivel «${datos.nivel}» no existe (Maternal, Kínder, Primaria, Secundaria, Preparatoria o Universidad).`)
+  else if (nivel && !niveles.includes(nivel)) e.push(`La escuela no tiene el nivel ${LEVEL_LABEL[nivel]} (atiende: ${niveles.map((l) => LEVEL_LABEL[l]).join(', ') || 'ninguno'}).`)
+  // Carrera (solo universidad): por nombre o clave; desactivada o inexistente = la fila no se importa.
+  const textoCarrera = (datos.carrera ?? '').trim()
+  let carrera: Carrera | undefined
+  let sinCarrera = false
+  const activas = carrerasDe(db).filter((c) => c.activa)
+  const lista = activas.map((c) => (c.clave ? `${c.clave} = ${c.nombre}` : c.nombre)).join(', ')
+  if (textoCarrera && nivel && nivel !== 'universidad') e.push(`La columna «Carrera» solo aplica a Universidad: déjala vacía en ${LEVEL_LABEL[nivel]}.`)
+  else if (textoCarrera && nivel === 'universidad') {
+    carrera = carreraPorTexto(db, textoCarrera)
+    if (!carrera) e.push(`La carrera «${textoCarrera}» no existe en la escuela. ${lista ? `Escribe el nombre o la clave de una de estas: ${lista}.` : 'Créala primero en Ciclos y grupos → Carreras.'}`)
+    else if (!carrera.activa) {
+      e.push(`La carrera ${carrera.nombre} está desactivada. Actívala en Ciclos y grupos → Carreras para inscribir en ella.`)
+      carrera = undefined
+    }
+  } else if (nivel === 'universidad' && activas.length) {
+    if (gradosUniversidadSinCarrera(db).length === 0) e.push(`Escribe la carrera en la columna «Carrera» (${lista}).`)
+    else sinCarrera = true
+  }
+  const maxGrado = carrera ? carrera.duracionSemestres : nivel ? GRADOS_POR_NIVEL[nivel].length : 0
+  const grado = Number(datos.grado)
+  if (nivel && datos.grado && (!Number.isInteger(grado) || grado < 1 || grado > maxGrado))
+    e.push(carrera ? `El semestre «${datos.grado}» no existe en ${carrera.nombre} (de 1 a ${maxGrado}).` : `El grado «${datos.grado}» no existe en ${nivel} (de 1 a ${maxGrado}).`)
+  const letra = (datos.grupo ?? '').toUpperCase()
+  if (datos.grupo && !/^[A-Za-z0-9]{1,3}$/.test(datos.grupo)) e.push('El grupo debe ser una letra o número corto, por ejemplo A.')
+  const listo = !!nivel && niveles.includes(nivel) && !!datos.grupo && /^[A-Za-z0-9]{1,3}$/.test(datos.grupo) && Number.isInteger(grado) && grado >= 1 && grado <= maxGrado && (!textoCarrera || !!carrera)
+  const gradoDb = listo ? gradoDe(db, nivel!, grado, carrera?.id) : undefined
+  const etiqueta = listo ? `${carrera ? `${carrera.nombre} · ` : ''}${gradoDb?.name ?? GRADOS_POR_NIVEL[nivel!][grado - 1]} ${letra}` : ''
+  return { nivel, grado, carrera, sinCarrera, listo, gradoDb, letra, etiqueta }
+}
+
+/** Mensaje 68: revisión de la plantilla de grupos (nivel, grado, letra, carrera, salón y titular). */
+function revisarGrupos(db: Database, lectura: Lectura): FilaRevisada[] {
+  const ciclo = db.cycles.find((c) => c.active) ?? db.cycles[0]
+  const docentePorCorreo = new Map(db.teachers.filter((t) => t.email).map((t) => [correoDe(t.email), t]))
+  const enArchivo = new Map<string, number>()
+  return lectura.filas.map(({ numero, datos, problemas }) => {
+    const fila: FilaRevisada = { numero, datos, nombre: '', ejemplo: esEjemplo(datos), errores: [] }
+    if (fila.ejemplo) return fila
+    const e = fila.errores
+    e.push(...(problemas ?? []))
+    for (const c of COLUMNAS.grupos) if (c.obligatoria && !datos[c.clave] && !(problemas ?? []).some((p) => p.includes(`«${c.titulo}»`))) e.push(`Falta «${c.titulo}».`)
+    const g = revisarNivelGrado(db, datos, e)
+    if (g.carrera) fila.carreraId = g.carrera.id
+    if (g.listo) {
+      fila.nombre = g.etiqueta
+      const clave = `${g.nivel}|${g.carrera?.id ?? ''}|${g.grado}|${g.letra}`
+      if (g.gradoDb && db.groups.some((x) => x.gradeId === g.gradoDb!.id && x.name.toUpperCase() === g.letra && (!ciclo || x.cycleId === ciclo.id))) e.push(`El grupo ${g.etiqueta} ya existe en el ciclo actual: no se duplica.`)
+      else if (enArchivo.has(clave)) e.push(`El grupo ${g.etiqueta} se repite (ya está en la fila ${enArchivo.get(clave)}).`)
+      else enArchivo.set(clave, numero)
+    }
+    const tc = correoDe(datos.titularCorreo ?? '')
+    if (tc) {
+      if (!EMAIL_RE.test(tc)) e.push(`El correo de la persona titular «${datos.titularCorreo}» no tiene un formato válido.`)
+      else if (!docentePorCorreo.has(tc)) e.push(`No hay una persona docente con el correo ${tc}. Regístrala primero en Docentes o deja vacía la columna.`)
+    }
+    const avisos = [g.sinCarrera ? 'Sin carrera: queda en los semestres generales de universidad.' : '', !tc && !e.length ? 'Sin titular: asígnalo después en Ciclos y grupos.' : ''].filter(Boolean)
+    if (avisos.length) fila.aviso = avisos.join(' ')
+    return fila
+  })
+}
+
+/** Mensaje 68: 10 dígitos (se quitan espacios, guiones, paréntesis y la lada +52). Vacío si no es un teléfono válido. */
+export const telefonoDe = (t: string): string => {
+  const d = t.replace(/[\s().-]/g, '').replace(/^\+?52(?=\d{10}$)/, '')
+  return /^\d{10}$/.test(d) ? d : ''
+}
+
 /** Por qué una fila válida queda sin cuenta (sin correo a dónde invitarla). Vacío si sí recibe invitación. */
 export function motivoSinCuenta(tipo: TipoImportacion, f: FilaRevisada): string {
   if (tipo === 'alumnos') return !correoDe(f.datos.correo ?? '') && !correoDe(f.datos.tutorCorreo ?? '') ? 'sin correo propio ni de su familia' : ''
@@ -356,7 +554,11 @@ export function motivoSinCuenta(tipo: TipoImportacion, f: FilaRevisada): string 
  * y correos repetidos (dentro del archivo y contra lo que ya tiene la escuela).
  */
 export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): FilaRevisada[] {
+  if (tipo === 'grupos') return revisarGrupos(db, lectura)
   const cols = COLUMNAS[tipo]
+  // Mensaje 68: la CURP identifica a cada alumna o alumno; una que ya está en la escuela (o dos veces en el archivo) es duplicado.
+  const curpsEscuela = new Map(db.students.filter((s) => s.curp && CURP_RE.test(normalizarCurp(s.curp))).map((s) => [normalizarCurp(s.curp), s.enrollmentId ?? '']))
+  const curpsArchivo = new Map<string, number>()
   // Familias: un correo que ya es de una familia (por ejemplo, la creó la importación de alumnos)
   // no es un error: se reutiliza esa familia y su misma invitación.
   const existentes = new Set(
@@ -365,7 +567,6 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
       .filter(Boolean),
   )
   const familiaPorCorreo = new Map(db.guardians.filter((g) => g.email).map((g) => [correoDe(g.email), g]))
-  const niveles = schoolLevels(db)
   const ciclo = db.cycles.find((c) => c.active) ?? db.cycles[0]
   const enArchivo = new Map<string, number>()
   // Duplicados por persona (no solo por correo): alumnos por nombre + apellidos + fecha de nacimiento;
@@ -378,12 +579,16 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
   const personasEnArchivo = new Map<string, number>()
   // Docentes: materia+grupo que ya tomó una fila anterior del mismo archivo.
   const tomadas = new Map<string, number>()
-  return lectura.filas.map(({ numero, datos }) => {
+  return lectura.filas.map(({ numero, datos, problemas }) => {
     const nombre = `${datos.nombre ?? ''} ${datos.apellidos ?? ''}`.trim()
     const fila: FilaRevisada = { numero, datos, nombre, ejemplo: esEjemplo(datos), errores: [] }
     if (fila.ejemplo) return fila
     const e = fila.errores
-    for (const c of cols) if (c.obligatoria && !datos[c.clave]) e.push(`Falta «${c.titulo}».`)
+    // Mensaje 68: celdas con fórmula o demasiado largas (ya vienen vacías o recortadas desde leerExcel).
+    e.push(...(problemas ?? []))
+    for (const c of cols) if (c.obligatoria && !datos[c.clave] && !(problemas ?? []).some((p) => p.includes(`«${c.titulo}»`))) e.push(`Falta «${c.titulo}».`)
+    for (const c of cols)
+      if (c.validacion?.tipo === 'telefono' && datos[c.clave] && !telefonoDe(datos[c.clave]!)) e.push(`El teléfono «${datos[c.clave]}» debe tener 10 dígitos.`)
     const correo = correoDe(datos.correo ?? '')
     if (correo) {
       if (!EMAIL_RE.test(correo)) e.push(`El correo «${datos.correo}» no tiene un formato válido.`)
@@ -406,40 +611,23 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
     }
     if (tipo === 'alumnos') {
       if (datos.fechaNacimiento && !fechaISO(datos.fechaNacimiento)) e.push('La fecha de nacimiento no es válida (usa AAAA-MM-DD o DD/MM/AAAA).')
-      const nivel = datos.nivel ? nivelDe(datos.nivel) : null
-      if (datos.nivel && !nivel) e.push(`El nivel «${datos.nivel}» no existe (Maternal, Kínder, Primaria, Secundaria, Preparatoria o Universidad).`)
-      else if (nivel && !niveles.includes(nivel)) e.push(`La escuela no tiene el nivel ${LEVEL_LABEL[nivel]} (atiende: ${niveles.map((l) => LEVEL_LABEL[l]).join(', ') || 'ninguno'}).`)
-      // Carrera (solo universidad): por nombre o clave; desactivada o inexistente = la fila no se importa.
-      const textoCarrera = (datos.carrera ?? '').trim()
-      let carrera: Carrera | undefined
-      let sinCarrera = false
-      const activas = carrerasDe(db).filter((c) => c.activa)
-      const lista = activas.map((c) => (c.clave ? `${c.clave} = ${c.nombre}` : c.nombre)).join(', ')
-      if (textoCarrera && nivel && nivel !== 'universidad') e.push(`La columna «Carrera» solo aplica a Universidad: déjala vacía en ${LEVEL_LABEL[nivel]}.`)
-      else if (textoCarrera && nivel === 'universidad') {
-        carrera = carreraPorTexto(db, textoCarrera)
-        if (!carrera) e.push(`La carrera «${textoCarrera}» no existe en la escuela. ${lista ? `Escribe el nombre o la clave de una de estas: ${lista}.` : 'Créala primero en Ciclos y grupos → Carreras.'}`)
-        else if (!carrera.activa) {
-          e.push(`La carrera ${carrera.nombre} está desactivada. Actívala en Ciclos y grupos → Carreras para inscribir en ella.`)
-          carrera = undefined
-        } else fila.carreraId = carrera.id
-      } else if (nivel === 'universidad' && activas.length) {
-        if (gradosUniversidadSinCarrera(db).length === 0) e.push(`Escribe la carrera en la columna «Carrera» (${lista}).`)
-        else sinCarrera = true
-      }
-      const maxGrado = carrera ? carrera.duracionSemestres : nivel ? GRADOS_POR_NIVEL[nivel].length : 0
-      const grado = Number(datos.grado)
-      if (nivel && datos.grado && (!Number.isInteger(grado) || grado < 1 || grado > maxGrado))
-        e.push(carrera ? `El semestre «${datos.grado}» no existe en ${carrera.nombre} (de 1 a ${maxGrado}).` : `El grado «${datos.grado}» no existe en ${nivel} (de 1 a ${maxGrado}).`)
-      if (datos.grupo && !/^[A-Za-z0-9]{1,3}$/.test(datos.grupo)) e.push('El grupo debe ser una letra o número corto, por ejemplo A.')
-      else if (nivel && datos.grupo && Number.isInteger(grado) && grado >= 1 && grado <= maxGrado && (!textoCarrera || !!carrera)) {
-        const letra = datos.grupo.toUpperCase()
-        const gradoDb = gradoDe(db, nivel, grado, carrera?.id)
-        const existe = !!gradoDb && db.groups.some((g) => g.gradeId === gradoDb.id && g.name.toUpperCase() === letra && (!ciclo || g.cycleId === ciclo.id))
-        if (!existe) fila.grupoNuevo = `${carrera ? `${carrera.nombre} · ` : ''}${gradoDb?.name ?? GRADOS_POR_NIVEL[nivel][grado - 1]} ${letra}`
+      const g = revisarNivelGrado(db, datos, e)
+      if (g.carrera) fila.carreraId = g.carrera.id
+      const { sinCarrera } = g
+      if (g.listo) {
+        const existe = !!g.gradoDb && db.groups.some((x) => x.gradeId === g.gradoDb!.id && x.name.toUpperCase() === g.letra && (!ciclo || x.cycleId === ciclo.id))
+        if (!existe) fila.grupoNuevo = g.etiqueta
       }
       const eCurp = errorCurp(datos.curp ?? '')
       if (eCurp) e.push(eCurp)
+      else if (datos.curp) {
+        const curp = normalizarCurp(datos.curp)
+        if (curpsEscuela.has(curp)) {
+          const mat = curpsEscuela.get(curp)
+          e.push(`La CURP ${curp} ya está registrada en esta escuela${mat ? ` (matrícula ${mat})` : ''}: no se duplica.`)
+        } else if (curpsArchivo.has(curp)) e.push(`La CURP ${curp} se repite (ya está en la fila ${curpsArchivo.get(curp)}).`)
+        else curpsArchivo.set(curp, numero)
+      }
       const conTutor = !!(datos.tutorNombre || datos.tutorApellidos || datos.tutorCorreo)
       if (conTutor && (!datos.tutorNombre || !datos.tutorApellidos)) e.push('Escribe nombre y apellidos de la persona tutora.')
       if (datos.tutorParentesco && !parentescoDe(datos.tutorParentesco)) e.push('El parentesco debe ser Madre, Padre, Tutor o Tutora.')
@@ -472,8 +660,26 @@ export function revisar(db: Database, tipo: TipoImportacion, lectura: Lectura): 
   })
 }
 
+/**
+ * Mensaje 68: lo que una importación escribe. Con cuenta real viaja completo a /api/cuenta/importar y se guarda en UNA
+ * transacción (todo o nada); en la demo se aplica al repositorio local.
+ */
+export type CambioImportacion =
+  | { op: 'insert'; tabla: TableName; filas: { id: string }[] }
+  | { op: 'update'; tabla: 'assignments' | 'schedule'; id: string; cambios: { teacherId: string } }
+
+/** Aplica los cambios de una importación a un repositorio (la demo local, sin servidor). */
+export async function aplicarCambios(repo: EdugridRepository, cambios: CambioImportacion[]): Promise<void> {
+  for (const c of cambios) {
+    if (c.op === 'insert') await repo.insert(c.tabla, c.filas as never)
+    else await repo.update(c.tabla, c.id, c.cambios)
+  }
+}
+
 export interface PlanImportacion {
-  /** Escribe todo en el repositorio (un solo lote en la base en línea). */
+  /** Lo que se escribe, en orden. */
+  cambios: CambioImportacion[]
+  /** Escribe todo en el repositorio (demo local). Con cuenta real se usa /api/cuenta/importar. */
   aplicar: (repo: EdugridRepository) => Promise<void>
   importadas: number
   /** Familias que ya existían con ese correo y se reutilizaron (no se duplicaron). */
@@ -515,20 +721,21 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
       }
       const materias = f.materiaIds ?? []
       const especialidad = f.datos.especialidad?.trim() || nombresMateria(f.datos.materias ?? '').join(', ') || 'Docente'
-      return { id, firstName: f.datos.nombre!, lastName: f.datos.apellidos!, specialty: especialidad, email: correoDe(f.datos.correo ?? ''), phone: f.datos.telefono ?? '', active: true, ...(materias.length ? { subjectIds: materias } : {}) }
+      return { id, firstName: f.datos.nombre!, lastName: f.datos.apellidos!, specialty: especialidad, email: correoDe(f.datos.correo ?? ''), phone: telefonoDe(f.datos.telefono ?? ''), active: true, ...(materias.length ? { subjectIds: materias } : {}) }
     })
     for (const t of nuevos) if (t.email) invitaciones.push({ tipo: 'docente', referencia: t.id, correo: t.email, nombre: `${t.firstName} ${t.lastName}` })
     const todas = [...asignaciones, ...reemplazos]
+    const cambios: CambioImportacion[] = []
+    if (nuevos.length) cambios.push({ op: 'insert', tabla: 'teachers', filas: nuevos })
+    if (asignaciones.length) cambios.push({ op: 'insert', tabla: 'assignments', filas: asignaciones })
+    for (const x of reemplazos) {
+      cambios.push({ op: 'update', tabla: 'assignments', id: x.assignmentId, cambios: { teacherId: x.teacherId } })
+      // El horario sigue al docente asignado, igual que en Ciclos y grupos → Materias y docentes.
+      for (const slot of db.schedule.filter((s) => s.groupId === x.groupId && s.subjectId === x.subjectId && s.teacherId !== x.teacherId)) cambios.push({ op: 'update', tabla: 'schedule', id: slot.id, cambios: { teacherId: x.teacherId } })
+    }
     return {
-      aplicar: async (r) => {
-        if (nuevos.length) await r.insert('teachers', nuevos)
-        if (asignaciones.length) await r.insert('assignments', asignaciones)
-        for (const x of reemplazos) {
-          await r.update('assignments', x.assignmentId, { teacherId: x.teacherId })
-          // El horario sigue al docente asignado, igual que en Ciclos y grupos → Materias y docentes.
-          for (const slot of db.schedule.filter((s) => s.groupId === x.groupId && s.subjectId === x.subjectId && s.teacherId !== x.teacherId)) await r.update('schedule', slot.id, { teacherId: x.teacherId })
-        }
-      },
+      cambios,
+      aplicar: (r) => aplicarCambios(r, cambios),
       importadas: nuevos.length,
       invitaciones: o.demo ? [] : invitaciones,
       sinCorreo,
@@ -543,12 +750,36 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
     rfc: 'XAXX010101000', taxName: 'PUBLICO EN GENERAL', taxZip: db.meta.cfdiConfig.codigoPostal, taxRegime: '616', consentAt: ahora,
   })
   if (tipo === 'familias') {
-    const nuevos = validas.filter((f) => !f.familiaExistente).map((f) => tutorNuevo(f.datos.nombre!, f.datos.apellidos!, parentescoDe(f.datos.parentesco!) ?? 'Tutor', correoDe(f.datos.correo ?? ''), f.datos.telefono ?? ''))
+    const nuevos = validas.filter((f) => !f.familiaExistente).map((f) => tutorNuevo(f.datos.nombre!, f.datos.apellidos!, parentescoDe(f.datos.parentesco!) ?? 'Tutor', correoDe(f.datos.correo ?? ''), telefonoDe(f.datos.telefono ?? '')))
     for (const g of nuevos) if (g.email) invitaciones.push({ tipo: 'familia', referencia: g.id, correo: g.email, nombre: `${g.firstName} ${g.lastName}` })
     // La familia que ya existía conserva su invitación (la API la reutiliza; no crea otra).
     const reutilizadas = validas.filter((f) => f.familiaExistente).map((f) => db.guardians.find((g) => g.id === f.familiaExistente)!)
     for (const g of reutilizadas) invitaciones.push({ tipo: 'familia', referencia: g.id, correo: correoDe(g.email), nombre: `${g.firstName} ${g.lastName}` })
-    return { aplicar: (r) => (nuevos.length ? r.insert('guardians', nuevos) : Promise.resolve()), importadas: nuevos.length, reutilizadas: reutilizadas.length, invitaciones: o.demo ? [] : invitaciones, sinCorreo }
+    const cambios: CambioImportacion[] = nuevos.length ? [{ op: 'insert', tabla: 'guardians', filas: nuevos }] : []
+    return { cambios, aplicar: (r) => aplicarCambios(r, cambios), importadas: nuevos.length, reutilizadas: reutilizadas.length, invitaciones: o.demo ? [] : invitaciones, sinCorreo }
+  }
+
+  if (tipo === 'grupos') {
+    const ciclo = db.cycles.find((c) => c.active) ?? db.cycles[0]
+    const grados: SchoolGrade[] = []
+    const grupos: Group[] = []
+    for (const f of validas) {
+      const nivel = nivelDe(f.datos.nivel!)!
+      const orden = Number(f.datos.grado)
+      const carreraId = nivel === 'universidad' ? f.carreraId : undefined
+      let grado = gradoDe(db, nivel, orden, carreraId, grados)
+      if (!grado) {
+        grado = { id: carreraId ? `g-${carreraId}-${orden}` : `g-${nivel}-${orden}`, level: nivel, name: GRADOS_POR_NIVEL[nivel][orden - 1]!, order: orden, ...(carreraId ? { carreraId } : {}) }
+        grados.push(grado)
+      }
+      const letra = f.datos.grupo!.toUpperCase()
+      const titular = db.teachers.find((t) => t.email && correoDe(t.email) === correoDe(f.datos.titularCorreo ?? ''))
+      grupos.push({ id: `gr-${nivel}-${orden}${letra}-${uid('x').slice(2, 6)}`, gradeId: grado.id, cycleId: ciclo?.id ?? '', name: letra, homeroomTeacherId: titular?.id ?? '', room: f.datos.salon ?? '' })
+    }
+    const cambios: CambioImportacion[] = []
+    if (grados.length) cambios.push({ op: 'insert', tabla: 'grades', filas: grados })
+    if (grupos.length) cambios.push({ op: 'insert', tabla: 'groups', filas: grupos })
+    return { cambios, aplicar: (r) => aplicarCambios(r, cambios), importadas: grupos.length, invitaciones: [], sinCorreo: [] }
   }
 
   // Alumnos
@@ -583,7 +814,7 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
     if (f.datos.tutorNombre) {
       tutor = tc ? tutoresPorCorreo.get(tc) : undefined
       if (!tutor) {
-        tutor = tutorNuevo(f.datos.tutorNombre, f.datos.tutorApellidos!, parentescoDe(f.datos.tutorParentesco ?? '') ?? 'Tutor', tc, f.datos.tutorTelefono ?? '')
+        tutor = tutorNuevo(f.datos.tutorNombre, f.datos.tutorApellidos!, parentescoDe(f.datos.tutorParentesco ?? '') ?? 'Tutor', tc, telefonoDe(f.datos.tutorTelefono ?? ''))
         tutores.push(tutor)
         if (tc) tutoresPorCorreo.set(tc, tutor)
       }
@@ -606,13 +837,14 @@ export function planear(db: Database, tipo: TipoImportacion, filas: FilaRevisada
     const destino = correo || tc
     if (destino && !isPreschool(nivel)) invitaciones.push({ tipo: 'alumno', referencia: alumno.id, correo: destino, nombre: `${alumno.firstName} ${alumno.lastName}` })
   }
+  const cambios: CambioImportacion[] = []
+  if (grados.length) cambios.push({ op: 'insert', tabla: 'grades', filas: grados })
+  if (grupos.length) cambios.push({ op: 'insert', tabla: 'groups', filas: grupos })
+  if (tutores.length) cambios.push({ op: 'insert', tabla: 'guardians', filas: tutores })
+  if (alumnos.length) cambios.push({ op: 'insert', tabla: 'students', filas: alumnos })
   return {
-    aplicar: async (r) => {
-      if (grados.length) await r.insert('grades', grados)
-      if (grupos.length) await r.insert('groups', grupos)
-      if (tutores.length) await r.insert('guardians', tutores)
-      if (alumnos.length) await r.insert('students', alumnos)
-    },
+    cambios,
+    aplicar: (r) => aplicarCambios(r, cambios),
     importadas: alumnos.length,
     invitaciones: o.demo ? [] : invitaciones,
     sinCorreo,

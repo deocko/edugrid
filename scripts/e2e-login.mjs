@@ -155,6 +155,7 @@ await dlg.getByText('4 filas listas para importar').waitFor()
 await dlg.locator('[data-fila="6"][data-estado="error"]').getByText('El correo «correo-invalido» no tiene un formato válido.').waitFor()
 if ((await dlg.locator('[data-estado="ejemplo"]').count()) !== 2) fail('Las 2 filas de ejemplo no se marcaron como ejemplo')
 await dlg.locator('[data-fila="7"]').getByText('Sin correo: invítalo después.').waitFor()
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 const importar = dlg.getByRole('button', { name: 'Importar 4 filas válidas' })
 if (await importar.isEnabled()) fail('Debe pedir el consentimiento antes de importar alumnos')
 await dlg.getByLabel(/consentimiento/).check()
