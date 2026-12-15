@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import './fuentes'
 import './index.css'
 // Mensaje 25: escucha desde el inicio el aviso de instalación (llega antes de entrar).
 import './lib/instalar'

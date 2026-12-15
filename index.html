@@ -187,10 +187,8 @@
     <!-- Mensaje 73: 180 px con fondo blanco opaco (iOS pinta de negro lo transparente). -->
     <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%icons/apple-touch-icon.png" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <!-- Tipografía: Sora (títulos) e Inter (texto). Sin internet se usa la del sistema (display=swap). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@600;700;800&display=swap" />
+    <!-- Tipografía: Sora (títulos) e Inter (texto). Mensaje 72: se sirven desde el propio sitio (src/fuentes.ts, @fontsource)
+         y ya no bloquean el primer dibujo con una hoja externa; mientras cargan se usa la del sistema (font-display: swap). -->
     <script src="%BASE_URL%tema.js"></script>
   </head>
   <body>

@@ -393,6 +393,9 @@ export const panelEs = {
   rolDireccion: 'Dirección / Administración',
   comunes: {
     cargando: 'Cargando…',
+    // Mensaje 72: una pantalla que no se pudo descargar (sin conexión o versión nueva publicada).
+    pantallaNoCargo: 'No pudimos abrir esta pantalla. Revisa tu conexión y vuelve a cargar.',
+    volverCargar: 'Volver a cargar',
     algoSalioMal: 'Algo salió mal',
     ver: 'Ver',
     verLista: 'Ver lista',
@@ -515,6 +518,8 @@ export const panelEn: typeof panelEs = {
   rolDireccion: 'School administration',
   comunes: {
     cargando: 'Loading…',
+    pantallaNoCargo: 'We couldn’t open this screen. Check your connection and reload.',
+    volverCargar: 'Reload',
     algoSalioMal: 'Something went wrong',
     ver: 'View',
     verLista: 'View list',

@@ -83,7 +83,8 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
       <div className="relative min-w-0 sm:max-w-[calc(100%-15rem)]">
         <div className="max-w-[calc(100%-4.5rem)] sm:max-w-none">
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h1>
-          {subtitle && <p className="mt-1 text-white/85">{subtitle}</p>}
+          {/* Mensaje 72: blanco pleno; al 85 % quedaba en 4.27:1 sobre el extremo azul eléctrico del degradado. */}
+          {subtitle && <p className="mt-1 text-white">{subtitle}</p>}
         </div>
         {actions && <div className="mt-4 flex flex-wrap gap-2">{actions}</div>}
       </div>

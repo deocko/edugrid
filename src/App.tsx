@@ -1,37 +1,9 @@
+import { lazy, Suspense, type ComponentType } from 'react'
 import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import { RequireRole } from './components/guards'
 import { Button, ErrorState, LoadingState } from './components/ui'
 import { AppShell } from './layout/AppShell'
 import { homeFor } from './layout/nav'
-import { AdminHome } from './pages/admin/AdminHome'
-import { AuditLog } from './pages/admin/AuditLog'
-import { Permissions } from './pages/admin/Permissions'
-import { SchoolStructure } from './pages/admin/SchoolStructure'
-import { StudentDetail } from './pages/admin/StudentDetail'
-import { Students } from './pages/admin/Students'
-import { Teachers } from './pages/admin/Teachers'
-import { Families } from './pages/admin/Families'
-import { Rooms } from './pages/admin/Rooms'
-import { Classes } from './pages/admin/Classes'
-import { StatusPage } from './pages/academy/StatusPage'
-import { ChatPage } from './pages/connect/ChatPage'
-import { NotificationsPage } from './pages/connect/NotificationsPage'
-import { QrPage } from './pages/family/QrPage'
-import { ScanPage } from './pages/shared/ScanPage'
-import { AttendancePage } from './pages/academy/AttendancePage'
-import { GradesPage } from './pages/academy/GradesPage'
-import { HomeworkPage } from './pages/academy/HomeworkPage'
-import { SchedulePage } from './pages/academy/SchedulePage'
-import { TeacherHome } from './pages/academy/TeacherHome'
-import { CfdiConfigPage } from './pages/cfdi/CfdiConfigPage'
-import { InvoicesPage } from './pages/cfdi/InvoicesPage'
-import { ConnectPage } from './pages/connect/ConnectPage'
-import { ChildPage } from './pages/family/ChildPage'
-import { FamilyCalendar } from './pages/family/FamilyCalendar'
-import { FamilyHome } from './pages/family/FamilyHome'
-import { FamilyPayments, StudentPayments } from './pages/family/FamilyPayments'
-import { ReceiptPage } from './pages/pay/ReceiptPage'
-import { CobroSettings } from './pages/admin/CobroSettings'
 import { RecordatoriosAutomaticos } from './lib/cobroCliente'
 import { Login } from './pages/Login'
 import { Inicio } from './pages/Inicio'
@@ -42,34 +14,97 @@ import { RegistroEscuela } from './pages/cuenta/RegistroEscuela'
 import { Invitacion } from './pages/cuenta/Invitacion'
 import { Restablecer } from './pages/cuenta/Restablecer'
 import { PruebaTerminada } from './pages/cuenta/PruebaTerminada'
-import { PayPage } from './pages/pay/PayPage'
-import { StatementPage } from './pages/pay/StatementPage'
 import { Privacy } from './pages/Privacy'
 import { AcuerdoTratamiento, LicenciaUso, Terminos } from './pages/Terminos'
-import { Contratar } from './pages/cuenta/Contratar'
-import { SuscripcionPage } from './pages/admin/SuscripcionPage'
 import { AvisoPrivacidad } from './pages/AvisoPrivacidad'
 import { Accesibilidad } from './pages/Accesibilidad'
 import { NoEncontrada } from './pages/NoEncontrada'
-import { StudentGrades, StudentHome, StudentHomework, StudentSchedule } from './pages/student/StudentPages'
 import { useStore } from './state/context'
 import { BrandStyle } from './brand/SchoolBrand'
-import { PlataformaPage } from './pages/PlataformaPage'
-import { SchoolSettings } from './pages/admin/SchoolSettings'
-import { FamilyCards } from './pages/family/FamilyCards'
-import { AdminCalendar } from './pages/admin/AdminCalendar'
-import { SettingsHub } from './pages/admin/SettingsHub'
-import { CheckinPlaces } from './pages/admin/CheckinPlaces'
-import { BankSettings } from './pages/admin/BankSettings'
-import { RespaldoPage } from './pages/admin/RespaldoPage'
-import { ProfilePage } from './pages/shared/ProfilePage'
-import { PushSettings } from './pages/shared/PushSettings'
-import { CursoPage } from './pages/campus/AulaVirtual'
 import { CampusPage, GuardaProducto } from './pages/campus/CampusPage'
 import { bloqueoTotal } from './lib/campusPrueba'
-import { UsuariosCampus } from './pages/campus/UsuariosCampus'
 import { Precios } from './pages/Precios'
 import { PreguntasFrecuentesPagina } from './pages/PreguntasFrecuentesPagina'
+
+// Mensaje 72: las pantallas de la app (con sesión) se descargan al abrirlas; así el inicio, los precios, el registro y
+// la demo pintan sin esperar todo el código de la plataforma. Mientras llega una pantalla se ve «Cargando…».
+// Si se publicó una versión nueva con la app abierta, el archivo viejo de la pantalla ya no existe: se recarga la
+// página una sola vez (con la versión nueva); si vuelve a fallar, se muestra el error.
+const CLAVE_RECARGA = 'edugrid.recarga-pantalla'
+function perezosa<M extends Record<string, unknown>, K extends keyof M & string>(cargar: () => Promise<M>, nombre: K) {
+  return lazy(async () => {
+    try {
+      const modulo = await cargar()
+      try {
+        sessionStorage.removeItem(CLAVE_RECARGA)
+      } catch {
+        // sin almacenamiento de sesión
+      }
+      return { default: modulo[nombre] as ComponentType }
+    } catch (e) {
+      let yaRecargo = true
+      try {
+        yaRecargo = sessionStorage.getItem(CLAVE_RECARGA) === location.href
+        sessionStorage.setItem(CLAVE_RECARGA, location.href)
+      } catch {
+        // sin almacenamiento de sesión: no se arriesga un ciclo de recargas
+      }
+      if (yaRecargo) throw e
+      location.reload()
+      return new Promise<never>(() => undefined)
+    }
+  })
+}
+const AdminHome = perezosa(() => import('./pages/admin/AdminHome'), 'AdminHome')
+const AuditLog = perezosa(() => import('./pages/admin/AuditLog'), 'AuditLog')
+const Permissions = perezosa(() => import('./pages/admin/Permissions'), 'Permissions')
+const SchoolStructure = perezosa(() => import('./pages/admin/SchoolStructure'), 'SchoolStructure')
+const StudentDetail = perezosa(() => import('./pages/admin/StudentDetail'), 'StudentDetail')
+const Students = perezosa(() => import('./pages/admin/Students'), 'Students')
+const Teachers = perezosa(() => import('./pages/admin/Teachers'), 'Teachers')
+const Families = perezosa(() => import('./pages/admin/Families'), 'Families')
+const Rooms = perezosa(() => import('./pages/admin/Rooms'), 'Rooms')
+const Classes = perezosa(() => import('./pages/admin/Classes'), 'Classes')
+const StatusPage = perezosa(() => import('./pages/academy/StatusPage'), 'StatusPage')
+const ChatPage = perezosa(() => import('./pages/connect/ChatPage'), 'ChatPage')
+const NotificationsPage = perezosa(() => import('./pages/connect/NotificationsPage'), 'NotificationsPage')
+const QrPage = perezosa(() => import('./pages/family/QrPage'), 'QrPage')
+const ScanPage = perezosa(() => import('./pages/shared/ScanPage'), 'ScanPage')
+const AttendancePage = perezosa(() => import('./pages/academy/AttendancePage'), 'AttendancePage')
+const GradesPage = perezosa(() => import('./pages/academy/GradesPage'), 'GradesPage')
+const HomeworkPage = perezosa(() => import('./pages/academy/HomeworkPage'), 'HomeworkPage')
+const SchedulePage = perezosa(() => import('./pages/academy/SchedulePage'), 'SchedulePage')
+const TeacherHome = perezosa(() => import('./pages/academy/TeacherHome'), 'TeacherHome')
+const CfdiConfigPage = perezosa(() => import('./pages/cfdi/CfdiConfigPage'), 'CfdiConfigPage')
+const InvoicesPage = perezosa(() => import('./pages/cfdi/InvoicesPage'), 'InvoicesPage')
+const ConnectPage = perezosa(() => import('./pages/connect/ConnectPage'), 'ConnectPage')
+const ChildPage = perezosa(() => import('./pages/family/ChildPage'), 'ChildPage')
+const FamilyCalendar = perezosa(() => import('./pages/family/FamilyCalendar'), 'FamilyCalendar')
+const FamilyHome = perezosa(() => import('./pages/family/FamilyHome'), 'FamilyHome')
+const FamilyPayments = perezosa(() => import('./pages/family/FamilyPayments'), 'FamilyPayments')
+const StudentPayments = perezosa(() => import('./pages/family/FamilyPayments'), 'StudentPayments')
+const ReceiptPage = perezosa(() => import('./pages/pay/ReceiptPage'), 'ReceiptPage')
+const CobroSettings = perezosa(() => import('./pages/admin/CobroSettings'), 'CobroSettings')
+const PayPage = perezosa(() => import('./pages/pay/PayPage'), 'PayPage')
+const StatementPage = perezosa(() => import('./pages/pay/StatementPage'), 'StatementPage')
+const Contratar = perezosa(() => import('./pages/cuenta/Contratar'), 'Contratar')
+const SuscripcionPage = perezosa(() => import('./pages/admin/SuscripcionPage'), 'SuscripcionPage')
+const StudentGrades = perezosa(() => import('./pages/student/StudentPages'), 'StudentGrades')
+const StudentHome = perezosa(() => import('./pages/student/StudentPages'), 'StudentHome')
+const StudentHomework = perezosa(() => import('./pages/student/StudentPages'), 'StudentHomework')
+const StudentSchedule = perezosa(() => import('./pages/student/StudentPages'), 'StudentSchedule')
+const PlataformaPage = perezosa(() => import('./pages/PlataformaPage'), 'PlataformaPage')
+const SchoolSettings = perezosa(() => import('./pages/admin/SchoolSettings'), 'SchoolSettings')
+const FamilyCards = perezosa(() => import('./pages/family/FamilyCards'), 'FamilyCards')
+const AdminCalendar = perezosa(() => import('./pages/admin/AdminCalendar'), 'AdminCalendar')
+const SettingsHub = perezosa(() => import('./pages/admin/SettingsHub'), 'SettingsHub')
+const CheckinPlaces = perezosa(() => import('./pages/admin/CheckinPlaces'), 'CheckinPlaces')
+const BankSettings = perezosa(() => import('./pages/admin/BankSettings'), 'BankSettings')
+const RespaldoPage = perezosa(() => import('./pages/admin/RespaldoPage'), 'RespaldoPage')
+const ProfilePage = perezosa(() => import('./pages/shared/ProfilePage'), 'ProfilePage')
+const PushSettings = perezosa(() => import('./pages/shared/PushSettings'), 'PushSettings')
+const CursoPage = perezosa(() => import('./pages/campus/AulaVirtual'), 'CursoPage')
+const UsuariosCampus = perezosa(() => import('./pages/campus/UsuariosCampus'), 'UsuariosCampus')
 
 export function App() {
   const { status, error, session, esDemo, cuenta, logout } = useStore()
@@ -79,6 +114,7 @@ export function App() {
   if (bloqueoTotal(cuenta))
     return (
       <HashRouter>
+        <Suspense fallback={<LoadingState label="Cargando EDUGRID…" />}>
         <Routes>
           {/* Mensaje 40: con la prueba terminada se puede contratar (y leer los documentos). */}
           <Route path="/contratar" element={<Contratar />} />
@@ -88,9 +124,10 @@ export function App() {
           <Route path="/licencia-uso" element={<LicenciaUso />} />
           <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="/precios" element={<Precios />} />
-          <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
+        <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
           <Route path="*" element={<PruebaTerminada />} />
         </Routes>
+        </Suspense>
       </HashRouter>
     )
   if (session && (status === 'cargando' || status === 'sin-datos')) return <LoadingState label="Cargando EDUGRID…" />
@@ -120,6 +157,7 @@ export function App() {
     <HashRouter>
       <BrandStyle />
       {session && <RecordatoriosAutomaticos />}
+      <Suspense fallback={<LoadingState label="Cargando EDUGRID…" />}>
       <Routes>
         {/* Mensaje 35: sin sesión, edugrid.mx muestra la página de inicio pública; con escuela en la dirección
             (<subdominio>.edugrid.mx o ?escuela=), su inicio de sesión como antes. */}
@@ -130,7 +168,7 @@ export function App() {
         <Route path="/modulo/:id/:funcion" element={<FuncionModulo />} />
         {/* Mensaje 71: precios públicos (con o sin sesión). */}
         <Route path="/precios" element={<Precios />} />
-          <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
+        <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
         <Route path="/invitacion/:token" element={<Invitacion />} />
         <Route path="/restablecer/:token" element={<Restablecer />} />
@@ -221,6 +259,7 @@ export function App() {
           <Route path="*" element={<NoEncontrada />} />
         </Route>
       </Routes>
+      </Suspense>
     </HashRouter>
   )
 }
