@@ -101,8 +101,15 @@ export function prepararBase(db: Ejecutor, escuela: string, semilla: () => Datab
   if (!listo) {
     listo = (async () => {
       await asegurarEsquema(db)
-      const existe = await una(db, escuela, { text: 'select 1 from "escuelas" where school_id = $1', params: [escuela] })
+      const existe = await una(db, escuela, {
+        text: `select (data->'school'->>'demo') = 'true' as demo, coalesce((data->>'seedVersion')::int, 0) as version from "escuelas" where school_id = $1`,
+        params: [escuela],
+      })
       if (existe.length === 0 && cargarDemo) await cargarSemilla(db, escuela, semilla())
+      // Mensaje 72: el Colegio Demo (solo lectura desde el Mensaje 62) se pone al día solo cuando la semilla trae una
+      // versión nueva (p. ej. la universidad del Mensaje 71). Únicamente escuelas marcadas DEMO: una escuela real
+      // (school.demo = false) nunca se toca, aunque su seedVersion sea menor.
+      else if (cargarDemo && existe[0]?.demo === true && Number(existe[0].version) < semilla().meta.seedVersion) await cargarSemilla(db, escuela, semilla())
     })().catch((e: unknown) => {
       listas.delete(escuela)
       throw e
