@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { FacturasSuscripcion } from '../../components/FacturasSuscripcion'
 import { PrecioPlan } from '../../components/PrecioPlan'
 import { TarjetaCampus } from '../../components/TarjetaCampus'
 import { Badge, Button, Card, LinkButton, LoadingState, Modal, Notice, PageHeader, Table, TD, TH, type Tone } from '../../components/ui'
@@ -273,6 +274,8 @@ export function SuscripcionPage() {
             <p className="text-sm text-muted">—</p>
           )}
         </Card>
+
+        <FacturasSuscripcion token={token} pagos={panel.pagos} />
 
         <Card title={C.exportar}>
           <p className="mb-3 text-sm text-muted">{C.exportarAyuda}</p>

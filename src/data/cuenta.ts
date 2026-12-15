@@ -1,3 +1,4 @@
+import type { ArchivoCfdi, CfdiPublico, DatosFiscales, EstadoFacturacionPublico, PanelFacturacion } from '../lib/facturacion'
 import { apiUrl } from './apiAdapter'
 import { conFolio } from '../lib/folio'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
@@ -135,6 +136,18 @@ export const cuentaApi = {
   plataformaEmergencia: (token: string, pase: string, escuela: string, justificacion: string) => pedir<DiagnosticoEmergencia>('plataforma-emergencia', { cuerpo: { escuela, justificacion }, token, pase }),
   /** Mensaje 62: vuelve a cargar la semilla del Colegio Demo (la demo pública es de solo lectura). Pide el pase del segundo factor. */
   plataformaDemoRestablecer: (token: string, pase: string) => pedir<{ ok: true }>('plataforma-demo-restablecer', { cuerpo: {}, token, pase }),
+  // Mensaje 67: CFDI 4.0 de la suscripción (Facturama).
+  facturacion: (token: string) => pedir<PanelFacturacion>('facturacion', { token }),
+  facturacionDatos: (token: string, datos: DatosFiscales) => pedir<PanelFacturacion>('facturacion-datos', { cuerpo: datos, token }),
+  facturacionSolicitar: (token: string, pagoId: string) => pedir<CfdiPublico>('facturacion-solicitar', { cuerpo: { pagoId }, token }),
+  facturacionDescargar: (token: string, id: string, formato: 'xml' | 'pdf') =>
+    pedir<ArchivoCfdi>('facturacion-descargar', { token, query: `?id=${encodeURIComponent(id)}&formato=${formato}` }),
+  plataformaFacturas: (token: string, pase: string) => pedir<{ estado: EstadoFacturacionPublico; comprobantes: CfdiPublico[] }>('plataforma-facturas', { token, pase }),
+  plataformaFacturaDescargar: (token: string, pase: string, escuela: string, id: string, formato: 'xml' | 'pdf') =>
+    pedir<ArchivoCfdi>('plataforma-factura-descargar', { token, pase, query: `?escuela=${encodeURIComponent(escuela)}&id=${encodeURIComponent(id)}&formato=${formato}` }),
+  plataformaFacturaReintentar: (token: string, pase: string, escuela: string, id: string) => pedir<CfdiPublico>('plataforma-factura-reintentar', { cuerpo: { escuela, id }, token, pase }),
+  plataformaFacturaCancelar: (token: string, pase: string, escuela: string, id: string, motivo: string, uuidSustitucion: string) =>
+    pedir<CfdiPublico>('plataforma-factura-cancelar', { cuerpo: { escuela, id, motivo, uuidSustitucion }, token, pase }),
   // Mensaje 40: contratación de EDUGRID y suscripción (solo la administradora de la escuela).
   contratar: (token: string) => pedir<EstadoContratacion>('contratar', { token }),
   contratarOrden: (token: string, c: { plan: PlanPago; alumnosEstimados?: number; lectura: string; aceptaciones?: AceptacionEnviada[] }) =>

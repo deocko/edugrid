@@ -711,6 +711,61 @@ begin
 end $$`,
     ],
   },
+  // Mensaje 67. Es la 22 y no la 21 a propósito: la 21 es del cotizador (PR #62, aún sin fusionar). Las
+  // migraciones se aplican por número faltante, así que el orden de fusión de los dos PR no importa.
+  {
+    version: 22,
+    nombre: 'CFDI 4.0 de la suscripción con Facturama (Mensaje 67): datos fiscales de la escuela y comprobantes timbrados',
+    sql: [
+      // Datos fiscales de la escuela como RECEPTORA del CFDI de su suscripción (no son los de la escuela como emisora
+      // de las facturas a familias, que viven en cfdiConfig). Una fila por escuela.
+      `create table if not exists "datos_fiscales" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  rfc text not null,
+  razon_social text not null,
+  codigo_postal text not null check (codigo_postal ~ '^[0-9]{5}$'),
+  regimen text not null,
+  uso_cfdi text not null,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"datos_fiscales"'),
+      // Un comprobante por pago de la suscripción. Solo «timbrado» (con UUID del PAC) es un CFDI válido; el XML y el
+      // PDF solo existen si hubo timbre. El error se guarda ya limpio (sin RFC, correos ni llaves). Sin llave foránea
+      // al pago a propósito: un CFDI timbrado se conserva aunque cambie el historial de pagos.
+      `create table if not exists "cfdi_suscripcion" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  pago_id text not null,
+  licencia_folio text not null,
+  total numeric(12, 2) not null,
+  estado text not null check (estado in ('timbrado', 'sin-datos', 'no-configurado', 'no-aplica', 'error', 'timbrando', 'cancelado', 'cancelacion-en-proceso')),
+  modo text check (modo in ('sandbox', 'produccion')),
+  facturama_id text,
+  uuid text,
+  serie text,
+  folio text,
+  xml text,
+  pdf text,
+  acuse text,
+  timbrado_at timestamptz,
+  intentos integer not null default 0,
+  error_tipo text,
+  error_texto text,
+  cancelacion jsonb,
+  created_at timestamptz not null default now(),
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id),
+  unique (school_id, pago_id),
+  check (estado not in ('timbrado', 'cancelado', 'cancelacion-en-proceso') or uuid is not null)
+)`,
+      `create unique index if not exists "cfdi_suscripcion_uuid" on "cfdi_suscripcion" (uuid) where uuid is not null`,
+      ...rls('"cfdi_suscripcion"'),
+      // El panel de la plataforma LEE los comprobantes de todas las escuelas (para descargar, reintentar y cancelar,
+      // que luego escriben con la escuela fijada, como cualquier otra consulta).
+      `drop policy if exists para_plataforma on "cfdi_suscripcion"`,
+      `create policy para_plataforma on "cfdi_suscripcion" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

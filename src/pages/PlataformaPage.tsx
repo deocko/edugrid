@@ -6,6 +6,8 @@ import { QrCode } from '../components/QrCode'
 import { Badge, Button, Card, Field, Input, LoadingState, Modal, Notice, Select, Stat, TD, TH, Table, Tabs, Textarea, type Tone } from '../components/ui'
 import { cuentaApi, ErrorApi, hayServidor } from '../data/cuenta'
 import type { ConektaPlataforma } from '../lib/conekta'
+import { blobDeArchivo, ETIQUETA_ESTADO_CFDI, MOTIVOS_CANCELACION_SAT, TONO_ESTADO_CFDI, type CfdiPublico, type EstadoFacturacionPublico } from '../lib/facturacion'
+import { saveFile } from '../lib/env'
 import {
   JUSTIFICACION_MINIMA,
   NOMBRE_CAPA,
@@ -222,7 +224,7 @@ function SegundoFactor({ token, estado, onPase }: { token: string; estado: Estad
 
 // ───────────────────────── Panel ─────────────────────────
 
-type Pestana = 'escuelas' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'demo'
+type Pestana = 'escuelas' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'facturas' | 'demo'
 
 function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduca: () => void }) {
   const [pestana, setPestana] = useState<Pestana>('escuelas')
@@ -265,6 +267,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
           { value: 'bitacora', label: 'Bitácora' },
           { value: 'emergencia', label: 'Acceso de emergencia' },
           { value: 'conekta', label: 'Conekta de EDUGRID' },
+          { value: 'facturas', label: 'Facturas (CFDI)' },
           { value: 'demo', label: 'Demo pública' },
         ]}
       />
@@ -274,6 +277,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
       {pestana === 'bitacora' && <TabBitacora token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'emergencia' && <TabEmergencia token={token} pase={pase} escuelas={tablero?.escuelas ?? []} onFallo={fallo} />}
       {pestana === 'conekta' && <TabConekta token={token} pase={pase} onFallo={fallo} />}
+      {pestana === 'facturas' && <TabFacturas token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'demo' && <TabDemo token={token} pase={pase} onFallo={fallo} />}
     </div>
   )
@@ -524,7 +528,7 @@ function TabBitacora({ token, pase, onFallo }: { token: string; pase: string; on
             <tr key={b.id} data-accion={b.accion}>
               <td className={`${TD} whitespace-nowrap`}>{fechaHora(b.at)}</td>
               <td className={`${TD} text-xs`}>{b.admin}</td>
-              <td className={TD}><Badge tone={b.accion === 'emergencia' || b.accion === 'copia-externa-fallo' || b.accion === 'copia-externa-vencida' ? 'peligro' : b.accion.startsWith('2fa-fallo') || b.accion === 'copia-externa-pendiente' ? 'aviso' : 'neutro'}>{b.accion}</Badge></td>
+              <td className={TD}><Badge tone={b.accion === 'emergencia' || b.accion === 'copia-externa-fallo' || b.accion === 'copia-externa-vencida' || b.accion === 'cfdi-error' || b.accion === 'cfdi-cancelar-error' ? 'peligro' : b.accion.startsWith('2fa-fallo') || b.accion === 'copia-externa-pendiente' ? 'aviso' : 'neutro'}>{b.accion}</Badge></td>
               <td className={`${TD} text-xs`}>{b.escuela ?? '—'}</td>
               <td className={TD}>
                 {b.detalle}
@@ -636,6 +640,137 @@ function TabConekta({ token, pase, onFallo }: { token: string; pase: string; onF
         />
         <p className="text-xs text-muted">Aquí solo se configuran las llaves. El cobro de la suscripción es otro paso.</p>
       </div>
+    </Card>
+  )
+}
+
+/**
+ * Mensaje 67: comprobantes (CFDI 4.0) de la suscripción de todas las escuelas. Descargar XML/PDF de los timbrados,
+ * reintentar los que quedaron en error (nunca un timbrado) y cancelar con motivo del SAT. Todo queda en la bitácora.
+ */
+function TabFacturas({ token, pase, onFallo }: { token: string; pase: string; onFallo: (e: unknown) => void }) {
+  const [datos, setDatos] = useState<{ estado: EstadoFacturacionPublico; comprobantes: CfdiPublico[] } | null>(null)
+  const [aviso, setAviso] = useState('')
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState('')
+  const [cancelar, setCancelar] = useState<CfdiPublico | null>(null)
+  const [motivo, setMotivo] = useState('02')
+  const [sustituye, setSustituye] = useState('')
+  const cargar = useCallback(() => cuentaApi.plataformaFacturas(token, pase).then(setDatos, onFallo), [token, pase, onFallo])
+  useEffect(() => {
+    void cargar()
+  }, [cargar])
+  const hacer = async (id: string, fn: () => Promise<unknown>, ok: string) => {
+    setOcupado(id)
+    setAviso('')
+    setError('')
+    try {
+      await fn()
+      setAviso(ok)
+      await cargar()
+    } catch (e) {
+      if (pidePase(e)) onFallo(e)
+      else setError(mensajeDe(e))
+    } finally {
+      setOcupado('')
+    }
+  }
+  const descargar = (c: CfdiPublico, formato: 'xml' | 'pdf') =>
+    hacer(c.id, async () => {
+      const a = await cuentaApi.plataformaFacturaDescargar(token, pase, c.escuela!.id, c.id, formato)
+      await saveFile(blobDeArchivo(a), a.nombre)
+    }, `${formato.toUpperCase()} descargado.`)
+  if (!datos) return <LoadingState label="Cargando facturas…" />
+  const e = datos.estado
+  return (
+    <Card>
+      <section className="grid gap-4" data-plataforma-facturas>
+        <h2 className="text-lg font-bold text-heading">Facturas de la suscripción (CFDI 4.0)</h2>
+        <Notice tone={e.lista ? (e.modo === 'sandbox' ? 'aviso' : 'exito') : 'info'} icon="escudo">
+          <strong>Facturama · {e.modo === 'sandbox' ? 'sandbox (pruebas)' : 'producción'} · {e.lista ? 'lista' : e.configurada ? 'configurada, sin timbrar' : 'sin configurar'}.</strong> {e.aviso ?? ''}
+        </Notice>
+        {aviso && <div role="status"><Notice tone="exito" icon="check">{aviso}</Notice></div>}
+        {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
+        {datos.comprobantes.length ? (
+          <Table caption="Comprobantes">
+            <thead>
+              <tr>
+                <th className={TH}>Escuela</th>
+                <th className={TH}>Licencia</th>
+                <th className={TH}>Estado</th>
+                <th className={TH}>UUID</th>
+                <th className={TH}>Total</th>
+                <th className={TH}>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {datos.comprobantes.map((c) => (
+                <tr key={c.id} data-cfdi={c.estado}>
+                  <td className={TD}>{c.escuela?.nombre}</td>
+                  <td className={TD}>{c.licenciaFolio}</td>
+                  <td className={TD}>
+                    <Badge tone={TONO_ESTADO_CFDI[c.estado]}>{ETIQUETA_ESTADO_CFDI[c.estado]}</Badge> {c.modo === 'sandbox' && <Badge tone="info">Sandbox</Badge>}
+                    {c.error && <span className="mt-1 block text-xs text-muted">{c.error.tipo}: {c.error.texto}</span>}
+                    {c.cancelacion && <span className="mt-1 block text-xs text-muted">Motivo {c.cancelacion.motivo} · {c.cancelacion.estado}</span>}
+                    <span className="block text-xs text-muted">Intentos: {c.intentos}</span>
+                  </td>
+                  <td className={`${TD} font-mono text-xs`}>{c.uuid ?? '—'}</td>
+                  <td className={TD}>${c.total.toFixed(2)}</td>
+                  <td className={TD}>
+                    <div className="flex flex-wrap gap-2">
+                      {c.descargable && (
+                        <>
+                          <Button variant="secundario" disabled={ocupado === c.id} onClick={() => void descargar(c, 'pdf')}>PDF</Button>
+                          <Button variant="secundario" disabled={ocupado === c.id} onClick={() => void descargar(c, 'xml')}>XML</Button>
+                        </>
+                      )}
+                      {(c.estado === 'error' || c.estado === 'sin-datos' || c.estado === 'no-configurado') && (
+                        <Button variant="secundario" disabled={ocupado === c.id} onClick={() => void hacer(c.id, () => cuentaApi.plataformaFacturaReintentar(token, pase, c.escuela!.id, c.id), 'Reintento hecho.')} data-reintentar-cfdi>
+                          Reintentar timbrado
+                        </Button>
+                      )}
+                      {(c.estado === 'timbrado' || c.estado === 'cancelacion-en-proceso') && (
+                        <Button variant="peligro" disabled={ocupado === c.id} onClick={() => { setMotivo('02'); setSustituye(''); setCancelar(c) }} data-cancelar-cfdi>Cancelar</Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <p className="text-sm text-muted">Todavía no hay comprobantes.</p>
+        )}
+      </section>
+      <Modal open={Boolean(cancelar)} onClose={() => setCancelar(null)} title="Cancelar CFDI">
+        <div className="grid gap-3">
+          <p className="text-sm">La cancelación se manda al SAT por medio de Facturama y queda en la bitácora. No se puede deshacer.</p>
+          <Field label="Motivo del SAT">
+            {(id) => (
+              <Select id={id} value={motivo} onChange={(e) => setMotivo(e.target.value)}>
+                {Object.entries(MOTIVOS_CANCELACION_SAT).map(([k, n]) => (
+                  <option key={k} value={k}>{k} · {n}</option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          {motivo === '01' && <Field label="UUID del comprobante que lo sustituye">{(id) => <Input id={id} value={sustituye} onChange={(e) => setSustituye(e.target.value)} />}</Field>}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="peligro"
+              disabled={!cancelar || ocupado === cancelar.id}
+              onClick={() => {
+                const c = cancelar!
+                setCancelar(null)
+                void hacer(c.id, () => cuentaApi.plataformaFacturaCancelar(token, pase, c.escuela!.id, c.id, motivo, sustituye), 'Cancelación enviada.')
+              }}
+            >
+              Sí, cancelar
+            </Button>
+            <Button variant="secundario" onClick={() => setCancelar(null)}>No</Button>
+          </div>
+        </div>
+      </Modal>
     </Card>
   )
 }
