@@ -145,8 +145,9 @@ export function RegistroEscuela() {
         const db = await repo.snapshot()
         const revisadas = revisar(db, tipo, lectura)
         const plan = planear(db, tipo, revisadas, { demo: false })
-        await plan.aplicar(repo)
-        await repo.confirmar()
+        // Mensaje 68: en UNA transacción del servidor, con su renglón de bitácora (todo o nada).
+        const reales = revisadas.filter((f) => !f.ejemplo)
+        if (plan.cambios.length) await cuentaApi.importar(sesion.token, { tipo, cambios: plan.cambios, filasArchivo: reales.length, filasRechazadas: reales.filter((f) => f.errores.length).length })
         reporte = { importadas: plan.importadas, gruposNuevos: [...new Set(revisadas.filter((f) => !f.ejemplo && !f.errores.length && f.grupoNuevo).map((f) => f.grupoNuevo!))], rechazadas: revisadas.filter((f) => !f.ejemplo && f.errores.length), sinCorreo: plan.sinCorreo, invitaciones: [] }
         try {
           reporte.invitaciones = await enviarInvitaciones(sesion.token, plan.invitaciones)
