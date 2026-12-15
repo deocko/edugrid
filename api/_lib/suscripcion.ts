@@ -13,6 +13,7 @@
  *   - Suspendida o cancelada: se ven y se exportan todos los datos; se bloquean altas de alumnos, cargos
  *     nuevos y cobros en línea a familias (402).
  */
+import { facturarPago } from './facturacion.js'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
 import { enContexto, enEscuela, type Operacion } from './servicio.js'
@@ -57,6 +58,8 @@ export interface ContextoSuscripcion {
   puedeSimular?: boolean
   /** Solo pruebas: catálogo de tarifas (simular un cambio de tarifas). Si no, el de src/lib/planes.ts. */
   tarifas?: CatalogoTarifas
+  /** Mensaje 67 — solo pruebas: fetch simulado de Facturama. */
+  pedirFacturama?: typeof fetch
 }
 
 const DIA = 86_400_000
@@ -464,6 +467,12 @@ const NOMBRE_PRODUCTO: Record<Producto, string> = { base: 'gestión escolar', ca
 
 const esDuplicado = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === '23505'
 
+/** Mensaje 67: un pago de la suscripción por su id (para facturarlo). */
+export async function pagoPorId(db: Ejecutor, escuela: string, id: string): Promise<PagoSuscripcion | null> {
+  const [f] = await enEscuela(db, escuela, [{ text: `select * from "suscripciones" where school_id = $1 and id = $2`, params: [escuela, id] }])
+  return f?.[0] ? aPago(f[0]) : null
+}
+
 async function pagoPorOrden(db: Ejecutor, escuela: string, ordenId: string): Promise<PagoSuscripcion | null> {
   const [f] = await enEscuela(db, escuela, [{ text: `select * from "suscripciones" where school_id = $1 and orden_id = $2`, params: [escuela, ordenId] }])
   return f?.[0] ? aPago(f[0]) : null
@@ -555,7 +564,12 @@ export async function confirmarSuscripcion(db: Ejecutor, s: SesionPublica, orden
   }
   const acs = await aceptacionesDePago(db, escuela, pago)
   const correo = await enviarLicencia(db, escuela, s.escuela.nombre, pago, acs, ctx)
-  return { estado: 'pagado', pago: { ...pago, correoEstado: correo.enviado ? 'enviado' : 'pendiente', correoMotivo: correo.motivo ?? null }, aceptaciones: acs, correo, suscripcion: (await leerResumen(db, escuela, ctx.ahora)) ?? undefined }
+  // Mensaje 67: CFDI 4.0 del pago. Nunca tumba la confirmación: si el PAC falla, queda «error» para reintentar.
+  const factura = await facturarPago(db, escuela, pago, { variables: ctx.variables, ahora: ctx.ahora, pedir: ctx.pedirFacturama }).catch((e: unknown) => {
+    console.error('[edugrid-facturacion] no se pudo registrar el comprobante', escuela, e instanceof Error ? e.message : e)
+    return null
+  })
+  return { estado: 'pagado', pago: { ...pago, correoEstado: correo.enviado ? 'enviado' : 'pendiente', correoMotivo: correo.motivo ?? null }, aceptaciones: acs, correo, factura, suscripcion: (await leerResumen(db, escuela, ctx.ahora)) ?? undefined }
 }
 
 async function aceptacionesDePago(db: Ejecutor, escuela: string, p: PagoSuscripcion): Promise<AceptacionGuardada[]> {

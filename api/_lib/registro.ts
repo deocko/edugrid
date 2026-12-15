@@ -68,7 +68,7 @@ const IDENTIFICADORES = new Set<string>([
   ...TABLAS_CUENTAS.map((t) => t.replaceAll('"', '')),
   'escuelas', 'adjuntos', 'respaldos', 'respaldo_config', 'suscripciones', 'suscripcion_estado', 'aceptaciones_contrato',
   'conekta_escuela', 'conekta_plataforma', 'monitoreo_escuelas', 'push_subscriptions', 'registro_errores', 'bitacora_plataforma',
-  'plataforma_2fa', 'plataforma_pases', 'licencia_consecutivos', 'edugrid_migraciones',
+  'plataforma_2fa', 'plataforma_pases', 'licencia_consecutivos', 'edugrid_migraciones', 'datos_fiscales', 'cfdi_suscripcion',
 ])
 /** Una tabla conocida o un identificador con guion bajo (restricción, índice): nunca un nombre de persona. */
 const esIdentificador = (s: string) => IDENTIFICADORES.has(s) || /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(s)
