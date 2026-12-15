@@ -259,6 +259,8 @@ const es = {
   /** Página de inicio pública de edugrid.mx (Mensaje 35). El lema sale de layout.esloganAcceso. */
   inicio: {
     legal: 'Documentos legales',
+    /** Mensaje 73: navegación del pie (precios, preguntas frecuentes y módulos). */
+    pieExplorar: 'Conoce EDUGRID',
     iniciarSesion: 'Iniciar sesión',
     /** Titular del héroe (Mensaje 44): sin «en un solo lugar», que ya dice el lema de la barra. */
     titulo: 'Todo tu entorno educativo',
@@ -674,6 +676,7 @@ const en: Textos = {
   },
   inicio: {
     legal: 'Legal',
+    pieExplorar: 'Explore EDUGRID',
     iniciarSesion: 'Sign in',
     titulo: 'Your whole educational environment',
     tituloPestana: 'EDUGRID · Manage your school',

@@ -8,6 +8,7 @@ import { AvisoPrivacidad } from '../pages/AvisoPrivacidad'
 import { Inicio } from '../pages/Inicio'
 import { Modulo } from '../pages/Modulo'
 import { Precios } from '../pages/Precios'
+import { PreguntasFrecuentesPagina } from '../pages/PreguntasFrecuentesPagina'
 import { AcuerdoTratamiento, LicenciaUso, Terminos } from '../pages/Terminos'
 import { StoreContext, type StoreValue } from '../state/context'
 
@@ -37,6 +38,7 @@ export function render(ruta = '/'): string {
           <Routes>
             <Route path="/" element={<Inicio />} />
             <Route path="/precios" element={<Precios />} />
+            <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
             <Route path="/modulo/:id" element={<Modulo />} />
             <Route path="/terminos" element={<Terminos />} />
             <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />

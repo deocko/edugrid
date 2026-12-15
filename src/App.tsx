@@ -24,6 +24,7 @@ import { BrandStyle } from './brand/SchoolBrand'
 import { CampusPage, GuardaProducto } from './pages/campus/CampusPage'
 import { bloqueoTotal } from './lib/campusPrueba'
 import { Precios } from './pages/Precios'
+import { PreguntasFrecuentesPagina } from './pages/PreguntasFrecuentesPagina'
 
 // Mensaje 72: las pantallas de la app (con sesión) se descargan al abrirlas; así el inicio, los precios, el registro y
 // la demo pintan sin esperar todo el código de la plataforma. Mientras llega una pantalla se ve «Cargando…».
@@ -123,6 +124,7 @@ export function App() {
           <Route path="/licencia-uso" element={<LicenciaUso />} />
           <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="/precios" element={<Precios />} />
+        <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
           <Route path="*" element={<PruebaTerminada />} />
         </Routes>
         </Suspense>
@@ -166,6 +168,7 @@ export function App() {
         <Route path="/modulo/:id/:funcion" element={<FuncionModulo />} />
         {/* Mensaje 71: precios públicos (con o sin sesión). */}
         <Route path="/precios" element={<Precios />} />
+        <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}
         <Route path="/invitacion/:token" element={<Invitacion />} />
         <Route path="/restablecer/:token" element={<Restablecer />} />
