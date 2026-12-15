@@ -1,11 +1,12 @@
 import { BannerSuscripcion } from '../components/BannerSuscripcion'
 import { BannerCampusPrueba } from '../components/BannerCampusPrueba'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { cuentaApi } from '../data/cuenta'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '../components/Icon'
-import { Avatar, DemoBadge } from '../components/ui'
+import { Avatar, DemoBadge, LoadingState } from '../components/ui'
 import { InstalarApp } from '../components/InstalarApp'
+import { ErrorPantalla } from '../components/ErrorPantalla'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { IdiomaSwitch } from '../components/IdiomaSwitch'
 import { BotonAccesibilidad } from '../components/BotonAccesibilidad'
@@ -278,7 +279,12 @@ export function AppShell() {
           )}
           <BannerSuscripcion />
           <BannerCampusPrueba />
-          <Outlet />
+          {/* Mensaje 72: cada pantalla se descarga al abrirla; el marco de la app no desaparece mientras llega. */}
+          <ErrorPantalla ruta={location.pathname}>
+            <Suspense fallback={<LoadingState />}>
+              <Outlet />
+            </Suspense>
+          </ErrorPantalla>
           <p className="mt-8 text-center text-xs text-muted lg:hidden">
             {esDemo ? tx.pieDemo : ''}
             <Link to="/privacidad" className="font-semibold text-link underline">
