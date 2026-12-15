@@ -8,6 +8,7 @@ import './lib/instalar'
 import './lib/push'
 import { StoreProvider } from './state/StoreProvider'
 import { AvisoVersion } from './components/AvisoVersion'
+import { VERSION_APP } from './lib/version'
 // Mensaje 41: opciones de accesibilidad (se aplican antes del primer dibujo) y su botón en todas las páginas.
 import './lib/accesibilidad'
 import { BotonAccesibilidadFlotante } from './components/BotonAccesibilidad'
@@ -31,9 +32,13 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
+// Mensaje 70: versión que corre en esta pestaña, visible para soporte y para las pruebas.
+document.documentElement.dataset.version = VERSION_APP
+
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+    // updateViaCache «none»: el navegador nunca toma sw.js de su caché HTTP al buscar versión nueva.
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' }).catch(() => {
       /* la app funciona igual sin service worker */
     })
   })
