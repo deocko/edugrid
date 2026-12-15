@@ -154,7 +154,8 @@ export function Login() {
           </Link>
         </nav>
       )}
-      <h2 className="mb-4 text-xl font-bold text-heading">{L.iniciaSesion}</h2>
+      {/* El título de arriba y el botón ya dicen «Entrar»: el encabezado queda para lectores de pantalla. */}
+      <h2 className="sr-only">{L.iniciaSesion}</h2>
       {deDireccion.estado === 'error' && <div className="mb-4"><Notice tone="aviso">{L.errorDireccion(deDireccion.mensaje)}</Notice></div>}
       {servidor ? (
         <form onSubmit={(e) => void enviar(e)} className="grid gap-4" noValidate>

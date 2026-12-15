@@ -134,6 +134,39 @@ body {
   letter-spacing: -0.01em;
 }
 
+/* Manual de Identidad v1.0 en el encabezado del acceso: franja azul eléctrico → cyan y una retícula sutil
+   (el «GRID» de la marca) que se desvanece hacia abajo. Usan los colores de la escuela si entró por su dirección. */
+.acceso-cabecera::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--c-primary) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--c-primary) 9%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 75%);
+}
+.dark .acceso-cabecera::before {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--color-cyan) 12%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-cyan) 12%, transparent) 1px, transparent 1px);
+}
+.acceso-cabecera::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--c-primary), var(--color-cyan));
+}
+.a11y-contraste .acceso-cabecera::before,
+.a11y-contraste .acceso-cabecera::after {
+  display: none;
+}
+
 /* La tarjeta del acceso ya es la superficie: los formularios de cada pantalla no dibujan otra tarjeta dentro. */
 .acceso-tarjeta > :where(form, div).rounded-2xl.border.bg-surface {
   border-width: 0;
