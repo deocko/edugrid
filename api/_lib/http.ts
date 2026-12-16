@@ -77,6 +77,7 @@ import {
   type ContextoSuscripcion,
 } from './suscripcion.js'
 import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, horasDesde, leerMonitoreo, respaldosAtrasados, type Alerta, type FilaMonitoreo } from './monitoreo.js'
+import { anotarCambiosActivacion, calcularActivacion, fallosCorreo24h } from './activacion.js'
 import { anotarError, anotarEscuela, anotarFallosCorreo, conRegistro } from './registro.js'
 import {
   activarFactor,
@@ -699,6 +700,15 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-logs') return responder(h, 200, await listarLogs(ctx, url.searchParams))
         if (accion === 'plataforma-log') return responder(h, 200, await detalleLog(ctx, url.searchParams.get('folio')))
         if (accion === 'plataforma-bitacora') return responder(h, 200, await leerBitacora(ctx))
+        // Mensaje 74: panel de activación (correo, respaldos, copia externa, push y base de pruebas) con el paso que falta.
+        if (accion === 'plataforma-activacion') {
+          const admin = await exigirPanel(ctx)
+          const panel = await activacionDe(db, v, entorno, copia, ctx.ahora)
+          await anotarCambiosActivacion(db, panel, ctx.ahora)
+          const pendientes = panel.servicios.filter((x) => x.estado !== 'listo').map((x) => x.servicio)
+          await anotarBitacora(db, admin, 'activacion-ver', ctx.ahora, { detalle: `Consultó el panel de activación: ${panel.listos} de ${panel.total} listos${pendientes.length ? ` (faltan: ${pendientes.join(', ')})` : ''}` })
+          return responder(h, 200, panel)
+        }
         // Mensaje 69: estado de las llaves VAPID (sin valores).
         if (accion === 'plataforma-push') return responder(h, 200, await diagnosticoPushPanel(ctx, entorno.push))
         // Mensaje 67: comprobantes (CFDI) de la suscripción de todas las escuelas.
@@ -840,6 +850,8 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (a.tipo === 'copia-externa' && /horas sin éxito/.test(a.texto)) alertas.push(a)
       const aviso = await avisarFallos(correo, destinatariosAlertas(v), alertas, ahora)
       const bitacora = await bitacoraCopiaExterna(db, copia, alertas, ahora)
+      // Mensaje 74: si algún servicio de operación cambió de estado, queda en la bitácora del panel.
+      await anotarCambiosActivacion(db, await activacionDe(db, v, entorno, copia, ahora), ahora)
       return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso, bitacora })
     }
     if (metodo === 'GET' && accion === 'respaldo') {
@@ -1024,6 +1036,20 @@ const versionDe = (v: Entorno['variables']) => ({
   ...(v.VERCEL_DEPLOYMENT_ID ? { despliegue: v.VERCEL_DEPLOYMENT_ID } : {}),
 })
 
+/** Mensaje 74: estado en vivo de los servicios de operación (sin valores de variables ni datos personales). */
+async function activacionDe(db: Ejecutor, v: Entorno['variables'], entorno: Entorno, copia: CopiaExterna, ahora: Date, filas?: FilaMonitoreo[], atrasados?: { escuela: string; proximo: string }[]) {
+  return calcularActivacion({
+    variables: v,
+    ahora,
+    copia,
+    monitoreo: filas ?? (await leerMonitoreo(db)),
+    atrasados: atrasados ?? (await respaldosAtrasados(db, ahora)),
+    fallosCorreo24h: await fallosCorreo24h(db, ahora),
+    base: baseParaSalud(v),
+    pushSimulado: Boolean(entorno.push),
+  })
+}
+
 /**
  * Mensaje 66: la copia externa que falla, que lleva más de 48 horas sin éxito o que no está configurada
  * queda en la bitácora de la plataforma (panel de /plataforma), además del correo de alertas. Nunca
@@ -1097,6 +1123,9 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       alertas.push({ nivel: 'aviso', texto: `Notificaciones push: ${textoPush(diagPush)}. ${diagPush.pasos[0] ?? ''}`.trim() })
     const salCorreo = estadoCorreo(v)
     if (!salCorreo.listo) alertas.push({ nivel: v.VERCEL_ENV === 'production' ? 'critica' : 'aviso', texto: `Correo: ${salCorreo.diagnostico}` })
+    // Mensaje 74: resumen del panel de activación; cada cambio de estado queda en la bitácora (una vez, no en cada consulta).
+    const activacion = await activacionDe(db, v, entorno, copia, ahora, filas, atrasados)
+    await anotarCambiosActivacion(db, activacion, ahora)
     const tiempos = filas.flatMap((f) => (f.datos ? [f.datos.ms] : [])).sort((a, b) => a - b)
     const respaldos = filas.flatMap((f) => (f.respaldo ? [f.respaldo] : []))
     const detalle = saludConDetalle(req, v)
@@ -1134,6 +1163,8 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
         },
         ...(detalle ? { porEscuela: filas.map((f) => ({ ...f, atrasado: atrasados.find((a) => a.escuela === f.escuela)?.proximo ?? null })) } : {}),
       },
+      // Mensaje 74: listo · pendiente · verificar · error por servicio (el paso que falta está en /plataforma → Activación).
+      activacion: { listos: activacion.listos, total: activacion.total, servicios: Object.fromEntries(activacion.servicios.map((x) => [x.servicio, x.estado])) },
       alertasCriticas: alertas.filter((a) => a.nivel === 'critica').length,
       alertas: detalle ? alertas : alertas.map(({ escuela: _e, ...a }) => (void _e, a)),
       msRespuesta: Date.now() - inicio,

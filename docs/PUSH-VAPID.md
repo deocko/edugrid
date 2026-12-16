@@ -1,4 +1,4 @@
-# Notificaciones push: cómo activarlas (Mensaje 69)
+# Notificaciones push: cómo activarlas (Mensajes 69 y 74)
 
 El código del push ya está completo (Mensaje 28 y Mensaje 69). Mientras falten las llaves VAPID, el push está
 **apagado** y la app funciona igual: las notificaciones siguen llegando a la campana de la app, solo no salen al
@@ -6,9 +6,18 @@ celular. Activarlo es generar un par de llaves, pegar **tres variables** en Verc
 
 > Ninguna llave va en el código, en un PR, en un issue ni en el chat. La privada solo se pega en Vercel.
 
-## 1. Generar el par VAPID (una sola vez)
+## Estado actual (15 de diciembre de 2026)
 
-En cualquier computadora con Node 18 o más reciente:
+**Pendiente.** Faltan las 3 variables en Vercel y el redeploy. `/api/salud` dice
+`push: "apagado (faltan VITE_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT)"` y el panel `/plataforma` →
+**Activación** → *Notificaciones push (VAPID)* dice **Pendiente** con el paso exacto. Al terminar la pantalla 5,
+cambia solo a **Listo** y la bitácora anota `activacion-listo`.
+
+## Pantalla por pantalla
+
+### Pantalla 1 · Generar el par VAPID (en tu computadora, una sola vez)
+
+En una terminal con Node 18 o más reciente:
 
 ```bash
 npx web-push generate-vapid-keys
@@ -19,45 +28,51 @@ Muestra dos valores:
 - **Public Key**: unos 87 caracteres, empieza con `B`. Es pública (viaja dentro de la app).
 - **Private Key**: unos 43 caracteres. Es secreta: firma cada notificación.
 
-Guarda la privada en tu gestor de contraseñas. Si la pierdes o se filtra, genera un par nuevo (ver «Cambiar las
-llaves» al final).
+Copia las dos a tu gestor de contraseñas **ahora**, desde la misma corrida: si generas otra vez, la privada ya no
+es pareja de la pública y el panel lo marca como error. Si la privada se pierde o se filtra, genera un par nuevo
+(ver «Cambiar las llaves» al final).
 
-## 2. Variables en Vercel (nombres exactos)
+### Pantalla 2 · Vercel → Environment Variables (nombres exactos)
 
-Vercel → el proyecto → **Settings → Environment Variables**. Marca **Production** y **Preview** en las tres:
+**vercel.com** → proyecto **edugrid** → **Settings → Environment Variables** → **Add New**. Una variable a la vez;
+en cada una marca **Production** y **Preview**:
 
-| Variable | Valor | Notas |
+| Key | Value | Notas |
 | --- | --- | --- |
 | `VITE_VAPID_PUBLIC_KEY` | la **Public Key** | Se integra a la app **al compilar** y también la lee el servidor. |
-| `VAPID_PRIVATE_KEY` | la **Private Key** | Márcala **Sensitive**. |
-| `VAPID_SUBJECT` | `mailto:` + un correo que revises, p. ej. `mailto:contacto@edugrid.mx` | Google, Apple y Mozilla lo usan si necesitan avisar de un problema. También vale una liga `https://…`. |
+| `VAPID_PRIVATE_KEY` | la **Private Key** | Activa **Sensitive**. |
+| `VAPID_SUBJECT` | `mailto:contacto@edugrid.mx` | Google, Apple y Mozilla lo usan si necesitan avisar de un problema. También vale una liga `https://…`. |
 
 No hace falta `VAPID_PUBLIC_KEY` (sin `VITE_`). Si la pones, tiene que ser idéntica a `VITE_VAPID_PUBLIC_KEY`;
 si no, el diagnóstico la marca como error.
 
-## 3. Volver a desplegar
+Al pegar, revisa que no se cuele un salto de línea ni falte el último carácter: el panel detecta una llave
+cortada («No parece una llave … VAPID»).
 
-**Deployments → el último → ⋯ → Redeploy.** Es obligatorio: la llave pública entra a la app cuando se compila.
-Sin redeploy, el servidor ya tiene las llaves pero la app no muestra el interruptor.
+### Pantalla 3 · Redeploy (obligatorio)
 
-## 4. Revisar el diagnóstico
+**Deployments** → el último despliegue de **Production** → **⋯ → Redeploy**. En el diálogo, desmarca
+**Use existing Build Cache** y confirma. La llave pública entra a la app cuando se compila: sin redeploy, el
+servidor ya tiene las llaves pero la app no muestra el interruptor.
 
-Abre `https://<tu-dominio>/api/salud`:
+### Pantalla 4 · Panel de activación
 
-- `"push": "activo"` y `"pushDiagnostico": { "configurado": true, "estado": "activo", ... }` → listo.
-- `"push": "apagado (faltan VAPID_PRIVATE_KEY, VAPID_SUBJECT)"` → dice exactamente qué variable falta.
-- `"estado": "invalido"` con `"invalidas": [{ "variable": "...", "motivo": "..." }]` → alguna no sirve. Motivos
-  posibles: la llave está cortada, la privada no es pareja de la pública (salieron de dos corridas distintas),
-  el contacto no empieza con `mailto:` o `https://`.
-- `"pasos"` repite lo que hay que hacer.
+**/plataforma → Activación → Volver a revisar.** *Notificaciones push (VAPID)* debe decir **Listo**. Si dice:
 
-Nunca se muestra ningún valor ni parte de las llaves. Si hay llaves a medias (alguna puesta y otra no, o una
-inválida), además aparece un **aviso** en `alertas`. Sin ninguna llave no hay aviso: es el estado normal antes de
-activarlo.
+- **Pendiente** con «faltan …» → esa variable no está en Production, o falta el redeploy.
+- **Con error** → la tarjeta dice qué variable no sirve y por qué: llave cortada, privada que no es pareja de la
+  pública (salieron de dos corridas distintas) o contacto sin `mailto:`/`https://`.
 
-El mismo diagnóstico está en **/plataforma → Notificaciones push** (con tu segundo factor).
+El detalle completo (faltantes, inválidas y pasos) también está en **/plataforma → Notificaciones push** y en
+`https://edugrid.mx/api/salud` (`push`, `pushDiagnostico` y `activacion.servicios.push`). Nunca se muestra ningún
+valor ni parte de las llaves. Con llaves a medias aparece además un **aviso** en `alertas`; sin ninguna llave no
+hay aviso: es el estado normal antes de activarlo.
 
-## 5. Probar en un teléfono
+### Pantalla 5 · Probar en un teléfono
+
+Sigue «Probar en un teléfono», abajo. Con el primer envío **Entregado (201)**, el push queda activado de punta a punta.
+
+## Probar en un teléfono
 
 1. **Android (Chrome, Edge, Samsung Internet, Firefox):** abre la app, entra con tu cuenta (no la demo), ve a
    **Configuración → Notificaciones** y activa **«Recibir notificaciones en este dispositivo»**. Acepta el

@@ -196,3 +196,50 @@ export interface ResultadoPrueba {
   fallidos: number
 }
 
+
+// ───────────────────────── Mensaje 74: panel de activación ─────────────────────────
+
+/** Servicios de operación que se activan a mano (fuera del código) y que el panel sigue en vivo. */
+export type ServicioActivacion = 'correo' | 'copia-externa' | 'push' | 'respaldos' | 'base-pruebas'
+
+/**
+ * listo: funciona y está comprobado · pendiente: falta un paso manual · verificar: configurado, falta comprobarlo
+ * (o hay algo que revisar) · error: configurado pero falla o está mal.
+ */
+export type EstadoActivacion = 'listo' | 'pendiente' | 'verificar' | 'error'
+
+export const ORDEN_SERVICIOS: ServicioActivacion[] = ['correo', 'respaldos', 'copia-externa', 'push', 'base-pruebas']
+
+export const NOMBRE_SERVICIO: Record<ServicioActivacion, string> = {
+  correo: 'Correo (Resend)',
+  respaldos: 'Respaldos automáticos',
+  'copia-externa': 'Copia externa (Cloudflare R2)',
+  push: 'Notificaciones push (VAPID)',
+  'base-pruebas': 'Base de pruebas separada',
+}
+
+export const NOMBRE_ESTADO_ACTIVACION: Record<EstadoActivacion, string> = { listo: 'Listo', pendiente: 'Pendiente', verificar: 'Por verificar', error: 'Con error' }
+
+export interface FilaActivacion {
+  servicio: ServicioActivacion
+  estado: EstadoActivacion
+  /** Qué pasa ahora, en una frase. */
+  resumen: string
+  /** El paso manual exacto que falta (null si está listo). */
+  paso: string | null
+  /** Dónde se hace ese paso (pantalla del proveedor). */
+  donde: string | null
+  /** Guía en el repositorio: archivo y sección (ancla). */
+  guia: { archivo: string; seccion: string }
+  /** Datos de apoyo: nombres de variables, fechas, conteos. Nunca valores de llaves ni datos personales. */
+  detalles: string[]
+}
+
+export interface PanelActivacion {
+  generadoAt: string
+  /** production · preview · development (de dónde sale este estado). */
+  entorno: string
+  listos: number
+  total: number
+  servicios: FilaActivacion[]
+}

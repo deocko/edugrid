@@ -1,8 +1,28 @@
-# Correo de EDUGRID con Resend (Mensaje 65)
+# Correo de EDUGRID con Resend (Mensajes 65 y 74)
 
-Esta guía deja funcionando el correo real: recuperación de contraseña, invitaciones, recibos y avisos.
-Todo se hace en los paneles de **Resend** y **Vercel**. Ninguna llave se escribe en el código, en el chat
-ni en un archivo del repositorio: solo vive en las variables de entorno de Vercel.
+El correo real ya funciona: recuperación de contraseña, invitaciones, recibos y avisos. Esta guía queda como
+**referencia** de cómo se verificó, de cómo revisarlo y de qué hacer si deja de llegar. No hay pasos pendientes.
+Ninguna llave se escribe en el código, en el chat ni en un archivo del repositorio: solo vive en las variables
+de entorno de Vercel.
+
+## Estado actual
+
+| Qué | Estado |
+| --- | --- |
+| Dominio `edugrid.mx` en Resend | **Verified** desde el **15 de diciembre de 2026** |
+| Remitente | `no-responder@edugrid.mx` |
+| Recuperación de contraseña | Probada de punta a punta el 15 de diciembre de 2026 (paso 4) |
+| `/api/salud` → `correo` | `listo: true` |
+| `/plataforma` → **Activación** → Correo (Resend) | **Listo** |
+
+El panel de activación da el correo por bueno mientras `RESEND_API_KEY` exista, el remitente sea válido y su
+dominio sea `edugrid.mx` (la verificación de Resend no se puede consultar sin gastar un envío; quedó registrada
+en `api/_lib/activacion.ts`, `CORREO_VERIFICADO`). Pasa a **Con error** si falta la llave en producción, si el
+remitente es inválido o si Resend rechazó algún correo en las últimas 24 horas (códigos `RESEND_*` del registro de
+errores); pasa a **Por verificar** si el remitente cambia a otro dominio. Cada cambio queda en la bitácora.
+
+Las secciones 1 y 2 son la referencia de lo que ya se hizo; solo hay que repetirlas si se cambia de dominio, de
+cuenta de Resend o de llave.
 
 ## Cómo decide el servidor
 
@@ -15,7 +35,7 @@ Si `EDUGRID_CORREO_REMITENTE` existe pero no es una dirección válida (sin arro
 el servidor **no llama a Resend**, anota el código `RESEND_remitente_invalido` en el registro de errores y la persona
 ve el mismo mensaje genérico de siempre.
 
-## 1. Verificar edugrid.mx en Resend
+## 1. Referencia: verificación de edugrid.mx en Resend (hecha el 15 de diciembre de 2026)
 
 1. Entra a [resend.com](https://resend.com) → **Domains** → **Add Domain**. Escribe `edugrid.mx` y elige la región
    (recomendado: la que Resend proponga; la región cambia el valor del registro MX).
@@ -42,7 +62,7 @@ ve el mismo mensaje genérico de siempre.
 5. Regresa a Resend y pulsa **Verify DNS Records**. Suele tardar minutos; puede tardar hasta 72 horas.
    El dominio debe quedar en **Verified**.
 
-## 2. Llave y remitente en Vercel
+## 2. Referencia: llave y remitente en Vercel
 
 1. En Resend → **API Keys**: si la llave actual es de solo lectura, crea una con permiso **Sending access**
    (puede limitarse al dominio `edugrid.mx`).
@@ -51,7 +71,7 @@ ve el mismo mensaje genérico de siempre.
    - `EDUGRID_CORREO_REMITENTE` = `EDUGRID <no-responder@edugrid.mx>` en **Production** (y en Preview si quieres probar ahí).
 3. **Redeploy** del último despliegue de producción para que tome las variables.
 
-## 3. Revisar antes de probar
+## 3. Revisar el estado
 
 Abre `https://edugrid.mx/api/salud` y busca el bloque `correo`:
 
@@ -73,7 +93,7 @@ Abre `https://edugrid.mx/api/salud` y busca el bloque `correo`:
 `/api/salud` nunca muestra la llave ni la dirección completa del remitente. Que el dominio esté verificado solo lo sabe Resend:
 si `listo` es `true` y el correo no llega, el motivo estará en el registro de errores (paso 5).
 
-## 4. Probar el flujo completo
+## 4. Probar el flujo completo (hecho el 15 de diciembre de 2026; repetir después de cambiar llave o remitente)
 
 1. En `https://edugrid.mx/iniciar-sesion` pulsa **Olvidé mi contraseña** y escribe un correo con cuenta real.
 2. La pantalla dice «Si el correo existe, recibirás una liga para restablecer tu contraseña.» (es igual exista o no la cuenta).

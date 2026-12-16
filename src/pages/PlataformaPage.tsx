@@ -17,8 +17,12 @@ import {
   type AltaSegundoFactor,
   type CapaError,
   type DiagnosticoEmergencia,
+  NOMBRE_ESTADO_ACTIVACION,
+  NOMBRE_SERVICIO,
   type DiagnosticoPush,
   type EntradaBitacora,
+  type EstadoActivacion,
+  type PanelActivacion,
   type EstadoSegundoFactor,
   type EstatusPago,
   type FiltrosLogs,
@@ -228,7 +232,7 @@ function SegundoFactor({ token, estado, onPase }: { token: string; estado: Estad
 
 // ───────────────────────── Panel ─────────────────────────
 
-type Pestana = 'escuelas' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'push' | 'facturas' | 'demo'
+type Pestana = 'escuelas' | 'activacion' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'push' | 'facturas' | 'demo'
 
 function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduca: () => void }) {
   const [pestana, setPestana] = useState<Pestana>('escuelas')
@@ -267,6 +271,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
         onChange={setPestana}
         options={[
           { value: 'escuelas', label: 'Escuelas' },
+          { value: 'activacion', label: 'Activación' },
           { value: 'errores', label: 'Registro de errores' },
           { value: 'bitacora', label: 'Bitácora' },
           { value: 'emergencia', label: 'Acceso de emergencia' },
@@ -278,6 +283,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
       />
       {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
       {pestana === 'escuelas' && (tablero ? <TabEscuelas t={tablero} onRecargar={() => void cargarTablero()} onFolio={verFolio} /> : !error && <LoadingState label="Cargando escuelas…" />)}
+      {pestana === 'activacion' && <TabActivacion token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'errores' && <TabErrores token={token} pase={pase} escuelas={tablero?.escuelas ?? []} folioInicial={folioInicial} onFallo={fallo} />}
       {pestana === 'bitacora' && <TabBitacora token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'emergencia' && <TabEmergencia token={token} pase={pase} escuelas={tablero?.escuelas ?? []} onFallo={fallo} />}
@@ -534,7 +540,7 @@ function TabBitacora({ token, pase, onFallo }: { token: string; pase: string; on
             <tr key={b.id} data-accion={b.accion}>
               <td className={`${TD} whitespace-nowrap`}>{fechaHora(b.at)}</td>
               <td className={`${TD} text-xs`}>{b.admin}</td>
-              <td className={TD}><Badge tone={b.accion === 'emergencia' || b.accion === 'copia-externa-fallo' || b.accion === 'copia-externa-vencida' || b.accion === 'cfdi-error' || b.accion === 'cfdi-cancelar-error' ? 'peligro' : b.accion.startsWith('2fa-fallo') || b.accion === 'copia-externa-pendiente' ? 'aviso' : 'neutro'}>{b.accion}</Badge></td>
+              <td className={TD}><Badge tone={b.accion === 'emergencia' || b.accion === 'copia-externa-fallo' || b.accion === 'copia-externa-vencida' || b.accion === 'cfdi-error' || b.accion === 'cfdi-cancelar-error' || b.accion === 'activacion-error' ? 'peligro' : b.accion.startsWith('2fa-fallo') || b.accion === 'copia-externa-pendiente' || b.accion === 'activacion-pendiente' || b.accion === 'activacion-verificar' ? 'aviso' : b.accion === 'activacion-listo' ? 'exito' : 'neutro'}>{b.accion}</Badge></td>
               <td className={`${TD} text-xs`}>{b.escuela ?? '—'}</td>
               <td className={TD}>
                 {b.detalle}
@@ -598,6 +604,77 @@ function TabEmergencia({ token, pase, escuelas, onFallo }: { token: string; pase
           </div>
         </Card>
       )}
+    </div>
+  )
+}
+
+// ───────────────────────── Mensaje 74: activación ─────────────────────────
+
+/** Guías del repositorio (público): el panel enlaza a la sección exacta. */
+const REPO_DOCS = 'https://github.com/deocko/edugrid/blob/main/'
+const TONO_ACTIVACION: Record<EstadoActivacion, Tone> = { listo: 'exito', pendiente: 'aviso', verificar: 'info', error: 'peligro' }
+
+function TabActivacion({ token, pase, onFallo }: { token: string; pase: string; onFallo: (e: unknown) => void }) {
+  const [panel, setPanel] = useState<PanelActivacion | null>(null)
+  const [cargando, setCargando] = useState(false)
+  const cargar = useCallback(async () => {
+    setCargando(true)
+    try {
+      setPanel(await cuentaApi.plataformaActivacion(token, pase))
+    } catch (e) {
+      onFallo(e)
+    } finally {
+      setCargando(false)
+    }
+  }, [token, pase, onFallo])
+  useEffect(() => {
+    void cargar()
+  }, [cargar])
+  if (!panel) return <LoadingState label="Revisando los servicios…" />
+  const completo = panel.listos === panel.total
+  return (
+    <div className="space-y-4" data-activacion={`${panel.listos}/${panel.total}`}>
+      <Card
+        title="Activación de servicios"
+        action={<Button variant="secundario" icon="girar" disabled={cargando} onClick={() => void cargar()}>{cargando ? 'Revisando…' : 'Volver a revisar'}</Button>}
+      >
+        <div className="space-y-3 text-sm">
+          <Notice tone={completo ? 'exito' : 'aviso'} icon={completo ? 'check' : 'alerta'}>
+            {completo ? 'Los cinco servicios están listos.' : `${panel.listos} de ${panel.total} servicios listos. Cada tarjeta dice el paso manual exacto que falta, dónde se hace y su guía.`}
+          </Notice>
+          <p className="text-xs text-muted">
+            Estado en vivo de este servidor ({panel.entorno}), revisado el {fechaHora(panel.generadoAt)}. Nunca se muestra ningún valor de llaves ni cadenas de conexión. Cada cambio de estado queda en la Bitácora («activacion-…»); lo mismo, en corto, en <code className="font-mono">/api/salud</code> («activacion»).
+          </p>
+        </div>
+      </Card>
+      <div className="grid gap-4 lg:grid-cols-2" data-activacion-servicios>
+        {panel.servicios.map((s) => (
+          <Card
+            key={s.servicio}
+            title={NOMBRE_SERVICIO[s.servicio]}
+            action={<Badge tone={TONO_ACTIVACION[s.estado]}>{NOMBRE_ESTADO_ACTIVACION[s.estado]}</Badge>}
+          >
+            <div className="space-y-3 text-sm" data-servicio={s.servicio} data-estado={s.estado}>
+              <p className="text-body">{s.resumen}</p>
+              {s.paso && (
+                <div className="rounded-xl border border-line bg-bg p-3" data-paso>
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted">Paso que falta</p>
+                  <p className="mt-1 text-heading">{s.paso}</p>
+                  {s.donde && <p className="mt-2 text-xs text-muted">Dónde: {s.donde}</p>}
+                </div>
+              )}
+              {s.detalles.length > 0 && (
+                <ul className="list-disc space-y-1 pl-5 text-muted" data-detalles>
+                  {s.detalles.map((d) => <li key={d}>{d}</li>)}
+                </ul>
+              )}
+              <a className="inline-block font-semibold text-link" href={`${REPO_DOCS}${s.guia.archivo}#${s.guia.seccion}`} target="_blank" rel="noreferrer" data-guia={s.guia.archivo}>
+                Guía: {s.guia.archivo}
+              </a>
+            </div>
+          </Card>
+        ))}
+      </div>
     </div>
   )
 }
