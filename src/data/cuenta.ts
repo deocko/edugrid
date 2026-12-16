@@ -9,6 +9,7 @@ import type { PlanPago } from '../lib/planes'
 import type { CambioImportacion, TipoImportacion } from '../lib/importar'
 import type { AltaSegundoFactor, DiagnosticoEmergencia, DiagnosticoPush, EntradaBitacora, EstadoSegundoFactor, FiltrosLogs, PaseSegundoFactor, RegistroErrorPublico, ResultadoPrueba, Tablero } from '../lib/plataforma'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
+import type { ResumenActivacion } from '../lib/activacion'
 
 /**
  * Cliente de /api/cuenta: inicio de sesión real, alta de escuela e invitaciones.
@@ -145,6 +146,8 @@ export const cuentaApi = {
   plataformaDemoRestablecer: (token: string, pase: string) => pedir<{ ok: true }>('plataforma-demo-restablecer', { cuerpo: {}, token, pase }),
   /** Mensaje 69: estado de las llaves VAPID (sin valores) y envío de prueba a una persona (escuela + correo). */
   plataformaPush: (token: string, pase: string) => pedir<DiagnosticoPush & { servicio: string | null }>('plataforma-push', { token, pase }),
+  /** Mensaje 74: estado en vivo de la activación (correo, copia externa, push, respaldos, base de pruebas). */
+  plataformaActivacion: (token: string, pase: string) => pedir<ResumenActivacion & { anotadas: number }>('plataforma-activacion', { token, pase }),
   plataformaPushPrueba: (token: string, pase: string, c: { escuela: string; correo: string; perfil?: string }) => pedir<ResultadoPrueba>('plataforma-push-prueba', { cuerpo: c, token, pase }),
   // Mensaje 67: CFDI 4.0 de la suscripción (Facturama).
   facturacion: (token: string) => pedir<PanelFacturacion>('facturacion', { token }),

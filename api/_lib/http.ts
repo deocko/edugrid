@@ -76,6 +76,7 @@ import {
   simularSuscripcion,
   type ContextoSuscripcion,
 } from './suscripcion.js'
+import { activacionParaSalud, ADMIN_ACTIVACION, anotarCambiosActivacion, estadoActivacion } from './activacion.js'
 import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, horasDesde, leerMonitoreo, respaldosAtrasados, type Alerta, type FilaMonitoreo } from './monitoreo.js'
 import { anotarError, anotarEscuela, anotarFallosCorreo, conRegistro } from './registro.js'
 import {
@@ -701,6 +702,14 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-bitacora') return responder(h, 200, await leerBitacora(ctx))
         // Mensaje 69: estado de las llaves VAPID (sin valores).
         if (accion === 'plataforma-push') return responder(h, 200, await diagnosticoPushPanel(ctx, entorno.push))
+        // Mensaje 74: panel de activación (correo, copia externa, push, respaldos y base de pruebas) con el paso que falta.
+        if (accion === 'plataforma-activacion') {
+          await exigirPanel(ctx)
+          const ahora = ctx.ahora
+          const r = estadoActivacion({ variables: v, copia, filas: await leerMonitoreo(db), atrasados: await respaldosAtrasados(db, ahora), ahora, pushInyectado: Boolean(entorno.push) })
+          const anotadas = await anotarCambiosActivacion(db, r, (accionB, detalle) => anotarBitacora(db, ADMIN_ACTIVACION, accionB, ahora, { detalle }))
+          return responder(h, 200, { ...r, anotadas })
+        }
         // Mensaje 67: comprobantes (CFDI) de la suscripción de todas las escuelas.
         if (accion === 'plataforma-facturas') {
           await exigirPanel(ctx)
@@ -840,7 +849,10 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (a.tipo === 'copia-externa' && /horas sin éxito/.test(a.texto)) alertas.push(a)
       const aviso = await avisarFallos(correo, destinatariosAlertas(v), alertas, ahora)
       const bitacora = await bitacoraCopiaExterna(db, copia, alertas, ahora)
-      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso, bitacora })
+      // Mensaje 74: cada cambio de estado del panel de activación queda en la bitácora (sin secretos ni datos personales).
+      const activacion = estadoActivacion({ variables: v, copia, filas: await leerMonitoreo(db), atrasados: await respaldosAtrasados(db, ahora), ahora, pushInyectado: Boolean(entorno.push) })
+      const activacionAnotadas = await anotarCambiosActivacion(db, activacion, (accionB, detalle) => anotarBitacora(db, ADMIN_ACTIVACION, accionB, ahora, { detalle }))
+      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso, bitacora, activacion: activacionParaSalud(activacion), activacionAnotadas })
     }
     if (metodo === 'GET' && accion === 'respaldo') {
       const q = await quienRespalda(req, db, op, entorno)
@@ -1121,6 +1133,8 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       base: baseParaSalud(v),
       version: versionDe(v),
       copiaExterna: saludCopiaExterna(copia, filas, ahora, retencionDe(v)),
+      // Mensaje 74: estado de cada pieza del panel de activación (solo listo/pendiente/en-espera/revisar).
+      activacion: activacionParaSalud(estadoActivacion({ variables: v, copia, filas, atrasados, ahora, pushInyectado: Boolean(entorno.push) })),
       monitoreo: {
         escuelas: filas.length,
         datos: tiempos.length ? { medidas: tiempos.length, msMediana: tiempos[Math.floor(tiempos.length / 2)], msMaximo: tiempos.at(-1), lentoMs } : null,
