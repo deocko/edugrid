@@ -16,6 +16,17 @@ export type Idioma = 'es' | 'en'
 export type CategoriaPregunta = 'general' | 'niveles' | 'soporte' | 'marca'
 const CLAVE = 'edugrid.idioma'
 
+/**
+ * Mensaje 75: definición única y citable de EDUGRID. Es la misma, palabra por palabra, en «Quiénes somos», en la
+ * respuesta a «¿Qué es EDUGRID?» (inicio y /preguntas-frecuentes) y en los datos estructurados de index.html
+ * (Organization, WebSite y el nodo FAQPage). Si cambia, cambiar index.html también: scripts/prueba-mensaje-75.ts
+ * lo comprueba sobre las páginas ya compiladas.
+ */
+export const DEFINICION_EDUGRID =
+  'EDUGRID es una plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas, de educación inicial a superior.'
+export const DEFINICION_EDUGRID_EN =
+  'EDUGRID is a Mexican online school management platform for schools in Mexico, public and private, from early childhood through higher education.'
+
 const es = {
   layout: {
     eslogan: 'La gestión escolar, en un solo lugar.',
@@ -261,6 +272,8 @@ const es = {
     legal: 'Documentos legales',
     /** Mensaje 73: navegación del pie (precios, preguntas frecuentes y módulos). */
     pieExplorar: 'Conoce EDUGRID',
+    /** Mensaje 75: enlace del pie a /quienes-somos. */
+    pieQuienes: 'Quiénes somos',
     iniciarSesion: 'Iniciar sesión',
     /** Titular del héroe (Mensaje 44): sin «en un solo lugar», que ya dice el lema de la barra. */
     titulo: 'Todo tu entorno educativo',
@@ -280,7 +293,7 @@ const es = {
       {
         categoria: 'general',
         pregunta: '¿Qué es EDUGRID?',
-        respuesta: 'EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con el campus virtual como módulo opcional.',
+        respuesta: DEFINICION_EDUGRID,
       },
       {
         categoria: 'niveles',
@@ -389,6 +402,32 @@ const es = {
     volver: 'Ir al inicio',
   },
   /** Mensaje 41: botón de accesibilidad (en todas las páginas) y página /accesibilidad. */
+  /** Mensaje 75: página pública /quienes-somos. La definición sale de DEFINICION_EDUGRID; el lema, de layout.esloganAcceso. */
+  quienes: {
+    titulo: 'Quiénes somos',
+    definicion: DEFINICION_EDUGRID,
+    lemaEtiqueta: 'Nuestro lema',
+    queHaceTitulo: 'Qué hace EDUGRID',
+    queHace:
+      'Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, asistencia, pagos y comunicación con las familias, con el campus virtual como módulo opcional.',
+    paraQuienTitulo: 'Para qué escuelas es',
+    paraQuien:
+      'Para escuelas en México, públicas y privadas, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.',
+    sitioTitulo: 'Dónde encontrarnos',
+    sitio: 'El sitio oficial de EDUGRID es edugrid.mx. Cada escuela entra desde su propia dirección dentro del mismo dominio (nombre.edugrid.mx).',
+    distincionTitulo: 'No confundir con otros proyectos',
+    distincion:
+      'EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países.',
+    fichaTitulo: 'EDUGRID en breve',
+    ficha: [
+      ['Nombre', 'EDUGRID'],
+      ['Qué es', 'Plataforma de gestión escolar en línea'],
+      ['País', 'México'],
+      ['Para', 'Escuelas públicas y privadas, de educación inicial a superior'],
+      ['Sitio oficial', 'edugrid.mx'],
+    ] as [string, string][],
+    fichaLema: 'Lema',
+  },
   accesibilidad: {
     boton: 'Opciones de accesibilidad',
     titulo: 'Accesibilidad',
@@ -677,6 +716,7 @@ const en: Textos = {
   inicio: {
     legal: 'Legal',
     pieExplorar: 'Explore EDUGRID',
+    pieQuienes: 'About us',
     iniciarSesion: 'Sign in',
     titulo: 'Your whole educational environment',
     tituloPestana: 'EDUGRID · Manage your school',
@@ -691,7 +731,7 @@ const en: Textos = {
       {
         categoria: 'general',
         pregunta: 'What is EDUGRID?',
-        respuesta: 'EDUGRID is a Mexican online school management platform. It brings school administration together in one place: students, teachers, grades, payments and communication with families, with the virtual campus as an optional module.',
+        respuesta: DEFINICION_EDUGRID_EN,
       },
       {
         categoria: 'niveles',
@@ -790,6 +830,31 @@ const en: Textos = {
     titulo: 'We couldn’t find this page',
     texto: 'This address doesn’t exist or has changed. Check that it’s spelled correctly or go back to the home page.',
     volver: 'Go to the home page',
+  },
+  quienes: {
+    titulo: 'About us',
+    definicion: DEFINICION_EDUGRID_EN,
+    lemaEtiqueta: 'Our tagline',
+    queHaceTitulo: 'What EDUGRID does',
+    queHace:
+      'It brings school administration together in one place: students, teachers, grades, attendance, payments and communication with families, with the virtual campus as an optional module.',
+    paraQuienTitulo: 'Which schools it is for',
+    paraQuien:
+      'For schools in Mexico, public and private, from early childhood education through higher education: nursery, kindergarten, primary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
+    sitioTitulo: 'Where to find us',
+    sitio: 'The official EDUGRID website is edugrid.mx. Each school signs in from its own address within the same domain (name.edugrid.mx).',
+    distincionTitulo: 'Not to be confused with other projects',
+    distincion:
+      'EDUGRID, at edugrid.mx, is an independent Mexican school management platform. It is not affiliated with other projects or companies with similar names in other countries.',
+    fichaTitulo: 'EDUGRID at a glance',
+    ficha: [
+      ['Name', 'EDUGRID'],
+      ['What it is', 'Online school management platform'],
+      ['Country', 'Mexico'],
+      ['For', 'Public and private schools, from early childhood to higher education'],
+      ['Official website', 'edugrid.mx'],
+    ] as [string, string][],
+    fichaLema: 'Tagline',
   },
   accesibilidad: {
     boton: 'Accessibility options',

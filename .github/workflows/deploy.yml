@@ -32,6 +32,8 @@ jobs:
       - name: La semilla demo es determinista (regenerarla no cambia nada)
         run: npm run seed && git diff --exit-code src/data/seed.json
       - run: npm run build
+      - name: Datos estructurados y favicon generados (Mensaje 75)
+        run: npm run prueba:marca-google
       - name: Copiar 404.html para rutas del SPA
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3

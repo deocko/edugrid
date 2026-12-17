@@ -11,7 +11,8 @@ const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!
 
 /** Texto exacto pedido en el Mensaje 56, con la respuesta 2 del Mensaje 57 (ajuste del 12 dic) y las 1 y 4 del Mensaje 71 (solo campus virtual) (la fuente para las dos copias: la visible y la del JSON-LD). */
 const ESPERADAS = [
-  ['¿Qué es EDUGRID?', 'EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con el campus virtual como módulo opcional.'],
+  ['¿Qué es EDUGRID?', // Mensaje 75: la respuesta es la definición única, palabra por palabra.
+    'EDUGRID es una plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas, de educación inicial a superior.'],
   ['¿Para qué escuelas es EDUGRID?', 'Para escuelas en México, públicas y privadas, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.'],
   ['¿EDUGRID es el mismo proyecto que otros llamados EduGrid?', 'No. EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países.'],
   ['¿EDUGRID incluye campus virtual?', 'Sí, como módulo opcional: el campus virtual reúne cursos con materiales, tareas y calificaciones para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela.'],

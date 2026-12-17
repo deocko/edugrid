@@ -54,7 +54,8 @@ function jsonLd(p, url) {
     nodo('Organization'),
     nodo('WebSite'),
     {
-      '@type': 'WebPage',
+      // Mensaje 75: «Quiénes somos» es una AboutPage (subtipo de WebPage) cuya entidad principal es la organización.
+      '@type': p.ruta === '/quienes-somos' ? 'AboutPage' : 'WebPage',
       '@id': `${url}#pagina`,
       url,
       name: p.titulo,
@@ -62,6 +63,7 @@ function jsonLd(p, url) {
       inLanguage: 'es-MX',
       isPartOf: { '@id': `${DOMINIO}/#sitio` },
       about: { '@id': `${DOMINIO}/#organizacion` },
+      ...(p.ruta === '/quienes-somos' ? { mainEntity: { '@id': `${DOMINIO}/#organizacion` } } : {}),
       publisher: { '@id': `${DOMINIO}/#organizacion` },
       breadcrumb: { '@id': `${url}#migas` },
       primaryImageOfPage: { '@type': 'ImageObject', url: `${DOMINIO}/marca/edugrid-1200x630.png`, width: 1200, height: 630 },

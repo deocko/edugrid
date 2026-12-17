@@ -67,6 +67,8 @@ export function PiePublico() {
         </span>
         {/* Mensaje 73: precios, preguntas frecuentes y los módulos, enlazados desde el pie de toda página pública. */}
         <nav aria-label={I.pieExplorar} className="flex flex-wrap justify-center gap-x-4 gap-y-1" data-pie-explorar>
+          {/* Mensaje 75: «Quiénes somos», con la definición única de EDUGRID. */}
+          <Link to="/quienes-somos" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-quienes>{I.pieQuienes}</Link>
           <Link to="/precios" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-precios>{t.precios.enlace}</Link>
           <Link to="/preguntas-frecuentes" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-preguntas>{I.preguntasTitulo}</Link>
           {MODULOS_PUBLICOS.map((m) => (
