@@ -1,5 +1,7 @@
 # Correo de EDUGRID con Resend (Mensaje 65)
 
+> **Estado (Mensaje 74): listo.** `edugrid.mx` quedó verificado en Resend el 15 de diciembre de 2026 y la recuperación de contraseña se probó. Esta guía queda como referencia; la comprobación rápida está en [docs/activacion/CORREO-RESEND.md](activacion/CORREO-RESEND.md).
+
 Esta guía deja funcionando el correo real: recuperación de contraseña, invitaciones, recibos y avisos.
 Todo se hace en los paneles de **Resend** y **Vercel**. Ninguna llave se escribe en el código, en el chat
 ni en un archivo del repositorio: solo vive en las variables de entorno de Vercel.

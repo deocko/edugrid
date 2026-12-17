@@ -1,5 +1,7 @@
 # Notificaciones push: cómo activarlas (Mensaje 69)
 
+> **Mensaje 74:** el estado en vivo está en **/plataforma → Activación**, y el paso a paso por pantallas en [docs/activacion/VAPID.md](activacion/VAPID.md).
+
 El código del push ya está completo (Mensaje 28 y Mensaje 69). Mientras falten las llaves VAPID, el push está
 **apagado** y la app funciona igual: las notificaciones siguen llegando a la campana de la app, solo no salen al
 celular. Activarlo es generar un par de llaves, pegar **tres variables** en Vercel y volver a desplegar.

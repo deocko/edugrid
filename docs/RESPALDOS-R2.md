@@ -1,5 +1,7 @@
 # Copia externa de los respaldos en Cloudflare R2 (Mensaje 66)
 
+> **Mensaje 74:** el estado en vivo está en **/plataforma → Activación**, y el paso a paso por pantallas en [docs/activacion/R2.md](activacion/R2.md).
+
 Los respaldos de cada escuela se guardan en la tabla `respaldos`, dentro de Neon. Si se perdiera la base o la cuenta de Neon, se perderían con ella. Por eso cada respaldo (automático, manual, de prueba o «antes de restaurar») se copia además a un almacenamiento de objetos **compatible con S3**. El recomendado es **Cloudflare R2**, que no cobra por descarga.
 
 - **Sin variables:** el respaldo sigue funcionando igual. Su copia externa queda **«pendiente de configurar»**. El aviso se ve en `/api/salud` y queda en la bitácora del panel de la plataforma (`copia-externa-pendiente`).

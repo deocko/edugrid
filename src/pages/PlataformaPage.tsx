@@ -29,6 +29,7 @@ import {
   type Tablero,
 } from '../lib/plataforma'
 import { useStore } from '../state/context'
+import { NOMBRE_ESTADO_ACTIVACION, type EstadoActivacion, type ResumenActivacion } from '../lib/activacion'
 
 /**
  * /plataforma — panel de la plataforma EDUGRID (Mensajes 29 y 49). Solo para las cuentas de
@@ -228,7 +229,7 @@ function SegundoFactor({ token, estado, onPase }: { token: string; estado: Estad
 
 // ───────────────────────── Panel ─────────────────────────
 
-type Pestana = 'escuelas' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'push' | 'facturas' | 'demo'
+type Pestana = 'escuelas' | 'activacion' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'push' | 'facturas' | 'demo'
 
 function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduca: () => void }) {
   const [pestana, setPestana] = useState<Pestana>('escuelas')
@@ -267,6 +268,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
         onChange={setPestana}
         options={[
           { value: 'escuelas', label: 'Escuelas' },
+          { value: 'activacion', label: 'Activación' },
           { value: 'errores', label: 'Registro de errores' },
           { value: 'bitacora', label: 'Bitácora' },
           { value: 'emergencia', label: 'Acceso de emergencia' },
@@ -278,6 +280,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
       />
       {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
       {pestana === 'escuelas' && (tablero ? <TabEscuelas t={tablero} onRecargar={() => void cargarTablero()} onFolio={verFolio} /> : !error && <LoadingState label="Cargando escuelas…" />)}
+      {pestana === 'activacion' && <TabActivacion token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'errores' && <TabErrores token={token} pase={pase} escuelas={tablero?.escuelas ?? []} folioInicial={folioInicial} onFallo={fallo} />}
       {pestana === 'bitacora' && <TabBitacora token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'emergencia' && <TabEmergencia token={token} pase={pase} escuelas={tablero?.escuelas ?? []} onFallo={fallo} />}
@@ -728,6 +731,78 @@ function TabPush({ token, pase, escuelas, onFallo }: { token: string; pase: stri
           </div>
         )}
       </Card>
+    </div>
+  )
+}
+
+const TONO_ACTIVACION: Record<EstadoActivacion, Tone> = { listo: 'exito', pendiente: 'aviso', 'en-espera': 'info', revisar: 'peligro' }
+
+/**
+ * Mensaje 74: estado en vivo de lo que falta activar a mano (correo, copia externa, push, respaldos y base de
+ * pruebas), con el paso exacto y la guía del repositorio. Ningún valor de variable, llave ni dirección.
+ */
+function TabActivacion({ token, pase, onFallo }: { token: string; pase: string; onFallo: (e: unknown) => void }) {
+  const [r, setR] = useState<ResumenActivacion | null>(null)
+  const [cargando, setCargando] = useState(false)
+  const cargar = useCallback(async () => {
+    setCargando(true)
+    try {
+      setR(await cuentaApi.plataformaActivacion(token, pase))
+    } catch (e) {
+      onFallo(e)
+    } finally {
+      setCargando(false)
+    }
+  }, [token, pase, onFallo])
+  useEffect(() => {
+    void cargar()
+  }, [cargar])
+  if (!r) return <LoadingState label="Revisando la activación…" />
+  return (
+    <div className="space-y-4" data-activacion={`${r.listos}/${r.total}`}>
+      <Card
+        title="Activación de la operación"
+        action={<Button variant="secundario" icon="girar" onClick={() => void cargar()} disabled={cargando}>{cargando ? 'Revisando…' : 'Revisar de nuevo'}</Button>}
+      >
+        <div className="space-y-2 text-sm">
+          <p className="text-heading">
+            <strong className="text-2xl tabular-nums">{r.listos} de {r.total}</strong> listos en <code className="font-mono">{r.entorno}</code>
+          </p>
+          <p className="text-muted">Revisado: {fechaHora(r.revisadoAt)}</p>
+          <p className="text-muted">Cada cambio de estado queda en la Bitácora (acciones «activacion-…»). Nunca se muestra ninguna llave ni dirección.</p>
+        </div>
+      </Card>
+      {r.piezas.map((p) => (
+        <Card key={p.id} as="article" title={p.nombre} action={<Badge tone={TONO_ACTIVACION[p.estado]}>{NOMBRE_ESTADO_ACTIVACION[p.estado]}</Badge>}>
+          <div className="space-y-3 text-sm" data-activacion-pieza={p.id} data-estado={p.estado}>
+            <p>{p.resumen}</p>
+            {p.falta && (
+              <div className="rounded-xl border border-dashed p-3" data-activacion-falta>
+                <p className="font-semibold text-heading">Lo que falta</p>
+                <ol className="mt-1 list-decimal space-y-1 pl-5">
+                  {p.falta.split(' → ').map((paso, i) => <li key={i}>{paso}</li>)}
+                </ol>
+              </div>
+            )}
+            {p.datos.length > 0 && (
+              <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
+                {p.datos.map((d) => (
+                  <div key={d.etiqueta} className="contents">
+                    <dt className="text-muted">{d.etiqueta}</dt>
+                    <dd className="min-w-0 break-words">{d.valor}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <p>
+              <a className="font-semibold text-link underline underline-offset-2" href={p.guiaUrl} target="_blank" rel="noopener noreferrer">
+                Guía paso a paso
+              </a>{' '}
+              <span className="text-xs text-muted">({p.guia})</span>
+            </p>
+          </div>
+        </Card>
+      ))}
     </div>
   )
 }
