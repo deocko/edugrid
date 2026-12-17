@@ -34,7 +34,10 @@
          src/lib/idioma.ts); si cambia una, cambiar las dos (scripts/prueba-mensaje-56.mjs lo comprueba). -->
     <!-- Mensaje 55: entidad única y enlazada por @id (Organization ↔ WebSite ↔ WebPage ↔ SoftwareApplication) para que
          Google y su Visión general con IA identifiquen a EDUGRID como la plataforma mexicana de gestión escolar de
-         edugrid.mx. Agregar "sameAs" a Organization cuando existan perfiles oficiales (LinkedIn, Facebook, Instagram, YouTube…). -->
+         edugrid.mx. Agregar "sameAs" a Organization cuando existan perfiles oficiales (LinkedIn, Facebook, Instagram, YouTube…).
+         Mensaje 75: Organization.description, WebSite.description y la respuesta a «¿Qué es EDUGRID?» son la definición
+         única (DEFINICION_EDUGRID en src/lib/idioma.ts), palabra por palabra; el logo es el logotipo oficial completo sobre
+         blanco. Todavía no hay perfiles oficiales: por eso no hay "sameAs" (no inventarlos). -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -43,18 +46,19 @@
             "@type": "Organization",
             "@id": "https://edugrid.mx/#organizacion",
             "name": "EDUGRID",
-            "alternateName": ["EDUGRID México", "EDUGRID · Administra tu escuela"],
+            "alternateName": "EDUGRID México",
             "url": "https://edugrid.mx/",
             "logo": {
               "@type": "ImageObject",
               "@id": "https://edugrid.mx/#logo",
-              "url": "https://edugrid.mx/icons/icon-512.png",
-              "contentUrl": "https://edugrid.mx/icons/icon-512.png",
-              "width": 512,
-              "height": 512,
+              "url": "https://edugrid.mx/marca/edugrid-logo-600x600.png",
+              "contentUrl": "https://edugrid.mx/marca/edugrid-logo-600x600.png",
+              "width": 600,
+              "height": 600,
               "caption": "EDUGRID"
             },
             "image": [
+              "https://edugrid.mx/icons/icon-512.png",
               "https://edugrid.mx/marca/edugrid-1200x1200.png",
               "https://edugrid.mx/marca/edugrid-1200x900.png",
               "https://edugrid.mx/marca/edugrid-1200x675.png"
@@ -67,9 +71,10 @@
               "slogan": "La gestión escolar, en un solo lugar.",
               "logo": { "@id": "https://edugrid.mx/#logo" }
             },
-            "description": "EDUGRID es una plataforma mexicana de gestión escolar en la nube para escuelas en México, públicas y privadas, de educación inicial, preescolar, primaria, secundaria, media superior y superior: control escolar, calificaciones, asistencia, cobranza a familias, comunicación con la comunidad escolar y campus virtual.",
+            "description": "EDUGRID es una plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas, de educación inicial a superior.",
             "disambiguatingDescription": "Software de gestión escolar (SaaS) hecho en México para escuelas públicas y privadas, desde educación inicial hasta educación superior; opera en edugrid.mx y en el subdominio de cada escuela (nombre.edugrid.mx).",
             "areaServed": { "@type": "Country", "name": "México" },
+            "mainEntityOfPage": "https://edugrid.mx/quienes-somos/",
             "knowsAbout": ["gestión escolar", "control escolar", "software para escuelas", "cobranza de colegiaturas", "comunicación escuela-familia", "campus virtual"],
             "knowsLanguage": ["es-MX", "en"]
           },
@@ -79,6 +84,7 @@
             "name": "EDUGRID",
             "alternateName": "EDUGRID México",
             "url": "https://edugrid.mx/",
+            "description": "EDUGRID es una plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas, de educación inicial a superior.",
             "inLanguage": "es-MX",
             "publisher": { "@id": "https://edugrid.mx/#organizacion" }
           },
@@ -135,7 +141,7 @@
                 "name": "¿Qué es EDUGRID?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con el campus virtual como módulo opcional."
+                  "text": "EDUGRID es una plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas, de educación inicial a superior."
                 }
               },
               {
@@ -176,12 +182,16 @@
       }
     </script>
     <meta name="theme-color" content="#101D32" />
-    <link rel="icon" type="image/svg+xml" href="%BASE_URL%icons/icon.svg" />
-    <!-- Mensaje 55: Google pide un favicon de 48 px o múltiplo; /favicon.ico queda en la raíz para lectores que lo buscan ahí. -->
+    <!-- Mensaje 75: Google pide un favicon cuadrado en múltiplos de 48 px. Los declarados primero están en la raíz del
+         dominio (/favicon-48x48.png…, generados por scripts/render-icons.mjs del símbolo oficial, sin recolorear). -->
+    <link rel="icon" type="image/png" sizes="48x48" href="%BASE_URL%favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="%BASE_URL%favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="144x144" href="%BASE_URL%favicon-144x144.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%favicon-192x192.png" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <!-- Mensaje 55: /favicon.ico (16, 32 y 48 px) en la raíz para lectores que lo buscan ahí. -->
     <link rel="icon" href="%BASE_URL%favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/png" sizes="48x48" href="%BASE_URL%icons/favicon-48.png" />
-    <link rel="icon" type="image/png" sizes="96x96" href="%BASE_URL%icons/favicon-96.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%icons/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%icons/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="%BASE_URL%icons/favicon-16.png" />
     <!-- Mensaje 73: 180 px con fondo blanco opaco (iOS pinta de negro lo transparente). -->

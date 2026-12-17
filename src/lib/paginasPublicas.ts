@@ -5,7 +5,7 @@
 // su <title>, su descripción, su canonical y el HTML de la pantalla ya escrito; public/tema.js manda a quien la abre
 // a la misma pantalla de la app (#/precios). El sitemap (public/sitemap.xml) debe listar exactamente estas rutas:
 // la compilación falla si no coinciden.
-import { textosDe } from './idioma'
+import { DEFINICION_EDUGRID, textosDe } from './idioma'
 import type { ModuloPublico } from './modulosPublicos'
 
 export const DOMINIO = 'https://edugrid.mx'
@@ -26,6 +26,14 @@ const conMarca = (t: string) => `${t} · EDUGRID`
 const MODULOS: ModuloPublico[] = ['academico', 'alumnos', 'asistencia', 'administracion']
 
 export const PAGINAS_PUBLICAS: PaginaPublica[] = [
+  // Mensaje 75: la descripción es la definición única, igual que en la página y en los datos estructurados.
+  {
+    ruta: '/quienes-somos',
+    titulo: conMarca(es.quienes.titulo),
+    descripcion: DEFINICION_EDUGRID,
+    prioridad: '0.8',
+    frecuencia: 'monthly',
+  },
   {
     ruta: '/precios',
     titulo: conMarca(es.precios.tituloPestana),
@@ -36,7 +44,7 @@ export const PAGINAS_PUBLICAS: PaginaPublica[] = [
   {
     ruta: '/preguntas-frecuentes',
     titulo: conMarca(es.inicio.preguntasTitulo),
-    descripcion: 'Preguntas frecuentes sobre EDUGRID, la plataforma mexicana de gestión escolar: para qué escuelas es, campus virtual, cómo empezar y en qué se distingue de otros proyectos con nombre parecido.',
+    descripcion: 'Preguntas frecuentes sobre EDUGRID, plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas: qué es, campus virtual, cómo empezar y otros EduGrid.',
     prioridad: '0.7',
     frecuencia: 'monthly',
   },

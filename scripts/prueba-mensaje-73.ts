@@ -43,7 +43,8 @@ const colores = (svg: string) => [...new Set([...svg.matchAll(/fill="(#[0-9A-Fa-
   const tamanos = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico[6 + 16 * i])
   assert.deepEqual(tamanos, [16, 32, 48], 'favicon.ico con 16, 32 y 48 px')
   const html = texto('index.html')
-  for (const ref of ['icons/icon.svg', 'favicon.ico', 'icons/favicon-16.png', 'icons/favicon-32.png', 'icons/favicon-48.png', 'icons/favicon-96.png', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'manifest.webmanifest'])
+  // Mensaje 75: los de 48, 96 y 192 px se declaran desde la raíz del dominio (favicon-48x48.png…).
+  for (const ref of ['icons/icon.svg', 'favicon.ico', 'icons/favicon-16.png', 'icons/favicon-32.png', 'favicon-48x48.png', 'favicon-96x96.png', 'favicon-192x192.png', 'icons/apple-touch-icon.png', 'manifest.webmanifest'])
     assert.ok(html.includes(`%BASE_URL%${ref}`), `index.html enlaza ${ref}`)
   assert.ok(html.includes('<link rel="apple-touch-icon" sizes="180x180"'))
   paso(`íconos ${pngs.map(([, l]) => l).join('/')} px, favicon.ico 16/32/48 y SVG, del símbolo oficial sin recolorear`)
