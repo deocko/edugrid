@@ -81,6 +81,97 @@ export async function respaldosAtrasados(db: Ejecutor, ahora: Date): Promise<{ e
   return (filas ?? []).map((f) => ({ escuela: String(f.school_id), proximo: new Date(String(f.proximo)).toISOString() }))
 }
 
+// ───────────── Mensaje 76: estado del respaldo automático según la programación de cada escuela ─────────────
+
+/** Cuántas escuelas tienen el respaldo automático encendido y cuándo toca el siguiente (el más cercano). */
+export interface ProgramacionRespaldos {
+  programadas: number
+  proximo: string | null
+}
+
+export async function programacionRespaldos(db: Ejecutor): Promise<ProgramacionRespaldos> {
+  const [filas] = await enContexto(db, { 'edugrid.cron': 'si' }, [
+    { text: `select count(*)::int as n, min(proximo) as proximo from "respaldo_config" where proximo is not null` },
+  ])
+  const f = filas?.[0]
+  return { programadas: Number(f?.n ?? 0), proximo: f?.proximo ? new Date(String(f.proximo)).toISOString() : null }
+}
+
+/**
+ * - fallo: el último respaldo automático de alguna escuela no se generó.
+ * - vencido: alguna escuela programada lleva más de 26 horas pasada su hora sin respaldarse (el cron no corrió o no la alcanzó).
+ * - sin-programar: ninguna escuela tiene el respaldo automático encendido (no hay nada que esperar).
+ * - sin-registro: hay programación, pero todavía no corre el primero.
+ * - al-dia: lo demás. La antigüedad del último respaldo por sí sola NO es falla: una escuela con respaldo semanal
+ *   pasa días sin respaldo y está bien. Lo que cuenta es si alguna se pasó de SU horario (vencido).
+ */
+export type EstadoRespaldoAutomatico = 'al-dia' | 'fallo' | 'vencido' | 'sin-programar' | 'sin-registro'
+
+export interface ResumenRespaldos extends ProgramacionRespaldos {
+  estado: EstadoRespaldoAutomatico
+  /** Texto para personas, sin escuelas, motivos ni datos personales (va a /api/salud sin token y a la bitácora). */
+  texto: string
+  ultimo: string | null
+  horasDesdeUltimo: number | null
+  fallidos: number
+  vencidos: number
+  /** El horario más atrasado entre las escuelas vencidas. */
+  vencidoDesde: string | null
+}
+
+export const fechaMx = (iso: string) =>
+  `${new Date(iso).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'medium', timeStyle: 'short' })} (hora del centro)`
+export const hace = (horas: number | null) => (horas === null ? '' : horas < 1 ? 'hace menos de una hora' : horas < 48 ? `hace ${horas} h` : `hace ${Math.floor(horas / 24)} días`)
+const escuelas = (n: number) => (n === 1 ? '1 escuela' : `${n} escuelas`)
+
+export function resumenRespaldos(filas: FilaMonitoreo[], atrasados: { escuela: string; proximo: string }[], programacion: ProgramacionRespaldos, ahora: Date): ResumenRespaldos {
+  const ultimo = filas.flatMap((f) => (f.respaldo ? [f.respaldo.at] : [])).sort().at(-1) ?? null
+  const horasDesdeUltimo = horasDesde(ultimo, ahora)
+  const fallidos = filas.filter((f) => f.respaldo?.estado === 'fallo').length
+  const vencidoDesde = atrasados.map((a) => a.proximo).sort()[0] ?? null
+  const base = { ...programacion, ultimo, horasDesdeUltimo, fallidos, vencidos: atrasados.length, vencidoDesde }
+  const proximo = programacion.proximo ? ` El próximo toca el ${fechaMx(programacion.proximo)}.` : ''
+  if (fallidos)
+    return { ...base, estado: 'fallo', texto: `Falló el último respaldo automático de ${escuelas(fallidos)}.${proximo}` }
+  if (atrasados.length)
+    return { ...base, estado: 'vencido', texto: `Vencido: ${escuelas(atrasados.length)} no se ${atrasados.length === 1 ? 'respaldó' : 'respaldaron'} en su horario; el más atrasado tocaba el ${fechaMx(vencidoDesde!)}.` }
+  if (!programacion.programadas)
+    return { ...base, estado: 'sin-programar', texto: 'Ninguna escuela tiene el respaldo automático encendido.' }
+  if (!ultimo)
+    return { ...base, estado: 'sin-registro', texto: `Programado en ${escuelas(programacion.programadas)}; todavía no hay ningún respaldo automático registrado.${proximo}` }
+  return { ...base, estado: 'al-dia', texto: `Al día: el último respaldo automático fue ${hace(horasDesdeUltimo)}.${proximo}` }
+}
+
+export const NOMBRE_ESTADO_RESPALDO: Record<EstadoRespaldoAutomatico, string> = {
+  'al-dia': 'Al día',
+  fallo: 'Falló',
+  vencido: 'Vencido',
+  'sin-programar': 'Sin programar',
+  'sin-registro': 'Sin registro aún',
+}
+
+/**
+ * Mensaje 76: la bitácora de la plataforma recibe cada CAMBIO de estado del respaldo automático
+ * («respaldo-automatico-<estado>», admin «sistema:respaldos»). La primera vez solo si no está al día.
+ * La escriben el cron y /api/salud: así, aunque el cron deje de correr, el vencimiento queda anotado
+ * en cuanto alguien (o el monitor externo) consulta la salud. Nunca rompe a quien llama.
+ */
+export async function anotarEstadoRespaldos(db: Ejecutor, r: ResumenRespaldos, anotar: (accion: string, detalle: string) => Promise<void>): Promise<boolean> {
+  const accion = `respaldo-automatico-${r.estado}`
+  try {
+    const [filas] = await enContexto(db, { 'edugrid.plataforma': 'si' }, [
+      { text: `select accion from "bitacora_plataforma" where accion like 'respaldo-automatico-%' order by at desc limit 1` },
+    ])
+    const previa = filas?.[0]?.accion ? String(filas[0].accion) : undefined
+    if (previa === accion || (previa === undefined && (r.estado === 'al-dia' || r.estado === 'sin-programar'))) return false
+    await anotar(accion, `[${NOMBRE_ESTADO_RESPALDO[r.estado]}] ${r.texto}`)
+    return true
+  } catch (err) {
+    console.error('[edugrid-alerta] no se anotó el estado del respaldo automático en la bitácora:', err instanceof Error ? err.message : err)
+    return false
+  }
+}
+
 export interface Alerta {
   nivel: 'critica' | 'aviso'
   escuela?: string

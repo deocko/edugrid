@@ -1,6 +1,6 @@
 # Mensaje 30 — alerta externa mínima.
 # Cada 15 minutos revisa /api/salud de producción desde fuera de Vercel. Si no responde, tarda más
-# de 5 s, dice ok=false o reporta alertas críticas (un respaldo automático que falló o no corrió),
+# de 5 s (dos veces seguidas), dice ok=false o reporta alertas críticas (un respaldo automático que falló o no corrió),
 # el job falla y GitHub manda un correo a quien tiene activadas las notificaciones de Actions.
 # Cada hora, si existe el secreto EDUGRID_CRON_SECRET, además dispara los respaldos automáticos
 # pendientes (en Hobby, el cron de Vercel solo corre una vez al día).
@@ -46,9 +46,12 @@ jobs:
             # El \n final importa: sin él, `read` llega a EOF, devuelve 1 y `bash -e` corta el paso sin mensaje.
             curl -sS -o salud.json -w '%{http_code} %{time_total}\n' --max-time 15 "${auth[@]}" "$URL_SALUD" || echo "000 15"
           }
+          lenta() { awk "BEGIN { exit !($1 > 5) }"; }
           read -r codigo segundos < <(intento)
-          if [ "$codigo" != "200" ]; then
-            # Un tropiezo de red no es una caída: se reintenta una vez a los 20 s.
+          if [ "$codigo" != "200" ] || lenta "$segundos"; then
+            # Un tropiezo de red o una respuesta lenta aislada (p. ej. arranque en frío) no es una caída: se reintenta
+            # una vez a los 20 s. Mensaje 76: la corrida del 18 dic 2026 22:31 UTC falló solo por tardar 6.06 s.
+            echo "Primer intento: HTTP $codigo en ${segundos}s; se reintenta en 20 s."
             sleep 20
             read -r codigo segundos < <(intento)
           fi
@@ -58,7 +61,7 @@ jobs:
           fi
           jq '{ok, migracion, migracionEsperada, version, base, copiaExterna, monitoreo: (.monitoreo | del(.porEscuela)), alertasCriticas, alertas}' salud.json
           if [ "$(jq -r '.ok' salud.json)" != "true" ]; then echo "::error::/api/salud dice ok=false"; exit 1; fi
-          if awk "BEGIN { exit !($segundos > 5) }"; then echo "::error::/api/salud tardó ${segundos}s (más de 5 s)"; exit 1; fi
+          if lenta "$segundos"; then echo "::error::/api/salud tardó ${segundos}s (más de 5 s) dos veces seguidas"; exit 1; fi
           criticas="$(jq -r '.alertasCriticas // 0' salud.json)"
           if [ "$criticas" != "0" ]; then echo "::error::$criticas alertas críticas"; jq -r '.alertas[] | select(.nivel == "critica") | "- " + ((.escuela // "") + " " + .texto)' salud.json; exit 1; fi
           if [ "$(jq -r '.migracion' salud.json)" != "$(jq -r '.migracionEsperada' salud.json)" ]; then echo "::warning::La base no está en la migración esperada"; fi

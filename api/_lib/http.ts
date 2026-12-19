@@ -77,8 +77,8 @@ import {
   type ContextoSuscripcion,
 } from './suscripcion.js'
 import { activacionParaSalud, ADMIN_ACTIVACION, anotarCambiosActivacion, estadoActivacion } from './activacion.js'
-import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, horasDesde, leerMonitoreo, respaldosAtrasados, type Alerta, type FilaMonitoreo } from './monitoreo.js'
-import { anotarError, anotarEscuela, anotarFallosCorreo, conRegistro } from './registro.js'
+import { alertasDe, anotarDatos, anotarEstadoRespaldos, avisarFallos, destinatariosAlertas, horasDesde, leerMonitoreo, programacionRespaldos, respaldosAtrasados, resumenRespaldos, type Alerta, type FilaMonitoreo } from './monitoreo.js'
+import { anotarError, anotarEscuela, anotarFallosCorreo, conRegistro, limpiar } from './registro.js'
 import {
   activarFactor,
   altaFactor,
@@ -706,7 +706,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-activacion') {
           await exigirPanel(ctx)
           const ahora = ctx.ahora
-          const r = estadoActivacion({ variables: v, copia, filas: await leerMonitoreo(db), atrasados: await respaldosAtrasados(db, ahora), ahora, pushInyectado: Boolean(entorno.push) })
+          const r = estadoActivacion({ variables: v, copia, filas: await leerMonitoreo(db), atrasados: await respaldosAtrasados(db, ahora), programacion: await programacionRespaldos(db), ahora, pushInyectado: Boolean(entorno.push) })
           const anotadas = await anotarCambiosActivacion(db, r, (accionB, detalle) => anotarBitacora(db, ADMIN_ACTIVACION, accionB, ahora, { detalle }))
           return responder(h, 200, { ...r, anotadas })
         }
@@ -850,9 +850,15 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
       const aviso = await avisarFallos(correo, destinatariosAlertas(v), alertas, ahora)
       const bitacora = await bitacoraCopiaExterna(db, copia, alertas, ahora)
       // Mensaje 74: cada cambio de estado del panel de activación queda en la bitácora (sin secretos ni datos personales).
-      const activacion = estadoActivacion({ variables: v, copia, filas: await leerMonitoreo(db), atrasados: await respaldosAtrasados(db, ahora), ahora, pushInyectado: Boolean(entorno.push) })
+      const filasM = await leerMonitoreo(db)
+      const atrasadosM = await respaldosAtrasados(db, ahora)
+      const programacion = await programacionRespaldos(db)
+      const activacion = estadoActivacion({ variables: v, copia, filas: filasM, atrasados: atrasadosM, programacion, ahora, pushInyectado: Boolean(entorno.push) })
       const activacionAnotadas = await anotarCambiosActivacion(db, activacion, (accionB, detalle) => anotarBitacora(db, ADMIN_ACTIVACION, accionB, ahora, { detalle }))
-      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso, bitacora, activacion: activacionParaSalud(activacion), activacionAnotadas })
+      // Mensaje 76: el estado del respaldo automático (al día, falló, vencido…) queda en la bitácora cada vez que cambia.
+      const respaldoEstado = resumenRespaldos(filasM, atrasadosM, programacion, ahora)
+      const respaldoAnotado = await anotarEstadoRespaldos(db, respaldoEstado, (accionB, detalle) => anotarBitacora(db, 'sistema:respaldos', accionB, ahora, { detalle }))
+      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso, bitacora, activacion: activacionParaSalud(activacion), activacionAnotadas, respaldo: { estado: respaldoEstado.estado, texto: respaldoEstado.texto, anotado: respaldoAnotado } })
     }
     if (metodo === 'GET' && accion === 'respaldo') {
       const q = await quienRespalda(req, db, op, entorno)
@@ -1099,6 +1105,11 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
     const copia = entorno.copiaExterna ?? copiaExternaDe(v)
     const filas = await leerMonitoreo(db)
     const atrasados = await respaldosAtrasados(db, ahora)
+    // Mensaje 76: estado del respaldo automático según la programación de cada escuela; cada cambio va a la bitácora
+    // (también si el cron dejó de correr: el monitor externo consulta esta ruta).
+    const programacion = await programacionRespaldos(db)
+    const estadoRespaldo = resumenRespaldos(filas, atrasados, programacion, ahora)
+    await anotarEstadoRespaldos(db, estadoRespaldo, (accionB, detalle) => anotarBitacora(db, 'sistema:respaldos', accionB, ahora, { detalle }))
     const lentoMs = Number(v.EDUGRID_DATOS_LENTO_MS) || 3000
     const alertas = alertasDe(filas, atrasados, lentoMs, { ahora, configurada: copia.configurada })
     if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}`, tipo: 'copia-externa' })
@@ -1134,11 +1145,16 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       version: versionDe(v),
       copiaExterna: saludCopiaExterna(copia, filas, ahora, retencionDe(v)),
       // Mensaje 74: estado de cada pieza del panel de activación (solo listo/pendiente/en-espera/revisar).
-      activacion: activacionParaSalud(estadoActivacion({ variables: v, copia, filas, atrasados, ahora, pushInyectado: Boolean(entorno.push) })),
+      activacion: activacionParaSalud(estadoActivacion({ variables: v, copia, filas, atrasados, programacion, ahora, pushInyectado: Boolean(entorno.push) })),
       monitoreo: {
         escuelas: filas.length,
         datos: tiempos.length ? { medidas: tiempos.length, msMediana: tiempos[Math.floor(tiempos.length / 2)], msMaximo: tiempos.at(-1), lentoMs } : null,
         respaldos: {
+          // Mensaje 76: al-dia | fallo | vencido | sin-programar | sin-registro, con el texto y el próximo horario.
+          estado: estadoRespaldo.estado,
+          texto: estadoRespaldo.texto,
+          programadas: estadoRespaldo.programadas,
+          proximo: estadoRespaldo.proximo,
           conRespaldo: respaldos.length,
           ultimo: respaldos.map((r) => r.at).sort().at(-1) ?? null,
           horasDesdeUltimo: horasDesde(respaldos.map((r) => r.at).sort().at(-1), ahora),
@@ -1149,7 +1165,8 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
         ...(detalle ? { porEscuela: filas.map((f) => ({ ...f, atrasado: atrasados.find((a) => a.escuela === f.escuela)?.proximo ?? null })) } : {}),
       },
       alertasCriticas: alertas.filter((a) => a.nivel === 'critica').length,
-      alertas: detalle ? alertas : alertas.map(({ escuela: _e, ...a }) => (void _e, a)),
+      // Sin token: sin la escuela y (Mensaje 76) con el motivo técnico pasado por limpiar(), que quita correos, CURP, teléfonos y tokens.
+      alertas: detalle ? alertas : alertas.map(({ escuela: _e, ...a }) => (void _e, { ...a, texto: limpiar(a.texto, 400) })),
       msRespuesta: Date.now() - inicio,
     })
   } catch (e) {
