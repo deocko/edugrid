@@ -1,6 +1,6 @@
 # Activar los respaldos automáticos (CRON_SECRET) — pantalla por pantalla
 
-**Para qué:** que el respaldo diario de cada escuela corra solo. Vercel llama a `/api/cuenta/respaldo-automatico` todos los días
+**Para qué:** que el respaldo automático de cada escuela (diario o semanal, según lo programe la escuela) corra solo. Vercel llama a `/api/cuenta/respaldo-automatico` todos los días
 a las 08:00 UTC (02:00 hora del centro). En producción esa ruta **exige** `CRON_SECRET`: sin él responde 401 y **no se respalda nada**.
 
 **Tiempo:** 5 minutos. **Necesitas:** acceso a Vercel y a GitHub, y una terminal con `openssl`.
@@ -38,9 +38,21 @@ cada hora (así no dependen solo de la corrida diaria de Vercel).
 8. **GitHub → Actions → Salud de producción → Run workflow** → al terminar, abre el paso del respaldo: debe responder con
    `escuelas` y sin error 401.
 9. **edugrid.mx/plataforma → Activación → Respaldos automáticos** → **Revisar de nuevo**:
-   - **En espera** justo después: todavía no hay respaldo automático registrado (lo normal si ninguna escuela tenía uno pendiente).
-   - **Listo** después de la primera corrida, con la fecha del último respaldo.
-10. **Bitácora** muestra `activacion-respaldos` con el cambio de **[Pendiente]** a **[En espera]** o **[Listo]**.
+   - **En espera** si ninguna escuela tiene encendido el respaldo automático, o si todavía no corre el primero.
+   - **Listo** después de la primera corrida, con la fecha del último respaldo y la del **próximo**.
+   - Desde el Mensaje 76 el panel no cuenta horas desde el último respaldo: una escuela con respaldo **semanal** pasa
+     varios días sin respaldo y está bien. Solo marca **Revisar** si el último respaldo **falló** o si una escuela lleva
+     más de 26 horas pasada **su** horario sin respaldarse (**vencido**).
+10. **Bitácora** muestra `activacion-respaldos` con el cambio de **[Pendiente]** a **[En espera]** o **[Listo]**, y
+    `respaldo-automatico-<estado>` (admin `sistema:respaldos`) cada vez que el respaldo cambia entre **Al día**, **Falló**,
+    **Vencido**, **Sin programar** y **Sin registro aún**. La escriben el cron y `/api/salud`, así que un vencimiento queda
+    anotado aunque el cron haya dejado de correr. Sin escuelas, motivos técnicos, correos ni secretos.
+
+## Cómo se lee en /api/salud
+
+`monitoreo.respaldos.estado` es `al-dia`, `fallo`, `vencido`, `sin-programar` o `sin-registro`, con `texto`, `programadas`
+(escuelas con el respaldo encendido) y `proximo` (el horario más cercano, UTC). `fallo` y `vencido` también suben
+`alertasCriticas`, y eso pone en rojo **Salud de producción**. `horasDesdeUltimo` es solo informativo.
 
 ## Si algo sale mal
 
@@ -48,5 +60,7 @@ cada hora (así no dependen solo de la corrida diaria de Vercel).
 | --- | --- |
 | Pendiente: «Sin CRON_SECRET…» | Falta el paso 3 en **Production**, o falta el Redeploy. |
 | El paso de GitHub responde 401 | `EDUGRID_CRON_SECRET` no es igual a `CRON_SECRET`. Vuelve a pegarlo (paso 7). |
-| Revisar: «N escuela(s) no se respaldaron en su horario» | Vercel → **Deployments → Logs**, filtra `respaldo-automatico`. Si no aparece nada a las 08:00 UTC, revisa el paso 5. |
-| Revisar: «El último respaldo de N escuela(s) falló» | **/api/salud** con el token de monitoreo (`EDUGRID_TOKEN_SALUD`) dice qué escuela y el motivo. |
+| Revisar: «Vencido: N escuela(s) no se respaldó/respaldaron en su horario» | Vercel → **Deployments → Logs**, filtra `respaldo-automatico`. 401 = `CRON_SECRET` distinto; si no aparece nada a las 08:00 UTC, revisa el paso 5. |
+| Revisar: «Falló el último respaldo automático de N escuela(s)» | **/api/salud** con el token de monitoreo (`EDUGRID_TOKEN_SALUD`) dice qué escuela y el motivo. |
+| Han pasado días sin respaldo pero dice **Listo** | Es lo esperado con respaldo semanal: mira **Próximo respaldo programado**. Si esa fecha pasa y no corre, a las 26 h cambia a **Vencido**. |
+| El cron de GitHub responde `escuelas: 0` | A ninguna escuela le toca todavía (no es error). La que toca, la respalda. |

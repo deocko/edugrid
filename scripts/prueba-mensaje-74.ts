@@ -58,7 +58,7 @@ const fila = (escuela: string, r: Partial<NonNullable<FilaMonitoreo['respaldo']>
 const estados = (r: ResumenActivacion) => Object.fromEntries(r.piezas.map((p) => [p.id, p.estado])) as Record<IdActivacion, EstadoActivacion>
 const piezaDe = (r: ResumenActivacion, id: IdActivacion) => r.piezas.find((p) => p.id === id)!
 const calcular = (variables: Record<string, string>, o: Partial<EntradaActivacion> = {}) =>
-  estadoActivacion({ variables, copia: o.copia ?? copiaExternaDe(variables), filas: o.filas ?? [], atrasados: o.atrasados ?? [], ahora: AHORA, ...(o.pushInyectado ? { pushInyectado: true } : {}) })
+  estadoActivacion({ variables, copia: o.copia ?? copiaExternaDe(variables), filas: o.filas ?? [], atrasados: o.atrasados ?? [], programacion: o.programacion ?? { programadas: 1, proximo: new Date(AHORA.getTime() + 11 * 3_600_000).toISOString() }, ahora: AHORA, ...(o.pushInyectado ? { pushInyectado: true } : {}) })
 
 // ───────────── 1. El estado real de hoy ─────────────
 const HOY = { VERCEL_ENV: 'production', RESEND_API_KEY: S.RESEND_API_KEY, EDUGRID_CORREO_REMITENTE: 'EDUGRID <no-responder@edugrid.mx>', DATABASE_URL: S.DATABASE_URL }
@@ -137,11 +137,12 @@ assert.equal(piezaDe(calcular({}, { pushInyectado: true }), 'push').estado, 'lis
 let b = piezaDe(calcular({ ...HOY, CRON_SECRET: S.CRON_SECRET }), 'respaldos')
 assert.equal(b.estado, 'en-espera')
 b = piezaDe(calcular({ ...HOY, CRON_SECRET: S.CRON_SECRET }, { filas: [fila('esc-a', {})], atrasados: [{ escuela: 'esc-b', proximo: horasAntes(30) }] }), 'respaldos')
-assert.ok(b.estado === 'revisar' && /1 escuela\(s\) no se respaldaron/.test(b.resumen))
+assert.ok(b.estado === 'revisar' && /Vencido: 1 escuela no se respaldó en su horario/.test(b.resumen), b.resumen)
 b = piezaDe(calcular({ ...HOY, CRON_SECRET: S.CRON_SECRET }, { filas: [fila('esc-a', { estado: 'fallo', motivo: 'x' })] }), 'respaldos')
-assert.ok(b.estado === 'revisar' && /falló/.test(b.resumen))
+assert.ok(b.estado === 'revisar' && /Falló el último respaldo automático de 1 escuela/.test(b.resumen), b.resumen)
+// Mensaje 76: un respaldo viejo NO es falla si ninguna escuela se pasó de su horario (respaldo semanal).
 b = piezaDe(calcular({ ...HOY, CRON_SECRET: S.CRON_SECRET }, { filas: [fila('esc-a', { at: horasAntes(50) })] }), 'respaldos')
-assert.ok(b.estado === 'revisar' && /hace 2 días/.test(b.resumen))
+assert.ok(b.estado === 'listo' && /hace 2 días.*El próximo toca/.test(b.resumen), b.resumen)
 assert.equal(piezaDe(calcular({ VERCEL_ENV: 'preview' }, { filas: [fila('esc-a', {})] }), 'respaldos').estado, 'listo', 'fuera de producción el cron no exige CRON_SECRET')
 // Base de pruebas: producción que no coincide, vista previa separada, sin DATABASE_URL
 let d = piezaDe(calcular({ ...HOY, EDUGRID_BASE_PRODUCCION: 'ep-otra-base-999' }), 'base-pruebas')
@@ -156,7 +157,7 @@ guardarEscenario(
 )
 const salud = activacionParaSalud(calcular(HOY))
 assert.deepEqual(Object.keys(salud).sort(), ['estados', 'listos', 'total'])
-ok('estados simulados: correo (pendiente/revisar), copia externa (a medias, clave corta, en espera, fallo, 48 h, sin cifrar), push (a medias, pareja inválida), respaldos (en espera, atrasados, fallo, viejo), base (no coincide, separada, sin base)')
+ok('estados simulados: correo (pendiente/revisar), copia externa (a medias, clave corta, en espera, fallo, 48 h, sin cifrar), push (a medias, pareja inválida), respaldos (en espera, atrasados, fallo, viejo pero dentro de su horario), base (no coincide, separada, sin base)')
 
 // ───────────── 4. /api/salud y el panel (con segundo factor) ─────────────
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database

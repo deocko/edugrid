@@ -537,7 +537,7 @@ function TabBitacora({ token, pase, onFallo }: { token: string; pase: string; on
             <tr key={b.id} data-accion={b.accion}>
               <td className={`${TD} whitespace-nowrap`}>{fechaHora(b.at)}</td>
               <td className={`${TD} text-xs`}>{b.admin}</td>
-              <td className={TD}><Badge tone={b.accion === 'emergencia' || b.accion === 'copia-externa-fallo' || b.accion === 'copia-externa-vencida' || b.accion === 'cfdi-error' || b.accion === 'cfdi-cancelar-error' ? 'peligro' : b.accion.startsWith('2fa-fallo') || b.accion === 'copia-externa-pendiente' ? 'aviso' : 'neutro'}>{b.accion}</Badge></td>
+              <td className={TD}><Badge tone={b.accion === 'emergencia' || b.accion === 'copia-externa-fallo' || b.accion === 'copia-externa-vencida' || b.accion === 'cfdi-error' || b.accion === 'cfdi-cancelar-error' || b.accion === 'respaldo-automatico-fallo' || b.accion === 'respaldo-automatico-vencido' ? 'peligro' : b.accion.startsWith('2fa-fallo') || b.accion === 'copia-externa-pendiente' ? 'aviso' : b.accion === 'respaldo-automatico-al-dia' ? 'exito' : 'neutro'}>{b.accion}</Badge></td>
               <td className={`${TD} text-xs`}>{b.escuela ?? '—'}</td>
               <td className={TD}>
                 {b.detalle}

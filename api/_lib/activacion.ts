@@ -16,7 +16,7 @@ import { enContexto } from './servicio.js'
 import { baseParaSalud } from './base.js'
 import { estadoCorreo } from './correo.js'
 import { diagnosticoPush } from './push.js'
-import { HORAS_SIN_COPIA_EXTERNA, horasDesde, type FilaMonitoreo } from './monitoreo.js'
+import { fechaMx, hace, HORAS_SIN_COPIA_EXTERNA, horasDesde, resumenRespaldos, type FilaMonitoreo, type ProgramacionRespaldos } from './monitoreo.js'
 import type { CopiaExterna } from './copiaExterna.js'
 import { limpiar } from './registro.js'
 import {
@@ -39,20 +39,16 @@ export interface EntradaActivacion {
   copia: CopiaExterna
   filas: FilaMonitoreo[]
   atrasados: { escuela: string; proximo: string }[]
+  /** Mensaje 76: escuelas con el respaldo automático encendido y el próximo horario. */
+  programacion: ProgramacionRespaldos
   ahora: Date
   /** Un enviador de push inyectado (pruebas) cuenta como push activo. */
   pushInyectado?: boolean
 }
 
-/** Horas sin respaldo automático a partir de las cuales hay que revisar (el cron corre a diario). */
-export const HORAS_SIN_RESPALDO = 26
-
 const VARIABLES_S3 = ['EDUGRID_S3_ENDPOINT', 'EDUGRID_S3_BUCKET', 'EDUGRID_S3_ACCESS_KEY_ID', 'EDUGRID_S3_SECRET_ACCESS_KEY', 'EDUGRID_S3_CLAVE_CIFRADO'] as const
 const hay = (v: Variables, k: string) => Boolean((v[k] ?? '').trim())
 
-const fechaMx = (iso: string) =>
-  `${new Date(iso).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'medium', timeStyle: 'short' })} (hora del centro)`
-const hace = (horas: number | null) => (horas === null ? '' : horas < 1 ? 'hace menos de una hora' : horas < 48 ? `hace ${horas} h` : `hace ${Math.floor(horas / 24)} días`)
 
 function pieza(id: IdActivacion, nombre: string, estado: EstadoActivacion, resumen: string, falta: string | null, datos: DatoActivacion[]): PiezaActivacion {
   return { id, nombre, estado, resumen, falta: estado === 'listo' ? null : falta, guia: GUIA_ACTIVACION[id], guiaUrl: `${REPO_GUIAS}${GUIA_ACTIVACION[id]}`, datos }
@@ -141,16 +137,19 @@ function push(e: EntradaActivacion): PiezaActivacion {
 
 function respaldos(e: EntradaActivacion, entorno: string): PiezaActivacion {
   const v = e.variables
-  const nombre = 'Respaldos automáticos (cron diario)'
-  const ats = e.filas.flatMap((f) => (f.respaldo ? [f.respaldo.at] : [])).sort()
-  const ultimo = ats.at(-1)
-  const horas = horasDesde(ultimo, e.ahora)
-  const fallidos = e.filas.filter((f) => f.respaldo?.estado === 'fallo').length
+  const nombre = 'Respaldos automáticos'
+  // Mensaje 76: el estado sale de la programación de cada escuela (diaria o semanal), no de las horas desde el
+  // último respaldo: con respaldo semanal, 5 días sin respaldo es lo normal y no debe marcarse «revisar».
+  const r = resumenRespaldos(e.filas, e.atrasados, e.programacion, e.ahora)
   const datos: DatoActivacion[] = [
     { etiqueta: 'CRON_SECRET', valor: hay(v, 'CRON_SECRET') ? 'presente' : 'falta' },
-    { etiqueta: 'Último respaldo automático', valor: ultimo ? `${fechaMx(ultimo)}, ${hace(horas)}` : 'ninguno registrado' },
-    { etiqueta: 'Escuelas atrasadas', valor: String(e.atrasados.length) },
-    ...(fallidos ? [{ etiqueta: 'Escuelas con el último respaldo fallido', valor: String(fallidos) }] : []),
+    { etiqueta: 'Escuelas con respaldo automático encendido', valor: String(r.programadas) },
+    { etiqueta: 'Último respaldo automático', valor: r.ultimo ? `${fechaMx(r.ultimo)}, ${hace(r.horasDesdeUltimo)}` : 'ninguno registrado' },
+    r.proximo && Date.parse(r.proximo) < e.ahora.getTime()
+      ? { etiqueta: 'Respaldo pendiente desde', valor: fechaMx(r.proximo) }
+      : { etiqueta: 'Próximo respaldo programado', valor: r.proximo ? fechaMx(r.proximo) : 'ninguno' },
+    { etiqueta: 'Escuelas atrasadas', valor: String(r.vencidos) },
+    ...(r.fallidos ? [{ etiqueta: 'Escuelas con el último respaldo fallido', valor: String(r.fallidos) }] : []),
   ]
   if (entorno === 'production' && !hay(v, 'CRON_SECRET'))
     return pieza(
@@ -158,20 +157,21 @@ function respaldos(e: EntradaActivacion, entorno: string): PiezaActivacion {
       nombre,
       'pendiente',
       'Sin CRON_SECRET, Vercel no puede autorizar el respaldo automático en producción: no corre.',
-      'En tu computadora: «openssl rand -hex 32» y guárdalo en tu gestor de contraseñas → Vercel › Settings › Environment Variables › Add New: CRON_SECRET (solo Production, Sensitive) → Vercel › Deployments › Redeploy → GitHub › Settings › Secrets and variables › Actions › New repository secret: EDUGRID_CRON_SECRET con el MISMO valor (así «Salud de producción» también lo dispara cada hora).',
+      'En tu computadora: «openssl rand -hex 32» y guárdalo en tu gestor de contraseñas → Vercel › Settings › Environment Variables › Add New: CRON_SECRET (solo Production, Sensitive) → Vercel › Deployments › Redeploy → GitHub › Settings › Secrets and variables › Actions › New repository secret: EDUGRID_CRON_SECRET con el MISMO valor (así «Salud de producción» también lo dispara).',
       datos,
     )
-  if (fallidos || e.atrasados.length || (horas !== null && horas > HORAS_SIN_RESPALDO))
-    return pieza(
-      'respaldos',
-      nombre,
-      'revisar',
-      fallidos ? `El último respaldo de ${fallidos} escuela(s) falló.` : e.atrasados.length ? `${e.atrasados.length} escuela(s) no se respaldaron en su horario.` : `El último respaldo automático fue ${hace(horas)}.`,
-      'Vercel › Deployments › Logs: filtra «respaldo-automatico» para ver si el cron corre (401 = CRON_SECRET distinto) → Para forzarlo: GitHub › Actions › «Salud de producción» › Run workflow (con EDUGRID_CRON_SECRET).',
-      datos,
-    )
-  if (!ultimo) return pieza('respaldos', nombre, 'en-espera', 'Configurado; todavía no hay ningún respaldo automático registrado.', 'Espera la corrida diaria (08:00 UTC, 02:00 hora del centro) → O lánzala: GitHub › Actions › «Salud de producción» › Run workflow.', datos)
-  return pieza('respaldos', nombre, 'listo', `El respaldo automático corre; el último fue ${hace(horas)}.`, null, datos)
+  switch (r.estado) {
+    case 'fallo':
+      return pieza('respaldos', nombre, 'revisar', r.texto, '/api/salud con el token de monitoreo (EDUGRID_TOKEN_SALUD) › monitoreo › porEscuela: qué escuela y el motivo → Vercel › Deployments › Logs: filtra «edugrid-respaldo» → Para reintentar: GitHub › Actions › «Salud de producción» › Run workflow.', datos)
+    case 'vencido':
+      return pieza('respaldos', nombre, 'revisar', r.texto, 'Vercel › Deployments › Logs: filtra «respaldo-automatico» (401 = CRON_SECRET distinto; sin entradas a las 08:00 UTC = el cron no corrió: Vercel › Settings › Cron Jobs) → Para lanzarlo ya: GitHub › Actions › «Salud de producción» › Run workflow (con EDUGRID_CRON_SECRET).', datos)
+    case 'sin-programar':
+      return pieza('respaldos', nombre, 'en-espera', `El cron está listo, pero ${r.texto.charAt(0).toLowerCase()}${r.texto.slice(1)}`, 'Cada escuela lo enciende: Respaldo y almacenamiento › Respaldo automático › «Respaldar automáticamente» (diario o semanal).', datos)
+    case 'sin-registro':
+      return pieza('respaldos', nombre, 'en-espera', r.texto, 'Espera la corrida programada (el cron revisa todos los días a las 08:00 UTC, 02:00 hora del centro) → O lánzala: GitHub › Actions › «Salud de producción» › Run workflow.', datos)
+    default:
+      return pieza('respaldos', nombre, 'listo', r.texto, null, datos)
+  }
 }
 
 // ───────────────────────── Base de pruebas separada ─────────────────────────
