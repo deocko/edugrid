@@ -133,11 +133,11 @@ step(`13. Las 4 tarjetas con el título a la misma altura en escritorio (${tops[
 for (const ruta of ['/', '/iniciar-sesion', '/registro-escuela', '/terminos', '/aviso-privacidad']) {
   await ir(p, ruta)
   const texto = await p.locator('body').innerText()
-  if (!texto.includes(`© ${new Date().getFullYear()} Diego Alonso Dávila Juárez · EDUGRID`)) fail(`Pie sin el titular en ${ruta}`)
+  if (!texto.includes(`© ${new Date().getFullYear()} EDUGRID`) || /D[aá]vila|Ju[aá]rez|Diego Alonso/i.test(texto)) fail(`Pie sin «© EDUGRID» o con el nombre del dueño en ${ruta}`)
   if (texto.includes('®')) fail(`Símbolo ® en ${ruta}`)
 }
 await ctx.close()
-step('14. Pie «© 2026 Diego Alonso Dávila Juárez · EDUGRID» en inicio, sesión, registro, términos y aviso; sin ®')
+step('14. Pie «© 2026 EDUGRID» (sin el nombre del dueño, Mensaje 78) en inicio, sesión, registro, términos y aviso; sin ®')
 
 // 12. Celular (390 px): accesibilidad en la pastilla, sin flotante que tape; sin desbordes; claro y oscuro.
 for (const tema of ['light', 'dark']) {
