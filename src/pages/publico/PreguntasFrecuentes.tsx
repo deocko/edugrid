@@ -34,12 +34,17 @@ export function PreguntasFrecuentes({ titulo: Titulo = 'h2' }: { titulo?: 'h1' |
   const visibles = I.preguntas.filter((p) => filtro === 'todos' || p.categoria === filtro).length
   const contacto = (texto: string): { className: string; children: ReactNode } => ({
     className:
-      'mt-4 inline-flex min-h-12 items-center justify-center gap-2 self-start rounded-full bg-[#101d32] px-6 text-base font-bold text-white no-underline shadow-md transition hover:bg-[#1b2d4a] active:scale-[0.98] dark:bg-[#35c5d9] dark:text-[#101d32] dark:hover:bg-[#5fd3e3]',
+      'mt-4 inline-flex min-h-12 max-w-full items-center justify-center self-start rounded-full bg-[#101d32] px-4 py-2 text-[0.9375rem] leading-snug font-bold text-white no-underline shadow-md transition hover:bg-[#1b2d4a] active:scale-[0.98] sm:px-6 sm:text-base dark:bg-[#35c5d9] dark:text-[#101d32] dark:hover:bg-[#5fd3e3]',
+    // Mensaje 77: texto centrado y equilibrado; la flecha viaja pegada a la última palabra, así no queda flotando
+    // a la derecha cuando el texto se parte en dos líneas en pantallas angostas.
     children: (
-      <>
-        {texto}
-        <Icon name="flecha" size={20} />
-      </>
+      <span className="min-w-0 text-center text-balance">
+        {texto.slice(0, texto.lastIndexOf(' ') + 1)}
+        <span className="whitespace-nowrap">
+          {texto.slice(texto.lastIndexOf(' ') + 1)}
+          <Icon name="flecha" size={20} className="ml-2 inline-block align-[-0.25em]" />
+        </span>
+      </span>
     ),
   })
   return (

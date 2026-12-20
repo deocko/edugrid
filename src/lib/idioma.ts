@@ -320,9 +320,10 @@ const es = {
     preguntasCategorias: { todos: 'Todos', general: 'General', niveles: 'Niveles escolares', soporte: 'Soporte', marca: 'Sobre la marca' } as Record<'todos' | CategoriaPregunta, string>,
     preguntasFiltro: 'Filtrar preguntas por categoría',
     preguntasMostrando: (n: number) => (n === 1 ? 'Se muestra 1 pregunta' : `Se muestran ${n} preguntas`),
-    /** Mensaje 71: sin correo ni WhatsApp reales todavía, la tarjeta no promete respuesta: lleva a precios y prueba. */
+    /** Mensaje 71: sin correo ni WhatsApp reales todavía, la tarjeta no promete respuesta: lleva a precios y prueba.
+     *  Mensaje 77: redacción positiva, sin admitir que falta un canal de contacto ni inventar uno. */
     contactoTitulo: '¿Aún tienes dudas?',
-    contactoTexto: 'Todavía no tenemos un canal de contacto directo. Mientras tanto, consulta los precios completos o prueba EDUGRID 30 días gratis, sin tarjeta.',
+    contactoTexto: 'Consulta los precios completos o prueba EDUGRID 30 días gratis, sin tarjeta, con tus propios grupos.',
     contactoBoton: 'Ver precios y prueba gratuita',
     /** Texto del botón cuando ya exista CORREO_CONTACTO (Inicio.tsx). */
     contactoBotonCorreo: 'Contáctanos',
@@ -758,7 +759,7 @@ const en: Textos = {
     preguntasFiltro: 'Filter questions by category',
     preguntasMostrando: (n: number) => (n === 1 ? 'Showing 1 question' : `Showing ${n} questions`),
     contactoTitulo: 'Still have questions?',
-    contactoTexto: 'We do not have a direct contact channel yet. In the meantime, see the full pricing or try EDUGRID free for 30 days, no card required.',
+    contactoTexto: 'See the full pricing or try EDUGRID free for 30 days, no card required, with your own groups.',
     contactoBoton: 'See pricing and free trial',
     contactoBotonCorreo: 'Contact us',
     verModulo: (modulo: string) => `${modulo}: see module information`,
