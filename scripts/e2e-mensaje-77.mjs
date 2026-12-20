@@ -15,7 +15,7 @@ const step = (m) => console.log(`✓ ${m}`)
 const fail = (m) => {
   throw new Error(m)
 }
-const VIEJO = /no tenemos un canal|canal de contacto directo|mientras tanto|direct contact channel|in the meantime/i
+const VIEJO = /no tenemos un canal|canal de contacto directo|mientras tanto|direct contact channel|in the meantime|Se muestran? \d+ pregunta|Escalera vigente|escalera vigente|datos ficticios|EDUGRID en breve/i
 const PUBLICAS = ['/', '/preguntas-frecuentes', '/precios', '/quienes-somos', '/accesibilidad', '/cotizador', '/modulo/academico']
 
 const navegador = await chromium.launch()
@@ -62,6 +62,32 @@ for (const tema of ['light', 'dark']) {
     step(`${tema} ${ancho}px: ${b.lineas} línea(s), centrado, flecha alineada (${b.flechaVsLinea.toFixed(1)}px), ${b.alto}px de alto, sin desborde`)
     await ctx.close()
   }
+}
+// Páginas tocadas por el Mensaje 77 ampliado: textos nuevos, contraste y sin desborde a 390 px, claro y oscuro.
+const NUEVOS = {
+  '/precios': ['Montos en pesos mexicanos (MXN) con IVA incluido.', 'Gestión escolar por alumno, según el tamaño de tu escuela.', 'demostración con datos de ejemplo.'],
+  '/quienes-somos': ['EDUGRID de un vistazo', 'No confundir con otros proyectos'],
+  '/preguntas-frecuentes': ['¿Aún tienes dudas?'],
+  '/modulo/academico': [],
+}
+for (const tema of ['light', 'dark']) {
+  const ctx = await navegador.newContext({ viewport: { width: 390, height: 900 }, colorScheme: tema })
+  const p = await ctx.newPage()
+  for (const [r, textos] of Object.entries(NUEVOS)) {
+    await p.goto(`${BASE}#${r}`)
+    await p.waitForTimeout(500)
+    const t = await p.locator('body').innerText()
+    for (const x of textos) if (!t.includes(x)) fail(`${r}: falta «${x}»`)
+    const desborde = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    if (desborde > 0) fail(`${r} ${tema}: desborde de ${desborde}px`)
+    const malos = await medir(p)
+    if (malos.length) fail(`${r} ${tema}: contraste insuficiente ${JSON.stringify(malos)}`)
+  }
+  await p.goto(`${BASE}#/preguntas-frecuentes`)
+  await p.locator('[data-inicio-filtro="soporte"]').click()
+  if (/Se muestran? \d/.test(await p.locator('body').innerText())) fail('el filtro muestra un conteo')
+  await ctx.close()
+  step(`${tema} 390px: precios, quiénes somos, preguntas y módulo con los textos nuevos, contraste AA y sin desborde`)
 }
 {
   const ctx = await navegador.newContext({ viewport: { width: 390, height: 900 } })
