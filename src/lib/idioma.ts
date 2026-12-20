@@ -74,7 +74,7 @@ const es = {
     o: 'o',
     verDemo: 'Ver demo',
     prueba30: '30 días de prueba gratis, sin tarjeta. ',
-    verDemoAyuda: '«Ver demo» abre el Colegio Demo con datos ficticios (DEMO), sin contraseña.',
+    verDemoAyuda: '«Ver demo» abre el Colegio Demo con datos de ejemplo (DEMO), sin contraseña.',
     privacidad: 'Aviso de privacidad',
     errEscribeCorreoYContrasena: 'Escribe tu correo y tu contraseña.',
     errNoSePudoIniciar: 'No se pudo iniciar sesión.',
@@ -103,7 +103,7 @@ const es = {
     introAntes: 'Todo conectado. Elige cómo entrar a la demo del ',
     introDespues: '.',
     avisoEtiqueta: 'ENTORNO DEMO',
-    aviso: 'Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y personas ficticias. No se requieren contraseñas.',
+    aviso: 'Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y personas de ejemplo. No se requieren contraseñas.',
     // Mensaje 53: el interruptor del campus dentro de la demo.
     campus: 'Campus virtual: ya dentro de la demo, prende el botón «Campus virtual» del encabezado para ver cursos, materiales, tareas y calificaciones de muestra (de consulta). Apágalo para volver a «Gestión escolar».',
     tarjetas: {
@@ -319,10 +319,10 @@ const es = {
     /** Mensaje 64: categorías del filtro de preguntas frecuentes (mayúscula solo al inicio, como se escribe en español). */
     preguntasCategorias: { todos: 'Todos', general: 'General', niveles: 'Niveles escolares', soporte: 'Soporte', marca: 'Sobre la marca' } as Record<'todos' | CategoriaPregunta, string>,
     preguntasFiltro: 'Filtrar preguntas por categoría',
-    preguntasMostrando: (n: number) => (n === 1 ? 'Se muestra 1 pregunta' : `Se muestran ${n} preguntas`),
-    /** Mensaje 71: sin correo ni WhatsApp reales todavía, la tarjeta no promete respuesta: lleva a precios y prueba. */
+    /** Mensaje 71: sin correo ni WhatsApp reales todavía, la tarjeta no promete respuesta: lleva a precios y prueba.
+     *  Mensaje 77: redacción positiva, sin admitir que falta un canal de contacto ni inventar uno. */
     contactoTitulo: '¿Aún tienes dudas?',
-    contactoTexto: 'Todavía no tenemos un canal de contacto directo. Mientras tanto, consulta los precios completos o prueba EDUGRID 30 días gratis, sin tarjeta.',
+    contactoTexto: 'Consulta los precios completos o prueba EDUGRID 30 días gratis, sin tarjeta, con tus propios grupos.',
     contactoBoton: 'Ver precios y prueba gratuita',
     /** Texto del botón cuando ya exista CORREO_CONTACTO (Inicio.tsx). */
     contactoBotonCorreo: 'Contáctanos',
@@ -335,7 +335,7 @@ const es = {
       otrasFunciones: 'Más funciones del módulo',
       volverModulo: (modulo: string) => `Volver a ${modulo}`,
       capturaDe: (que: string) => `Captura de la demostración de EDUGRID: ${que}`,
-      capturaNota: 'Captura de la demostración, con datos ficticios.',
+      capturaNota: 'Captura de la demostración, con datos de ejemplo.',
       /** Carrusel de módulos (/modulo/:id, Mensaje 38). */
       carrusel: 'Módulos de EDUGRID',
       carruselAyuda: 'Desliza la imagen, usa las flechas o los puntos para ver otro módulo.',
@@ -418,7 +418,7 @@ const es = {
     distincionTitulo: 'No confundir con otros proyectos',
     distincion:
       'EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países.',
-    fichaTitulo: 'EDUGRID en breve',
+    fichaTitulo: 'EDUGRID de un vistazo',
     ficha: [
       ['Nombre', 'EDUGRID'],
       ['Qué es', 'Plataforma de gestión escolar en línea'],
@@ -530,7 +530,7 @@ const en: Textos = {
     o: 'or',
     verDemo: 'View demo',
     prueba30: '30-day free trial, no card required. ',
-    verDemoAyuda: '“View demo” opens Colegio Demo with fictitious data (DEMO), no password.',
+    verDemoAyuda: '“View demo” opens Colegio Demo with sample data (DEMO), no password.',
     privacidad: 'Privacy notice',
     errEscribeCorreoYContrasena: 'Enter your email and password.',
     errNoSePudoIniciar: 'Could not sign in.',
@@ -556,7 +556,7 @@ const en: Textos = {
     introAntes: 'All connected. Choose how to enter the demo of ',
     introDespues: '.',
     avisoEtiqueta: 'DEMO ENVIRONMENT',
-    aviso: 'This is a demo version of EDUGRID. Explore its features with fictitious data and users. No passwords required.',
+    aviso: 'This is a demo version of EDUGRID. Explore its features with sample data and users. No passwords required.',
     campus: 'Virtual campus: once inside the demo, turn on the “Virtual campus” switch in the header to browse sample courses, materials, homework and grades (view only). Turn it off to go back to “School management”.',
     tarjetas: {
       admin: { name: 'Administrator', title: 'Sign in as administrator.', description: 'Institutional management and school administration: students, teachers, groups, enrollment, payments, reports and platform settings.' },
@@ -756,9 +756,8 @@ const en: Textos = {
     ],
     preguntasCategorias: { todos: 'All', general: 'General', niveles: 'School levels', soporte: 'Support', marca: 'About the brand' },
     preguntasFiltro: 'Filter questions by category',
-    preguntasMostrando: (n: number) => (n === 1 ? 'Showing 1 question' : `Showing ${n} questions`),
     contactoTitulo: 'Still have questions?',
-    contactoTexto: 'We do not have a direct contact channel yet. In the meantime, see the full pricing or try EDUGRID free for 30 days, no card required.',
+    contactoTexto: 'See the full pricing or try EDUGRID free for 30 days, no card required, with your own groups.',
     contactoBoton: 'See pricing and free trial',
     contactoBotonCorreo: 'Contact us',
     verModulo: (modulo: string) => `${modulo}: see module information`,
@@ -768,7 +767,7 @@ const en: Textos = {
       otrasFunciones: 'More features in this module',
       volverModulo: (modulo: string) => `Back to ${modulo}`,
       capturaDe: (que: string) => `Screenshot of the EDUGRID demo: ${que}`,
-      capturaNota: 'Demo screenshot, with fictitious data.',
+      capturaNota: 'Demo screenshot, with sample data.',
       carrusel: 'EDUGRID modules',
       carruselAyuda: 'Swipe the image or use the arrows or dots to see another module.',
       anterior: 'Previous module',

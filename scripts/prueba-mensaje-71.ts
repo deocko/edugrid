@@ -130,7 +130,8 @@ assert.match(inicio, /const CORREO_CONTACTO = ''/, 'sin correo de contacto inven
 assert.match(inicio, /<Link to="\/precios" \{\.\.\.contacto\(I\.contactoBoton\)\}/)
 assert.ok(!/registro-escuela" \{\.\.\.contacto/.test(inicio), 'el botón de contacto ya no abre el registro')
 assert.ok(!/Contáctanos|Escríbenos|respondemos/.test(es.inicio.contactoTitulo + es.inicio.contactoTexto + es.inicio.contactoBoton), 'sin prometer respuesta')
-assert.match(es.inicio.contactoTexto, /no tenemos un canal de contacto directo/)
+// Mensaje 77: ya no se admite que falta un canal de contacto (lo cubre prueba-mensaje-77).
+assert.ok(!/canal de contacto/.test(es.inicio.contactoTexto))
 paso('preguntas frecuentes solo con campus virtual; la tarjeta de dudas lleva a precios y prueba gratuita sin prometer respuesta')
 
 console.log(`Mensaje 71: ${n} comprobaciones en verde.`)

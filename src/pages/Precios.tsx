@@ -140,7 +140,7 @@ export function Precios() {
             </div>
           </section>
 
-          <p className="text-center text-sm text-muted" data-version-tarifas={tabla.version}>{P.notaVersion(tabla.version)}</p>
+          <p className="text-center text-sm text-muted" data-version-tarifas={tabla.version}>{P.notaMontos}</p>
         </div>
       </main>
       <PiePublico />
