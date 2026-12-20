@@ -392,8 +392,8 @@ const es = {
     },
     terminos: 'Términos y condiciones',
     avisoPrivacidad: 'Aviso de privacidad',
-    /** Mensaje 62: titular mientras no exista sociedad (sin ®). */
-    derechos: (anio: number) => `© ${anio} Diego Alonso Dávila Juárez · EDUGRID`,
+    /** Mensaje 78: solo la marca, sin el nombre del dueño (que va en contratos, no en el sitio) y sin ®. */
+    derechos: (anio: number) => `© ${anio} EDUGRID`,
   },
   /** Mensaje 62: página de error para una ruta que no existe. */
   noEncontrada: {
@@ -822,8 +822,8 @@ const en: Textos = {
     },
     terminos: 'Terms and conditions',
     avisoPrivacidad: 'Privacy notice',
-    /** Mensaje 62: titular mientras no exista sociedad (sin ®). */
-    derechos: (anio: number) => `© ${anio} Diego Alonso Dávila Juárez · EDUGRID`,
+    /** Mensaje 78: solo la marca, sin el nombre del dueño (que va en contratos, no en el sitio) y sin ®. */
+    derechos: (anio: number) => `© ${anio} EDUGRID`,
   },
   noEncontrada: {
     titulo: 'We couldn’t find this page',
