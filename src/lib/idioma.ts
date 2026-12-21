@@ -319,6 +319,20 @@ const es = {
     /** Mensaje 64: categorías del filtro de preguntas frecuentes (mayúscula solo al inicio, como se escribe en español). */
     preguntasCategorias: { todos: 'Todos', general: 'General', niveles: 'Niveles escolares', soporte: 'Soporte', marca: 'Sobre la marca' } as Record<'todos' | CategoriaPregunta, string>,
     preguntasFiltro: 'Filtrar preguntas por categoría',
+    /** Mensaje 79: contenido propio de /preguntas-frecuentes (la sección del inicio no lo muestra). `detalle[i]` amplía
+     *  la respuesta i de `preguntas` con datos que el sitio ya dice (definición, módulos, niveles, campus, registro,
+     *  migración desde Excel y prueba de 30 días). Sin precios, sin contacto y sin promesas nuevas. */
+    preguntasPagina: {
+      intro:
+        'Aquí respondemos con más detalle las dudas más comunes sobre EDUGRID: qué hace, para qué escuelas es, cómo se distingue de otros proyectos, qué incluye el campus virtual y cómo empezar en tu escuela.',
+      detalle: [
+        'Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, asistencia, pagos y comunicación con las familias. Se organiza en cuatro módulos: Académico (planeación, tareas, calificaciones y seguimiento), Alumnado (horario, tareas, calificaciones y credencial QR), Asistencia (pase de lista, entradas y salidas en tiempo real, avisos a las familias y bitácora) y Administración (usuarios y roles, cobros con recibo, aulas y espacios, y el tablero de la dirección).',
+        'Al registrar tu escuela eliges los niveles que atiende. La dirección da de alta al personal y asigna a cada quien un rol con los permisos que necesita; docentes publican tareas y capturan calificaciones y asistencia; estudiantes y familias consultan horario, tareas y calificaciones, y las familias reciben un aviso cuando su hija o hijo entra o sale de la escuela.',
+        'El sitio oficial de EDUGRID es edugrid.mx. Cada escuela entra desde su propia dirección dentro del mismo dominio (nombre.edugrid.mx).',
+        'El campus virtual se puede contratar solo o junto con la gestión escolar, al mismo precio por alumno en los dos casos; el monto está en la página de precios. En él, docentes publican materiales y tareas, y el alumnado entrega en línea.',
+        'El registro tiene 4 pasos: Escuela, Administración, Cargar datos y Resumen. Al terminar, tu escuela tiene 30 días de prueba gratis, sin tarjeta. Subir tus listas desde Excel es opcional: cada persona con correo recibe una invitación, y también puedes hacerlo después desde Alumnado, Docentes o Familias. La migración de tu alumnado, docentes, familias y grupos desde Excel está incluida en la implementación. Si prefieres conocer la plataforma antes, abre la demostración con datos de ejemplo.',
+      ] as string[],
+    },
     /** Mensaje 71: sin correo ni WhatsApp reales todavía, la tarjeta no promete respuesta: lleva a precios y prueba.
      *  Mensaje 77: redacción positiva, sin admitir que falta un canal de contacto ni inventar uno. */
     contactoTitulo: '¿Aún tienes dudas?',
@@ -756,6 +770,17 @@ const en: Textos = {
     ],
     preguntasCategorias: { todos: 'All', general: 'General', niveles: 'School levels', soporte: 'Support', marca: 'About the brand' },
     preguntasFiltro: 'Filter questions by category',
+    preguntasPagina: {
+      intro:
+        'Here we answer the most common questions about EDUGRID in more detail: what it does, which schools it is for, how it differs from other projects, what the virtual campus includes and how to get started at your school.',
+      detalle: [
+        'It brings school administration together in one place: students, teachers, grades, attendance, payments and communication with families. It is organized in four modules: Academics (planning, assignments, grades and follow-up), Students (schedule, assignments, grades and QR ID card), Attendance (roll call, real-time check-ins and check-outs, notices to families and activity log) and Administration (users and roles, payments with receipts, classrooms and spaces, and the leadership dashboard).',
+        'When you register your school you choose the levels it serves. Leadership adds staff and gives each person a role with the permissions they need; teachers post assignments and record grades and attendance; students and families see schedules, assignments and grades, and families get a notice when their child enters or leaves school.',
+        'The official EDUGRID website is edugrid.mx. Each school signs in from its own address within the same domain (name.edugrid.mx).',
+        'The virtual campus can be purchased on its own or together with school management, at the same price per student either way; the amount is on the pricing page. In it, teachers post materials and assignments, and students submit online.',
+        'Registration has 4 steps: School, Administrator, Load data and Summary. When you finish, your school gets a 30-day free trial, no card required. Uploading your lists from Excel is optional: each person with an email receives an invitation, and you can also do it later from Students, Teachers or Families. Migrating your students, teachers, families and groups from Excel is included in the implementation. If you would rather get to know the platform first, open the demo with sample data.',
+      ],
+    },
     contactoTitulo: 'Still have questions?',
     contactoTexto: 'See the full pricing or try EDUGRID free for 30 days, no card required, with your own groups.',
     contactoBoton: 'See pricing and free trial',

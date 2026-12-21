@@ -69,3 +69,14 @@ export const urlPublica = (ruta: string) => `${DOMINIO}${ruta === '/' ? '/' : `$
 
 /** Descripción de la página pública con esa ruta (para useDescripcionPagina); null si no es una de ellas. */
 export const descripcionPublica = (ruta: string) => PAGINAS_PUBLICAS.find((p) => p.ruta === ruta)?.descripcion ?? null
+
+/**
+ * Mensaje 79: preguntas de la página /preguntas-frecuentes con su respuesta completa (la corta del inicio y su
+ * ampliación, separadas por un espacio), tal como se leen en la página. scripts/prerender-inicio.mjs las pone en el
+ * FAQPage de esa página para que el marcado sea igual al texto visible; el del inicio sigue con la versión corta.
+ */
+export const preguntasCompletas = () =>
+  es.inicio.preguntas.map((p, i) => ({
+    pregunta: p.pregunta,
+    respuesta: [p.respuesta, es.inicio.preguntasPagina.detalle[i]].filter(Boolean).join(' '),
+  }))

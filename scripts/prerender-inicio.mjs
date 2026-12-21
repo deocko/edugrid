@@ -16,7 +16,7 @@ await build({
   build: { ssr: true, outDir: salida, emptyOutDir: true, copyPublicDir: false, rollupOptions: { input: { inicio: 'src/prerender/inicio.tsx', paginas: 'src/lib/paginasPublicas.ts' }, output: { entryFileNames: '[name].mjs' } } },
 })
 const { render } = await import(pathToFileURL(`${salida}/inicio.mjs`).href)
-const { DOMINIO, PAGINAS_PUBLICAS, urlPublica } = await import(pathToFileURL(`${salida}/paginas.mjs`).href)
+const { DOMINIO, PAGINAS_PUBLICAS, urlPublica, preguntasCompletas } = await import(pathToFileURL(`${salida}/paginas.mjs`).href)
 const estatico = render()
 
 const html = readFileSync(indice, 'utf8')
@@ -74,7 +74,16 @@ function jsonLd(p, url) {
       itemListElement: migas.map((m, i) => ({ '@type': 'ListItem', position: i + 1, name: m.nombre, item: m.url })),
     },
   ]
-  if (p.ruta === '/preguntas-frecuentes') grafo.push({ ...nodo('FAQPage'), '@id': `${url}#preguntas-frecuentes`, url, isPartOf: { '@id': `${url}#pagina` } })
+  // Mensaje 79: la página de preguntas frecuentes muestra respuestas ampliadas; su FAQPage lleva ese mismo texto
+  // completo (no el corto del inicio), así el marcado de cada dirección es igual a lo que se ve en ella.
+  if (p.ruta === '/preguntas-frecuentes')
+    grafo.push({
+      ...nodo('FAQPage'),
+      '@id': `${url}#preguntas-frecuentes`,
+      url,
+      isPartOf: { '@id': `${url}#pagina` },
+      mainEntity: preguntasCompletas().map((q) => ({ '@type': 'Question', name: q.pregunta, acceptedAnswer: { '@type': 'Answer', text: q.respuesta } })),
+    })
   return `<script type="application/ld+json">\n${escaparJson({ '@context': 'https://schema.org', '@graph': grafo })}\n    </script>`
 }
 
