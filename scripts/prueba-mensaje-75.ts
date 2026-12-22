@@ -183,8 +183,9 @@ if (!hayDist) {
 
   const preguntas = pagina('/preguntas-frecuentes')
   const gPreguntas = grafoDe(preguntas)
-  assert.equal(respuestaQueEs(de(gPreguntas, 'FAQPage')), DEF)
-  assert.ok(visible(preguntas).includes(DEF))
+  // Mensaje 79: en su propia página la respuesta está ampliada; empieza con la definición única, palabra por palabra.
+  assert.ok(String(respuestaQueEs(de(gPreguntas, 'FAQPage'))).startsWith(`${DEF} `), 'FAQPage de la página: empieza con la definición')
+  assert.ok(visible(preguntas).includes(`>${DEF}<`), 'la definición es un párrafo propio en la página')
   evidencia['https://edugrid.mx/preguntas-frecuentes/'] = gPreguntas
 
   for (const archivo of ['favicon.ico', 'favicon.svg', 'favicon-48x48.png', 'favicon-96x96.png', 'favicon-144x144.png', 'favicon-192x192.png', 'marca/edugrid-logo-600x600.png'])

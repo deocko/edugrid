@@ -62,7 +62,8 @@ for (const archivo of paginas) {
   const org = grafo.find((n) => n['@type'] === 'Organization')
   if (datos['@context'] !== 'https://schema.org' || !org || org.name !== 'EDUGRID' || org.slogan !== LEMA) fail(`${ruta}: Organization incompleta`)
   if (ruta !== '/') {
-    const pagina = grafo.find((n) => n['@type'] === 'WebPage')
+    // Mensaje 75: «Quiénes somos» es AboutPage (subtipo de WebPage).
+    const pagina = grafo.find((n) => n['@type'] === 'WebPage' || n['@type'] === 'AboutPage')
     const migas = grafo.find((n) => n['@type'] === 'BreadcrumbList')
     if (!pagina || pagina.url !== d.canonical || pagina.name !== d.titulo || pagina.description !== d.descripcion) fail(`${ruta}: WebPage no coincide con la página`)
     if (!migas || migas.itemListElement.at(-1).item !== d.canonical) fail(`${ruta}: migas`)
@@ -71,7 +72,9 @@ for (const archivo of paginas) {
     const faq = grafo.find((n) => n['@type'] === 'FAQPage')
     if (!faq) fail(`${ruta}: sin FAQPage`)
     // Google exige que el marcado sea el texto visible: cada pregunta y respuesta está en el HTML de la página.
-    for (const q of faq.mainEntity) if (!html.includes(q.name) || !html.includes(q.acceptedAnswer.text)) fail(`${ruta}: FAQ no visible: ${q.name}`)
+    // Mensaje 79: en /preguntas-frecuentes/ la respuesta ocupa dos párrafos; se compara con el texto visible.
+    const texto = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    for (const q of faq.mainEntity) if (!texto.includes(q.name) || !texto.includes(q.acceptedAnswer.text)) fail(`${ruta}: FAQ no visible: ${q.name}`)
   }
   filas.push({ ...d, tipos })
 }

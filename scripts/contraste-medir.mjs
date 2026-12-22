@@ -1,9 +1,13 @@
 // Medición de contraste en el navegador (Mensaje 29; compartida desde el Mensaje 72 con e2e-mensaje-72).
 // Devuelve los textos, enlaces e íconos visibles que no llegan a WCAG AA contra su fondo efectivo
 // (4.5:1 texto normal; 3:1 texto grande e íconos; 7:1 el acento de los héroes públicos).
-/** Mide en la página: devuelve los elementos visibles con contraste insuficiente. */
-export const medir = (page) =>
-  page.evaluate(() => {
+/**
+ * Mide en la página: devuelve los elementos visibles con contraste insuficiente.
+ * Mensaje 79: `estricto` (selector CSS) exige 4.5:1 a todo texto, etiqueta e ícono dentro de ese contenedor,
+ * también a los grandes y a los íconos (que de otro modo piden 3:1).
+ */
+export const medir = (page, { estricto = null } = {}) =>
+  page.evaluate((estricto) => {
     const parse = (c) => {
       const m = c.match(/rgba?\(([^)]+)\)/)
       if (!m) {
@@ -91,7 +95,7 @@ export const medir = (page) =>
       const negrita = Number(cs.fontWeight) >= 700
       const grande = px >= 24 || (negrita && px >= 18.66)
       // El acento de los héroes públicos pide 7:1 (AAA): naranja sobre violeta pasa AA por poco y no se lee.
-      const min = el.closest('.text-acento-publico') ? 7 : tipo === 'icono' || grande ? 3 : 4.5
+      const min = el.closest('.text-acento-publico') ? 7 : estricto && el.closest(estricto) ? 4.5 : tipo === 'icono' || grande ? 3 : 4.5
       let c = Infinity
       let fg
       let bg
@@ -120,4 +124,4 @@ export const medir = (page) =>
       revisar(svg, 'icono', stroke.startsWith('url') ? cs.color : stroke)
     }
     return malos
-  })
+  }, estricto)

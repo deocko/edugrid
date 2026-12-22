@@ -1,5 +1,7 @@
 // Preguntas frecuentes de edugrid.mx: en el inicio (Mensaje 56/64) y en su propia página /preguntas-frecuentes
-// (Mensaje 73). Mismo texto en los dos lugares, palabra por palabra igual al nodo FAQPage del JSON-LD.
+// (Mensaje 73). Mensaje 79: la página propia ya no es copia de la sección del inicio: trae una introducción y amplía
+// cada respuesta (`completa`). El inicio sigue con la versión corta, palabra por palabra igual a su nodo FAQPage; la
+// página lleva su propio FAQPage con la respuesta completa (scripts/prerender-inicio.mjs).
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
@@ -27,7 +29,7 @@ const PASTILLA: Record<CategoriaPregunta, string> = {
  * (una en celular) y una tarjeta de contacto al final. El filtro solo oculta tarjetas con `hidden`: el HTML
  * prerenderizado trae todas, y el nodo FAQPage de index.html siempre lleva las cinco (texto palabra por palabra).
  */
-export function PreguntasFrecuentes({ titulo: Titulo = 'h2' }: { titulo?: 'h1' | 'h2' }) {
+export function PreguntasFrecuentes({ titulo: Titulo = 'h2', completa = false }: { titulo?: 'h1' | 'h2'; completa?: boolean }) {
   const { t } = useIdioma()
   const I = t.inicio
   const [filtro, setFiltro] = useState<'todos' | CategoriaPregunta>('todos')
@@ -53,6 +55,11 @@ export function PreguntasFrecuentes({ titulo: Titulo = 'h2' }: { titulo?: 'h1' |
         <Titulo id="inicio-preguntas" className="mb-6 text-center text-3xl font-extrabold text-heading sm:text-4xl">
           {I.preguntasTitulo}
         </Titulo>
+        {completa && (
+          <p className="mx-auto mb-6 max-w-3xl text-lg leading-relaxed text-pretty text-ink sm:text-center sm:text-balance" data-preguntas-intro>
+            {I.preguntasPagina.intro}
+          </p>
+        )}
         <div role="group" aria-label={I.preguntasFiltro} className="mb-6 flex flex-wrap justify-center gap-2" data-inicio-filtros>
           {FILTROS.map((f) => {
             const activo = filtro === f
@@ -87,6 +94,11 @@ export function PreguntasFrecuentes({ titulo: Titulo = 'h2' }: { titulo?: 'h1' |
               </span>
               <h3 className="text-lg leading-snug font-bold text-balance break-words text-heading">{p.pregunta}</h3>
               <p className="mt-2 leading-relaxed break-words text-ink">{p.respuesta}</p>
+              {completa && I.preguntasPagina.detalle[i] && (
+                <p className="mt-3 leading-relaxed break-words text-ink" data-preguntas-detalle>
+                  {I.preguntasPagina.detalle[i]}
+                </p>
+              )}
             </div>
           ))}
           <div className="flex min-w-0 flex-col rounded-2xl border border-[#b9d6f5] bg-[#e6f1fd] p-5 shadow-sm dark:border-[#2a4a73] dark:bg-[#15294a]" data-inicio-contacto>

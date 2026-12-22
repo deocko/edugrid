@@ -1,12 +1,16 @@
 // Mensaje 71: las páginas públicas con dirección propia (dist/precios/index.html…, para los buscadores) traen
 // <meta name="edugrid-ruta">. Quien las abre pasa a la misma pantalla de la app (#/precios).
+// Mensaje 79: sin redirección. Antes era location.replace('/#/precios'), una redirección por JavaScript que Google
+// sigue como cualquier otra: al quitar el «#…» le llevaba a la portada, y podía tomarla como la canónica de todas
+// las páginas. Ahora solo se reescribe la dirección en la barra (history.replaceState, no carga otra página): esta
+// sigue siendo la página que pidió el navegador, con su canonical, y la app monta en la ruta del «#».
 try {
   var marca = document.querySelector('meta[name="edugrid-ruta"]')
   var destino = marca && marca.getAttribute('content')
   if (destino && /^\/[a-z0-9/-]+$/.test(destino)) {
     var camino = location.pathname.replace(/\/+$/, '')
     var raiz = camino.slice(0, camino.length - destino.length) + '/'
-    if (camino.slice(-destino.length) === destino) location.replace(raiz + location.search + '#' + destino)
+    if (camino.slice(-destino.length) === destino) history.replaceState(null, '', raiz + location.search + '#' + destino)
   }
 } catch (e) {}
 
