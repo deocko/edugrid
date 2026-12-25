@@ -1,6 +1,7 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Logo } from '../../brand/Logo'
+import { LogoAnimado } from '../../brand/LogoAnimado'
 import { Icon } from '../../components/Icon'
 import { IdiomaSwitch } from '../../components/IdiomaSwitch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
@@ -47,8 +48,8 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
               </span>
             ) : (
               <>
-                <span className="lg:hidden"><Logo height={40} tone="auto" /></span>
-                <span className="hidden lg:inline"><Logo height={56} tone="auto" /></span>
+                <span className="lg:hidden"><LogoAnimado height={40} lugar="acceso" /></span>
+                <span className="hidden lg:inline"><LogoAnimado height={56} lugar="acceso" /></span>
               </>
             )}
           </Link>

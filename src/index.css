@@ -331,3 +331,44 @@ html.a11y-sin-movimiento .boton-a11y:focus-visible {
 html.sin-inicio-estatico [data-inicio-estatico] {
   display: none;
 }
+
+/* Mensaje 80: logotipo animado (src/brand/LogoAnimado.tsx). Primero la barra gris, sigue la vuelta de arriba, baja y
+   cierra abajo, de un solo trazo; después suben las letras. --logo-desde (negativo) retoma una animación ya empezada. */
+.logo-animado .trazo {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 110;
+  stroke-dasharray: 1 2;
+  animation: logo-traza 0.42s cubic-bezier(0.5, 0, 0.8, 0.716) calc(0.1s + var(--logo-desde, 0ms)) backwards;
+}
+.logo-animado .trazo-filo {
+  stroke-width: 68;
+}
+.logo-animado .trazo-arriba {
+  animation: logo-traza 0.64s linear calc(0.5s + var(--logo-desde, 0ms)) backwards;
+}
+.logo-animado .trazo-abajo {
+  animation: logo-traza 0.75s cubic-bezier(0.3, 0.396, 0.45, 1) calc(1.1s + var(--logo-desde, 0ms)) backwards;
+}
+.logo-animado .letra {
+  animation: logo-sube 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) calc(1.5s + var(--letra) * 0.06s + var(--logo-desde, 0ms)) backwards;
+}
+@keyframes logo-traza {
+  from {
+    stroke-dashoffset: 1.02;
+  }
+}
+@keyframes logo-sube {
+  from {
+    transform: translateY(240px);
+  }
+}
+/* Sin movimiento: el logo completo desde el primer momento. */
+html.a11y-sin-movimiento .logo-animado :is(.trazo, .letra) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-animado :is(.trazo, .letra) {
+    animation: none;
+  }
+}
