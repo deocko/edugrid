@@ -56,9 +56,10 @@ export function Inicio() {
           {/* Mensaje 44: propuesta de valor visible con su rayita turquesa; los botones siguen debajo del titular. */}
           <div className="relative z-10 bg-bg px-4 pt-6 pb-2 text-center sm:-mt-10 sm:rounded-t-[50%_2.5rem] sm:px-6 sm:pt-10" data-inicio-heroe>
             <h1 id="inicio-titulo" className="text-3xl leading-tight font-extrabold text-balance text-heading sm:text-5xl">
-              {I.titulo}
+              <span className="text-[#0a7480] dark:text-[#4fd0e0]" data-inicio-resaltado>{I.tituloResaltado}</span> {I.tituloResto}
             </h1>
             <span aria-hidden="true" className="mx-auto mt-3 block h-1.5 w-20 rounded-full bg-[#0e8fa0] dark:bg-[#35c5d9]" data-inicio-acento />
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-snug text-balance text-ink sm:text-xl" data-inicio-subtitulo>{I.subtitulo}</p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
               <Link to="/registro-escuela" className={`${boton} bg-[#35c5d9] text-[#101d32] hover:bg-[#5fd3e3]`}>
                 {I.explorar}

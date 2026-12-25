@@ -275,8 +275,10 @@ const es = {
     /** Mensaje 75: enlace del pie a /quienes-somos. */
     pieQuienes: 'Quiénes somos',
     iniciarSesion: 'Iniciar sesión',
-    /** Titular del héroe (Mensaje 44): sin «en un solo lugar», que ya dice el lema de la barra. */
-    titulo: 'Todo tu entorno educativo',
+    /** Titular del héroe (Mensaje 81): la primera parte va en el color de acento y el resto en el principal. */
+    tituloResaltado: 'Gestiona todo',
+    tituloResto: 'en tu escuela',
+    subtitulo: 'Alumnos, pagos, calificaciones y comunicación con las familias, desde un solo lugar.',
     /** Mensaje 62: título de la pestaña del inicio (igual al <title> de index.html). */
     tituloPestana: 'EDUGRID · Administra tu escuela',
     /** Mensaje 62: el botón lleva al registro, así que dice lo que es (mayúsculas en español). */
@@ -732,7 +734,9 @@ const en: Textos = {
     pieExplorar: 'Explore EDUGRID',
     pieQuienes: 'About us',
     iniciarSesion: 'Sign in',
-    titulo: 'Your whole educational environment',
+    tituloResaltado: 'Manage everything',
+    tituloResto: 'at your school',
+    subtitulo: 'Students, payments, grades and communication with families, from a single place.',
     tituloPestana: 'EDUGRID · Manage your school',
     explorar: 'Try 30 days free',
     demo: 'Try the demo',
