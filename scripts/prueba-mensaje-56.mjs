@@ -15,7 +15,7 @@ const ESPERADAS = [
     'EDUGRID es una plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas, de educación inicial a superior.'],
   ['¿Para qué escuelas es EDUGRID?', 'Para escuelas en México, públicas y privadas, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.'],
   ['¿EDUGRID es el mismo proyecto que otros llamados EduGrid?', 'No. EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países.'],
-  ['¿EDUGRID incluye campus virtual?', 'Sí, como módulo opcional: el campus virtual reúne cursos con materiales, tareas y calificaciones para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela.'],
+  ['¿EDUGRID incluye campus virtual?', 'Sí, como módulo opcional: el campus virtual reúne cursos con materiales, tareas y calificaciones para que la escuela también exista en línea. Solo entran las personas que la propia escuela da de alta.'],
   ['¿Cómo empiezo a usar EDUGRID en mi escuela?', 'Puedes registrar tu escuela desde esta página y conocer la plataforma con tus propios grupos. La migración de tus datos desde Excel está incluida en la implementación.'],
 ]
 

@@ -23,7 +23,7 @@ const pad = (n, l = 2) => String(n).padStart(l, '0')
 const iso = (d) => d.toISOString().slice(0, 10)
 
 const girls = ['Valentina','Regina','Sofía','Camila','Ximena','Renata','María José','Natalia','Fernanda','Romina','Paula','Daniela','Isabella','Mariana','Andrea','Victoria','Lucía','Ana Paula','Emilia','Jimena']
-const boys = ['Santiago','Mateo','Sebastián','Leonardo','Emiliano','Diego','Iker','Rodrigo','Daniel','Alejandro','Emilio','Tomás','Gael','Andrés','Joaquín','Nicolás','Bruno','Julián','Luis Ángel','Patricio']
+const boys = ['Santiago','Mateo','Sebastián','Leonardo','Emiliano','Darío','Iker','Rodrigo','Daniel','Alejandro','Emilio','Tomás','Gael','Andrés','Joaquín','Nicolás','Bruno','Julián','Luis Ángel','Patricio']
 const adultsF = ['Laura','Gabriela','Adriana','Verónica','Claudia','Mónica','Alejandra','Patricia','Rocío','Karla','Elena','Silvia','Lorena','Beatriz','Carmen']
 const adultsM = ['Jorge','Ricardo','Arturo','Fernando','Javier','Eduardo','Héctor','Raúl','Óscar','Manuel','Sergio','Alberto','Roberto','Miguel','Gerardo']
 const surnames = ['Méndez','Ortega','Salinas','Herrera','Cervantes','Ibarra','Villalobos','Escobedo','Navarro','Robles','Aguilar','Quintero','Montes','Bautista','Carrillo','Zamora','Fuentes','Delgado','Lozano','Paredes','Rosales','Valdez','Cordero','Espinoza','Galindo','Treviño','Medina','Arellano','Sandoval','Barrera']

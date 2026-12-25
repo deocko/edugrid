@@ -310,7 +310,7 @@ const es = {
       {
         categoria: 'general',
         pregunta: '¿EDUGRID incluye campus virtual?',
-        respuesta: 'Sí, como módulo opcional: el campus virtual reúne cursos con materiales, tareas y calificaciones para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela.',
+        respuesta: 'Sí, como módulo opcional: el campus virtual reúne cursos con materiales, tareas y calificaciones para que la escuela también exista en línea. Solo entran las personas que la propia escuela da de alta.',
       },
       {
         categoria: 'soporte',
@@ -319,7 +319,7 @@ const es = {
       },
     ] as { categoria: CategoriaPregunta; pregunta: string; respuesta: string }[],
     /** Mensaje 64: categorías del filtro de preguntas frecuentes (mayúscula solo al inicio, como se escribe en español). */
-    preguntasCategorias: { todos: 'Todos', general: 'General', niveles: 'Niveles escolares', soporte: 'Soporte', marca: 'Sobre la marca' } as Record<'todos' | CategoriaPregunta, string>,
+    preguntasCategorias: { todos: 'Todos', general: 'General', niveles: 'Niveles escolares', soporte: 'Puesta en marcha', marca: 'Sobre la marca' } as Record<'todos' | CategoriaPregunta, string>,
     preguntasFiltro: 'Filtrar preguntas por categoría',
     /** Mensaje 79: contenido propio de /preguntas-frecuentes (la sección del inicio no lo muestra). `detalle[i]` amplía
      *  la respuesta i de `preguntas` con datos que el sitio ya dice (definición, módulos, niveles, campus, registro,
@@ -329,9 +329,9 @@ const es = {
         'Aquí respondemos con más detalle las dudas más comunes sobre EDUGRID: qué hace, para qué escuelas es, cómo se distingue de otros proyectos, qué incluye el campus virtual y cómo empezar en tu escuela.',
       detalle: [
         'Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, asistencia, pagos y comunicación con las familias. Se organiza en cuatro módulos: Académico (planeación, tareas, calificaciones y seguimiento), Alumnado (horario, tareas, calificaciones y credencial QR), Asistencia (pase de lista, entradas y salidas en tiempo real, avisos a las familias y bitácora) y Administración (usuarios y roles, cobros con recibo, aulas y espacios, y el tablero de la dirección).',
-        'Al registrar tu escuela eliges los niveles que atiende. La dirección da de alta al personal y asigna a cada quien un rol con los permisos que necesita; docentes publican tareas y capturan calificaciones y asistencia; estudiantes y familias consultan horario, tareas y calificaciones, y las familias reciben un aviso cuando su hija o hijo entra o sale de la escuela.',
+        'Al registrar tu escuela eliges los niveles que atiende. La dirección da de alta al personal y asigna a cada quien un rol con los permisos que necesita; el personal docente publica tareas y captura calificaciones y asistencia; estudiantes y familias consultan horario, tareas y calificaciones, y las familias reciben un aviso cuando su hija o hijo entra o sale de la escuela.',
         'El sitio oficial de EDUGRID es edugrid.mx. Cada escuela entra desde su propia dirección dentro del mismo dominio (nombre.edugrid.mx).',
-        'El campus virtual se puede contratar solo o junto con la gestión escolar, al mismo precio por alumno en los dos casos; el monto está en la página de precios. En él, docentes publican materiales y tareas, y el alumnado entrega en línea.',
+        'El campus virtual se puede contratar solo o junto con la gestión escolar, al mismo precio por alumno en los dos casos; el monto está en la página de precios. En él, el personal docente publica materiales y tareas, y el alumnado entrega en línea.',
         'El registro tiene 4 pasos: Escuela, Administración, Cargar datos y Resumen. Al terminar, tu escuela tiene 30 días de prueba gratis, sin tarjeta. Subir tus listas desde Excel es opcional: cada persona con correo recibe una invitación, y también puedes hacerlo después desde Alumnado, Docentes o Familias. La migración de tu alumnado, docentes, familias y grupos desde Excel está incluida en la implementación. Si prefieres conocer la plataforma antes, abre la demostración con datos de ejemplo.',
       ] as string[],
     },
@@ -376,7 +376,7 @@ const es = {
         imagen: 'Docente con lentes y tableta señalando una pantalla con un birrete y gráficas de avance',
       },
       alumnos: {
-        descripcion: 'Un espacio para la comunidad estudiantil donde pueden consultar, realizar y dar seguimiento a sus actividades.',
+        descripcion: 'Un espacio para la comunidad estudiantil donde puede consultar, realizar y dar seguimiento a sus actividades.',
         funciones: [
           { nombre: 'Horario', texto: 'Cada estudiante ve su horario de la semana con materias, docentes y recesos.', captura: 'Horario semanal de una alumna de 4° de primaria' },
           { nombre: 'Tareas', texto: 'Sus tareas pendientes de entregar, con la materia y la fecha de entrega.', captura: 'Lista de tareas pendientes de una alumna' },
@@ -386,7 +386,7 @@ const es = {
         imagen: 'Dos estudiantes con mochila, uno con el pulgar arriba y otra con una tableta, frente a una pantalla con su perfil y calendario',
       },
       asistencia: {
-        descripcion: 'Control y registro de la asistencia escolar del alumnado y el personal en tiempo real.',
+        descripcion: 'Control y registro de la asistencia escolar del alumnado en tiempo real.',
         funciones: [
           { nombre: 'Registro', texto: 'Pase de lista por grupo y fecha: asistió, retardo, falta o justificada, con la entrada por QR ya marcada.', captura: 'Pase de lista de 4° de primaria A' },
           { nombre: 'Reportes', texto: 'Quién está dentro, quién salió y quién no tiene registro hoy, por grupo y en tiempo real.', captura: 'Entradas y salidas del día con el escáner de credenciales' },
@@ -396,12 +396,12 @@ const es = {
         imagen: 'Docente con lentes y tableta frente a una lista de asistencia con palomitas y un lector de credenciales QR',
       },
       administracion: {
-        descripcion: 'Centraliza la gestión institucional, recursos y procesos administrativos de tu escuela.',
+        descripcion: 'Centraliza la gestión institucional, los recursos y los procesos administrativos de tu escuela.',
         funciones: [
           { nombre: 'Usuarios', texto: 'Da de alta al personal y asigna a cada quien un rol con los permisos que necesita.', captura: 'Roles y permisos del personal' },
           { nombre: 'Procesos', texto: 'Cobros, cuotas y pagos de las familias en un solo lugar, cada pago con su recibo.', captura: 'Pagos y cuotas: adeudos, cobranza del mes y alumnado con saldo vencido' },
-          { nombre: 'Recursos', texto: 'Administra las aulas y espacios de la escuela: su cupo y el grupo que los ocupa.', captura: 'Aulas y espacios de la escuela con su cupo' },
-          { nombre: 'Reportes', texto: 'Un tablero con el alumnado activo, la asistencia, cobranza y adeudos; cada cifra abre su detalle.', captura: 'Tablero de la dirección con alumnado, asistencia y cobranza' },
+          { nombre: 'Recursos', texto: 'Administra las aulas y los espacios de la escuela: su cupo y el grupo que los ocupa.', captura: 'Aulas y espacios de la escuela con su cupo' },
+          { nombre: 'Reportes', texto: 'Un tablero con el alumnado activo, la asistencia, la cobranza y los adeudos; cada cifra abre su detalle.', captura: 'Tablero de la dirección con alumnado, asistencia y cobranza' },
         ],
         imagen: 'Administradora en su escritorio con una laptop, frente a una pantalla con un engrane y gráficas',
       },
@@ -754,7 +754,7 @@ const en: Textos = {
       {
         categoria: 'niveles',
         pregunta: 'Which schools is EDUGRID for?',
-        respuesta: 'For schools in Mexico, public and private, from early childhood education through higher education: nursery, kindergarten, primary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
+        respuesta: 'For schools in Mexico, public and private, from early childhood education through higher education: nursery, kindergarten, elementary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
       },
       {
         categoria: 'marca',
@@ -764,7 +764,7 @@ const en: Textos = {
       {
         categoria: 'general',
         pregunta: 'Does EDUGRID include a virtual campus?',
-        respuesta: 'Yes, as an optional module: the virtual campus brings together courses with materials, assignments and grades so the school can also exist online. Only students and staff registered by the school itself can enter.',
+        respuesta: 'Yes, as an optional module: the virtual campus brings together courses with materials, homework and grades so the school can also exist online. Only people the school itself registers can sign in.',
       },
       {
         categoria: 'soporte',
@@ -772,16 +772,16 @@ const en: Textos = {
         respuesta: 'You can register your school from this page and get to know the platform with your own groups. Migrating your data from Excel is included in the implementation.',
       },
     ],
-    preguntasCategorias: { todos: 'All', general: 'General', niveles: 'School levels', soporte: 'Support', marca: 'About the brand' },
+    preguntasCategorias: { todos: 'All', general: 'General', niveles: 'School levels', soporte: 'Getting started', marca: 'About the brand' },
     preguntasFiltro: 'Filter questions by category',
     preguntasPagina: {
       intro:
         'Here we answer the most common questions about EDUGRID in more detail: what it does, which schools it is for, how it differs from other projects, what the virtual campus includes and how to get started at your school.',
       detalle: [
-        'It brings school administration together in one place: students, teachers, grades, attendance, payments and communication with families. It is organized in four modules: Academics (planning, assignments, grades and follow-up), Students (schedule, assignments, grades and QR ID card), Attendance (roll call, real-time check-ins and check-outs, notices to families and activity log) and Administration (users and roles, payments with receipts, classrooms and spaces, and the leadership dashboard).',
-        'When you register your school you choose the levels it serves. Leadership adds staff and gives each person a role with the permissions they need; teachers post assignments and record grades and attendance; students and families see schedules, assignments and grades, and families get a notice when their child enters or leaves school.',
+        'It brings school administration together in one place: students, teachers, grades, attendance, payments and communication with families. It is organized in four modules: Academics (planning, homework, grades and follow-up), Students (schedule, homework, grades and QR ID card), Attendance (daily attendance, real-time arrivals and departures, notices to families and activity log) and Administration (users and roles, payments with receipts, classrooms and spaces, and the leadership dashboard).',
+        'When you register your school you choose the levels it serves. Leadership adds staff and gives each person a role with the permissions they need; teachers post homework and record grades and attendance; students and families see schedules, homework and grades, and families get a notice when their child enters or leaves school.',
         'The official EDUGRID website is edugrid.mx. Each school signs in from its own address within the same domain (name.edugrid.mx).',
-        'The virtual campus can be purchased on its own or together with school management, at the same price per student either way; the amount is on the pricing page. In it, teachers post materials and assignments, and students submit online.',
+        'Your school can purchase the virtual campus on its own or together with school management, at the same price per student either way; the amount is on the pricing page. In it, teachers post materials and homework, and students submit online.',
         'Registration has 4 steps: School, Administrator, Load data and Summary. When you finish, your school gets a 30-day free trial, no card required. Uploading your lists from Excel is optional: each person with an email receives an invitation, and you can also do it later from Students, Teachers or Families. Migrating your students, teachers, families and groups from Excel is included in the implementation. If you would rather get to know the platform first, open the demo with sample data.',
       ],
     },
@@ -809,10 +809,10 @@ const en: Textos = {
       funcionSiguiente: 'Next feature',
       posicionFuncion: (funcion: string, n: number, total: number) => `${funcion}, feature ${n} of ${total}`,
       academico: {
-        descripcion: 'Manage and follow up on the whole learning process, end to end.',
+        descripcion: 'Manage and follow the whole learning process from start to finish.',
         funciones: [
           { nombre: 'Planning', texto: 'Organize the school year on one calendar: events, terms and homework due dates for every group.', captura: 'School calendar with events, terms and homework' },
-          { nombre: 'Homework', texto: 'Post homework by group and subject, with instructions and a due date. Students and families see it right away.', captura: 'Homework posted by the teacher and the form to create a new one' },
+          { nombre: 'Homework', texto: 'Post homework by group and subject, with instructions and a due date. Students and families see it right away and submit online.', captura: 'Homework posted by the teacher and the form to create a new one' },
           { nombre: 'Grades', texto: 'Enter grades by group, subject and term, and export them whenever you need.', captura: 'Grade entry for 4th grade A, Spanish, first term' },
           { nombre: 'Follow-up', texto: 'See each student’s record: general details, family, recent attendance and ID card.', captura: 'A student’s record with general details, family and recent attendance' },
         ],
@@ -829,7 +829,7 @@ const en: Textos = {
         imagen: 'Two students with backpacks, one giving a thumbs up and one holding a tablet, in front of a screen with their profile and calendar',
       },
       asistencia: {
-        descripcion: 'Real-time tracking and recording of school attendance for students and staff.',
+        descripcion: 'Real-time tracking and recording of student attendance.',
         funciones: [
           { nombre: 'Check-in', texto: 'Take attendance by group and date: present, late, absent or excused, with QR arrivals already marked.', captura: 'Attendance for 4th grade A' },
           { nombre: 'Reports', texto: 'Who is in, who has left and who has no record today, by group and in real time.', captura: 'The day’s arrivals and departures with the ID card scanner' },
@@ -868,7 +868,7 @@ const en: Textos = {
       'It brings school administration together in one place: students, teachers, grades, attendance, payments and communication with families, with the virtual campus as an optional module.',
     paraQuienTitulo: 'Which schools it is for',
     paraQuien:
-      'For schools in Mexico, public and private, from early childhood education through higher education: nursery, kindergarten, primary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
+      'For schools in Mexico, public and private, from early childhood education through higher education: nursery, kindergarten, elementary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
     sitioTitulo: 'Where to find us',
     sitio: 'The official EDUGRID website is edugrid.mx. Each school signs in from its own address within the same domain (name.edugrid.mx).',
     distincionTitulo: 'Not to be confused with other projects',
