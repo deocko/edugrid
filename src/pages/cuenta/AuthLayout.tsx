@@ -32,7 +32,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className="acceso min-h-dvh bg-bg lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" data-acceso>
       {css && <style data-marca-acceso>{css}</style>}
-      <header className="relative border-b border-line bg-surface text-heading lg:sticky lg:border-r lg:border-b-0 dark:border-transparent dark:bg-nav dark:text-white lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-center">
+      <header className="relative border-b border-line bg-bg text-heading lg:sticky lg:border-r lg:border-b-0 dark:border-transparent dark:bg-nav dark:text-white lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-center">
         <div className={`mx-auto flex ${ancho} flex-col gap-3 px-4 pt-16 pb-16 sm:pt-8 lg:w-full lg:max-w-xl lg:gap-5 lg:px-12 lg:py-16`}>
           <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line lg:top-6 lg:right-6 dark:ring-0" data-tema-acceso>
             <IdiomaSwitch />

@@ -64,7 +64,7 @@ const pesos = (n: number) => n.toLocaleString('es-MX', { style: 'currency', curr
 function MarcoPlataforma({ children, acciones }: { children: ReactNode; acciones?: ReactNode }) {
   return (
     <div className="min-h-dvh bg-bg" data-marco-plataforma>
-      <header className="border-b border-line bg-surface">
+      <header className="border-b border-line bg-bg dark:bg-surface">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Logo height={32} tone="auto" />

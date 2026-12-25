@@ -3,13 +3,16 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Paleta del Manual de Identidad EDUGRID v1.0 (nov 2026)
-  Marino #101D32 · Eléctrico #1769D2 · Cyan #35C5D9 · Cloud #F3F6FA · Blanco #FFFFFF · Texto #243247
+  Paleta del Manual de Identidad EDUGRID v2.0 (solo los HEX oficiales)
+  Marino #101D32 · Eléctrico #1769D2 · Cian #35C5D9 · Nube #F3F6FA · Blanco #FFFFFF · Texto #243247
+  Mensaje 83, jerarquía en claro: nube en el fondo, encabezados, pies y panel del acceso; las tarjetas y campos van en
+  #F9FBFD (mitad nube, mitad blanco) y se separan con la sombra y la línea suave. El blanco puro queda para texto sobre
+  color, placas de logos de escuela, códigos QR y documentos.
   Los tokens semánticos cambian en modo oscuro para mantener contraste AA.
 */
 :root {
   --c-bg: #f3f6fa;
-  --c-surface: #ffffff;
+  --c-surface: #f9fbfd;
   --c-surface-2: #eef2f7;
   --c-ink: #243247;
   --c-heading: #101d32;
@@ -34,7 +37,7 @@
   --c-focus: #1769d2;
   /* Borde de campos del acceso: 3:1 contra la superficie (WCAG 1.4.11). */
   --c-control: #7b8798;
-  /* Acento de texto de las páginas públicas: 7:1 sobre blanco y #F3F6FA en claro (Mensaje 39), sobre marino en oscuro. */
+  /* Acento de texto de las páginas públicas: 7:1 sobre nube y tarjetas en claro (Mensaje 39), sobre marino en oscuro. */
   --c-acento-publico: #185962;
   color-scheme: light;
   /* Sin internet (o mientras carga Google Fonts) se usa la letra del sistema. */
@@ -184,12 +187,17 @@ body {
 .subj-indigo { --s: #3f51b5; --s-ink: #2c3a8c; --s-dk: #8d9bea; --s-ink-dk: #d3d9f8; }
 .subj-gris { --s: #64748b; --s-ink: #3f4b5c; --s-dk: #a3b0c2; --s-ink-dk: #dbe2eb; }
 .dark [class*='subj-'], .dark[class*='subj-'] { --s: var(--s-dk); --s-ink: var(--s-ink-dk); }
-[class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 10%, var(--c-surface)); }
+/* En claro el pastel se mezcla con blanco, no con la tarjeta: sobre un tono más oscuro el enlace azul baja de 4.5:1. */
+[class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 10%, #ffffff); }
 .dark [class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 20%, var(--c-surface)); }
 
 /* Tarjetas de la app: fondo pastel del color de la sección (o del color propio de la tarjeta).
    Va en la capa de componentes para que las utilidades (bordes de aviso, etc.) la puedan ajustar. */
 @layer components {
+  /* La escuela eligió tarjetas «Blanco» en Marca: se respeta el blanco puro (en oscuro, la superficie de siempre). */
+  :root:not(.dark) .tarjetas-blancas {
+    --s-bg: #ffffff;
+  }
   .card-tint {
     background-color: var(--s-bg, var(--c-surface));
     border-color: color-mix(in srgb, var(--s, var(--c-line)) 22%, var(--c-line));
