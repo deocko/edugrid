@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Isotipo, Logo } from '../../brand/Logo'
+import { Isotipo } from '../../brand/Logo'
+import { LogoAnimado } from '../../brand/LogoAnimado'
 import { Icon } from '../../components/Icon'
 import { IdiomaSwitch } from '../../components/IdiomaSwitch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
@@ -25,7 +26,7 @@ export function EncabezadoPublico() {
     <header className="sticky top-0 z-30 border-b border-line bg-surface text-heading shadow-md dark:border-transparent dark:bg-nav dark:text-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         <Link to="/" className="order-1 inline-flex shrink-0 no-underline" aria-label="EDUGRID">
-          <Logo height={34} tone="auto" />
+          <LogoAnimado height={34} lugar="publico" />
         </Link>
         {/* Celular: logo + «Iniciar sesión» arriba; lema e interruptores en la segunda fila. */}
         <span aria-hidden="true" className="order-3 basis-full sm:hidden" />
