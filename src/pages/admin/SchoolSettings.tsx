@@ -209,7 +209,7 @@ function IdentityForm() {
 
         <div>
           <p className="mb-2 text-sm font-semibold text-heading">Así lo verán todos</p>
-          <div className="overflow-hidden rounded-2xl border border-line bg-[#f3f6fa] text-[#243247]" aria-label="Vista previa de la marca">
+          <div className="overflow-hidden rounded-2xl border border-line bg-[#e6f4f7] text-[#243247]" aria-label="Vista previa de la marca">
             <div className="flex items-center gap-3 px-4 py-3" style={{ background: t.nav }}>
               {draft.logo ? (
                 <span className="rounded-lg bg-white px-2 py-1"><img src={draft.logo} alt="" className="h-7 max-w-[9rem] object-contain" /></span>
@@ -227,7 +227,7 @@ function IdentityForm() {
               </div>
               <span className="inline-block rounded-full px-2 py-0.5 text-xs font-bold text-[#101d32]" style={{ background: draft.accent }}>Nuevo</span>
             </div>
-            <div className="flex items-center justify-center gap-1.5 border-t border-[#e1e7ef] bg-[#f9fbfd] py-2 text-xs text-[#4b5b72]">
+            <div className="flex items-center justify-center gap-1.5 border-t border-[#d5e3e7] bg-[#f9fbfd] py-2 text-xs text-[#4b5b72]">
               {draft.logo ? (
                 <>
                   by <Logo height={12} tone="color" />

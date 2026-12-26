@@ -29,7 +29,7 @@ export function AccesosRapidos({ titulo, items, grande = false, className = '' }
       <h2 className="mb-2 text-sm font-bold text-muted">{titulo}</h2>
       <ul className={`grid grid-cols-2 gap-3 ${grande ? 'xl:grid-cols-4' : 'lg:grid-cols-4'}`}>
         {items.map((it) => {
-          const clase = `subj-${it.color} group relative isolate flex h-full overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--s)_24%,var(--c-line))] bg-[var(--s-bg)] text-left no-underline shadow-sm transition hover:shadow-md hover:ring-1 hover:ring-[var(--s)] ${
+          const clase = `subj-${it.color} group relative isolate flex h-full overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--s)_24%,var(--c-line))] bg-[var(--s-card)] text-left no-underline shadow-sm transition hover:shadow-md hover:ring-1 hover:ring-[var(--s)] ${
             grande ? 'min-h-44 flex-col p-4 sm:p-5' : 'items-center gap-3 p-3 sm:p-4'
           }`
           const contenido = (

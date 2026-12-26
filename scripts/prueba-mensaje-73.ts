@@ -58,7 +58,7 @@ const colores = (svg: string) => [...new Set([...svg.matchAll(/fill="(#[0-9A-Fa-
   assert.ok(m.description.startsWith(LEMA), 'la descripción empieza con el lema')
   assert.match(m.description, /escuelas en México, públicas y privadas, de educación inicial a superior/)
   assert.ok(!/demo/i.test(m.description), 'sin «versión demo» en la descripción')
-  assert.deepEqual([m.theme_color, m.background_color], ['#101D32', '#F3F6FA'], 'marino y cloud del manual')
+  assert.deepEqual([m.theme_color, m.background_color], ['#101D32', '#E6F4F7'], 'marino del manual y fondo «Brisa turquesa»')
   assert.deepEqual([m.id, m.start_url, m.scope, m.display, m.lang], ['./', './', './', 'standalone', 'es-MX'])
   const iconos = m.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes}/${i.purpose}`)
   for (const t of ['48x48/any', '96x96/any', '144x144/any', '192x192/any', '256x256/any', '384x384/any', '512x512/any', '192x192/maskable', '512x512/maskable', 'any/any'])

@@ -55,7 +55,7 @@ export interface BrandTokens {
    */
   accentOnHero: string
   /**
-   * Mensaje 39: el mismo acento de texto, pero para las páginas públicas en modo claro (nube #F3F6FA
+   * Mensaje 39: el mismo acento de texto, pero para las páginas públicas en modo claro (fondo #E6F4F7
    * y tarjetas #F9FBFD). También a 7:1; si no llega, se oscurece conservando el tono.
    */
   accentOnLight: string
@@ -70,9 +70,9 @@ const SURFACE_DARK = '#101d32'
 const TARJETAS_OSCURO = ['#6aa8f0', '#f07a7e', '#5fcf8f', '#f5a35e', '#b096f0', '#4fc9d9', '#ef86bb', '#e8bd45', '#8d9bea', '#a3b0c2']
 
 /** Fondos claros de la app sobre los que van enlaces y cifras con el color principal. */
-const SUPERFICIES_CLARAS = ['#f9fbfd', '#f3f6fa', '#eef2f7']
+const SUPERFICIES_CLARAS = ['#f9fbfd', '#e6f4f7', '#e2f0f3']
 /** Fondos de las páginas públicas en modo claro (Mensaje 39). */
-const FONDOS_PUBLICOS_CLAROS = ['#f9fbfd', '#f3f6fa']
+const FONDOS_PUBLICOS_CLAROS = ['#f9fbfd', '#e6f4f7']
 /** Fondos oscuros donde van enlaces: superficies de la app y tarjetas pastel (20 % del tono, como `.dark [class*='subj-']`). */
 const SUPERFICIES_OSCURAS = [SURFACE_DARK, '#0a1322', '#172742', ...TARJETAS_OSCURO.map((c) => mix(SURFACE_DARK, c, 0.2))]
 

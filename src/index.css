@@ -5,19 +5,20 @@
 /*
   Paleta del Manual de Identidad EDUGRID v2.0 (solo los HEX oficiales)
   Marino #101D32 · Eléctrico #1769D2 · Cian #35C5D9 · Nube #F3F6FA · Blanco #FFFFFF · Texto #243247
-  Mensaje 83, jerarquía en claro: nube en el fondo, encabezados, pies y panel del acceso; las tarjetas y campos van en
-  #F9FBFD (mitad nube, mitad blanco) y se separan con la sombra y la línea suave. El blanco puro queda para texto sobre
-  color, placas de logos de escuela, códigos QR y documentos.
+  Mensaje 85, «Brisa turquesa», jerarquía en claro: #E6F4F7 (turquesa grisáceo tenue, derivado del cian) en el fondo,
+  encabezados, pies y panel del acceso; las tarjetas y campos van en #F9FBFD y se separan con la sombra y la línea suave.
+  surface-2 y line son ese mismo fondo con 2 % y 8 % de marino. El blanco puro queda para texto sobre color, placas de
+  logos de escuela, códigos QR y documentos.
   Los tokens semánticos cambian en modo oscuro para mantener contraste AA.
 */
 :root {
-  --c-bg: #f3f6fa;
+  --c-bg: #e6f4f7;
   --c-surface: #f9fbfd;
-  --c-surface-2: #eef2f7;
+  --c-surface-2: #e2f0f3;
   --c-ink: #243247;
   --c-heading: #101d32;
   --c-muted: #4b5b72;
-  --c-line: #e1e7ef;
+  --c-line: #d5e3e7;
   --c-primary: #1769d2;
   --c-primary-hover: #1258b3;
   --c-on-primary: #ffffff;
@@ -37,7 +38,7 @@
   --c-focus: #1769d2;
   /* Borde de campos del acceso: 3:1 contra la superficie (WCAG 1.4.11). */
   --c-control: #7b8798;
-  /* Acento de texto de las páginas públicas: 7:1 sobre nube y tarjetas en claro (Mensaje 39), sobre marino en oscuro. */
+  /* Acento de texto de las páginas públicas: 7:1 sobre el fondo y las tarjetas en claro (Mensaje 39), sobre marino en oscuro. */
   --c-acento-publico: #185962;
   color-scheme: light;
   /* Sin internet (o mientras carga Google Fonts) se usa la letra del sistema. */
@@ -190,6 +191,10 @@ body {
 /* En claro el pastel se mezcla con blanco, no con la tarjeta: sobre un tono más oscuro el enlace azul baja de 4.5:1. */
 [class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 10%, #ffffff); }
 .dark [class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 20%, var(--c-surface)); }
+/* Mensaje 85: --s-card es el pastel de las tarjetas completas. En claro va a la mitad que el de las etiquetas para
+   que siempre sea más claro que el fondo turquesa (al 10 % la tarjeta turquesa era casi igual al fondo). */
+[class*='subj-'] { --s-card: color-mix(in srgb, var(--s) 5%, #ffffff); }
+.dark [class*='subj-'] { --s-card: var(--s-bg); }
 
 /* Tarjetas de la app: fondo pastel del color de la sección (o del color propio de la tarjeta).
    Va en la capa de componentes para que las utilidades (bordes de aviso, etc.) la puedan ajustar. */
@@ -197,10 +202,15 @@ body {
   /* La escuela eligió tarjetas «Blanco» en Marca: se respeta el blanco puro (en oscuro, la superficie de siempre). */
   :root:not(.dark) .tarjetas-blancas {
     --s-bg: #ffffff;
+    --s-card: #ffffff;
   }
   .card-tint {
-    background-color: var(--s-bg, var(--c-surface));
+    background-color: var(--s-card, var(--c-surface));
     border-color: color-mix(in srgb, var(--s, var(--c-line)) 22%, var(--c-line));
+  }
+  /* Sitio público y acceso en claro: tarjetas en #F9FBFD; el color de cada módulo queda en el borde, el ícono y la barra. */
+  :root:not(.dark) .acceso .card-tint {
+    background-color: var(--c-surface);
   }
 }
 
@@ -249,6 +259,7 @@ html.a11y-contraste [class*='subj-'] {
   --s: #ffffff !important;
   --s-ink: #ffffff !important;
   --s-bg: var(--c-surface) !important;
+  --s-card: var(--c-surface) !important;
 }
 html.a11y-contraste .card-tint {
   border-color: var(--c-line);

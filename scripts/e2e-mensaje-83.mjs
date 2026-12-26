@@ -1,4 +1,4 @@
-// Mensaje 83: fondo nube (#F3F6FA) en lugar de blanco. En el navegador, a 390 y 1280 px, en claro y oscuro:
+// Mensajes 83 y 85: fondo «Brisa turquesa» (#E6F4F7) en lugar de blanco. En el navegador, a 390 y 1280 px, en claro y oscuro:
 // fondo de cada página, blanco puro que queda en pantalla, contraste AA de textos e íconos y desplazamiento horizontal.
 // Uso: npm run build && npx vite preview; node scripts/e2e-mensaje-83.mjs (QA_URL y QA_OUT opcionales).
 import { createRequire } from 'node:module'
@@ -17,7 +17,7 @@ const SESION = {
 const PUBLICAS = ['/', '/quienes-somos', '/precios', '/preguntas-frecuentes', '/modulo/academico', '/modulo/alumnos', '/modulo/asistencia', '/modulo/administracion', '/iniciar-sesion', '/demo', '/registro-escuela', '/terminos', '/aviso-privacidad', '/accesibilidad', '/no-existe']
 const INTERNAS = [['admin', '/admin'], ['admin', '/admin/alumnos'], ['admin', '/admin/configuracion'], ['admin', '/chat'], ['familia', '/familia'], ['familia', '/familia/pagos'], ['familia', '/avisos'], ['familia', '/perfil']]
 const RUTAS = [...PUBLICAS.map((r) => [null, r]), ...INTERNAS]
-const FONDO = { light: 'rgb(243, 246, 250)', dark: 'rgb(10, 19, 34)' }
+const FONDO = { light: 'rgb(230, 244, 247)', dark: 'rgb(10, 19, 34)' }
 /** Porcentaje máximo de blanco puro en una página pública clara (ilustraciones y texto de botones incluidos). */
 const MAX_BLANCO = 5
 
@@ -43,12 +43,15 @@ async function recorrer(tema, ancho) {
       oscuro: document.documentElement.classList.contains('dark'),
       sobra: document.documentElement.scrollWidth - innerWidth,
       logo: !!document.querySelector('[data-logo], .logo-animado, svg'),
+      // Tarjetas públicas con otro fondo que #F9FBFD (Mensaje 85).
+      tarjetas: [...document.querySelectorAll('.acceso .card-tint, [data-inicio-contacto]')].filter((e) => getComputedStyle(e).backgroundColor !== 'rgb(249, 251, 253)').length,
       // Bandas de lado a lado (encabezado, pie, secciones) con blanco puro.
       bandas: [...document.querySelectorAll('header, footer, section, main, nav')].filter((e) => e.getBoundingClientRect().width > innerWidth * 0.4 && getComputedStyle(e).backgroundColor === 'rgb(255, 255, 255)').length,
     }))
     if (r.oscuro !== (tema === 'dark')) fallos.push(`${donde}: no aplicó el tema`)
     if (r.fondo !== FONDO[tema]) fallos.push(`${donde}: fondo ${r.fondo}`)
     if (r.sobra > 0) fallos.push(`${donde}: desplazamiento horizontal de ${r.sobra}px`)
+    if (tema === 'light' && r.tarjetas) fallos.push(`${donde}: ${r.tarjetas} tarjetas sin #F9FBFD`)
     if (r.bandas) fallos.push(`${donde}: ${r.bandas} bandas en blanco puro`)
     if (!r.logo) fallos.push(`${donde}: sin logotipo`)
     for (const m of await medir(page)) fallos.push(`${donde}: ${m.tipo} «${m.texto}» ${m.contraste}:1 (mín ${m.min}) ${m.fg} sobre ${m.bg}`)
@@ -81,4 +84,4 @@ if (fallos.length) {
   console.error(`✗ ${fallos.length} fallos:\n  ${fallos.join('\n  ')}`)
   process.exit(1)
 }
-console.log('✓ Mensaje 83: fondo nube, sin blanco dominante, contraste AA y sin desbordes a 390 y 1280 px, en claro y oscuro')
+console.log('✓ Mensaje 85: fondo «Brisa turquesa», sin blanco dominante, contraste AA y sin desbordes a 390 y 1280 px, en claro y oscuro')

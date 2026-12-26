@@ -202,7 +202,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 /** Tarjeta del inicio con ícono de color, título, contador opcional y enlace a la sección. */
 function HomeCard({ color, icon, title, count, link, children }: { color: string; icon: IconName; title: string; count?: number; link: { to: string; label: string }; children: ReactNode }) {
   return (
-    <section aria-label={title} className={`${color} relative isolate overflow-hidden rounded-3xl border border-[color-mix(in_srgb,var(--s)_22%,var(--c-line))] bg-[var(--s-bg)] p-4 shadow-sm sm:p-5`}>
+    <section aria-label={title} className={`${color} relative isolate overflow-hidden rounded-3xl border border-[color-mix(in_srgb,var(--s)_22%,var(--c-line))] bg-[var(--s-card)] p-4 shadow-sm sm:p-5`}>
       <div aria-hidden="true" className="pointer-events-none absolute -top-6 -right-6 -z-10 rotate-12 text-[var(--s)] opacity-[0.12] dark:opacity-[0.16]">
         <Icon name={icon} size={150} />
       </div>
