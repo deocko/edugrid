@@ -317,6 +317,28 @@ export const barFor = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
   return elegidos
 }
 
+/**
+ * Mensaje 88 — modo sencillo: lo esencial de cada perfil, en secciones que ya existen. No da acceso: quien las usa
+ * vuelve a preguntar los permisos. La lista con nombres y botones está en src/lib/esenciales.ts.
+ */
+export const RUTAS_ESENCIALES: Record<Role, string[]> = {
+  admin: ['/admin/alumnos', '/pagos', '/avisos', '/admin/escuela'],
+  docente: ['/docente/asistencia', '/docente/tareas', '/avisos'],
+  familia: ['/familia/pagos', '/avisos'],
+  alumno: ['/alumno/tareas', '/alumno/horario', '/avisos', '/alumno/calificaciones'],
+}
+
+/**
+ * Barra de abajo en modo sencillo: Inicio y Avisos (lo demás ya está en los botones grandes del inicio). El personal
+ * con rol que no tiene ese inicio ve ahí sus secciones esenciales. «Más»/«Configuración» la agrega el marco.
+ */
+export const barraSencilla = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
+  const items = navFor(who, tx)
+  const inicio = homeFor(who)
+  const rutas = inicio === `/${who.role}` ? [inicio, '/avisos'] : [...new Set([inicio, ...RUTAS_ESENCIALES[who.role]])]
+  return rutas.map((r) => items.find((i) => i.to === r)).filter((i): i is NavItem => !!i).slice(0, 3)
+}
+
 /** Inicio de cada sesión: el personal con rol entra a la primera sección que puede abrir. */
 export const homeFor = (who: QuienNavega): string =>
   // Mensaje 48: con solo campus, todos los perfiles entran al Campus.

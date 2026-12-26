@@ -57,7 +57,7 @@ export function AttendancePage() {
 
   return (
     <>
-      <PageHeader title="Pase de lista" subtitle={formatDateLong(date)} />
+      <PageHeader title="Pase de lista" corto="Asistencia" subtitle={formatDateLong(date)} dato />
       <Card className="mb-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Grupo">
@@ -67,7 +67,7 @@ export function AttendancePage() {
               </Select>
             )}
           </Field>
-          <Field label="Fecha">{(id) => <DateInput id={id} value={date} max={todayISO()} onChange={(v) => { if (!v) return; setDate(v); setDraft({}); setSaved('') }} />}</Field>
+          <div data-extra={date === todayISO() ? '' : undefined}><Field label="Fecha">{(id) => <DateInput id={id} value={date} max={todayISO()} onChange={(v) => { if (!v) return; setDate(v); setDraft({}); setSaved('') }} />}</Field></div>
         </div>
       </Card>
       {!allowed ? (
@@ -84,7 +84,7 @@ export function AttendancePage() {
           }
         >
           {weekend && <div className="mb-3"><Notice tone="aviso">La fecha elegida es fin de semana.</Notice></div>}
-          <p className="mb-3 text-sm text-muted" role="status">
+          <p className="mb-3 text-sm text-muted" role="status" data-extra="">
             {recorded === 0
               ? 'Aún no se ha pasado lista en esta fecha.'
               : `${recorded} de ${plural(students.length, 'estudiante', 'estudiantes')} con asistencia registrada${fromQr.size ? `, ${fromQr.size} por su entrada con QR` : ''}. Puedes corregirla y guardar.`}
@@ -98,11 +98,11 @@ export function AttendancePage() {
                     <p className="font-semibold text-heading">{studentName(s)}</p>
                     {(() => {
                       const entry = checkinsOfDay(db, s.id, date).find((c) => c.type === 'entrada')
-                      return entry ? <p className="text-xs text-muted">Entró {entry.at.slice(11, 16)} con QR{fromQr.has(s.id) && !draft[s.id] ? ' · marcado automáticamente' : ''}</p> : null
+                      return entry ? <p className="text-xs text-muted" data-extra="">Entró {entry.at.slice(11, 16)} con QR{fromQr.has(s.id) && !draft[s.id] ? ' · marcado automáticamente' : ''}</p> : null
                     })()}
                   </div>
                 </div>
-                <div role="radiogroup" aria-label={`Asistencia de ${studentName(s)}`} className="grid grid-cols-4 gap-1.5 md:flex">
+                <div role="radiogroup" aria-label={`Asistencia de ${studentName(s)}`} className="grid grid-cols-4 gap-1.5 sencillo:grid-cols-2 md:flex">
                   {STATUSES.map((st) => {
                     const on = value(s.id) === st
                     return (
@@ -112,7 +112,7 @@ export function AttendancePage() {
                         role="radio"
                         aria-checked={on}
                         onClick={() => { setDraft({ ...draft, [s.id]: st }); setSaved('') }}
-                        className={`min-h-11 rounded-xl border px-2 text-xs font-semibold sm:text-sm ${on ? ACTIVE[st] : 'border-line bg-surface text-muted hover:bg-surface-2'}`}
+                        className={`min-h-11 rounded-xl border px-2 text-xs font-semibold sencillo:text-base sm:text-sm ${on ? ACTIVE[st] : 'border-line bg-surface text-muted hover:bg-surface-2'}`}
                       >
                         {st === 'justificada' ? 'Justificada' : ATT_LABEL[st]}
                       </button>

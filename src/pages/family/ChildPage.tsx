@@ -42,8 +42,8 @@ export function ChildPage() {
 
   return (
     <>
-      <PageHeader title={studentName(student)} subtitle={groupLabel(db, student.groupId)} />
-      <Tabs label="Información escolar" value={view} onChange={setView} options={[{ value: 'dia', label: 'Día a día' }, { value: 'calificaciones', label: 'Calificaciones' }, { value: 'asistencia', label: 'Asistencia' }, { value: 'tareas', label: 'Tareas' }, { value: 'horario', label: 'Horario' }, { value: 'pagos', label: 'Pagos' }]} />
+      <PageHeader title={studentName(student)} subtitle={groupLabel(db, student.groupId)} dato />
+      <div data-extra=""><Tabs label="Información escolar" value={view} onChange={setView} options={[{ value: 'dia', label: 'Día a día' }, { value: 'calificaciones', label: 'Calificaciones' }, { value: 'asistencia', label: 'Asistencia' }, { value: 'tareas', label: 'Tareas' }, { value: 'horario', label: 'Horario' }, { value: 'pagos', label: 'Pagos' }]} /></div>
       {view === 'dia' && <Card title={`Día a día de ${student.firstName}`} action={<LinkButton to="/familia/qr" variant="secundario" icon="qr">Ver su QR</LinkButton>}><DayLog db={db} studentId={student.id} /></Card>}
       {view === 'calificaciones' && <Card title="Boleta del ciclo 2026-2027" action={<ReportCardButton studentId={student.id} />}><GradesTable db={db} studentId={student.id} /></Card>}
       {view === 'asistencia' && <Card title={`Asistencia de ${student.firstName}`}><AttendanceList db={db} studentId={student.id} limit={20} /></Card>}
@@ -54,7 +54,7 @@ export function ChildPage() {
           ) : (
             <>
               {/* Mensaje 41: la familia entrega en nombre de su hija o hijo; queda registrado quién entregó. */}
-              <p className="mb-2 text-sm text-muted">Puedes entregar en nombre de {student.firstName} cuando la tarea se entrega en línea. Quedará registrado que la entregó su familia.</p>
+              <p className="mb-2 text-sm text-muted" data-extra="">Puedes entregar en nombre de {student.firstName} cuando la tarea se entrega en línea. Quedará registrado que la entregó su familia.</p>
               <ul className="divide-y divide-line">
                 {homework.map((h) => (
                   <li key={h.id} className="py-3">

@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { useEstadoPantalla } from '../../lib/regreso'
+import { useVista } from '../../lib/modoSencillo'
 import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Select, Textarea } from '../../components/ui'
 import { formatDate, formatDateTime, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, isPreschool, levelOfGroup, PRESCHOOL_SCALE, studentName, subjectName } from '../../lib/scope'
@@ -147,6 +149,9 @@ export function HomeworkPage() {
   const mine = db.assignments.filter((a) => a.teacherId === session.personId)
   const [form, setForm] = useState({ assignmentId: mine[0]?.id ?? '', title: '', description: '', dueDate: '', formats: ['texto', 'foto'] as FormatoEntrega[] })
   const [error, setError] = useState('')
+  // Mensaje 88: en modo sencillo primero se ven las tareas; el formulario se abre con «Nueva tarea».
+  const { sencillo } = useVista()
+  const [creando, setCreando] = useEstadoPantalla('nueva-tarea', false)
   const list = db.homework.filter((h) => h.teacherId === session.personId).sort((a, b) => b.dueDate.localeCompare(a.dueDate))
 
   const submit = async (e: FormEvent) => {
@@ -161,14 +166,15 @@ export function HomeworkPage() {
     )
     setForm({ ...form, title: '', description: '', dueDate: '' })
     setError('')
+    setCreando(false)
   }
 
   if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados">La dirección te asigna grupos en Ciclos y grupos → Materias y docentes. Cuando lo haga, podrás dejar tareas.</EmptyState>
   return (
     <>
-      <PageHeader title="Tareas" subtitle="Lo que dejes aquí lo ven el alumnado y sus familias. Aquí también revisas sus entregas." />
+      <PageHeader title="Tareas" subtitle="Lo que dejes aquí lo ven el alumnado y sus familias. Aquí también revisas sus entregas." actions={sencillo && !creando ? <Button icon="mas" onClick={() => setCreando(true)}>Nueva tarea</Button> : undefined} />
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Nueva tarea" className="h-fit lg:order-2">
+        <div data-extra={creando ? undefined : ''} className="lg:order-2"><Card title="Nueva tarea" className="h-fit">
           <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
             <Field label="Grupo y materia">
               {(id) => (
@@ -184,7 +190,7 @@ export function HomeworkPage() {
             {error && <Notice tone="peligro">{error}</Notice>}
             <Button type="submit" icon="mas" className="w-full">Publicar tarea</Button>
           </form>
-        </Card>
+        </Card></div>
         <Card title="Tareas publicadas" className="lg:col-span-2 lg:order-1">
           {list.length === 0 ? (
             <EmptyState icon="tareas" title="Aún no dejas tareas">Las tareas que dejes a este grupo aparecerán aquí con su fecha de entrega.</EmptyState>
@@ -203,8 +209,8 @@ export function HomeworkPage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-heading"><TituloEnlace to={rutaTarea(session, h)}>{h.title}</TituloEnlace></p>
                       <p className="text-sm text-muted">{groupLabel(db, h.groupId)} · <SubjectTag db={db} id={h.subjectId} /> · entrega {formatDate(h.dueDate)}</p>
-                      {h.description && <p className="mt-1 text-sm">{h.description}</p>}
-                      <p className="mt-1 text-xs text-muted">
+                      {h.description && <p className="mt-1 text-sm" data-extra="">{h.description}</p>}
+                      <p className="mt-1 text-xs text-muted" data-extra="">
                         {formatos.length ? `Se entrega como: ${formatos.map((f) => NOMBRE_FORMATO[f].toLowerCase()).join(', ')}` : 'Se entrega en clase (sin entrega en línea)'}
                         {h.closed ? ' · entregas cerradas' : ''}
                       </p>
@@ -220,14 +226,14 @@ export function HomeworkPage() {
                         <span data-ver-entregas={h.id}><LinkButton to={rutaTarea(session, h)} variant="secundario" icon="ojo">{porRevisar > 0 ? 'Revisar entregas' : 'Ver entregas'}</LinkButton></span>
                       )}
                       {formatos.length > 0 && !muestraCampus && (
-                        <Button variant="fantasma" icon={h.closed ? 'girar' : 'candado'} onClick={() => void act((repo) => repo.update('homework', h.id, { closed: !h.closed }), { action: h.closed ? 'Reabrió entregas' : 'Cerró entregas', detail: h.title })}>
+                        <Button data-extra="" variant="fantasma" icon={h.closed ? 'girar' : 'candado'} onClick={() => void act((repo) => repo.update('homework', h.id, { closed: !h.closed }), { action: h.closed ? 'Reabrió entregas' : 'Cerró entregas', detail: h.title })}>
                           {h.closed ? 'Reabrir entregas' : 'Cerrar entregas'}
                         </Button>
                       )}
                       {muestraCampus ? null : entregas.length === 0 ? (
-                        <Button variant="fantasma" onClick={() => void act((repo) => repo.remove('homework', h.id), { action: 'Eliminó tarea', detail: h.title })}>Eliminar</Button>
+                        <Button data-extra="" variant="fantasma" onClick={() => void act((repo) => repo.remove('homework', h.id), { action: 'Eliminó tarea', detail: h.title })}>Eliminar</Button>
                       ) : (
-                        <span className="inline-flex min-h-11 items-center gap-1 px-2 text-xs text-muted" title="Las tareas con entregas no se eliminan: las entregas quedan en el historial.">
+                        <span data-extra="" className="inline-flex min-h-11 items-center gap-1 px-2 text-xs text-muted" title="Las tareas con entregas no se eliminan: las entregas quedan en el historial.">
                           <Icon name="candado" size={14} /> Con entregas
                         </span>
                       )}

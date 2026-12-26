@@ -44,7 +44,7 @@ export function GrupoPage() {
                     <Avatar name={studentName(s)} src={avatarOf(s)} size={36} />
                     <span className="min-w-0">
                       <span className="block font-semibold text-heading">{studentName(s)}</span>
-                      <span className="block text-xs text-muted">Matrícula: {s.enrollmentId}</span>
+                      <span className="block text-xs text-muted" data-extra="">Matrícula: {s.enrollmentId}</span>
                     </span>
                   </span>
                 </FilaEnlace>

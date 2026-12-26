@@ -8,6 +8,7 @@ import { useIdioma } from '../lib/idioma'
 import { puedeIr } from '../lib/destinos'
 import { nombrarPantalla, useAtrasCierra, useEstadoPantalla } from '../lib/regreso'
 import { homeFor } from '../layout/nav'
+import { useVista } from '../lib/modoSencillo'
 
 type Variant = 'primario' | 'secundario' | 'fantasma' | 'peligro'
 
@@ -81,7 +82,14 @@ export function Card({ children, className = '', title, action, as: As = 'sectio
   )
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+/**
+ * Encabezado de cada pantalla. Mensaje 88, en modo sencillo: `corto` es su nombre breve; el subtítulo solo queda si es un
+ * `dato` (fecha, grupo) y no una explicación; de los botones queda el primero, y «Ver todo» muestra la pantalla completa.
+ */
+export function PageHeader({ title: completo, corto, subtitle, dato = false, actions }: { title: string; corto?: string; subtitle?: ReactNode; dato?: boolean; actions?: ReactNode }) {
+  const { sencillo, esencial, alternar } = useVista()
+  const { t } = useIdioma()
+  const title = sencillo && corto ? corto : completo
   const { pathname, key } = useLocation()
   const { session } = useStore()
   const esInicio = !!session && pathname === homeFor(session)
@@ -90,15 +98,22 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
     if (!esInicio) nombrarPantalla(title)
   }, [title, key, esInicio])
   return (
-    <header className="relative isolate mb-6 rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 py-6 text-white shadow-md sm:px-8 sm:py-8">
-      <HeaderArt art={artFor(pathname)} />
+    <header className={`relative isolate mb-6 rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 text-white shadow-md sm:px-8 ${sencillo ? 'py-4 sm:py-5' : 'py-6 sm:py-8'}`}>
+      {!sencillo && <HeaderArt art={artFor(pathname)} />}
       <div className="relative min-w-0 sm:max-w-[calc(100%-15rem)]">
-        <div className="max-w-[calc(100%-4.5rem)] sm:max-w-none">
+        <div className={sencillo ? '' : 'max-w-[calc(100%-4.5rem)] sm:max-w-none'}>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h1>
           {/* Mensaje 72: blanco pleno; al 85 % quedaba en 4.27:1 sobre el extremo azul eléctrico del degradado. */}
-          {subtitle && <p className="mt-1 text-white">{subtitle}</p>}
+          {subtitle && <p className="mt-1 text-white" data-extra={dato ? undefined : ''}>{subtitle}</p>}
         </div>
-        {actions && <div className="mt-4 flex flex-wrap gap-2">{actions}</div>}
+        <div className={sencillo ? 'flex flex-wrap items-end gap-2' : 'contents'}>
+        {actions && <div className={`${sencillo ? 'mt-3' : 'mt-4'} flex flex-wrap gap-2`} data-acciones>{actions}</div>}
+        {sencillo && (
+          <Button variant="secundario" className="mt-3" onClick={alternar} data-ver-todo>
+            {esencial ? t.panel.sencillo.verTodo : t.panel.sencillo.verMenos}
+          </Button>
+        )}
+        </div>
       </div>
     </header>
   )
@@ -140,7 +155,7 @@ export function EmptyState({ icon = 'libro', title, children, action }: { icon?:
         <Icon name={icon} size={26} />
       </span>
       <p className="font-semibold text-heading">{title}</p>
-      {children && <p className="max-w-md text-sm text-muted">{children}</p>}
+      {children && <p className="max-w-md text-sm text-muted" data-extra="">{children}</p>}
       {action}
     </div>
   )
@@ -233,7 +248,7 @@ export function Stat({
       {(hint || interactive) && <span className={`block flex-1 ${interactive ? 'min-h-3' : 'min-h-1'}`} aria-hidden="true" />}
       {(hint || interactive) && (
         <span className={`flex flex-wrap items-end justify-between gap-x-2 gap-y-1 text-xs ${interactive ? 'border-t border-line pt-2' : ''}`}>
-          {hint ? <span className="text-muted">{hint}</span> : <span />}
+          {hint ? <span className="text-muted" data-extra="">{hint}</span> : <span />}
           {interactive && (
             <span className={`inline-flex items-center gap-0.5 font-semibold ${TONE_TEXT[tone]}`}>
               {action ?? (details ? t.panel.comunes.verLista : t.panel.comunes.ver)}

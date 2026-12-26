@@ -29,12 +29,14 @@ function withBreaks(list: ScheduleSlot[]): Item[] {
 export function ScheduleView({ db, slots, show }: { db: Database; slots: ScheduleSlot[]; show: 'grupo' | 'docente' }) {
   if (slots.length === 0) return <EmptyState icon="horario" title="Sin clases en el horario">El horario aparece cuando la dirección agrega las clases del grupo en Clases.</EmptyState>
   const today = demoDate().getDay()
+  // Mensaje 88: en modo sencillo se ven las clases de hoy (en fin de semana, toda la semana).
+  const hoyHabil = today >= 1 && today <= 5
   return (
     <div className="grid gap-3 md:grid-cols-5">
       {[1, 2, 3, 4, 5].map((d) => {
         const list = slots.filter((s) => s.day === d).sort((a, b) => a.start.localeCompare(b.start))
         return (
-          <section key={d} className={`min-w-0 rounded-2xl border p-3 ${d === today ? 'border-primary bg-info-bg/40' : 'card-tint'}`}>
+          <section key={d} data-extra={hoyHabil && d !== today ? '' : undefined} className={`min-w-0 rounded-2xl border p-3 ${d === today ? 'border-primary bg-info-bg/40' : 'card-tint'}`}>
             <h3 className="mb-2 flex items-center justify-between text-sm font-bold text-heading">
               {DAYS[d]}
               {d === today && <span className="rounded-full bg-primary px-2 text-xs text-on-primary">Hoy</span>}
@@ -48,7 +50,7 @@ export function ScheduleView({ db, slots, show }: { db: Database; slots: Schedul
                     <li key={item.slot.id} className={`rounded-xl px-3 py-2 text-sm ${subjectCard(db, item.slot.subjectId)}`}>
                       <p className="text-xs font-semibold text-muted">{item.slot.start} – {item.slot.end}</p>
                       <p className="font-semibold break-words text-heading">{subjectName(db, item.slot.subjectId)}</p>
-                      <p className="text-xs break-words text-muted">{show === 'docente' ? groupLabel(db, item.slot.groupId) : teacherName(db, item.slot.teacherId)}</p>
+                      <p className="text-xs break-words text-muted" data-extra={show === 'docente' ? undefined : ''}>{show === 'docente' ? groupLabel(db, item.slot.groupId) : teacherName(db, item.slot.teacherId)}</p>
                     </li>
                   ) : (
                     <li key={`${d}-${item.start}`} className="rounded-xl border border-dashed border-line px-3 py-1.5 text-xs text-muted">

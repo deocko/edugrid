@@ -90,7 +90,8 @@ export function Students() {
       <Card>
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
           <Field label="Buscar">{(id) => <Input id={id} type="search" placeholder="Nombre o matrícula" value={q} onChange={(e) => setQ(e.target.value)} />}</Field>
-          <Field label="Nivel">
+          {/* Mensaje 88: en modo sencillo basta buscar; un filtro puesto siempre se ve, para poder quitarlo. */}
+          <div data-extra={level || groupId ? undefined : ''}><Field label="Nivel">
             {(id) => (
               <Select id={id} value={level} onChange={(e) => { setLevel(e.target.value as Level | ''); setGroupId('') }}>
                 <option value="">Todos los niveles</option>
@@ -99,8 +100,8 @@ export function Students() {
                 ))}
               </Select>
             )}
-          </Field>
-          <Field label="Grupo">
+          </Field></div>
+          <div data-extra={level || groupId ? undefined : ''}><Field label="Grupo">
             {(id) => (
               <Select id={id} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                 <option value="">Todos los grupos</option>
@@ -109,9 +110,9 @@ export function Students() {
                 ))}
               </Select>
             )}
-          </Field>
+          </Field></div>
         </div>
-        <Switch className="mb-3" checked={showWithdrawn} onChange={setShowWithdrawn} label={`Mostrar bajas del alumnado (${db.students.filter((s) => s.status === 'baja').length})`} />
+        <div data-extra={showWithdrawn ? undefined : ''}><Switch className="mb-3" checked={showWithdrawn} onChange={setShowWithdrawn} label={`Mostrar bajas del alumnado (${db.students.filter((s) => s.status === 'baja').length})`} /></div>
         {list.length === 0 ? (
           <EmptyState icon="buscar" title={showWithdrawn ? 'No hay bajas en el alumnado' : db.students.some((s) => s.status === 'activo') ? 'No encontramos a nadie con ese nombre' : 'Aún no hay alumnado inscrito'}>{showWithdrawn ? 'Cuando des de baja a una alumna o un alumno, aparecerá aquí.' : db.students.some((s) => s.status === 'activo') ? 'Prueba con otro nombre o quita los filtros.' : 'Inscribe a tu primera alumna o alumno, o importa al alumnado desde Excel.'}</EmptyState>
         ) : (
@@ -120,8 +121,8 @@ export function Students() {
               <tr>
                 <th className={TH}>Alumna o alumno</th>
                 <th className={TH}>Grupo</th>
-                <th className={`${TH} hidden md:table-cell`}>Consentimiento</th>
-                <th className={`${TH} text-right`}>Saldo</th>
+                <th className={`${TH} hidden md:table-cell`} data-extra="">Consentimiento</th>
+                <th className={`${TH} text-right`} data-extra="">Saldo</th>
               </tr>
             </thead>
             <tbody>
@@ -132,18 +133,18 @@ export function Students() {
                   <tr key={s.id}>
                     <td className={TD}>
                       <div className="flex items-center gap-3">
-                        <PersonAvatarButton table="students" id={s.id} name={studentName(s)} photo={s.photo} profilePhoto={s.profilePhoto} size={36} />
+                        <span className="contents" data-extra=""><PersonAvatarButton table="students" id={s.id} name={studentName(s)} photo={s.photo} profilePhoto={s.profilePhoto} size={36} /></span>
                         <div className="min-w-0">
                           <Link to={`/alumnos/${s.id}`} className="inline-flex min-h-11 items-center font-semibold text-link no-underline hover:underline">
                             {studentName(s)}
                           </Link>
-                          <p className="text-xs text-muted">{s.enrollmentId}</p>
+                          <p className="text-xs text-muted" data-extra="">{s.enrollmentId}</p>
                         </div>
                       </div>
                     </td>
                     <td className={TD}>{groupLabel(db, s.groupId)}</td>
-                    <td className={`${TD} hidden md:table-cell`}>{consent ? <Badge tone="exito">Firmado</Badge> : <Badge tone="aviso">Pendiente</Badge>}</td>
-                    <td className={`${TD} text-right font-semibold whitespace-nowrap ${bal.overdue > 0 ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance)}</td>
+                    <td className={`${TD} hidden md:table-cell`} data-extra="">{consent ? <Badge tone="exito">Firmado</Badge> : <Badge tone="aviso">Pendiente</Badge>}</td>
+                    <td className={`${TD} text-right font-semibold whitespace-nowrap ${bal.overdue > 0 ? 'text-danger' : 'text-heading'}`} data-extra="">{formatMoney(bal.balance)}</td>
                   </tr>
                 )
               })}
@@ -151,7 +152,7 @@ export function Students() {
           </Table>
         )}
       </Card>
-      <InvitacionesModulo tipo="alumno" />
+      <div data-extra=""><InvitacionesModulo tipo="alumno" /></div>
       <Modal open={open} onClose={() => setParams({}, { replace: true })} title="Inscribir alumna o alumno">
         <EnrollForm
           onDone={(s, r) => {

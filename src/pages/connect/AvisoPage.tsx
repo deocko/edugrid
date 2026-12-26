@@ -28,9 +28,9 @@ export function AvisoPage() {
   const esAutor = escribe && (session.role === 'admin' || a.authorId === session.personId)
   return (
     <div data-aviso-detalle={a.id}>
-      <PageHeader title={a.title} subtitle={`${a.authorName} · ${formatDateTime(a.createdAt)}`} />
+      <PageHeader title={a.title} subtitle={`${a.authorName} · ${formatDateTime(a.createdAt)}`} dato />
       <Card as="article">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2" data-extra="">
           <Badge>{audienceLabel(db, a.audience)}</Badge>
           {!escribe && (leido ? <Badge tone="exito">Leído</Badge> : <Badge tone="info">Nuevo</Badge>)}
           {a.requiresAck && <Badge tone="aviso">Requiere confirmación</Badge>}

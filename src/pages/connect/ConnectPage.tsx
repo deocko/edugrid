@@ -33,6 +33,7 @@ export function ConnectPage() {
     <>
       <PageHeader
         title={session.role === 'docente' ? 'Mensajes y avisos' : 'Avisos'}
+        corto="Avisos"
         subtitle="Comunicación de la escuela con las familias, con confirmación de lectura."
         actions={canWrite ? <Button icon="enviar" onClick={() => setComposer(true)}>{session.role === 'admin' ? 'Publicar aviso' : 'Enviar mensaje al grupo'}</Button> : undefined}
       />
@@ -73,15 +74,16 @@ export function ConnectPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h2 className="text-lg font-bold text-heading"><TituloEnlace to={rutaAviso(a.id)}>{a.title}</TituloEnlace></h2>
-                      <p className="text-xs text-muted">{a.authorName} · {formatDateTime(a.createdAt)} · {audienceLabel(db, a.audience)}</p>
+                      <p className="text-xs text-muted" data-extra="">{a.authorName} · {formatDateTime(a.createdAt)} · {audienceLabel(db, a.audience)}</p>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {!canWrite && (read ? <Badge tone="exito">Leído</Badge> : <Badge tone="info">Nuevo</Badge>)}
                       {a.requiresAck && <Badge tone="aviso">Requiere confirmación</Badge>}
                     </div>
                   </div>
-                  <p className="mt-2 whitespace-pre-line">{a.body}</p>
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <p className="mt-2 whitespace-pre-line" data-extra="">{a.body}</p>
+                  {/* Mensaje 88: en modo sencillo la tarjeta abre el aviso completo, y ahí se confirma o se ven los acuses. */}
+                  <div data-extra="" className="mt-3 flex flex-wrap items-center gap-3">
                     {!canWrite && !read && (
                       <Button variant={a.requiresAck ? 'primario' : 'secundario'} icon="check" onClick={() => void acknowledge(a)}>
                         {a.requiresAck ? 'Enterado, confirmo lectura' : 'Marcar como leído'}

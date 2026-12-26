@@ -27,6 +27,8 @@ export interface StaffMember {
   photo?: string | null
   /** Avatar: la foto o imagen que la persona elige para su cuenta (JPEG reducido, data URL). */
   profilePhoto?: string | null
+  /** Mensaje 88: eligió el «Modo sencillo» (se guarda aquí si su cuenta puede cambiar su ficha). */
+  modoSencillo?: boolean
 }
 
 export interface Cycle {
@@ -119,6 +121,8 @@ export interface Teacher {
   photo?: string | null
   /** Avatar: la foto o imagen que la persona elige para su cuenta (JPEG reducido, data URL). */
   profilePhoto?: string | null
+  /** Mensaje 88: eligió el «Modo sencillo» (se guarda aquí si su cuenta puede cambiar su ficha). */
+  modoSencillo?: boolean
 }
 
 export interface Guardian {
@@ -137,6 +141,8 @@ export interface Guardian {
   photo?: string | null
   /** Avatar: la foto o imagen que la persona elige para su cuenta (JPEG reducido, data URL). */
   profilePhoto?: string | null
+  /** Mensaje 88: eligió el «Modo sencillo» (se guarda aquí si su cuenta puede cambiar su ficha). */
+  modoSencillo?: boolean
 }
 
 export interface Student {
@@ -158,6 +164,8 @@ export interface Student {
   photo?: string | null
   /** Avatar que elige el propio alumno. No reemplaza la foto institucional. */
   profilePhoto?: string | null
+  /** Mensaje 88: eligió el «Modo sencillo» (se guarda aquí si su cuenta puede cambiar su ficha). */
+  modoSencillo?: boolean
   /** Correo personal opcional del alumno (secundaria, preparatoria y universidad). */
   email?: string
 }

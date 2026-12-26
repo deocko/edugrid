@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Mensaje 88: ajustes puntuales del modo sencillo (`sencillo:grid-cols-2`). */
+@custom-variant sencillo (&:where(.modo-sencillo *));
 
 /*
   Paleta del Manual de Identidad EDUGRID v2.0 (solo los HEX oficiales)
@@ -415,4 +417,44 @@ html.a11y-sin-movimiento .logo-animado :is(.trazo, .letra) {
 .tarjeta-tocable :where(button, a:not(.enlace-tarjeta), audio, video, label, input) {
   position: relative;
   z-index: 1;
+}
+
+/*
+  Mensaje 88 — modo sencillo. La clase la pone AppShell en <html> solo dentro de la app con sesión.
+  Letra un paso más grande (se suma a la que se eligió en accesibilidad) y todo lo que se toca mide al menos 56 px.
+*/
+html.modo-sencillo {
+  font-size: 112.5%;
+}
+html.modo-sencillo.a11y-letra-grande {
+  font-size: 125%;
+}
+html.modo-sencillo.a11y-letra-muy-grande {
+  font-size: 137.5%;
+}
+html.modo-sencillo [data-marco] :is(a[href], button, select, summary, input):not(.sr-only, [role='switch'], [type='checkbox'], [type='radio'], [type='range']),
+html.modo-sencillo [data-marco] label:has(> input:is([type='file'], [type='checkbox'], [type='radio'])),
+html.modo-sencillo [data-marco] div:has(> [role='switch']),
+html.modo-sencillo [data-marco] .tarjeta-tocable {
+  min-height: 56px;
+}
+html.modo-sencillo [data-logo-inicio] {
+  align-items: center;
+}
+html.modo-sencillo [data-marco] :is(a, button):is([class*='size-11'], [class*='min-w-11'], [class*='w-11']) {
+  min-width: 56px;
+}
+/* El interruptor conserva su dibujo; lo que crece es su zona tocable. */
+html.modo-sencillo [data-marco] [role='switch']::after {
+  content: '';
+  position: absolute;
+  inset: -14px -6px;
+}
+/* Lo que no es esencial (`data-extra`) y los botones después del primero esperan a «Ver todo». Solo se oculta donde ese
+   botón existe, así nada queda sin camino; y el botón solo se ve donde hay algo más que mostrar. */
+[data-esencial]:has([data-ver-todo]) :is([data-extra], [data-acciones] > :not(:first-child), [data-acciones]:not(:has(> :not([data-extra])))) {
+  display: none;
+}
+html.modo-sencillo #contenido:not(:has([data-extra], [data-acciones] > :nth-child(2))) [data-ver-todo] {
+  display: none;
 }

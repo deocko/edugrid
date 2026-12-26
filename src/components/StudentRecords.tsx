@@ -41,7 +41,7 @@ export function GradesTable({ db, studentId }: { db: Database; studentId: string
   if (subjects.length === 0) return <EmptyState icon="calificaciones" title="Sin materias asignadas">Las calificaciones aparecen cuando la dirección asigna materias y docentes al grupo.</EmptyState>
   return (
     <>
-      {isPreschool(level) && <p className="mb-2 text-sm text-muted">En preescolar se evalúa con niveles de logro: Requiere apoyo, En proceso, Logrado y Destacado.</p>}
+      {isPreschool(level) && <p className="mb-2 text-sm text-muted" data-extra="">En preescolar se evalúa con niveles de logro: Requiere apoyo, En proceso, Logrado y Destacado.</p>}
       <Table caption="Calificaciones por materia y trimestre">
         <thead>
           <tr>

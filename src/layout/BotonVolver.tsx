@@ -22,7 +22,7 @@ export function BotonVolver() {
     <button
       type="button"
       onClick={() => (hayAnterior ? navigate(-1) : navigate(rutaSuperior(session, pathname), { replace: true }))}
-      className="no-print mb-1 -ml-2 inline-flex min-h-11 max-w-full items-center gap-1 rounded-xl px-2 text-sm font-semibold text-link hover:bg-info-bg"
+      className="no-print mb-1 -ml-2 inline-flex min-h-11 max-w-full min-w-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-link hover:bg-info-bg"
       data-volver
     >
       <Icon name="izquierda" size={18} className="shrink-0" />

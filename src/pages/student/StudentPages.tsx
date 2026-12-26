@@ -251,7 +251,7 @@ export function StudentSchedule() {
   if (!me) return null
   return (
     <>
-      <PageHeader title="Mi horario" subtitle={groupLabel(db, me.groupId)} />
+      <PageHeader title="Mi horario" corto="Mis clases" subtitle={groupLabel(db, me.groupId)} />
       <ScheduleView db={db} slots={db.schedule.filter((s) => s.groupId === me.groupId)} show="grupo" />
     </>
   )
@@ -266,9 +266,9 @@ export function StudentHomework() {
       <Card title="Por entregar">
         <HomeworkList />
       </Card>
-      <Card title="Entregadas" className="mt-4">
+      <div data-extra=""><Card title="Entregadas" className="mt-4">
         <DeliveredList />
-      </Card>
+      </Card></div>
     </>
   )
 }
@@ -278,7 +278,7 @@ export function StudentGrades() {
   if (!me) return null
   return (
     <>
-      <PageHeader title="Mis calificaciones" subtitle="Ciclo 2026-2027" actions={<ReportCardButton studentId={me.id} />} />
+      <PageHeader title="Mis calificaciones" corto="Calificaciones" subtitle="Ciclo 2026-2027" actions={<ReportCardButton studentId={me.id} />} />
       <Card>
         <GradesTable db={db} studentId={me.id} />
       </Card>

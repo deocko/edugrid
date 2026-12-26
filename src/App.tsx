@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import { RequireRole } from './components/guards'
 import { Button, ErrorState, LoadingState } from './components/ui'
 import { AppShell } from './layout/AppShell'
+import { InicioSegunModo } from './pages/shared/InicioSencillo'
 import { homeFor } from './layout/nav'
 import { RecordatoriosAutomaticos } from './lib/cobroCliente'
 import { Login } from './pages/Login'
@@ -214,7 +215,7 @@ export function App() {
           <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="/perfil" element={<ProfilePage />} />
           <Route path="/ajustes/notificaciones" element={<PushSettings />} />
-          <Route path="/admin" element={<RequireRole roles={['admin']}><AdminHome /></RequireRole>} />
+          <Route path="/admin" element={<RequireRole roles={['admin']}><InicioSegunModo><AdminHome /></InicioSegunModo></RequireRole>} />
           <Route path="/admin/alumnos" element={<RequireRole roles={['admin']}><Students /></RequireRole>} />
           <Route path="/alumnos/:id" element={<RequireRole roles={['admin', 'docente']}><StudentDetail /></RequireRole>} />
           <Route path="/admin/familias" element={<RequireRole roles={['admin']}><Families /></RequireRole>} />
@@ -238,7 +239,7 @@ export function App() {
           <Route path="/admin/suscripcion" element={<RequireRole roles={['admin']}><SuscripcionPage /></RequireRole>} />
           <Route path="/admin/bitacora" element={<RequireRole roles={['admin']}><AuditLog /></RequireRole>} />
 
-          <Route path="/docente" element={<RequireRole roles={['docente']}><TeacherHome /></RequireRole>} />
+          <Route path="/docente" element={<RequireRole roles={['docente']}><InicioSegunModo><TeacherHome /></InicioSegunModo></RequireRole>} />
           <Route path="/docente/asistencia" element={<RequireRole roles={['docente', 'admin']}><AttendancePage /></RequireRole>} />
           <Route path="/docente/calificaciones" element={<RequireRole roles={['docente', 'admin']}><GradesPage /></RequireRole>} />
           <Route path="/docente/tareas" element={<RequireRole roles={['docente']}><HomeworkPage /></RequireRole>} />
@@ -247,7 +248,7 @@ export function App() {
           <Route path="/docente/chat" element={<RequireRole roles={['docente']}><ChatPage /></RequireRole>} />
           <Route path="/docente/horario" element={<RequireRole roles={['docente']}><SchedulePage /></RequireRole>} />
 
-          <Route path="/familia" element={<RequireRole roles={['familia']}><FamilyHome /></RequireRole>} />
+          <Route path="/familia" element={<RequireRole roles={['familia']}><InicioSegunModo><FamilyHome /></InicioSegunModo></RequireRole>} />
           <Route path="/familia/hijo/:id" element={<RequireRole roles={['familia']}><ChildPage /></RequireRole>} />
           <Route path="/familia/tarjetas" element={<RequireRole roles={['familia']}><FamilyCards /></RequireRole>} />
           <Route path="/familia/pagos" element={<RequireRole roles={['familia']}><FamilyPayments /></RequireRole>} />
@@ -255,7 +256,7 @@ export function App() {
           <Route path="/familia/chat" element={<RequireRole roles={['familia']}><ChatPage /></RequireRole>} />
           <Route path="/familia/calendario" element={<RequireRole roles={['familia']}><FamilyCalendar /></RequireRole>} />
 
-          <Route path="/alumno" element={<RequireRole roles={['alumno']}><StudentHome /></RequireRole>} />
+          <Route path="/alumno" element={<RequireRole roles={['alumno']}><InicioSegunModo><StudentHome /></InicioSegunModo></RequireRole>} />
           <Route path="/alumno/horario" element={<RequireRole roles={['alumno']}><StudentSchedule /></RequireRole>} />
           <Route path="/alumno/tareas" element={<RequireRole roles={['alumno']}><StudentHomework /></RequireRole>} />
           <Route path="/alumno/qr" element={<RequireRole roles={['alumno']}><QrPage /></RequireRole>} />
