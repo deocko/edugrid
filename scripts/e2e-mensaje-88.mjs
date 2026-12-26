@@ -235,6 +235,11 @@ async function porPersona() {
   await page.locator('[data-interruptor-sencillo]').getByRole('switch').click()
   await ir(page, '/familia')
   for (const m of await page.evaluate(revisar)) falla(`familia 360: ${m}`)
+  // La tabla más ancha: se desplaza dentro de su tarjeta, sin ensanchar la página.
+  await page.locator('[data-esencial-boton=calificaciones] a').first().click()
+  await page.locator('#contenido table').first().waitFor()
+  for (const m of await page.evaluate(revisar)) falla(`familia 360 calificaciones: ${m}`)
+  await ir(page, '/familia')
   await page.locator('[data-abrir-menu]').click()
   const idioma = page.locator('[data-menu-cajon]').getByRole('switch', { name: /English|Español/ })
   await idioma.click()
