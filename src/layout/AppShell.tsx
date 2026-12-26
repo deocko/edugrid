@@ -2,7 +2,7 @@ import { BannerSuscripcion } from '../components/BannerSuscripcion'
 import { BannerCampusPrueba } from '../components/BannerCampusPrueba'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { cuentaApi } from '../data/cuenta'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon'
 import { Avatar, DemoBadge, LoadingState } from '../components/ui'
 import { InstalarApp } from '../components/InstalarApp'
@@ -16,7 +16,10 @@ import { PERFIL_DE_ROL } from '../data/cuentaTipos'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
-import { barFor, esRutaActiva, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
+import { barFor, esRutaActiva, homeFor, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
+import { BotonVolver } from './BotonVolver'
+import { rutaSuperior } from '../lib/destinos'
+import { fijarNavegacion, lugarActual, recordarPara, useAtrasCierra, useDesplazamiento } from '../lib/regreso'
 import { useTituloPagina } from '../lib/titulo'
 import { MenuAgrupado } from './MenuAgrupado'
 import { InterruptorCampusDemo } from './InterruptorCampusDemo'
@@ -103,11 +106,29 @@ export function AppShell() {
       .then(actualizarCuenta, () => undefined)
       .finally(() => (revisando.current = false))
   }, [location.pathname, token, actualizarCuenta])
-  // Al cambiar de página (o al regresar con «atrás») se empieza siempre desde arriba;
-  // los cambios de pestaña dentro de la misma página (?vista=…) conservan la posición.
+  // Mensaje 86: lo recordado de cada pantalla es de quien tiene la sesión.
+  recordarPara(userKey(session))
+  const inicio = homeFor(session)
+  // Al abrir una pantalla se empieza arriba; al regresar, donde estaba.
+  useDesplazamiento(location.pathname === inicio ? tx.nombreInicio : null)
+  const navigate = useNavigate()
+  // Las notificaciones push abren su liga con el enrutador, para poder regresar.
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-  }, [location.pathname])
+    fijarNavegacion((liga) => void navigate(liga))
+    return () => fijarNavegacion(null)
+  }, [navigate])
+  // App instalada abierta directo en un detalle (por una notificación): se ponen antes el inicio y su sección, para
+  // que el gesto de atrás no cierre la app.
+  const sembrado = useRef(false)
+  useEffect(() => {
+    if (sembrado.current) return
+    sembrado.current = true
+    if (lugarActual() !== 0 || location.pathname === inicio || !window.matchMedia('(display-mode: standalone)').matches) return
+    const superior = rutaSuperior(session, location.pathname)
+    void navigate(inicio, { replace: true })
+    if (superior !== inicio) void navigate(superior)
+    void navigate(`${location.pathname}${location.search}`)
+  }, [inicio, location.pathname, location.search, navigate, session])
   const items = navFor(session, tx)
   const groups = navGroupsFor(session, tx)
   const moduleName = moduleForPath(location.pathname)
@@ -139,7 +160,9 @@ export function AppShell() {
   }
   const cajon = useRef<HTMLDialogElement>(null)
   const botonCajon = useRef<HTMLButtonElement>(null)
+  const [cajonAbierto, setCajonAbierto] = useState(false)
   const cerrarCajon = () => cajon.current?.close()
+  useAtrasCierra(cajonAbierto, cerrarCajon)
   const hub = hubFor(session, tx)
   const hubName: BarName = { label: hub.label, narrow: hub.short }
   const barLabels: BarName[] = [...primary.map((it) => ({ label: it.short ?? it.label })), ...(rest.length ? [hubName] : [])]
@@ -154,7 +177,15 @@ export function AppShell() {
 
   return (
     <div className={`min-h-dvh lg:grid ${compacto ? 'lg:grid-cols-[76px_1fr]' : 'lg:grid-cols-[264px_1fr]'}`} data-menu-compacto={compacto ? '' : undefined}>
-      <a href="#contenido" className="sr-only z-50 rounded bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
+      {/* El «#» es la dirección de la pantalla: el salto mueve el foco, no la liga. */}
+      <a
+        href="#contenido"
+        onClick={(e) => {
+          e.preventDefault()
+          document.getElementById('contenido')?.focus()
+        }}
+        className="sr-only z-50 rounded bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
         {tx.saltarContenido}
       </a>
       {/* Barra lateral (escritorio): menú agrupado del Mensaje 32, con modo compacto (solo íconos) */}
@@ -223,7 +254,10 @@ export function AppShell() {
             <button
               ref={botonCajon}
               type="button"
-              onClick={() => cajon.current?.showModal()}
+              onClick={() => {
+                cajon.current?.showModal()
+                setCajonAbierto(true)
+              }}
               className={`${BOTON_BARRA} relative inline-flex lg:hidden`}
               aria-label={pendientesFuera > 0 ? `${tx.menuUi.abrir}, ${tx.sinLeer(pendientesFuera)}` : tx.menuUi.abrir}
               aria-haspopup="dialog"
@@ -271,7 +305,8 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="contenido" className={`${cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 lg:pb-10`} key={location.pathname}>
+        <main id="contenido" tabIndex={-1} className={`outline-none ${cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 lg:pb-10`} key={location.pathname}>
+          <BotonVolver />
           {moduleName && (
             <p className="mb-1 text-sm font-bold text-link" data-modulo>
               {moduleName}
@@ -319,7 +354,10 @@ export function AppShell() {
         ref={cajon}
         aria-label={tx.navegacion}
         onClick={(e) => e.target === e.currentTarget && cerrarCajon()}
-        onClose={() => botonCajon.current?.focus()}
+        onClose={() => {
+          setCajonAbierto(false)
+          botonCajon.current?.focus()
+        }}
         className="m-0 h-dvh max-h-none w-[min(86vw,20rem)] max-w-none overflow-hidden bg-nav p-0 text-nav-ink backdrop:bg-navy/55 lg:hidden"
         data-menu-cajon
       >

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CurpField } from '../../components/CurpField'
 import { errorCurp, normalizarCurp } from '../../lib/importar'
 import { useParams } from 'react-router'
+import { FilaEnlace, TituloEnlace } from '../../components/FilaEnlace'
+import { rutaTarea } from '../../lib/destinos'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { AccessDenied } from '../../components/guards'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
@@ -91,9 +93,9 @@ export function StudentDetail() {
           </dl>
         </Card>
         <Card title="Familia" className="lg:col-span-2">
-          <ul className="space-y-3">
+          <ul className="divide-y divide-line">
             {guardians.map((g) => (
-              <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <li key={g.id}><FilaEnlace to={`/admin/familias?familia=${g.id}`} className="text-sm"><div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-semibold text-heading">
                     {g.firstName} {g.lastName} <span className="font-normal text-muted">· {g.relation}</span>
@@ -101,7 +103,7 @@ export function StudentDetail() {
                   <p className="text-muted">{g.phone}{isAdmin && g.email ? ` · ${g.email}` : ''}</p>
                 </div>
                 {g.consentAt ? <Badge tone="exito">Consentimiento firmado</Badge> : <Badge tone="aviso">Consentimiento pendiente</Badge>}
-              </li>
+              </div></FilaEnlace></li>
             ))}
           </ul>
           {isAdmin && (
@@ -123,11 +125,6 @@ export function StudentDetail() {
         </Card>
         {isAdmin && <EntregasAlumno studentId={student.id} />}
       </div>
-      <p className="mt-4 text-sm">
-        <LinkButton to={isAdmin ? '/admin/alumnos' : '/docente'} variant="fantasma" icon="izquierda">
-          Volver
-        </LinkButton>
-      </p>
     </>
   )
 }
@@ -153,9 +150,9 @@ function EntregasAlumno({ studentId }: { studentId: string }) {
           {entregas.map((e) => {
             const tarea = db.homework.find((h) => h.id === e.homeworkId)
             return (
-              <li key={e.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+              <li key={e.id} className="tarjeta-tocable flex flex-wrap items-start justify-between gap-2 py-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-heading">{tarea?.title ?? 'Tarea'} · versión {e.version}</p>
+                  <p className="font-semibold text-heading">{tarea ? <TituloEnlace to={rutaTarea(session, tarea)}>{tarea.title} · versión {e.version}</TituloEnlace> : `Tarea · versión ${e.version}`}</p>
                   <p className="text-sm text-muted">
                     {NOMBRE_FORMATO[e.kind]} · {formatDateTime(e.at)} · entregó {e.submittedBy.role === 'familia' ? `su familia (${e.submittedBy.name})` : e.submittedBy.name}
                     {e.late ? ' · fuera de tiempo' : ''} · {e.status === 'revisada' ? 'revisada' : 'entregada'}

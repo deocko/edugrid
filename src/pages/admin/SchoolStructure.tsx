@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import { TituloEnlace } from '../../components/FilaEnlace'
+import { rutaGrupo } from '../../lib/destinos'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { Badge, Button, Card, Field, Input, Modal, Notice, PageHeader, Select, Switch, Tabs } from '../../components/ui'
 import { ColorPicker, SubjectDot } from '../../components/Subject'
 import { subjectCard } from '../../lib/subjects'
@@ -15,7 +18,7 @@ type View = 'grupos' | 'ciclos' | 'materias' | 'carreras'
 
 export function SchoolStructure() {
   const { db } = useApp()
-  const [view, setView] = useState<View>('grupos')
+  const [view, setView] = useEstadoPantalla<View>('vista', 'grupos')
   // Carreras: solo en escuelas que atienden el nivel Universidad (Mensaje 26).
   const conUniversidad = schoolLevels(db).includes('universidad')
   const actual = view === 'carreras' && !conUniversidad ? 'grupos' : view
@@ -192,9 +195,9 @@ function GroupsView() {
             {db.groups.every((g) => levelOfGroup(db, g.id) !== l) && <p className="text-sm text-muted">Aún no hay grupos en {LEVEL_LABEL[l]}. Créalos con «Nuevo grupo».</p>}
             <ul className="divide-y divide-line">
               {db.groups.filter((g) => levelOfGroup(db, g.id) === l).map((g) => (
-                <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <li key={g.id} className="tarjeta-tocable flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <div>
-                    <p className="font-semibold text-heading">{groupLabel(db, g)}</p>
+                    <p className="font-semibold text-heading"><TituloEnlace to={rutaGrupo(g.id)}>{groupLabel(db, g)}</TituloEnlace></p>
                     <p className="text-muted">Titular: {homeroomName(db, g)}{g.room ? ` · ${g.room}` : ''}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

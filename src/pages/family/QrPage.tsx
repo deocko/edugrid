@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { QrCode } from '../../components/QrCode'
 import { Avatar, Badge, Card, EmptyState, Notice, PageHeader, Tabs } from '../../components/ui'
 import { checkinsOfDay, presenceOf } from '../../lib/presence'
@@ -10,7 +10,7 @@ import { useApp } from '../../state/context'
 export function QrPage() {
   const { db, session } = useApp()
   const kids = visibleStudents(db, session)
-  const [who, setWho] = useState(kids[0]?.id ?? '')
+  const [who, setWho] = useEstadoPantalla('de-quien', kids[0]?.id ?? '')
   const st = kids.find((k) => k.id === who) ?? kids[0]
   if (!st) return <EmptyState icon="hijo" title="No hay alumnado vinculado a tu cuenta">Pide a la escuela que vincule a tu hija o hijo con tu cuenta para ver su credencial.</EmptyState>
   const today = checkinsOfDay(db, st.id)

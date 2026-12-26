@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { ScheduleView } from '../../components/ScheduleView'
 import { PageHeader, Tabs } from '../../components/ui'
 import { plural } from '../../lib/format'
@@ -9,7 +9,7 @@ export function SchedulePage() {
   const { db, session } = useApp()
   const mine = db.schedule.filter((s) => s.teacherId === session.personId)
   const homeroom = db.groups.filter((g) => g.homeroomTeacherId === session.personId)
-  const [view, setView] = useState<string>(homeroom[0]?.id ?? 'mias')
+  const [view, setView] = useEstadoPantalla<string>('horario', homeroom[0]?.id ?? 'mias')
   const options = [...homeroom.map((g) => ({ value: g.id, label: `Horario de ${groupLabel(db, g)}` })), { value: 'mias', label: 'Solo mis clases' }]
   const slots = view === 'mias' ? mine : db.schedule.filter((s) => s.groupId === view)
   return (

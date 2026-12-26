@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useEstadoPantalla } from '../../lib/regreso'
+import { Link, useSearchParams } from 'react-router'
 import { PersonAvatarButton, PersonPhotos } from '../../components/PersonPhotos'
 import { Badge, Button, Card, Field, Input, Modal, Notice, PageHeader, Table, Switch, TD, TH } from '../../components/ui'
 import type { Database, Teacher, TeachingAssignment } from '../../data/types'
@@ -50,8 +51,15 @@ const EMPTY: Draft = { firstName: '', lastName: '', specialty: '', email: '', ph
 
 export function Teachers() {
   const { db } = useApp()
-  const [editing, setEditing] = useState<Teacher | 'nuevo' | null>(null)
-  const [showInactive, setShowInactive] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const [elegida, setElegida] = useState<Teacher | 'nuevo' | null>(null)
+  // El buscador llega con la persona docente en la dirección.
+  const editing = elegida ?? db.teachers.find((t) => t.id === params.get('docente')) ?? null
+  const setEditing = (t: Teacher | 'nuevo' | null) => {
+    setElegida(t)
+    if (params.has('docente')) setParams({}, { replace: true })
+  }
+  const [showInactive, setShowInactive] = useEstadoPantalla('bajas', false)
   const [invitadas, setInvitadas] = useState<ResultadoInvitacion[]>([])
   const list = db.teachers.filter((t) => (showInactive ? !t.active : t.active))
 

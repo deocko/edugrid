@@ -47,7 +47,7 @@ export function SettingsHub() {
       {/* Mensaje 29: solo para el administrador de la plataforma (fuera de cualquier escuela). */}
       {cuenta?.plataforma && (
         <p className="mt-4">
-          <Link to="/plataforma" className="inline-flex items-center gap-2 font-semibold text-link" data-liga-plataforma>
+          <Link to="/plataforma" className="inline-flex min-h-11 items-center gap-2 font-semibold text-link" data-liga-plataforma>
             <Icon name="escudo" size={18} /> Administración de la plataforma EDUGRID
           </Link>
         </p>

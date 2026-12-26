@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// Mensaje 86: va primero para que «atrás» cierre la ventana abierta antes de que el enrutador cambie de pantalla.
+import './lib/regreso'
 import { App } from './App'
 import './fuentes'
 import './index.css'
@@ -14,7 +16,7 @@ import { VERSION_APP } from './lib/version'
 import './lib/accesibilidad'
 import { BotonAccesibilidadFlotante } from './components/BotonAccesibilidad'
 
-// El navegador no debe recordar a media página la posición al regresar: cada página empieza arriba.
+// Mensaje 86: la app recuerda la posición de cada pantalla (src/lib/regreso.ts); el navegador no debe moverla por su cuenta.
 try {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 } catch {

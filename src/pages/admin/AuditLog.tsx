@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { Badge, Card, EmptyState, PageHeader, Table, Tabs, TD, TH, type Tone } from '../../components/ui'
 import type { AuditEntry } from '../../data/types'
 import { formatDateTime } from '../../lib/format'
@@ -17,7 +17,7 @@ export function AuditLog() {
   // D12/E3: la bitácora se escribe al momento en el servidor; esta pantalla pide lo nuevo al abrirse,
   // cada 10 s mientras está abierta y al volver a la pestaña, así un acceso denegado aparece sin recargar.
   useDatosAlDia()
-  const [kind, setKind] = useState<'todos' | AuditEntry['kind']>('todos')
+  const [kind, setKind] = useEstadoPantalla<'todos' | AuditEntry['kind']>('tipo', 'todos')
   const list = [...db.audit].filter((a) => kind === 'todos' || a.kind === kind).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200)
   return (
     <>

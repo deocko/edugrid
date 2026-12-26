@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { GradeRecord } from '../../data/types'
 import { formatDateTime, nowISO, uid, plural } from '../../lib/format'
@@ -12,13 +14,15 @@ import { promedioCampus } from '../../lib/campus'
 export function GradesPage() {
   const { db, session, act } = useApp()
   const groups = useManagedGroups()
-  const [groupId, setGroupId] = useState(groups[0]?.id ?? '')
+  const [params, setParams] = useSearchParams()
+  const groupId = groups.find((g) => g.id === params.get('grupo'))?.id ?? groups[0]?.id ?? ''
+  const setGroupId = (grupo: string) => setParams({ grupo }, { replace: true })
   const subjects = useManagedSubjects(groupId)
-  const [subjectChoice, setSubjectChoice] = useState('')
+  const [subjectChoice, setSubjectChoice] = useEstadoPantalla('materia', '')
   const subjectId = subjects.some((s) => s.subjectId === subjectChoice) ? subjectChoice : (subjects[0]?.subjectId ?? '')
   const periods = db.periods.filter((p) => p.cycleId === 'c2026')
-  const [periodId, setPeriodId] = useState('p2')
-  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [periodId, setPeriodId] = useEstadoPantalla('periodo', 'p2')
+  const [draft, setDraft] = useEstadoPantalla<Record<string, string>>('sin-guardar', {})
   const [msg, setMsg] = useState<{ tone: 'exito' | 'peligro'; text: string } | null>(null)
   const [confirm, setConfirm] = useState(false)
 

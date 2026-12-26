@@ -5,6 +5,7 @@ import { buscar, indiceBusqueda, tiposPara, type Resultado, type TipoBusqueda } 
 import { useIdioma } from '../lib/idioma'
 import type { SubjectColor } from '../data/types'
 import { useApp } from '../state/context'
+import { useAtrasCierra } from '../lib/regreso'
 
 /** Ícono y tono pastel (paleta accesible de materias) de cada tipo de resultado. */
 const ESTILO: Record<TipoBusqueda, { icon: IconName; color: SubjectColor }> = {
@@ -56,6 +57,8 @@ export function BuscadorGlobal() {
   const cerrarHoja = () => {
     hoja.current?.close()
   }
+
+  useAtrasCierra(hojaAbierta, cerrarHoja)
 
   return (
     <>
@@ -144,7 +147,7 @@ function PanelBusqueda({ modo, campo, alCerrar }: { modo: 'barra' | 'hoja'; camp
               setFiltro(tipo)
               setActivo(0)
             }}
-            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold whitespace-nowrap ${
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold whitespace-nowrap ${
               on ? 'border-primary bg-primary text-on-primary' : 'border-line bg-surface text-heading hover:bg-surface-2'
             }`}
           >

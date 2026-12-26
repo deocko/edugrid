@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { ATT_LABEL } from '../../lib/attendance'
 import { checkinsOfDay } from '../../lib/presence'
 import { Avatar, Button, Card, EmptyState, Field, Notice, PageHeader, Select } from '../../components/ui'
@@ -23,8 +24,8 @@ export function AttendancePage() {
   const groups = useManagedGroups()
   const [params, setParams] = useSearchParams()
   const groupId = params.get('grupo') ?? groups[0]?.id ?? ''
-  const [date, setDate] = useState(todayISO())
-  const [draft, setDraft] = useState<Record<string, AttendanceStatus>>({})
+  const [date, setDate] = useEstadoPantalla('fecha', todayISO())
+  const [draft, setDraft] = useEstadoPantalla<Record<string, AttendanceStatus>>('sin-guardar', {})
   const [saved, setSaved] = useState('')
 
   const students = useMemo(() => db.students.filter((s) => s.groupId === groupId && s.status === 'activo').sort((a, b) => a.lastName.localeCompare(b.lastName)), [db, groupId])
@@ -61,7 +62,7 @@ export function AttendancePage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Grupo">
             {(id) => (
-              <Select id={id} value={groupId} onChange={(e) => { setParams({ grupo: e.target.value }); setDraft({}); setSaved('') }}>
+              <Select id={id} value={groupId} onChange={(e) => { setParams({ grupo: e.target.value }, { replace: true }); setDraft({}); setSaved('') }}>
                 {groups.map((g) => <option key={g.id} value={g.id}>{groupLabel(db, g)}</option>)}
               </Select>
             )}

@@ -347,6 +347,7 @@ const MODULES: [prefix: string, name: string][] = [
   ['/familia/chat', 'EDUGRID Connect'],
   ['/admin', 'EDUGRID Admin'],
   ['/alumnos/', 'EDUGRID Admin'],
+  ['/grupos/', 'EDUGRID Academy'],
   ['/docente', 'EDUGRID Academy'],
   ['/familia', 'EDUGRID Family'],
   ['/alumno', 'EDUGRID Student'],

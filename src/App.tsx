@@ -105,6 +105,9 @@ const RespaldoPage = perezosa(() => import('./pages/admin/RespaldoPage'), 'Respa
 const ProfilePage = perezosa(() => import('./pages/shared/ProfilePage'), 'ProfilePage')
 const PushSettings = perezosa(() => import('./pages/shared/PushSettings'), 'PushSettings')
 const CursoPage = perezosa(() => import('./pages/campus/AulaVirtual'), 'CursoPage')
+const TareaPage = perezosa(() => import('./pages/shared/TareaPage'), 'TareaPage')
+const AvisoPage = perezosa(() => import('./pages/connect/AvisoPage'), 'AvisoPage')
+const GrupoPage = perezosa(() => import('./pages/shared/GrupoPage'), 'GrupoPage')
 const UsuariosCampus = perezosa(() => import('./pages/campus/UsuariosCampus'), 'UsuariosCampus')
 
 export function App() {
@@ -184,8 +187,9 @@ export function App() {
         <Route path="/contratar" element={<Contratar />} />
         {/* Mensaje 29: administración de la plataforma (fuera de cualquier escuela; la API exige EDUGRID_ADMINS_PLATAFORMA). */}
         <Route path="/plataforma" element={<PlataformaPage />} />
-        {!session && <Route path="/demo" element={<DemoLogin />} />}
-        {!session && <Route path="/registro-escuela" element={<RegistroEscuela />} />}
+        {/* Mensaje 86: ya con sesión, «atrás» hacia el acceso regresa a su inicio (antes, «No encontramos esta página»). */}
+        <Route path="/demo" element={session ? <Navigate to={homeFor(session)} replace /> : <DemoLogin />} />
+        <Route path="/registro-escuela" element={session ? <Navigate to={homeFor(session)} replace /> : <RegistroEscuela />} />
         {!session && <Route path="/privacidad" element={<Privacy />} />}
         {/* Mensaje 41: declaración y ayuda de accesibilidad (sin sesión aquí; con sesión dentro del marco de la app). */}
         {!session && <Route path="/accesibilidad" element={<Accesibilidad />} />}
@@ -198,6 +202,14 @@ export function App() {
               Mensaje 48: CampusPage es el aula del 47 más el aviso de solo campus. */}
           {session && <Route path="/modulo/campus" element={<CampusPage />} />}
           {session && <Route path="/modulo/campus/curso/:cursoId" element={<CursoPage />} />}
+          {/* Mensaje 86: cada tarea, aviso y grupo tiene su pantalla, para que su tarjeta abra justo eso. */}
+          {session && <Route path="/modulo/campus/curso/:cursoId/tarea/:tareaId" element={<TareaPage />} />}
+          <Route path="/admin/calendario/tarea/:tareaId" element={<RequireRole roles={['admin']}><TareaPage /></RequireRole>} />
+          <Route path="/docente/tareas/:tareaId" element={<RequireRole roles={['docente']}><TareaPage /></RequireRole>} />
+          <Route path="/familia/hijo/:id/tarea/:tareaId" element={<RequireRole roles={['familia']}><TareaPage /></RequireRole>} />
+          <Route path="/alumno/tareas/:tareaId" element={<RequireRole roles={['alumno']}><TareaPage /></RequireRole>} />
+          <Route path="/grupos/:id" element={<RequireRole roles={['admin', 'docente']}><GrupoPage /></RequireRole>} />
+          <Route path="/avisos/:id" element={<AvisoPage />} />
           <Route path="/privacidad" element={<Privacy />} />
           <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="/perfil" element={<ProfilePage />} />

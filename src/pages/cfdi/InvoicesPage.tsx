@@ -17,7 +17,9 @@ export function InvoicesPage() {
   const paymentId = params.get('pago')
   const payment = db.payments.find((p) => p.id === paymentId)
   const [cancel, setCancel] = useState<Invoice | null>(null)
-  const [picker, setPicker] = useState(false)
+  // «Pagos sin factura» del inicio llega con ?facturar=1; la ventana se abre y se cierra sin dejar pasos de más en «atrás».
+  const picker = params.get('facturar') === '1'
+  const setPicker = (abrir: boolean) => setParams(abrir ? { facturar: '1' } : {}, { replace: true })
   const list = [...db.invoices].sort((a, b) => b.folio - a.folio)
   const uninvoiced = [...db.payments].filter((p) => !p.invoiceId && !p.cancelledAt).sort((a, b) => b.paidAt.localeCompare(a.paidAt)).slice(0, 15)
 
@@ -76,8 +78,8 @@ export function InvoicesPage() {
         )}
       </Card>
 
-      <Modal open={!!payment} onClose={() => setParams({})} title="Emitir factura (demo)">
-        {payment && <EmitForm payment={payment} onDone={() => setParams({})} />}
+      <Modal open={!!payment} onClose={() => setParams({}, { replace: true })} title="Emitir factura (demo)">
+        {payment && <EmitForm payment={payment} onDone={() => setParams({}, { replace: true })} />}
       </Modal>
       <Modal open={picker} onClose={() => setPicker(false)} title="Elige el pago a facturar">
         {uninvoiced.length === 0 ? (
@@ -90,7 +92,7 @@ export function InvoicesPage() {
                   <p className="font-semibold text-heading">{studentName(db.students.find((s) => s.id === p.studentId))}</p>
                   <p className="text-xs text-muted">{db.charges.find((c) => c.id === p.chargeId)?.description} · {formatDate(p.paidAt)} · {formaDePago(p)}</p>
                 </div>
-                <Button variant="secundario" onClick={() => { setPicker(false); setParams({ pago: p.id }) }}>{formatMoney(p.amount)}</Button>
+                <Button variant="secundario" onClick={() => setParams({ pago: p.id }, { replace: true })} aria-label={`Facturar ${formatMoney(p.amount)}`}>Facturar {formatMoney(p.amount)}</Button>
               </li>
             ))}
           </ul>

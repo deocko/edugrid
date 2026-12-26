@@ -1,4 +1,6 @@
 import { Link } from 'react-router'
+import { FilaEnlace } from '../../components/FilaEnlace'
+import { rutaAviso, rutaTarea } from '../../lib/destinos'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { ScheduleView } from '../../components/ScheduleView'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
@@ -28,7 +30,7 @@ function useMe() {
 }
 
 function HomeworkList({ limit }: { limit?: number }) {
-  const { db, me, simple } = useMe()
+  const { db, session, me, simple } = useMe()
   if (!me) return null
   const today = todayISO()
   // Mensaje 41: lo que falta entregar (también lo vencido que aún se puede entregar fuera de tiempo).
@@ -37,16 +39,16 @@ function HomeworkList({ limit }: { limit?: number }) {
   return (
     <ul className={simple ? 'space-y-3' : 'divide-y divide-line'}>
       {list.map((h) => (
-        <li key={h.id} className={simple ? `rounded-2xl p-4 ${subjectCard(db, h.subjectId)} border-l-8` : 'py-3'}>
+        <li key={h.id} className={simple ? `rounded-2xl p-4 ${subjectCard(db, h.subjectId)} border-l-8` : limit ? 'py-1' : 'py-3'}>
           <div className={simple ? '' : subjectStripe(db, h.subjectId)}>
             {limit ? (
-              <>
+              <FilaEnlace to={rutaTarea(session, h)} className={simple ? 'mx-0 px-0 hover:bg-transparent' : ''} abre="Tarea">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{h.title}</p>
                   <EstadoEntrega estado={estadoTarea(db, h, me.id, today)} />
                 </div>
                 <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}><SubjectTag db={db} id={h.subjectId} /> · entregar el {formatDate(h.dueDate)}</p>
-              </>
+              </FilaEnlace>
             ) : (
               <TareaConEntrega db={db} tarea={h} studentId={me.id} simple={simple} />
             )}
@@ -118,13 +120,13 @@ export function StudentHome() {
           {news.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay avisos de la escuela.</p>}
           <ul className="divide-y divide-line">
             {news.map((a) => (
-              <li key={a.id} className="py-2">
+              <li key={a.id}><FilaEnlace to={rutaAviso(a.id)} abre="Aviso">
                 <p className="font-semibold text-heading">
                   {a.title}
                   {a.requiresAck && !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session)) && <span className="ml-2 align-middle"><Badge tone="aviso">{t.panel.accesos.importante}</Badge></span>}
                 </p>
                 <p className="text-xs text-muted">{formatDate(a.createdAt)}</p>
-              </li>
+              </FilaEnlace></li>
             ))}
           </ul>
         </Card>

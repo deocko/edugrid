@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../../components/Icon'
+import { FilaEnlace } from '../../components/FilaEnlace'
 import { Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
 import type { MetodoCobro, Payment, PaymentReceipt, PaymentReview, Student } from '../../data/types'
@@ -163,10 +164,10 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
         <Card title="Recordatorios de la escuela" className="mb-4">
           <ul className="divide-y divide-line" data-recordatorios>
             {reminders.map((r) => (
-              <li key={r.id} className="py-2 text-sm">
+              <li key={r.id}><FilaEnlace to={`/pagos/estado/${r.studentId}`} className="text-sm" abre="Estado de cuenta">
                 <p className="text-heading">{r.message}</p>
                 <p className="text-xs text-muted">{formatDate(r.createdAt)}{r.auto ? ' · Automático' : ''}{r.email?.estado === 'enviado' ? ' · Enviado por correo' : ''}</p>
-              </li>
+              </FilaEnlace></li>
             ))}
           </ul>
         </Card>
@@ -251,16 +252,15 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
               const s = db.students.find((x) => x.id === r.studentId)
               const c = db.charges.find((x) => x.id === r.chargeId)
               return (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-recibo={r.folio}>
+                <li key={r.id} data-recibo={r.folio}><FilaEnlace to={`/pagos/recibo/${r.id}`} className="text-sm" abre="Recibo"><div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-heading">{r.folio} · {formatMoney(r.amount)}</p>
                     <p className="text-xs text-muted">{formatDate(r.paidAt)} · {s ? s.firstName : ''} · {c?.description ?? ''}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     {r.status === 'cancelado' ? <Badge tone="peligro">Cancelado</Badge> : <Badge tone="exito">Vigente</Badge>}
-                    <LinkButton to={`/pagos/recibo/${r.id}`} variant="secundario" icon="factura">Ver recibo</LinkButton>
                   </div>
-                </li>
+                </div></FilaEnlace></li>
               )
             })}
           </ul>

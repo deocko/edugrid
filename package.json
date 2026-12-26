@@ -16,6 +16,8 @@
     "facturama:sandbox": "esbuild scripts/facturama-sandbox.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/facturama-sandbox.mjs --log-level=warning && node node_modules/.tmp/facturama-sandbox.mjs",
     "copia-externa": "esbuild scripts/copia-externa.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/copia-externa.mjs --log-level=warning && node node_modules/.tmp/copia-externa.mjs",
     "prueba:navegacion": "esbuild scripts/prueba-navegacion.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/prueba-navegacion.mjs --log-level=warning && node node_modules/.tmp/prueba-navegacion.mjs",
+    "prueba:destinos": "esbuild scripts/prueba-mensaje-86.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-86.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-86.mjs",
+    "prueba:tarjetas": "node scripts/e2e-mensaje-86.mjs",
     "prueba:colores": "esbuild scripts/prueba-mensaje-83.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-83.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-83.mjs",
     "build:servidor": "EDUGRID_CON_API=1 vite build && EDUGRID_CON_API=1 node scripts/prerender-inicio.mjs",
     "servidor": "esbuild servidor/index.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/servidor.mjs --log-level=warning && node node_modules/.tmp/servidor.mjs",

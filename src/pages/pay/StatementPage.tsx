@@ -111,9 +111,6 @@ export function StatementPage() {
           </ul>
         )}
       </Card>
-      <p className="mt-4 text-sm no-print">
-        <LinkButton to={isAdmin ? '/pagos' : session.role === 'alumno' ? '/alumno/pagos' : '/familia/pagos'} variant="fantasma" icon="izquierda">Volver a pagos</LinkButton>
-      </p>
       <Modal open={!!cancelar} onClose={() => setCancelar(null)} title="Cancelar pago">
         {cancelar && <CancelarPago pago={cancelar} onDone={() => setCancelar(null)} />}
       </Modal>
