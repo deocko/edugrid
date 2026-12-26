@@ -1,4 +1,4 @@
-// Mensaje 83: fondo nube (#F3F6FA) en lugar de blanco puro. Revisa los tokens de color de src/index.css:
+// Mensajes 83 y 85: fondo «Brisa turquesa» (#E6F4F7) en lugar de blanco puro. Revisa los tokens de color de src/index.css:
 // los HEX oficiales del Manual de identidad v2.0, la jerarquía fondo → tarjeta y el contraste AA en claro y oscuro,
 // también con la marca de cada escuela, y que las bandas públicas no vuelvan al blanco.
 import assert from 'node:assert/strict'
@@ -17,8 +17,17 @@ const claro = bloque(':root')
 const oscuro = bloque('.dark')
 
 // 1. HEX oficiales del manual y tarjeta derivada de ellos.
-assert.equal(claro.bg, '#f3f6fa', 'fondo general claro = nube')
-assert.equal(claro.surface, mix('#f3f6fa', '#ffffff', 0.5), 'tarjeta = mitad nube, mitad blanco')
+assert.equal(claro.bg, '#e6f4f7', 'fondo general claro = Brisa turquesa')
+assert.equal(claro.surface, '#f9fbfd', 'tarjetas y superficies elevadas')
+assert.equal(claro['surface-2'], mix(claro.bg, claro.heading, 0.02), 'superficie de apoyo = fondo con 2 % de marino')
+assert.equal(claro.line, mix(claro.bg, claro.heading, 0.08), 'línea = fondo con 8 % de marino')
+const [r, g, b] = [1, 3, 5].map((i) => parseInt(claro.bg.slice(i, i + 2), 16))
+assert.ok(b >= g && g > r, 'el fondo tira a azul, no a verde menta')
+// Los fondos fijos fuera de index.css siguen al token.
+const marca = leer('src/lib/branding.ts')
+assert.ok(marca.includes(`SUPERFICIES_CLARAS = ['${claro.surface}', '${claro.bg}', '${claro['surface-2']}']`), 'branding.ts usa las superficies de index.css')
+assert.ok(marca.includes(`FONDOS_PUBLICOS_CLAROS = ['${claro.surface}', '${claro.bg}']`), 'branding.ts usa los fondos públicos de index.css')
+assert.ok(leer('src/pages/admin/SchoolSettings.tsx').includes(`bg-[${claro.bg}]`), 'la vista previa de marca usa el fondo claro')
 assert.deepEqual([claro.heading, claro.ink, claro.primary, claro.accent], ['#101d32', '#243247', '#1769d2', '#35c5d9'], 'marino, texto, eléctrico y cian')
 assert.deepEqual([oscuro.bg, oscuro.surface, oscuro.accent], ['#0a1322', '#101d32', '#35c5d9'], 'paleta oscura oficial')
 console.log('✓ Tokens con los HEX del manual v2.0 en claro y oscuro')
@@ -49,7 +58,7 @@ for (const [, nombre, s, ink, sDk, inkDk] of tonos) {
   for (const texto of [ink, claro.ink, claro.heading, claro.muted, claro.link, claro.success, claro.danger]) minimo(`pastel ${nombre} claro`, texto, fondoClaro, 4.5)
   for (const texto of [inkDk, oscuro.ink, oscuro.heading, oscuro.muted, oscuro.link, oscuro.success, oscuro.danger]) minimo(`pastel ${nombre} oscuro`, texto, fondoOscuro, 4.5)
 }
-// Marca de cada escuela: su color se respeta y se lee sobre nube y tarjeta.
+// Marca de cada escuela: su color se respeta y se lee sobre el fondo y la tarjeta.
 for (const [primary, accent] of [['#1769d2', '#35c5d9'], ['#6d28d9', '#ea580c'], ['#a5d8ff', '#1e3a8a'], ['#fde68a', '#7c2d12'], ['#8c1d40', '#f0a500'], ['#15803d', '#dc2626']]) {
   const t = brandTokens({ logo: null, primary, accent })
   for (const fondo of [claro.bg, claro.surface, claro['surface-2']]) minimo(`marca ${primary}`, t.primary, fondo, 4.5)
@@ -67,8 +76,8 @@ for (const f of PUBLICAS) {
   assert.equal(lineas.length, permitidas, `${f}: sin fondo blanco puro (${lineas.join(' ').trim()})`)
 }
 const marco = leer('src/pages/publico/MarcoPublico.tsx')
-assert.match(marco, /<header className="[^"]*\bbg-bg\b/, 'encabezado público en nube')
-assert.match(marco, /<footer className="[^"]*\bbg-bg\b/, 'pie público en nube')
+assert.match(marco, /<header className="[^"]*\bbg-bg\b/, 'encabezado público en el fondo claro')
+assert.match(marco, /<footer className="[^"]*\bbg-bg\b/, 'pie público en el fondo claro')
 console.log('✓ Páginas públicas y acceso sin fondos blancos puros')
 
 // 4. El manual deja las equivalencias de imprenta pendientes: el código no las menciona.

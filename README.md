@@ -169,4 +169,4 @@ Qué ya está listo en el código:
 
 ## Marca
 
-Paleta del Manual de Identidad v2.0: marino `#101D32`, azul eléctrico `#1769D2`, cian `#35C5D9`, nube `#F3F6FA`, blanco `#FFFFFF`, texto `#243247`. En claro, el fondo general es nube y las tarjetas van en `#F9FBFD` (mitad nube, mitad blanco). El logotipo (`src/brand/Logo.tsx`, `public/logo.svg`) no se recolorea: en modo oscuro se muestra sobre una placa blanca.
+Paleta del Manual de Identidad v2.0: marino `#101D32`, azul eléctrico `#1769D2`, cian `#35C5D9`, nube `#F3F6FA`, blanco `#FFFFFF`, texto `#243247`. En claro, el fondo general es «Brisa turquesa» `#E6F4F7` (turquesa grisáceo tenue derivado del cian) y las tarjetas van en `#F9FBFD`. El logotipo (`src/brand/Logo.tsx`, `public/logo.svg`) no se recolorea: en modo oscuro se muestra sobre una placa blanca.

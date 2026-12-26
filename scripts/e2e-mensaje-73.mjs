@@ -118,7 +118,7 @@ const navegador = await chromium.launch()
     `${SALIDA}/iconos.md`,
     ['| Ícono | Declarado | Medido | Propósito |', '|---|---|---|---|', ...r.iconos.map((i) => `| \`${i.src}\` | ${i.sizes} | ${i.real.join('×')} | ${i.purpose} |`), '', '| Enlace en index.html | sizes | Medido |', '|---|---|---|', ...r.enlaces.map((l) => `| \`${l.rel}\` ${l.href} | ${l.sizes ?? '—'} | ${l.real.join('×')} |`)].join('\n') + '\n',
   )
-  if (r.m.theme_color !== '#101D32' || r.m.background_color !== '#F3F6FA' || !r.m.description.startsWith(LEMA)) fail('manifiesto sin colores o lema')
+  if (r.m.theme_color !== '#101D32' || r.m.background_color !== '#E6F4F7' || !r.m.description.startsWith(LEMA)) fail('manifiesto sin colores o lema')
   step(`manifiesto «${r.m.name}» servido con ${r.iconos.length} íconos que miden lo que declaran; ${r.enlaces.length} íconos enlazados en index.html cargan`)
   await p.close()
 }

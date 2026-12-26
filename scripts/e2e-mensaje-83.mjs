@@ -1,4 +1,4 @@
-// Mensaje 83: fondo nube (#F3F6FA) en lugar de blanco. En el navegador, a 390 y 1280 px, en claro y oscuro:
+// Mensajes 83 y 85: fondo «Brisa turquesa» (#E6F4F7) en lugar de blanco. En el navegador, a 390 y 1280 px, en claro y oscuro:
 // fondo de cada página, blanco puro que queda en pantalla, contraste AA de textos e íconos y desplazamiento horizontal.
 // Uso: npm run build && npx vite preview; node scripts/e2e-mensaje-83.mjs (QA_URL y QA_OUT opcionales).
 import { createRequire } from 'node:module'
@@ -17,7 +17,7 @@ const SESION = {
 const PUBLICAS = ['/', '/quienes-somos', '/precios', '/preguntas-frecuentes', '/modulo/academico', '/modulo/alumnos', '/modulo/asistencia', '/modulo/administracion', '/iniciar-sesion', '/demo', '/registro-escuela', '/terminos', '/aviso-privacidad', '/accesibilidad', '/no-existe']
 const INTERNAS = [['admin', '/admin'], ['admin', '/admin/alumnos'], ['admin', '/admin/configuracion'], ['admin', '/chat'], ['familia', '/familia'], ['familia', '/familia/pagos'], ['familia', '/avisos'], ['familia', '/perfil']]
 const RUTAS = [...PUBLICAS.map((r) => [null, r]), ...INTERNAS]
-const FONDO = { light: 'rgb(243, 246, 250)', dark: 'rgb(10, 19, 34)' }
+const FONDO = { light: 'rgb(230, 244, 247)', dark: 'rgb(10, 19, 34)' }
 /** Porcentaje máximo de blanco puro en una página pública clara (ilustraciones y texto de botones incluidos). */
 const MAX_BLANCO = 5
 
@@ -81,4 +81,4 @@ if (fallos.length) {
   console.error(`✗ ${fallos.length} fallos:\n  ${fallos.join('\n  ')}`)
   process.exit(1)
 }
-console.log('✓ Mensaje 83: fondo nube, sin blanco dominante, contraste AA y sin desbordes a 390 y 1280 px, en claro y oscuro')
+console.log('✓ Mensaje 85: fondo «Brisa turquesa», sin blanco dominante, contraste AA y sin desbordes a 390 y 1280 px, en claro y oscuro')
