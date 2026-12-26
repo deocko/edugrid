@@ -23,7 +23,7 @@ export function EncabezadoPublico() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de página
   }, [pathname])
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface text-heading shadow-md dark:border-transparent dark:bg-nav dark:text-white">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg text-heading shadow-md dark:border-transparent dark:bg-nav dark:text-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         <Link to="/" className="order-1 inline-flex shrink-0 no-underline" aria-label="EDUGRID">
           <LogoAnimado height={34} lugar="publico" />
@@ -60,7 +60,7 @@ export function PiePublico() {
   const { t } = useIdioma()
   const I = t.inicio
   return (
-    <footer className="border-t border-line bg-surface" data-pie-publico>
+    <footer className="border-t border-line bg-bg dark:bg-surface" data-pie-publico>
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] text-sm text-muted sm:px-6 lg:flex-row lg:flex-wrap lg:justify-between">
         <span className="flex items-center gap-2">
           <Isotipo size={20} />

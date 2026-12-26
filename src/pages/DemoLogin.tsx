@@ -88,7 +88,7 @@ export function DemoLogin() {
   const branded = !!brandingOf(db.meta).logo
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className="acceso min-h-dvh bg-bg">
-      <div className="border-b border-line bg-surface text-heading dark:border-transparent dark:bg-navy dark:text-white">
+      <div className="border-b border-line bg-bg text-heading dark:border-transparent dark:bg-navy dark:text-white">
         <div className="relative mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
           <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line sm:top-6 dark:ring-0" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /><BotonAccesibilidadPastilla /></div>
           <Link to="/iniciar-sesion" className="w-fit text-sm font-semibold text-acento-publico underline">{D.volverACuenta}</Link>

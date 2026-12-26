@@ -29,6 +29,8 @@ jobs:
       - run: npm run lint
       - name: API y base de datos (Postgres en memoria con PGlite)
         run: npm run prueba:api
+      - name: Colores del manual y contraste de los tokens (Mensaje 83)
+        run: npm run prueba:colores
       - name: La semilla demo es determinista (regenerarla no cambia nada)
         run: npm run seed && git diff --exit-code src/data/seed.json
       - run: npm run build

@@ -227,7 +227,7 @@ function IdentityForm() {
               </div>
               <span className="inline-block rounded-full px-2 py-0.5 text-xs font-bold text-[#101d32]" style={{ background: draft.accent }}>Nuevo</span>
             </div>
-            <div className="flex items-center justify-center gap-1.5 border-t border-[#e1e7ef] bg-white py-2 text-xs text-[#4b5b72]">
+            <div className="flex items-center justify-center gap-1.5 border-t border-[#e1e7ef] bg-[#f9fbfd] py-2 text-xs text-[#4b5b72]">
               {draft.logo ? (
                 <>
                   by <Logo height={12} tone="color" />
@@ -303,7 +303,7 @@ function SwatchGroup({ legend, value, special, onChange }: { legend: string; val
           return (
             <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)} className={`${chip(on)} bg-surface`}>
               {o.value === 'blanco' ? (
-                <span aria-hidden="true" className="size-5 rounded-full border border-line bg-surface" />
+                <span aria-hidden="true" className="size-5 rounded-full border border-line bg-white dark:bg-surface" />
               ) : (
                 <span aria-hidden="true" className="size-5 rounded-full bg-[conic-gradient(#f9d9c3,#d8e7fb,#d9f1e2,#f8d9ea,#e6dcfa,#f9d9c3)]" />
               )}
