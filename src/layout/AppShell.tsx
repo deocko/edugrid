@@ -30,12 +30,15 @@ import { Logo } from '../brand/Logo'
 import { ByEdugrid, SchoolLogo } from '../brand/SchoolBrand'
 import { brandingOf } from '../lib/branding'
 import { profileOf } from '../lib/profile'
-import { appearanceOf, cardColorFor, menuColorFor } from '../lib/appearance'
+import { appearanceOf, cardColorFor } from '../lib/appearance'
 
-/** Botón de la barra inferior: círculo con ícono, o píldora con ícono y nombre si es la sección activa. */
+/**
+ * Botón de la barra inferior: ícono en gris, o ícono y nombre en el color de acento si es la sección activa.
+ * Mensaje 87: lo activo se marca solo en el ícono y el nombre, sin fondo propio y sin transición de color.
+ */
 const pillClass = (active: boolean) =>
-  `relative flex h-11 items-center justify-center rounded-full no-underline transition-all duration-300 ease-out min-[400px]:h-12 ${
-    active ? 'gap-1.5 bg-primary pr-3.5 pl-3 text-on-primary shadow-md min-[400px]:pr-4' : 'w-11 text-muted hover:bg-surface-2 hover:text-heading min-[400px]:w-12'
+  `relative flex h-11 items-center justify-center rounded-full no-underline [-webkit-tap-highlight-color:transparent] min-[400px]:h-12 ${
+    active ? 'gap-1.5 pr-3.5 pl-3 text-link min-[400px]:pr-4 [&_svg]:stroke-[2.5]' : 'w-11 text-muted hover:text-heading min-[400px]:w-12'
   }`
 
 /** Nombre en la barra inferior; `narrow` es el que se ve en celulares angostos. */
@@ -70,20 +73,18 @@ function ActiveLabel({ name, all }: { name: BarName; all: BarName[] }) {
           <BarWord {...l} />
         </span>
       ))}
-      <span className="col-start-1 row-start-1 text-center">
+      <span className="col-start-1 row-start-1">
         <BarWord {...name} />
       </span>
     </span>
   )
 }
 
-/** Contador de avisos sin leer sobre el ícono (o junto al nombre cuando la sección está activa). */
+/** Contador de avisos sin leer sobre el ícono, también en la sección activa. */
 function NavCount({ n, active }: { n: number; active: boolean }) {
   const { t } = useIdioma()
-  return active ? (
-    <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-cyan px-1 text-center text-[11px] leading-5 font-bold text-navy ring-2 ring-surface"><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
-  ) : (
-    <span className="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-cyan px-1 text-center text-[10px] leading-4 font-bold text-navy"><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
+  return (
+    <span className={`absolute min-w-4 rounded-full bg-cyan px-1 text-center text-[10px] leading-4 font-bold text-navy ${active ? '-top-0.5 left-7' : 'top-0.5 right-0.5'}`}><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
   )
 }
 
@@ -171,9 +172,7 @@ export function AppShell() {
   // del personal son datos de la escuela y no se traducen.
   const rolEtiqueta = me.roleLabel !== ROLE_LABEL[session.role] ? me.roleLabel : session.role === 'admin' ? tx.rolDireccion : t.perfiles.nombre[PERFIL_DE_ROL[session.role]]
   const onProfile = location.pathname === '/perfil'
-  const look = appearanceOf(db.meta)
-  const cardColor = cardColorFor(look, location.pathname)
-  const menuColor = menuColorFor(look, location.pathname)
+  const cardColor = cardColorFor(appearanceOf(db.meta), location.pathname)
 
   return (
     <div className={`min-h-dvh lg:grid ${compacto ? 'lg:grid-cols-[76px_1fr]' : 'lg:grid-cols-[264px_1fr]'}`} data-menu-compacto={compacto ? '' : undefined}>
@@ -405,9 +404,10 @@ export function AppShell() {
       {/* Mensaje 25: burbuja para instalar la app (solo móvil, después de entrar) */}
       <InstalarApp />
 
-      {/* Navegación inferior (móvil y tableta): barra flotante de íconos; la sección activa se muestra como botón con su nombre */}
+      {/* Navegación inferior (móvil y tableta): barra flotante de íconos; la sección activa muestra su nombre.
+          Mensaje 87: el fondo es siempre la superficie del tema (opaca), igual en todas las secciones, perfiles y escuelas. */}
       <nav data-barra-inferior className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label={tx.navegacion}>
-        <ul className={`${menuColor ? `subj-${menuColor} bg-[var(--s-bg)] border-[color-mix(in_srgb,var(--s)_28%,var(--c-line))]` : 'border-line bg-white/95 dark:bg-surface/95'} pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-full border p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] backdrop-blur dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]`}>
+        <ul className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
           {primary.map((it) => (
             <li key={it.to} className="flex justify-center has-[[aria-current=page]]:min-w-0">
               <NavLink to={it.to} end={it.end} className={({ isActive }) => pillClass(isActive)}>

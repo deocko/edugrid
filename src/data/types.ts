@@ -591,7 +591,7 @@ export interface Meta {
   branding?: Branding
   /** Catálogo de lugares donde se escanean entradas y salidas. */
   checkinPlaces?: string[]
-  /** Colores de tarjetas y del menú de abajo. Si falta, se usan los de cada sección. */
+  /** Colores de las tarjetas. Si falta, se usan los de cada sección. */
   appearance?: Appearance
   /** Datos bancarios para que las familias paguen por transferencia. Sin ellos, la transferencia no se ofrece. */
   bank?: BankInfo
@@ -636,10 +636,9 @@ export interface BankInfo {
   referencia: string
 }
 
-/** Fondo pastel de tarjetas y menú: el de cada sección, uno fijo de la paleta o blanco. */
+/** Fondo pastel de las tarjetas: el de cada sección, uno fijo de la paleta o blanco. */
 export interface Appearance {
   cards: 'seccion' | 'blanco' | SubjectColor
-  menu: 'tarjetas' | 'blanco' | SubjectColor
 }
 
 /** Rol del personal creado por la escuela (Mensaje 22). Los permisos son por área de la matriz. */

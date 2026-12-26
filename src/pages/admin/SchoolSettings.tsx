@@ -250,20 +250,20 @@ function IdentityForm() {
   )
 }
 
-/** Colores de las tarjetas y del menú de abajo (celular y tableta), para toda la escuela. */
+/** Colores de las tarjetas, para toda la escuela. El menú de abajo es fijo por tema (Mensaje 87). */
 function AppearanceForm() {
   const { db, act } = useApp()
   const look = appearanceOf(db.meta)
   const [saved, setSaved] = useState('')
   const set = async (patch: Partial<Appearance>, label: string) => {
     const next = { ...look, ...patch }
-    await act((repo) => repo.updateMeta({ appearance: next }), { action: 'Cambió los colores de tarjetas y menú', detail: label })
+    await act((repo) => repo.updateMeta({ appearance: next }), { action: 'Cambió los colores de tarjetas', detail: label })
     setSaved(label)
   }
   const colorName = (c: SubjectColor) => SUBJECT_COLORS.find((x) => x.value === c)?.label ?? c
   return (
-    <Card title="Colores de tarjetas y menú">
-      <p className="mb-4 text-sm text-muted">Elige el fondo pastel de las tarjetas y del menú de abajo en el celular. Se aplica al momento para toda la escuela, en modo claro y oscuro.</p>
+    <Card title="Colores de tarjetas">
+      <p className="mb-4 text-sm text-muted">Elige el fondo pastel de las tarjetas. Se aplica al momento para toda la escuela, en modo claro y oscuro.</p>
       <div className="space-y-5">
         <SwatchGroup
           legend="Fondo de las tarjetas"
@@ -273,15 +273,6 @@ function AppearanceForm() {
             { value: 'blanco', label: 'Sin color' },
           ]}
           onChange={(v) => void set({ cards: v as Appearance['cards'] }, `Tarjetas: ${v === 'seccion' ? 'color de cada sección' : v === 'blanco' ? 'sin color' : colorName(v as SubjectColor)}`)}
-        />
-        <SwatchGroup
-          legend="Fondo del menú de abajo"
-          value={look.menu}
-          special={[
-            { value: 'tarjetas', label: 'Igual que las tarjetas' },
-            { value: 'blanco', label: 'Sin color' },
-          ]}
-          onChange={(v) => void set({ menu: v as Appearance['menu'] }, `Menú: ${v === 'tarjetas' ? 'igual que las tarjetas' : v === 'blanco' ? 'sin color' : colorName(v as SubjectColor)}`)}
         />
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
