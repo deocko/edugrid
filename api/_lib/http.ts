@@ -98,6 +98,7 @@ import {
   tablero,
   type ContextoPlataforma,
 } from './plataforma.js'
+import { contarVisita, delSitio, esRobot, leerVisitas } from './visitas.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -1220,6 +1221,29 @@ async function manejarPushSinRegistro(req: Request, entorno: Entorno): Promise<R
 }
 
 /**
+ * /api/visitas — contador de visitas del sitio público (Mensaje 84). Sin sesión, sin cuerpo y sin datos personales.
+ *   POST  Suma una visita y devuelve { total, contada }. Los robots y las peticiones de otros sitios no suman ni
+ *         tocan la base (total: null); al llegar al tope por minuto se devuelve el total sin sumar.
+ *   GET   Devuelve { total } (la red de Vercel lo guarda un minuto).
+ */
+async function manejarVisitasSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
+  const h = encabezados(req, entorno.variables)
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
+  try {
+    if (req.method !== 'GET' && req.method !== 'POST') return responder(h, 405, { error: 'Método no permitido.' })
+    if (req.method === 'POST') {
+      if (esRobot(req.headers.get('user-agent')) || !delSitio(req, entorno.variables.EDUGRID_ORIGENES)) return responder(h, 200, { total: null, contada: false })
+      return responder(h, 200, await contarVisita(entorno.ejecutor(), (entorno.ahora ?? (() => new Date()))()))
+    }
+    const total = await leerVisitas(entorno.ejecutor())
+    h.set('cache-control', 'public, max-age=0, s-maxage=60')
+    return responder(h, 200, { total })
+  } catch (e) {
+    return fallo(h, e)
+  }
+}
+
+/**
  * Mensaje 49: cada manejador del API pasa por el registro de errores (api/_lib/registro.ts). Las respuestas
  * de error salen con su folio («folio» en el cuerpo y «x-edugrid-folio»); el error queda clasificado por capa,
  * por escuela (si la sesión era válida) y sin datos personales.
@@ -1228,3 +1252,4 @@ export const manejarDatos = conRegistro(manejarDatosSinRegistro)
 export const manejarCuenta = conRegistro(manejarCuentaSinRegistro)
 export const manejarSalud = conRegistro(manejarSaludSinRegistro)
 export const manejarPush = conRegistro(manejarPushSinRegistro)
+export const manejarVisitas = conRegistro(manejarVisitasSinRegistro)

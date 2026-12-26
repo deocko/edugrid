@@ -17,6 +17,9 @@
     },
     "api/push/[accion].ts": {
       "maxDuration": 30
+    },
+    "api/visitas.ts": {
+      "maxDuration": 10
     }
   },
   "crons": [

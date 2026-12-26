@@ -39,7 +39,7 @@ export function NoEncontrada() {
       <main id="contenido" className="flex-1">
         <Contenido />
       </main>
-      <PiePublico />
+      <PiePublico contador={false} />
     </div>
   )
 }

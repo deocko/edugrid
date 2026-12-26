@@ -11,14 +11,16 @@ import { BotonAccesibilidadPastilla } from '../../components/BotonAccesibilidad'
 import { brandCss, DEFAULT_BRANDING } from '../../lib/branding'
 import { useEscuelaDeDireccion } from '../../lib/direccion'
 import { MODULOS_PUBLICOS, rutaModulo } from '../../lib/modulosPublicos'
+import { ContadorVisitas } from '../publico/ContadorVisitas'
 
 /**
  * Marco de las pantallas sin sesión (iniciar sesión, alta de escuela, invitación…): mobile-first.
  * Celular: encabezado con el color de la escuela y una tarjeta de bordes muy redondeados que se solapa con él.
  * Escritorio (1024 px o más): dos columnas, panel de marca a la izquierda y la tarjeta a la derecha.
+ * Con `contador` (páginas legales, no el acceso) el pie lleva el contador de visitas del sitio público (Mensaje 84).
  * Si la app entró por la dirección de una escuela (<subdominio>.edugrid.mx o ?escuela=), usa su logo y sus colores.
  */
-export function AuthLayout({ title, subtitle, children, wide = false }: { title: string; subtitle?: ReactNode; children: ReactNode; wide?: boolean }) {
+export function AuthLayout({ title, subtitle, children, wide = false, contador = false }: { title: string; subtitle?: ReactNode; children: ReactNode; wide?: boolean; contador?: boolean }) {
   // Mensaje 62: la pestaña lleva el título de la pantalla (Login lo cambia por «Iniciar sesión»).
   useTituloPagina(title)
   const direccion = useEscuelaDeDireccion()
@@ -89,6 +91,7 @@ export function AuthLayout({ title, subtitle, children, wide = false }: { title:
           </nav>
           <p>{t.layout.esloganAcceso}</p>
           <p className="mt-1" data-derechos>{t.inicio.derechos(new Date().getFullYear())}</p>
+          {contador && <ContadorVisitas className="mt-1" />}
           {marca.logo && (
             <p className="mt-2 inline-flex items-center gap-1.5" data-by-edugrid>
               by <span className="sr-only">EDUGRID</span>

@@ -44,7 +44,7 @@ export function DocumentoLegal({ titulo, subtitulo, doc }: { titulo: string; sub
   const L = t.legal
   useDescripcionPagina(descripcionPublica(doc.ruta))
   return (
-    <AuthLayout title={titulo} subtitle={subtitulo} wide>
+    <AuthLayout title={titulo} subtitle={subtitulo} wide contador>
       <article className="grid gap-5 rounded-2xl border border-line bg-surface p-5 text-ink shadow-sm" lang="es-MX" data-documento-legal={doc.id}>
         <div data-borrador-legal>
           <Notice tone="aviso">{L.borrador}</Notice>

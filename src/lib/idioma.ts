@@ -410,6 +410,8 @@ const es = {
     avisoPrivacidad: 'Aviso de privacidad',
     /** Mensaje 78: solo la marca, sin el nombre del dueño (que va en contratos, no en el sitio) y sin ®. */
     derechos: (anio: number) => `© ${anio} EDUGRID`,
+    /** Mensaje 84: contador discreto al final del pie público. */
+    visitas: (total: number) => `Visitas: ${total.toLocaleString('en-US')}`,
   },
   /** Mensaje 62: página de error para una ruta que no existe. */
   noEncontrada: {
@@ -853,6 +855,8 @@ const en: Textos = {
     avisoPrivacidad: 'Privacy notice',
     /** Mensaje 78: solo la marca, sin el nombre del dueño (que va en contratos, no en el sitio) y sin ®. */
     derechos: (anio: number) => `© ${anio} EDUGRID`,
+    /** Mensaje 84: contador discreto al final del pie público. */
+    visitas: (total: number) => `Visits: ${total.toLocaleString('en-US')}`,
   },
   noEncontrada: {
     titulo: 'We couldn’t find this page',
