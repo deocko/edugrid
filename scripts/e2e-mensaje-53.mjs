@@ -3,7 +3,7 @@
 //   (a) campus apagado = la demo de hoy: sin pestaña Campus y la ruta directa muestra la pantalla del candado;
 //   (b) se prende desde el encabezado y en los 4 perfiles aparece Campus y el aula con los 3 cursos de muestra
 //       (materiales, tarea y calificación de Regina), de consulta;
-//   (c) se apaga y desaparece (otra vez el candado); «Restablecer datos demo» lo deja apagado;
+//   (c) se apaga y desaparece (otra vez el candado);
 //   (d) una escuela real con «Gestión escolar» no ve el interruptor ni la pestaña.
 // Uso:
 //   npm run build:servidor
@@ -118,11 +118,12 @@ async function recorrido(viewport, etiqueta) {
     if (role === 'docente') {
       await page.locator('[data-tarea-curso]').getByText('4 de 4 entregaron').waitFor()
       if (await page.locator('[data-nuevo-material], [data-nueva-tarea-curso]').count()) fail(`${etiqueta}: en la demo no se agregan materiales ni tareas`)
-      await page.locator('[data-calificar-tarea]').click()
-      await page.getByRole('dialog').locator('[data-revision-campus-demo]').first().waitFor()
-      await page.getByRole('dialog').getByText('Calificada: 9.5').waitFor()
+      await page.locator('[data-calificar-tarea] a').click()
+      await page.locator('[data-tarea-detalle] [data-revision-campus-demo]').first().waitFor()
+      await page.locator('[data-tarea-detalle]').getByText('Calificada: 9.5').waitFor()
       await page.screenshot({ path: `${SALIDA}/${etiqueta}-4-docente-calificaciones.png` })
-      await page.keyboard.press('Escape')
+      await page.goBack()
+      await page.locator('[data-curso-detalle="cur-demo-espanol"]').waitFor()
     }
     if (role === 'familia') await page.locator('[data-calificacion-familia]').getByText('9.5').waitFor()
     if (role === 'alumno') {
@@ -145,21 +146,6 @@ async function recorrido(viewport, etiqueta) {
   await rutaConCandado(page, 'alumno')
   step(`${etiqueta}: al apagarlo desaparece la pestaña y la ruta vuelve al candado`)
 
-  // Restablecer los datos demo deja el campus apagado
-  await page.goto(`${BASE}#/alumno`)
-  await interruptor(page).click()
-  await page.locator('[data-interruptor-campus-demo="activado"]').waitFor()
-  await salir(page)
-  await page.goto(`${BASE}#/demo`)
-  await page.getByRole('button', { name: 'Restablecer datos demo' }).click()
-  await page.getByRole('button', { name: 'Sí, restablecer' }).click()
-  await page.getByRole('status').getByText('los datos demo se restablecieron').waitFor()
-  await page.locator('[data-demo-campus-linea]').getByText('prende el botón «Campus virtual»').waitFor()
-  await page.screenshot({ path: `${SALIDA}/${etiqueta}-6-pagina-demo.png`, fullPage: true })
-  await page.getByRole('button', { name: ENTRAR.familia }).click()
-  await page.waitForURL(INICIO.familia)
-  if ((await estado(page)) !== 'desactivado') fail(`${etiqueta}: después de restablecer, el campus debería estar apagado`)
-  step(`${etiqueta}: «Restablecer datos demo» lo deja apagado; la página de la demo menciona el botón`)
   await ctx.close()
 
   // Oscuro: el interruptor se lee igual

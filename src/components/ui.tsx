@@ -1,10 +1,13 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link, useLocation } from 'react-router'
 import { artFor } from '../layout/headerArt'
 import { HeaderArt } from './HeaderArt'
 import { Icon, type IconName } from './Icon'
 import { useStore } from '../state/context'
 import { useIdioma } from '../lib/idioma'
+import { puedeIr } from '../lib/destinos'
+import { nombrarPantalla, useAtrasCierra, useEstadoPantalla } from '../lib/regreso'
+import { homeFor } from '../layout/nav'
 
 type Variant = 'primario' | 'secundario' | 'fantasma' | 'peligro'
 
@@ -53,6 +56,9 @@ export function FilePickButton({ variant = 'secundario', icon, children, accept,
 }
 
 export function LinkButton({ to, variant = 'primario', icon, children, className = '' }: { to: string; variant?: Variant; icon?: IconName; children: ReactNode; className?: string }) {
+  const { session } = useStore()
+  // Mensaje 86: un botón nunca ofrece una pantalla que el perfil no puede abrir.
+  if (!puedeIr(session, to)) return null
   return (
     <Link to={to} className={`${BASE} ${VARIANT[variant]} no-underline ${className}`}>
       {icon && <Icon name={icon} size={18} />}
@@ -76,7 +82,13 @@ export function Card({ children, className = '', title, action, as: As = 'sectio
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const { session } = useStore()
+  const esInicio = !!session && pathname === homeFor(session)
+  // Mensaje 86: así se llama esta pantalla en el «Volver a …» de la siguiente.
+  useEffect(() => {
+    if (!esInicio) nombrarPantalla(title)
+  }, [title, key, esInicio])
   return (
     <header className="relative isolate mb-6 rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 py-6 text-white shadow-md sm:px-8 sm:py-8">
       <HeaderArt art={artFor(pathname)} />
@@ -195,10 +207,13 @@ export function Stat({
   progress?: number
   details?: ReactNode
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useEstadoPantalla(`lista:${label}`, false)
   const { t } = useIdioma()
+  const { session } = useStore()
   const pct = progress === undefined ? null : Math.round(Math.min(1, Math.max(0, progress)) * 100)
-  const interactive = !!(to || details)
+  // Mensaje 86: sin permiso para abrir su destino, el indicador queda informativo.
+  const liga = to && puedeIr(session, to) ? to : undefined
+  const interactive = !!(liga || details)
   const body = (
     <>
       <div className="flex min-h-10 items-start justify-between gap-2">
@@ -231,7 +246,7 @@ export function Stat({
   )
   const box = 'card-tint group flex h-full min-w-0 flex-col rounded-2xl border p-4 text-left shadow-sm sm:p-5'
   const hover = 'no-underline transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-visible:border-primary'
-  if (to) return <Link to={to} className={`${box} ${hover}`}>{body}</Link>
+  if (liga) return <Link to={liga} className={`${box} ${hover}`}>{body}</Link>
   if (details)
     return (
       <>
@@ -298,7 +313,7 @@ export function Tabs<T extends string>({ value, onChange, options, label }: { va
           type="button"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`min-h-10 shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${value === o.value ? 'bg-surface text-heading shadow-sm' : 'text-muted hover:text-heading'}`}
+          className={`min-h-11 shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${value === o.value ? 'bg-surface text-heading shadow-sm' : 'text-muted hover:text-heading'}`}
         >
           {o.label}
         </button>
@@ -310,6 +325,8 @@ export function Tabs<T extends string>({ value, onChange, options, label }: { va
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { t } = useIdioma()
+  // Mensaje 86: el atrás del navegador o el gesto del celular cierra la ventana y se queda en la pantalla.
+  useAtrasCierra(open, onClose)
   useEffect(() => {
     const d = ref.current
     if (!d) return
@@ -319,13 +336,14 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // Al cerrarse por código, el navegador avisa después: ya está cerrada y no se repite (movería la pantalla siguiente).
+      onClose={open ? onClose : undefined}
       aria-label={title}
       className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-navy/60"
     >
       <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
         <h2 className="text-lg font-bold text-heading">{title}</h2>
-        <button type="button" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-surface-2" aria-label={t.panel.comunes.cerrar}>
+        <button type="button" onClick={onClose} className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2" aria-label={t.panel.comunes.cerrar}>
           <Icon name="cerrar" />
         </button>
       </div>

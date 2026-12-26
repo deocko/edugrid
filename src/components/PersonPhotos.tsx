@@ -100,7 +100,7 @@ export function PersonPhotos({ table, id, name, photo = null, profilePhoto = nul
             aria-selected={slide === i}
             aria-label={s.label}
             onClick={() => go(i)}
-            className={`min-h-9 rounded-full px-2 transition-colors ${slide === i ? 'bg-primary text-on-primary shadow-sm' : 'text-muted hover:text-heading'}`}
+            className={`min-h-11 rounded-full px-2 transition-colors ${slide === i ? 'bg-primary text-on-primary shadow-sm' : 'text-muted hover:text-heading'}`}
           >
             {s.tab}
           </button>
@@ -167,7 +167,7 @@ export function PersonAvatarButton({ size = 40, ...p }: PersonPhotosProps & { si
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-full" aria-label={`Ver fotos de ${p.name}`}>
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full" aria-label={`Ver fotos de ${p.name}`}>
         <Avatar name={p.name} src={avatarOf(p)} size={size} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Fotos de ${p.name}`}>

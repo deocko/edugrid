@@ -1,5 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { rutaAviso, rutaTarea } from '../../lib/destinos'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { Icon, type IconName } from '../../components/Icon'
 import { Avatar, Badge, Button, Card, EmptyState, LinkButton, PageHeader } from '../../components/ui'
 import { ATT_LABEL, attendanceOfDay, attendanceSummary } from '../../lib/attendance'
@@ -21,7 +23,7 @@ export function FamilyHome() {
   useDatosAlDia()
   const kids = visibleStudents(db, session)
   // Cada hijo es un expediente contraído; al tocarlo se abre con lo de hoy y sus datos.
-  const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const [open, setOpen] = useEstadoPantalla<Set<string>>('expedientes', () => new Set())
   const toggle = (id: string) => setOpen((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const me = db.guardians.find((g) => g.id === session.personId)
   const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session)))
@@ -144,7 +146,7 @@ export function FamilyHome() {
             <ul className="space-y-2">
               {unread.slice(0, 4).map((a) => (
                 <li key={a.id}>
-                  <Link to="/avisos" className="group flex items-center gap-3 rounded-2xl border border-transparent bg-surface p-3 no-underline shadow-sm transition hover:border-[var(--s)]">
+                  <Link to={rutaAviso(a.id)} data-tarjeta={rutaAviso(a.id)} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-surface p-3 no-underline shadow-sm transition hover:border-[var(--s)]">
                     <span className={`${a.kind === 'mensaje' ? 'subj-turquesa' : 'subj-naranja'} inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--s-bg)] text-[var(--s-ink)]`}>
                       <Icon name={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} size={20} />
                     </span>
@@ -171,7 +173,7 @@ export function FamilyHome() {
                 const when = days <= 0 ? 'Hoy' : days === 1 ? 'Mañana' : `En ${days} días`
                 return (
                   <li key={e.id}>
-                    <Link to="/familia/calendario" className="group flex items-center gap-3 rounded-2xl border border-transparent bg-surface p-3 no-underline shadow-sm transition hover:border-[var(--s)]">
+                    <Link to={`/familia/calendario?fecha=${e.date}`} data-tarjeta={`/familia/calendario?fecha=${e.date}`} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-surface p-3 no-underline shadow-sm transition hover:border-[var(--s)]">
                       <span className={`${DATE_COLORS[i % DATE_COLORS.length]} flex w-14 shrink-0 flex-col items-center rounded-xl bg-[var(--s-bg)] py-1.5 text-[var(--s-ink)]`}>
                         <span className="text-[11px] font-bold uppercase">{d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</span>
                         <span className="text-xl leading-none font-extrabold tabular-nums">{d.getDate()}</span>
@@ -235,7 +237,7 @@ function TodayAttendance({ db, studentId }: { db: Database; studentId: string })
   const exit = today.findLast((c) => c.type === 'salida')
   const times = [entry && `Entrada registrada · ${entry.at.slice(11, 16)} h`, exit && `Salida · ${exit.at.slice(11, 16)} h`].filter(Boolean).join(' · ')
   return (
-    <div className="flex items-center gap-3">
+    <Link to={`/familia/hijo/${studentId}?vista=asistencia`} data-tarjeta="asistencia" className="-mx-2 flex min-h-12 items-center gap-3 rounded-2xl px-2 py-1 text-ink no-underline transition hover:bg-surface-2">
       <span className="subj-verde inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--s-bg)] text-[var(--s-ink)]">
         <Icon name="asistencia" size={24} />
       </span>
@@ -251,7 +253,8 @@ function TodayAttendance({ db, studentId }: { db: Database; studentId: string })
       ) : (
         <Badge>Sin registro</Badge>
       )}
-    </div>
+      <Icon name="derecha" size={18} className="shrink-0 text-muted" />
+    </Link>
   )
 }
 
@@ -261,7 +264,7 @@ const PILL = { presente: 'bg-success text-surface', retardo: 'bg-warning-bg text
 function LastNote({ db, studentId }: { db: Database; studentId: string }) {
   const last = db.studentUpdates.filter((u) => u.studentId === studentId).sort((a, b) => b.at.localeCompare(a.at))[0]
   return (
-    <div className="flex gap-3 rounded-2xl bg-surface-2 p-3 sm:p-4">
+    <Link to={`/familia/hijo/${studentId}?vista=dia`} data-tarjeta="dia" className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3 text-ink no-underline transition hover:brightness-95 sm:p-4">
       <span className="subj-azul inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--s-bg)] text-[var(--s-ink)]">
         <Icon name="observacion" size={24} />
       </span>
@@ -280,7 +283,8 @@ function LastNote({ db, studentId }: { db: Database; studentId: string }) {
           <p className="mt-0.5 text-sm text-muted">Todavía no hay observaciones.</p>
         )}
       </div>
-    </div>
+      <Icon name="derecha" size={18} className="shrink-0 text-muted" />
+    </Link>
   )
 }
 
@@ -298,27 +302,32 @@ function ResumenHijo({ db, studentId, groupId, idioma }: { db: Database; student
   const att = attendanceOfDay(db, studentId, hoy)
   const tarea = db.homework.filter((h) => h.groupId === groupId && h.dueDate >= hoy).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
   const evento = visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= hoy).sort((a, b) => a.date.localeCompare(b.date))[0]
-  const prox = tarea && (!evento || tarea.dueDate <= evento.date) ? { titulo: tarea.title, fecha: tarea.dueDate } : evento ? { titulo: evento.title, fecha: evento.date } : null
+  const prox = tarea && (!evento || tarea.dueDate <= evento.date) ? { titulo: tarea.title, fecha: tarea.dueDate, to: rutaTarea(session, tarea, studentId) } : evento ? { titulo: evento.title, fecha: evento.date, to: `/familia/calendario?fecha=${evento.date}` } : null
   const fecha = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
   return (
     <div className="mx-4 mb-4 flex flex-col gap-2 sm:mx-5 lg:flex-row lg:items-center" data-resumen-hijo>
-      <p className="m-0 inline-flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+      <Link to={`/familia/hijo/${studentId}?vista=asistencia`} data-tarjeta="asistencia" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm no-underline transition hover:brightness-95">
         <Icon name="asistencia" size={18} className="text-muted" />
         <span className="text-muted">{tx.asistenciaHoy}:</span>
         <span className={`font-bold ${att ? COLOR_ESTADO[att.status] : 'text-muted'}`}>{att ? tx.estados[att.status] : tx.estados.sinRegistro}</span>
-      </p>
-      <p className="m-0 flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
-        <Icon name="calendario" size={18} className="text-muted" />
-        {prox ? (
-          <span className="min-w-0 truncate">
+        <Icon name="derecha" size={16} className="ml-auto text-muted" />
+      </Link>
+      {prox ? (
+        <Link to={prox.to} data-tarjeta={prox.to} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm no-underline transition hover:brightness-95">
+          <Icon name="calendario" size={18} className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1 truncate">
             <span className="text-muted">{tx.proxima}: </span>
             <span className="font-semibold text-heading">{prox.titulo}</span>
             <span className="text-muted"> · {fecha(prox.fecha)}</span>
           </span>
-        ) : (
+          <Icon name="derecha" size={16} className="shrink-0 text-muted" />
+        </Link>
+      ) : (
+        <p className="m-0 flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+          <Icon name="calendario" size={18} className="text-muted" />
           <span className="text-muted">{tx.sinProximas}</span>
-        )}
-      </p>
+        </p>
+      )}
       <Link to={`/familia/hijo/${studentId}?vista=calificaciones`} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl px-3 text-sm font-bold text-link no-underline hover:bg-info-bg">
         <Icon name="libro" size={18} />
         {tx.infoAcademica}

@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Textarea } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Select, Textarea } from '../../components/ui'
 import { formatDate, formatDateTime, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, isPreschool, levelOfGroup, PRESCHOOL_SCALE, studentName, subjectName } from '../../lib/scope'
 import { revisarCalificacion } from '../../lib/campus'
 import { useApp } from '../../state/context'
 import { useCampusSoloLectura } from '../../state/useCampusSoloLectura'
 import { useManagedGroups } from './useTeacherGroups'
+import { TituloEnlace } from '../../components/FilaEnlace'
+import { rutaTarea } from '../../lib/destinos'
 import { SubjectTag } from '../../components/Subject'
 import { subjectStripe } from '../../lib/subjects'
 import { DateInput } from '../../components/DateInput'
@@ -111,13 +113,12 @@ function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nomb
   )
 }
 
-/** Entregas de una tarea: todo el grupo, con la última entrega de cada quien. (También la usa el curso del campus.) */
-export function EntregasDeTarea({ tarea, open, onClose }: { tarea: Homework; open: boolean; onClose: () => void }) {
+/** Entregas de una tarea: todo el grupo, con la última entrega de cada quien. (Mensaje 86: va en la pantalla de la tarea.) */
+export function ListaEntregas({ tarea }: { tarea: Homework }) {
   const { db } = useApp()
   const campus = tarea.courseId ? { level: levelOfGroup(db, tarea.groupId) } : undefined
   const alumnos = db.students.filter((s) => s.groupId === tarea.groupId && s.status !== 'baja').sort((a, b) => studentName(a).localeCompare(studentName(b)))
   return (
-    <Modal open={open} onClose={onClose} title={`Entregas · ${tarea.title}`}>
       <ul className="divide-y divide-line" data-lista-entregas>
         {alumnos.map((s) => {
           const ultima = entregasDe(db, tarea.id, s.id)[0]
@@ -135,7 +136,6 @@ export function EntregasDeTarea({ tarea, open, onClose }: { tarea: Homework; ope
           )
         })}
       </ul>
-    </Modal>
   )
 }
 
@@ -147,7 +147,6 @@ export function HomeworkPage() {
   const mine = db.assignments.filter((a) => a.teacherId === session.personId)
   const [form, setForm] = useState({ assignmentId: mine[0]?.id ?? '', title: '', description: '', dueDate: '', formats: ['texto', 'foto'] as FormatoEntrega[] })
   const [error, setError] = useState('')
-  const [abierta, setAbierta] = useState<string | null>(null)
   const list = db.homework.filter((h) => h.teacherId === session.personId).sort((a, b) => b.dueDate.localeCompare(a.dueDate))
 
   const submit = async (e: FormEvent) => {
@@ -165,7 +164,6 @@ export function HomeworkPage() {
   }
 
   if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados">La dirección te asigna grupos en Ciclos y grupos → Materias y docentes. Cuando lo haga, podrás dejar tareas.</EmptyState>
-  const tareaAbierta = list.find((h) => h.id === abierta)
   return (
     <>
       <PageHeader title="Tareas" subtitle="Lo que dejes aquí lo ven el alumnado y sus familias. Aquí también revisas sus entregas." />
@@ -201,9 +199,9 @@ export function HomeworkPage() {
                 const porRevisar = [...alumnas].filter((s) => entregasDe(db, h.id, s)[0]?.status !== 'revisada').length
                 const enGrupo = db.students.filter((s) => s.groupId === h.groupId && s.status !== 'baja').length
                 return (
-                  <li key={h.id} className="py-3" data-tarea-docente={h.id}><div className={`flex flex-wrap items-start justify-between gap-2 ${subjectStripe(db, h.subjectId)}`}>
+                  <li key={h.id} className="tarjeta-tocable py-3" data-tarea-docente={h.id}><div className={`flex flex-wrap items-start justify-between gap-2 ${subjectStripe(db, h.subjectId)}`}>
                     <div className="min-w-0">
-                      <p className="font-semibold text-heading">{h.title}</p>
+                      <p className="font-semibold text-heading"><TituloEnlace to={rutaTarea(session, h)}>{h.title}</TituloEnlace></p>
                       <p className="text-sm text-muted">{groupLabel(db, h.groupId)} · <SubjectTag db={db} id={h.subjectId} /> · entrega {formatDate(h.dueDate)}</p>
                       {h.description && <p className="mt-1 text-sm">{h.description}</p>}
                       <p className="mt-1 text-xs text-muted">
@@ -219,7 +217,7 @@ export function HomeworkPage() {
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {formatos.length > 0 && (
-                        <Button variant="secundario" icon="ojo" onClick={() => setAbierta(h.id)} data-ver-entregas={h.id}>Entregas ({alumnas.size})</Button>
+                        <span data-ver-entregas={h.id}><LinkButton to={rutaTarea(session, h)} variant="secundario" icon="ojo">{porRevisar > 0 ? 'Revisar entregas' : 'Ver entregas'}</LinkButton></span>
                       )}
                       {formatos.length > 0 && !muestraCampus && (
                         <Button variant="fantasma" icon={h.closed ? 'girar' : 'candado'} onClick={() => void act((repo) => repo.update('homework', h.id, { closed: !h.closed }), { action: h.closed ? 'Reabrió entregas' : 'Cerró entregas', detail: h.title })}>
@@ -241,7 +239,6 @@ export function HomeworkPage() {
           )}
         </Card>
       </div>
-      {tareaAbierta && <EntregasDeTarea tarea={tareaAbierta} open={!!tareaAbierta} onClose={() => setAbierta(null)} />}
     </>
   )
 }

@@ -56,7 +56,7 @@
   --c-muted: #a9b7ca;
   --c-line: #22344f;
   --c-primary: #1769d2;
-  --c-primary-hover: #2a7be6;
+  --c-primary-hover: #2071da;
   --c-on-primary: #ffffff;
   --c-link: #7fb5f5;
   --c-accent: #35c5d9;
@@ -390,4 +390,29 @@ html.a11y-sin-movimiento .logo-animado :is(.trazo, .letra) {
   .logo-animado :is(.trazo, .letra) {
     animation: none;
   }
+}
+
+/* Mensaje 86: tarjeta que se toca completa aunque tenga botones: el enlace del título cubre toda la tarjeta y los
+   botones, ligas y reproductores quedan encima. */
+.tarjeta-tocable {
+  position: relative;
+  isolation: isolate;
+}
+.enlace-tarjeta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 0.75rem;
+}
+.tarjeta-tocable:has(.enlace-tarjeta:hover)::before {
+  content: '';
+  position: absolute;
+  inset: 0 -0.5rem;
+  z-index: -1;
+  border-radius: 0.75rem;
+  background: var(--c-surface-2);
+}
+.tarjeta-tocable :where(button, a:not(.enlace-tarjeta), audio, video, label, input) {
+  position: relative;
+  z-index: 1;
 }

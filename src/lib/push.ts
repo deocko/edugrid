@@ -6,6 +6,7 @@ import { apiUrl } from '../data/apiAdapter'
 import type { AppNotification } from '../data/types'
 import { esIos, yaInstalada } from './instalar'
 import { conFolio } from './folio'
+import { abrirLiga } from './regreso'
 import { decidirRenovacion, type DecisionRenovacion, type EstadoRenovacion } from './pushRenovacion'
 
 /** Llave pública VAPID (Vercel: VITE_VAPID_PUBLIC_KEY). Sin ella, el push está apagado. */
@@ -226,7 +227,7 @@ export const EVENTO_RENOVAR = 'edugrid-push-renovar'
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent) => {
     const d = e.data as { tipo?: string; link?: unknown } | null
-    if (d?.tipo === 'edugrid-abrir' && typeof d.link === 'string' && d.link.startsWith('/')) window.location.hash = d.link
+    if (d?.tipo === 'edugrid-abrir' && typeof d.link === 'string' && d.link.startsWith('/')) abrirLiga(d.link)
     // Mensaje 69: el navegador cambió la suscripción (pushsubscriptionchange); la app la registra con la sesión abierta.
     if (d?.tipo === 'edugrid-push-renovar') window.dispatchEvent(new Event(EVENTO_RENOVAR))
   })

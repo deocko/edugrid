@@ -11,6 +11,8 @@ import { LEVEL_LABEL, LEVELS, groupLabel, levelOfGroup, schoolLevels, studentNam
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 import { StatList } from '../../components/StatList'
+import { FilaEnlace } from '../../components/FilaEnlace'
+import { puedeIr, rutaPago } from '../../lib/destinos'
 import { DateInput } from '../../components/DateInput'
 
 /** Siguiente referencia REF-DEMO consecutiva, para que todos los pagos tengan una. */
@@ -19,14 +21,15 @@ const nextReference = (refs: string[]) => {
   return `REF-DEMO-${nums.length ? Math.max(...nums) + 1 : 1000}`
 }
 
-type View = 'adeudos' | 'validar' | 'pago' | 'cargos' | 'conceptos'
+type View = 'adeudos' | 'recibidos' | 'validar' | 'pago' | 'cargos' | 'conceptos'
+const VISTAS: View[] = ['adeudos', 'recibidos', 'validar', 'pago', 'cargos', 'conceptos']
 
 export function PayPage() {
   const [params, setParams] = useSearchParams()
   const reg = params.get('registrar')
-  const view: View = reg === 'cargo' ? 'cargos' : reg ? 'pago' : ((params.get('vista') as View | null) ?? 'adeudos')
+  const view: View = reg === 'cargo' ? 'cargos' : reg ? 'pago' : (VISTAS.find((v) => v === params.get('vista')) ?? 'adeudos')
   const preStudent = params.get('alumno') ?? ''
-  const { db } = useApp()
+  const { db, session } = useApp()
   // E3: los comprobantes que suben las familias y los pagos que registra otra persona llegan sin recargar.
   useDatosAlDia()
   const porValidar = db.paymentReviews.filter((r) => r.status === 'en-revision').length
@@ -34,20 +37,55 @@ export function PayPage() {
     <>
       <PageHeader
         title="Pagos y cuotas"
-        subtitle={<>Cargos, cobros y adeudos. Las familias pagan en la app (tarjeta, SPEI y OXXO{conektaConectada(db.meta) ? ' con la cuenta Conekta de la escuela' : ', hoy en modo demo'}), en la escuela o con depósito y comprobante; cada pago genera su recibo. <Link to="/admin/cobro" className="font-semibold text-link underline">Formas de cobro</Link></>}
+        subtitle={<>Cargos, cobros y adeudos. Las familias pagan en la app (tarjeta, SPEI y OXXO{conektaConectada(db.meta) ? ' con la cuenta Conekta de la escuela' : ', hoy en modo demo'}), en la escuela o con depósito y comprobante; cada pago genera su recibo. {puedeIr(session, '/admin/cobro') && <Link to="/admin/cobro" className="font-semibold text-white underline">Formas de cobro</Link>}</>}
       />
       <Tabs
         label="Secciones de pagos"
         value={view}
-        onChange={(v) => setParams({ vista: v })}
-        options={[{ value: 'adeudos', label: 'Adeudos' }, { value: 'validar', label: porValidar ? `Por validar (${porValidar})` : 'Por validar' }, { value: 'pago', label: 'Registrar pago' }, { value: 'cargos', label: 'Cargos' }, { value: 'conceptos', label: 'Conceptos' }]}
+        onChange={(v) => setParams({ vista: v }, { replace: true })}
+        options={[{ value: 'adeudos', label: 'Adeudos' }, { value: 'recibidos', label: 'Pagos recibidos' }, { value: 'validar', label: porValidar ? `Por validar (${porValidar})` : 'Por validar' }, { value: 'pago', label: 'Registrar pago' }, { value: 'cargos', label: 'Cargos' }, { value: 'conceptos', label: 'Conceptos' }]}
       />
       {view === 'adeudos' && <Debts />}
+      {view === 'recibidos' && <Recibidos />}
       {view === 'validar' && <PorValidar />}
       {view === 'pago' && <RegisterPayment initialStudent={preStudent} />}
       {view === 'cargos' && <Charges initialStudent={preStudent} />}
       {view === 'conceptos' && <Concepts />}
     </>
+  )
+}
+
+/** Mensaje 86: pagos recibidos este mes; cada uno abre su recibo. */
+function Recibidos() {
+  const { db } = useApp()
+  const { collected, expected, payments } = monthCollection(db, todayISO())
+  const lista = [...payments].sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.id.localeCompare(a.id))
+  return (
+    <Card title="Pagos recibidos este mes" action={<span className="text-sm font-semibold text-heading">{formatMoney(collected)} de {formatMoney(expected)}</span>}>
+      {lista.length === 0 ? (
+        <EmptyState icon="pagos" title="Aún no hay pagos este mes">En cuanto registres uno en «Registrar pago» aparecerá aquí con su recibo.</EmptyState>
+      ) : (
+        <ul className="divide-y divide-line" data-pagos-recibidos>
+          {lista.map((p) => <li key={p.id}><FilaPago pago={p} /></li>)}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+/** Un pago: abre su recibo (o el estado de cuenta, si el recibo aún no se emite). */
+function FilaPago({ pago: p }: { pago: Payment }) {
+  const { db } = useApp()
+  return (
+    <FilaEnlace to={rutaPago(db, p)} className="text-sm" abre="Pago de">
+      <span className="flex items-center justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block font-semibold text-heading">{studentName(db.students.find((s) => s.id === p.studentId))}</span>
+          <span className="block text-xs text-muted" data-pago-reciente={p.id}>{formatDate(p.paidAt)} · {formaDePago(p)}{p.method === 'tarjeta' && p.channel !== 'en-linea' && p.reference ? ` · Folio ${p.reference}` : ''}{p.cancelledAt ? ' · Cancelado' : ''}</span>
+        </span>
+        <span className="font-semibold whitespace-nowrap text-heading">{formatMoney(p.amount)}</span>
+      </span>
+    </FilaEnlace>
   )
 }
 
@@ -83,7 +121,7 @@ function Debts() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" action="Ver por alumna o alumno" details={<StatList rows={[...rows].sort((a, b) => b.overdue - a.overdue).map((r) => ({ key: r.student.id, label: studentName(r.student), value: formatMoney(r.overdue), to: `/pagos/estado/${r.student.id}` }))} empty="No hay adeudos vencidos." />} />
         <Stat label="Estudiantes con atraso" value={rows.length} hint={`de ${plural(db.students.filter((s) => s.status === 'activo').length, 'estudiante', 'estudiantes')}`} icon="alumnos" tone="aviso" progress={rows.length / Math.max(1, db.students.filter((s) => s.status === 'activo').length)} details={<StatList rows={rows.map((r) => ({ key: r.student.id, label: studentName(r.student), value: groupLabel(db, r.student.groupId), to: `/pagos/estado/${r.student.id}` }))} empty="Todas las familias están al corriente." />} />
-        <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`de ${formatMoney(monthExpected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={monthPayments.map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: `/pagos/estado/${p.studentId}` }))} empty="Aún no hay pagos este mes." />} />
+        <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`de ${formatMoney(monthExpected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={monthPayments.map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: rutaPago(db, p) }))} empty="Aún no hay pagos este mes." />} />
         <Stat label="Recordatorios enviados" value={db.reminders.length} icon="campana" tone="info" details={<StatList rows={[...db.reminders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50).map((r) => ({ key: r.id, label: studentName(db.students.find((s) => s.id === r.studentId)), value: `${formatMoney(r.amount)} · ${formatDate(r.createdAt)}`, to: `/pagos/estado/${r.studentId}` }))} empty="Aún no se han enviado recordatorios." />} />
       </div>
       <Card
@@ -118,7 +156,7 @@ function Debts() {
               {rows.map((r) => (
                 <tr key={r.student.id}>
                   <td className={TD}>
-                    <Link to={`/pagos/estado/${r.student.id}`} className="font-semibold text-link no-underline hover:underline">{studentName(r.student)}</Link>
+                    <Link to={`/pagos/estado/${r.student.id}`} className="inline-flex min-h-11 items-center font-semibold text-link no-underline hover:underline">{studentName(r.student)}</Link>
                     <p className="text-xs text-muted">{groupLabel(db, r.student.groupId)}</p>
                   </td>
                   <td className={`${TD} text-right font-bold whitespace-nowrap text-danger`}>{formatMoney(r.overdue)}</td>
@@ -152,7 +190,7 @@ function Debts() {
                 const st = db.students.find((s) => s.id === c.studentId)
                 return (
                   <tr key={c.id}>
-                    <td className={TD}><Link to={`/pagos/estado/${c.studentId}`} className="font-semibold text-link no-underline hover:underline">{studentName(st)}</Link></td>
+                    <td className={TD}><Link to={`/pagos/estado/${c.studentId}`} className="inline-flex min-h-11 items-center font-semibold text-link no-underline hover:underline">{studentName(st)}</Link></td>
                     <td className={TD}>{c.description}<p className="text-xs text-muted">Vence {formatDate(c.dueDate)}</p></td>
                     <td className={`${TD} text-right whitespace-nowrap`}>{formatMoney(c.paid)} de {formatMoney(c.amount)}</td>
                     <td className={`${TD} text-right font-bold whitespace-nowrap ${c.status === 'vencido' ? 'text-danger' : 'text-heading'}`}>{formatMoney(c.balance)}</td>
@@ -212,10 +250,10 @@ function PorValidar() {
         <Card title="Revisados recientemente" className="mt-4">
           <ul className="divide-y divide-line">
             {revisados.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <li key={r.id}><FilaEnlace to={r.paymentId ? rutaPago(db, { id: r.paymentId, studentId: r.studentId }) : `/pagos/estado/${r.studentId}`} className="text-sm"><span className="flex items-center justify-between gap-2">
                 <span>{studentName(db.students.find((s) => s.id === r.studentId))} · {formatMoney(r.amount)} · Folio {r.operationFolio}{r.reason ? ` · ${r.reason}` : ''}</span>
                 {r.status === 'aprobado' ? <Badge tone="exito">Aprobado</Badge> : <Badge tone="peligro">Rechazado</Badge>}
-              </li>
+              </span></FilaEnlace></li>
             ))}
           </ul>
         </Card>
@@ -474,15 +512,7 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
       </Card>
       <Card title="Últimos pagos" className="h-fit lg:col-span-2">
         <ul className="divide-y divide-line">
-          {recent.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <div className="min-w-0">
-                <Link to={`/pagos/estado/${p.studentId}`} className="font-semibold text-link no-underline hover:underline">{studentName(db.students.find((s) => s.id === p.studentId))}</Link>
-                <p className="text-xs text-muted" data-pago-reciente={p.id}>{formatDate(p.paidAt)} · {formaDePago(p)}{p.method === 'tarjeta' && p.channel !== 'en-linea' && p.reference ? ` · Folio ${p.reference}` : ''}{p.cancelledAt ? ' · Cancelado' : ''}</p>
-              </div>
-              <span className="font-semibold whitespace-nowrap text-heading">{formatMoney(p.amount)}</span>
-            </li>
-          ))}
+          {recent.map((p) => <li key={p.id}><FilaPago pago={p} /></li>)}
         </ul>
       </Card>
     </div>
@@ -584,13 +614,13 @@ function Charges({ initialStudent }: { initialStudent: string }) {
           {recent.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay cargos. Genera uno con «Nuevo cargo» o la colegiatura del mes.</p>}
           <ul className="divide-y divide-line">
             {recent.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <li key={c.id}><FilaEnlace to={`/pagos/estado/${c.studentId}`} className="text-sm" abre="Estado de cuenta de"><div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-heading">{studentName(db.students.find((s) => s.id === c.studentId))}</p>
                   <p className="text-xs text-muted">{c.description}</p>
                 </div>
                 <span className="font-semibold whitespace-nowrap text-heading">{formatMoney(c.amount)}</span>
-              </li>
+              </div></FilaEnlace></li>
             ))}
           </ul>
         </Card>

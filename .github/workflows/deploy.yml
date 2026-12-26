@@ -31,11 +31,19 @@ jobs:
         run: npm run prueba:api
       - name: Colores del manual y contraste de los tokens (Mensaje 83)
         run: npm run prueba:colores
+      - name: Cada tarjeta tiene destino y su perfil lo puede abrir (Mensaje 86)
+        run: npm run prueba:destinos
       - name: La semilla demo es determinista (regenerarla no cambia nada)
         run: npm run seed && git diff --exit-code src/data/seed.json
       - run: npm run build
       - name: Datos estructurados y favicon generados (Mensaje 75)
         run: npm run prueba:marca-google
+      - name: Recorrido de tarjetas por perfil en el navegador, a 390 px y escritorio, claro y oscuro (Mensaje 86)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.1
+          npx vite preview --port 4186 --strictPort &
+          for i in $(seq 30); do curl -sf -o /dev/null http://localhost:4186/edugrid/ && break; sleep 1; done
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:tarjetas
       - name: Copiar 404.html para rutas del SPA
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3

@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { CurpField } from '../../components/CurpField'
 import { errorCurp, normalizarCurp } from '../../lib/importar'
 import { Link, useSearchParams } from 'react-router'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Table, Switch, TD, TH } from '../../components/ui'
 import { PersonAvatarButton } from '../../components/PersonPhotos'
 import type { Guardian, Level, Student } from '../../data/types'
@@ -24,10 +25,11 @@ import { carrerasDe, gradosDeCarrera, gradosUniversidadSinCarrera } from '../../
 export function Students() {
   const { db } = useApp()
   const [params, setParams] = useSearchParams()
-  const [q, setQ] = useState('')
-  const [level, setLevel] = useState<Level | ''>('')
-  const [groupId, setGroupId] = useState('')
-  const [showWithdrawn, setShowWithdrawn] = useState(false)
+  const [q, setQ] = useEstadoPantalla('buscar', '')
+  // «Alumnado por nivel» del inicio llega con el nivel ya elegido.
+  const [level, setLevel] = useEstadoPantalla<Level | ''>('nivel', () => schoolLevels(db).find((l) => l === params.get('nivel')) ?? '')
+  const [groupId, setGroupId] = useEstadoPantalla('grupo', '')
+  const [showWithdrawn, setShowWithdrawn] = useEstadoPantalla('bajas', false)
   const [created, setCreated] = useState<Student | null>(null)
   const [invitadas, setInvitadas] = useState<ResultadoInvitacion[]>([])
   const open = params.get('alta') === '1'
@@ -49,7 +51,7 @@ export function Students() {
         subtitle={`${plural(db.students.filter((s) => s.status === 'activo').length, 'estudiante inscrito', 'estudiantes inscritos')} en el ciclo actual`}
         actions={
           <>
-            <Button icon="mas" onClick={() => setParams({ alta: '1' })}>
+            <Button icon="mas" onClick={() => setParams({ alta: '1' }, { replace: true })}>
               Inscribir alumna o alumno
             </Button>
             <ImportarExcel tipo="alumnos" />
@@ -132,7 +134,7 @@ export function Students() {
                       <div className="flex items-center gap-3">
                         <PersonAvatarButton table="students" id={s.id} name={studentName(s)} photo={s.photo} profilePhoto={s.profilePhoto} size={36} />
                         <div className="min-w-0">
-                          <Link to={`/alumnos/${s.id}`} className="font-semibold text-link no-underline hover:underline">
+                          <Link to={`/alumnos/${s.id}`} className="inline-flex min-h-11 items-center font-semibold text-link no-underline hover:underline">
                             {studentName(s)}
                           </Link>
                           <p className="text-xs text-muted">{s.enrollmentId}</p>
@@ -150,12 +152,12 @@ export function Students() {
         )}
       </Card>
       <InvitacionesModulo tipo="alumno" />
-      <Modal open={open} onClose={() => setParams({})} title="Inscribir alumna o alumno">
+      <Modal open={open} onClose={() => setParams({}, { replace: true })} title="Inscribir alumna o alumno">
         <EnrollForm
           onDone={(s, r) => {
             setCreated(s)
             setInvitadas(r)
-            setParams({})
+            setParams({}, { replace: true })
           }}
         />
       </Modal>

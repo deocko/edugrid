@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { Button, Card, EmptyState, Field, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { ScheduleSlot } from '../../data/types'
 import { DAYS, uid } from '../../lib/format'
@@ -13,7 +14,9 @@ const overlaps = (a: { start: string; end: string }, b: { start: string; end: st
 /** Clases: qué materia da cada docente en cada grupo y en qué horario. */
 export function Classes() {
   const { db, act } = useApp()
-  const [groupId, setGroupId] = useState(db.groups[0]?.id ?? '')
+  const [params, setParams] = useSearchParams()
+  const groupId = db.groups.find((g) => g.id === params.get('grupo'))?.id ?? db.groups[0]?.id ?? ''
+  const setGroupId = (grupo: string) => setParams({ grupo }, { replace: true })
   const [teachersOpen, setTeachersOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const group = db.groups.find((g) => g.id === groupId)

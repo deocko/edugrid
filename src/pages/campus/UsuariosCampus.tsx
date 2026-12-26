@@ -4,6 +4,7 @@
 // Ruta `/admin/usuarios-campus`: solo con producto «campus» (rutaPermitida); con gestión se usan Alumnado, Docentes,
 // Familias y Ciclos y grupos. Las reglas viven en src/lib/usuariosCampus.ts.
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { Link } from 'react-router'
 import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Modal, Notice, PageHeader, Select, Switch, Table, Tabs, TD, TH } from '../../components/ui'
 import { ColorPicker, SubjectTag } from '../../components/Subject'
@@ -71,7 +72,7 @@ function OpcionesGrupo({ db }: { db: Database }) {
 
 export function UsuariosCampus() {
   const { db, session } = useApp()
-  const [seccion, setSeccion] = useState<SeccionCampus>('grupos')
+  const [seccion, setSeccion] = useEstadoPantalla<SeccionCampus>('seccion', 'grupos')
   const [invitadas, setInvitadas] = useState<ResultadoInvitacion[]>([])
   const [aviso, setAviso] = useState('')
   const cuenta: Record<SeccionCampus, number> = {

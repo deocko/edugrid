@@ -6,6 +6,8 @@ import { LEVEL_LABEL, audienceLabel, eventDetail, groupLabel, levelOfGroup, scho
 import { subjectClass } from '../../lib/subjects'
 import { useApp } from '../../state/context'
 import { WeekAgenda } from '../../components/WeekAgenda'
+import { FilaCalendario } from '../../components/FilaEnlace'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { DateInput } from '../../components/DateInput'
 
 type Kind = 'evento' | 'periodo' | 'tarea'
@@ -15,6 +17,8 @@ interface Item {
   detail: string
   kind: Kind
   subjectId?: string
+  /** Lo que abre: la tarea o el registro de ese día. Eventos y trimestres ya se leen completos aquí. */
+  to?: string
 }
 
 const monthTitle = (m: string) => {
@@ -28,7 +32,7 @@ const CHIP: Record<Kind, string> = { evento: 'bg-info-bg text-info', periodo: 'b
 export function AdminCalendar() {
   const { db } = useApp()
   const today = todayISO()
-  const [view, setView] = useState<'todo' | Kind>('todo')
+  const [view, setView] = useEstadoPantalla<'todo' | Kind>('mostrar', 'todo')
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<SchoolEvent | null>(null)
   const all: Item[] = [
@@ -37,7 +41,7 @@ export function AdminCalendar() {
       { date: p.startDate, title: `Inicia el ${p.name}`, detail: 'Toda la escuela', kind: 'periodo' as const },
       { date: p.endDate, title: `Cierra el ${p.name}`, detail: 'Fecha límite para cerrar calificaciones', kind: 'periodo' as const },
     ]).filter((i) => i.date >= today),
-    ...db.homework.filter((h) => h.dueDate >= today).map((h) => ({ date: h.dueDate, title: h.title, detail: `${groupLabel(db, h.groupId)} · ${subjectName(db, h.subjectId)}`, kind: 'tarea' as const, subjectId: h.subjectId })),
+    ...db.homework.filter((h) => h.dueDate >= today).map((h) => ({ date: h.dueDate, title: h.title, detail: `${groupLabel(db, h.groupId)} · ${subjectName(db, h.subjectId)}`, kind: 'tarea' as const, subjectId: h.subjectId, to: `/admin/calendario/tarea/${h.id}` })),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind))
   const items = view === 'todo' ? all : all.filter((i) => i.kind === view)
   const months = [...new Set(items.map((i) => i.date.slice(0, 7)))]
@@ -52,7 +56,7 @@ export function AdminCalendar() {
         </div>
       )}
       <WeekAgenda
-        items={all.map((i) => ({ date: i.date, title: i.title, detail: i.detail, tone: i.subjectId ? `${subjectClass(db, i.subjectId)} border-l-4 border-l-[var(--s)] bg-[var(--s-bg)] text-[var(--s-ink)]` : CHIP[i.kind] }))}
+        items={all.map((i) => ({ date: i.date, title: i.title, detail: i.detail, to: i.to, tone: i.subjectId ? `${subjectClass(db, i.subjectId)} border-l-4 border-l-[var(--s)] bg-[var(--s-bg)] text-[var(--s-ink)]` : CHIP[i.kind] }))}
       />
       <Tabs
         label="Mostrar"
@@ -75,7 +79,7 @@ export function AdminCalendar() {
             <Card key={m} title={monthTitle(m)}>
               <ul className="divide-y divide-line">
                 {items.filter((i) => i.date.startsWith(m)).map((i, idx) => (
-                  <li key={idx} className="flex gap-3 py-2.5">
+                  <li key={idx}><FilaCalendario to={i.to}>
                     <span className={`flex size-12 shrink-0 flex-col items-center justify-center rounded-xl text-xs font-semibold ${i.subjectId ? `${subjectClass(db, i.subjectId)} border-l-4 border-l-[var(--s)] bg-[var(--s-bg)] text-[var(--s-ink)]` : CHIP[i.kind]}`}>
                       <span className="text-lg leading-none font-extrabold">{Number(i.date.slice(8, 10))}</span>
                       {new Date(`${i.date}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'short' })}
@@ -84,7 +88,7 @@ export function AdminCalendar() {
                       <p className="font-semibold text-heading">{i.title}</p>
                       <p className="text-sm text-muted">{i.detail}</p>
                     </div>
-                  </li>
+                  </FilaCalendario></li>
                 ))}
               </ul>
             </Card>

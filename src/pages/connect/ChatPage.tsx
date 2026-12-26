@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Avatar, Button, Card, EmptyState, Field, Modal, Notice, PageHeader, Select, Textarea } from '../../components/ui'
 import type { AppNotification, ChatMessage, ChatThread } from '../../data/types'
 import { contactsFor, myThreads, otherKey, unreadIn } from '../../lib/chat'
@@ -19,6 +19,11 @@ export function ChatPage() {
   const openId = params.get('c')
   const open = threads.find((x) => x.t.id === openId)?.t
   const [creating, setCreating] = useState(false)
+  // Mensaje 86: abrir una conversación desde la lista es un paso (en el celular, «atrás» regresa a la lista);
+  // cambiar de una a otra no suma pasos.
+  const navigate = useNavigate()
+  const desdeLista = !!(useLocation().state as { desdeLista?: boolean } | null)?.desdeLista
+  const abrir = (c: string) => setParams({ c }, { replace: !!open, state: { desdeLista: open ? desdeLista : true } })
 
   const title = (t: ChatThread) => {
     const st = db.students.find((s) => s.id === t.studentId)
@@ -45,7 +50,7 @@ export function ChatPage() {
                 const { name, about } = title(t)
                 return (
                   <li key={t.id}>
-                    <button type="button" onClick={() => setParams({ c: t.id })} aria-current={open?.id === t.id} className={`flex w-full items-center gap-3 rounded-xl p-2 text-left ${open?.id === t.id ? 'bg-info-bg' : 'hover:bg-surface-2'}`}>
+                    <button type="button" onClick={() => abrir(t.id)} aria-current={open?.id === t.id} className={`flex w-full items-center gap-3 rounded-xl p-2 text-left ${open?.id === t.id ? 'bg-info-bg' : 'hover:bg-surface-2'}`}>
                       <Avatar name={name} size={40} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-heading">{name}</span>
@@ -60,13 +65,13 @@ export function ChatPage() {
           )}
         </Card>
         {open ? (
-          <Conversation key={open.id} thread={open} title={title(open)} onBack={() => setParams({})} />
+          <Conversation key={open.id} thread={open} title={title(open)} onBack={() => (desdeLista ? navigate(-1) : setParams({}, { replace: true }))} />
         ) : (
           <Card className="hidden lg:block"><EmptyState icon="chat" title="Elige una conversación">O empieza una nueva con el botón de arriba.</EmptyState></Card>
         )}
       </div>
       <Modal open={creating} onClose={() => setCreating(false)} title="Nueva conversación">
-        <NewThread onClose={() => setCreating(false)} onOpen={(id) => { setCreating(false); setParams({ c: id }) }} />
+        <NewThread onClose={() => setCreating(false)} onOpen={(id) => { setCreating(false); abrir(id) }} />
       </Modal>
     </>
   )

@@ -116,6 +116,8 @@ const RUTAS: [prefijo: string, regla: Regla, exacta?: boolean][] = [
   ['/admin/familias', 'alumnos'],
   ['/admin/docentes', 'docentes'],
   ['/admin/escuela', 'estructura'],
+  // Mensaje 86: la página de cada grupo es parte de «Ciclos, grados, grupos y materias».
+  ['/grupos', 'estructura'],
   ['/admin/calificaciones', 'calificaciones'],
   ['/docente/calificaciones', 'calificaciones'],
   ['/docente/asistencia', 'asistencia'],

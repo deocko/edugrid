@@ -173,8 +173,9 @@ step('El servidor rechaza foto de 6 MB (413), .exe (400), formato no pedido (400
 await ir(doc, '/docente/tareas')
 const fila2 = doc.locator(`[data-tarea-docente="${tareaId}"]`)
 await fila2.locator('[data-conteo-entregas]').filter({ hasText: '1 de' }).waitFor()
-await fila2.locator(`[data-ver-entregas="${tareaId}"]`).click()
-const lista = doc.getByRole('dialog', { name: `Entregas · ${titulo}` })
+await fila2.locator(`[data-ver-entregas="${tareaId}"] a`).click()
+// Mensaje 86: las entregas se revisan en la pantalla de la tarea.
+const lista = doc.locator(`[data-tarea-detalle="${tareaId}"]`)
 const ent = lista.locator('[data-entrega-revision]')
 await ent.first().waitFor()
 // Una sola alumna o alumno: se ve su última entrega (audio de la familia); la foto queda en el historial de la versión 1.

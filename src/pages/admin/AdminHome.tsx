@@ -1,4 +1,7 @@
+import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
+import { FilaEnlace } from '../../components/FilaEnlace'
+import { puedeIr, rutaAviso } from '../../lib/destinos'
 import { BannerPrueba } from '../cuenta/PruebaTerminada'
 import { ReporteImportacion, type Reporte } from '../../components/ImportarExcel'
 import type { TipoImportacion } from '../../lib/importar'
@@ -68,76 +71,84 @@ export function AdminHome() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Alumnado activo" value={active.length} hint={`${plural(groupsCount, 'grupo', 'grupos')} en ${levels.length === 1 ? LEVEL_LABEL[levels[0]!] : plural(levels.length, 'nivel', 'niveles')}`} icon="alumnos" tone="info" to="/admin/alumnos" action="Ver alumnado" />
         <Stat label="Asistencia (5 días)" value={`${presentRate}%`} hint="Presentes y retardos" icon="asistencia" tone="exito" progress={presentRate / 100} to="/docente/asistencia" action="Ver listas" />
-        <Stat label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="info" progress={expected ? Math.min(1, collected / expected) : 0} to="/pagos" action="Ver pagos" />
-        <Stat label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumna o alumno', 'alumnas y alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos" action="Cobrar" />
+        <Stat label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="info" progress={expected ? Math.min(1, collected / expected) : 0} to="/pagos?vista=recibidos" action="Ver pagos" />
+        <Stat label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumna o alumno', 'alumnas y alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos?vista=adeudos" action="Ver adeudos" />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card title="Alumnado por nivel" className="lg:col-span-2">
           {active.length === 0 && <p className="mb-3 text-sm text-muted">Aún no hay alumnado inscrito. Inscríbelo o impórtalo desde Excel en Alumnado.</p>}
-          <ul className="space-y-3">
+          <ul className="space-y-1">
             {byLevel.map((b) => (
-              <li key={b.level} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-3 text-sm">
+              <li key={b.level}><FilaEnlace to={`/admin/alumnos?nivel=${b.level}`} className="text-sm" abre="Ver alumnado de">
+                <span className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-3">
                 <span className="font-semibold text-heading">{LEVEL_LABEL[b.level]}</span>
                 <span className="h-3 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
                   <span className="block h-full rounded-full bg-primary" style={{ width: `${(b.count / max) * 100}%` }} />
                 </span>
                 <span className="text-right font-bold text-heading">{b.count}</span>
-              </li>
+                </span>
+              </FilaEnlace></li>
             ))}
           </ul>
         </Card>
         <Card title="Pendientes">
-          <ul className="space-y-3 text-sm">
-            <li className="flex items-center justify-between gap-2">
+          <ul className="divide-y divide-line text-sm">
+            <Pendiente to="/admin/familias?consentimiento=pendiente">
               <span>Consentimientos de las familias sin firmar</span>
               <Badge tone={pendingConsent.length ? 'aviso' : 'exito'}>{pendingConsent.length}</Badge>
-            </li>
-            <li className="flex items-center justify-between gap-2">
+            </Pendiente>
+            <Pendiente to="/pagos?vista=adeudos">
               <span>Cargos vencidos</span>
               <Badge tone={overdue.length ? 'peligro' : 'exito'}>{overdue.length}</Badge>
-            </li>
-            <li className="flex items-center justify-between gap-2">
+            </Pendiente>
+            <Pendiente to="/facturacion?facturar=1">
               <span>Pagos sin factura</span>
               <Badge tone="info">{db.payments.filter((p) => !p.invoiceId && !p.cancelledAt).length}</Badge>
-            </li>
+            </Pendiente>
           </ul>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <LinkButton to="/pagos?vista=adeudos" variant="secundario">
-              Ver adeudos
-            </LinkButton>
-          </div>
         </Card>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card title="Últimos avisos" action={<Link to="/avisos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
+        <Card title="Últimos avisos" action={puedeIr(session, '/avisos') && <Link to="/avisos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
           {latest.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay avisos publicados. Publícalos desde Avisos.</p>}
           <ul className="divide-y divide-line">
             {latest.map((a) => (
-              <li key={a.id} className="py-2.5">
+              <li key={a.id}><FilaEnlace to={rutaAviso(a.id)} abre="Aviso">
                 <p className="font-semibold text-heading">{a.title}</p>
                 <p className="text-xs text-muted">
                   {formatDate(a.createdAt)} · {audienceLabel(db, a.audience)} · {plural(db.receipts.filter((r) => r.announcementId === a.id).length, 'lectura', 'lecturas')}
                 </p>
-              </li>
+              </FilaEnlace></li>
             ))}
           </ul>
         </Card>
-        <Card title="Inscripciones recientes" action={<Link to="/admin/alumnos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver alumnado</Link>}>
+        <Card title="Inscripciones recientes" action={puedeIr(session, '/admin/alumnos') && <Link to="/admin/alumnos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver alumnado</Link>}>
           {newest.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay inscripciones en este ciclo.</p>}
           <ul className="divide-y divide-line">
             {newest.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-2 py-2.5">
-                <Link to={`/alumnos/${s.id}`} className="font-semibold text-link no-underline hover:underline">
-                  {studentName(s)}
-                </Link>
-                <span className="text-xs text-muted">{formatDate(s.createdAt)}</span>
-              </li>
+              <li key={s.id}><FilaEnlace to={`/alumnos/${s.id}`} abre="Expediente de">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-heading">{studentName(s)}</span>
+                  <span className="text-xs text-muted">{formatDate(s.createdAt)}</span>
+                </span>
+              </FilaEnlace></li>
             ))}
           </ul>
         </Card>
       </div>
     </>
+  )
+}
+
+/** Un pendiente de la dirección: el renglón abre la lista donde se resuelve. */
+function Pendiente({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <li>
+      <FilaEnlace to={to}>
+        <span className="flex items-center justify-between gap-2">{children}</span>
+      </FilaEnlace>
+    </li>
   )
 }

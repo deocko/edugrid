@@ -124,7 +124,7 @@ await fam.locator(`[data-recibos] [data-recibo="${folioTarjeta}"]`).waitFor()
 const mailRecibo = correos().find((m) => m.para === MAMA.correo && m.asunto.includes(folioTarjeta))
 if (!mailRecibo) fail('No quedó registrado el correo del recibo')
 if (!mailRecibo.texto.includes('no es una factura (CFDI)')) fail('El correo del recibo no aclara que no es CFDI')
-await fam.locator(`[data-recibo="${folioTarjeta}"]`).getByRole('link', { name: 'Ver recibo' }).click()
+await fam.locator(`[data-recibo="${folioTarjeta}"]`).getByRole('link').click()
 const det = fam.locator(`[data-recibo-detalle="${folioTarjeta}"]`)
 await det.getByText('Tarjeta en línea', { exact: true }).waitFor() // Mensaje 29: nunca se confunde con «Tarjeta en terminal (…)»
 await det.getByText('DEMO-TAR-0001').waitFor()

@@ -12,6 +12,8 @@ import { formatDate, formatDateTime, todayISO } from '../lib/format'
 import { Badge, Button, FilePickButton, Modal, Notice, Textarea, type Tone } from './ui'
 import { Icon, type IconName } from './Icon'
 import { SubjectTag } from './Subject'
+import { TituloEnlace } from './FilaEnlace'
+import { rutaTarea } from '../lib/destinos'
 import { formatScore, levelOfGroup } from '../lib/scope'
 
 const ICONO_FORMATO: Record<FormatoEntrega, IconName> = { texto: 'texto', foto: 'camara', audio: 'microfono', video: 'video', archivo: 'archivo' }
@@ -334,7 +336,7 @@ function DialogoEntrega({ tarea, studentId, nombreAlumno, open, onClose }: { tar
 }
 
 /** Una tarea con su estado, la última entrega, el comentario de revisión, el historial y el botón «Entregar tarea». */
-export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = false }: { db: Database; tarea: Homework; studentId: string; nombreAlumno?: string; simple?: boolean }) {
+export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = false, enPagina = false }: { db: Database; tarea: Homework; studentId: string; nombreAlumno?: string; simple?: boolean; /** En la pantalla de la tarea (el título ya está arriba); en una lista, el título la abre. */ enPagina?: boolean }) {
   const { session, esDemo } = useApp()
   const [historial, setHistorial] = useState(false)
   // Mensaje 47: la tarea de un curso del campus la entrega la alumna o el alumno; la familia solo la consulta.
@@ -348,15 +350,15 @@ export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = f
   const ultima = entregas[0]
   const formatos = formatosDe(tarea)
   return (
-    <div data-tarea={tarea.id}>
+    <div data-tarea={tarea.id} className={enPagina ? '' : 'tarjeta-tocable'}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{tarea.title}</p>
+          {!enPagina && <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}><TituloEnlace to={rutaTarea(session, tarea, studentId)}>{tarea.title}</TituloEnlace></p>}
           <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}><SubjectTag db={db} id={tarea.subjectId} /> · entregar el {formatDate(tarea.dueDate)}</p>
         </div>
         <EstadoEntrega estado={estado} />
       </div>
-      {!simple && tarea.description && <p className="mt-1 text-sm">{tarea.description}</p>}
+      {(enPagina || !simple) && tarea.description && <p className={enPagina ? 'mt-2 whitespace-pre-wrap' : 'mt-1 text-sm'}>{tarea.description}</p>}
       {formatos.length > 0 && <p className="mt-1 text-xs text-muted">Se entrega como: {formatos.map((f) => NOMBRE_FORMATO[f].toLowerCase()).join(', ')}</p>}
       {ultima && (
         <div className="mt-2 rounded-xl bg-surface-2 p-3 text-sm" data-ultima-entrega>

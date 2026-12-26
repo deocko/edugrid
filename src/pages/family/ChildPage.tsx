@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { DayLog } from '../../components/DayLog'
 import { ReportCardButton } from '../../components/ReportCardButton'
@@ -22,8 +22,10 @@ export function ChildPage() {
   const { db, session, log } = useApp()
   // E3: el saldo «Por pagar» y lo demás de la ficha se ven al día sin recargar.
   useDatosAlDia()
-  const [params] = useSearchParams()
-  const [view, setView] = useState<View>(VIEWS.includes(params.get('vista') as View) ? (params.get('vista') as View) : 'calificaciones')
+  // Mensaje 86: la pestaña vive en la dirección: al volver (o al llegar desde otra tarjeta) se abre la que toca.
+  const [params, setParams] = useSearchParams()
+  const view: View = VIEWS.includes(params.get('vista') as View) ? (params.get('vista') as View) : 'calificaciones'
+  const setView = (vista: View) => setParams({ vista }, { replace: true })
   const student = db.students.find((s) => s.id === id)
   const allowed = canSeeStudent(db, session, id)
   const logged = useRef('')
@@ -77,7 +79,6 @@ export function ChildPage() {
           <LinkButton to={`/pagos/estado/${student.id}`} className="mt-4" icon="pagos">Ver estado de cuenta</LinkButton>
         </Card>
       )}
-      <div className="mt-4"><LinkButton to="/familia" variant="fantasma" icon="izquierda">Volver a mis hijas e hijos</LinkButton></div>
     </>
   )
 }

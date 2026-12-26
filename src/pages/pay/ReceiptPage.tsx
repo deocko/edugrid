@@ -93,7 +93,7 @@ export function ReceiptPage() {
         </div>
       </Card>
       <p className="mt-4 text-sm no-print">
-        <LinkButton to={`/pagos/estado/${r.studentId}`} variant="fantasma" icon="izquierda">Estado de cuenta</LinkButton>
+        <LinkButton to={`/pagos/estado/${r.studentId}`} variant="fantasma" icon="factura">Ver estado de cuenta</LinkButton>
       </p>
     </>
   )
