@@ -45,7 +45,7 @@ const NIVELES: Level[] = ['maternal', 'kinder', 'primaria', 'secundaria', 'prepa
 
 export const COLUMNAS: Record<TipoImportacion, Columna[]> = {
   alumnos: [
-    { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres de la alumna o el alumno.', ejemplo: ['EJEMPLO Sofía', 'EJEMPLO Diego'] },
+    { clave: 'nombre', titulo: 'Nombre(s)', obligatoria: true, ayuda: 'Nombre o nombres de la alumna o el alumno.', ejemplo: ['EJEMPLO Sofía', 'EJEMPLO Mateo'] },
     { clave: 'apellidos', titulo: 'Apellidos', obligatoria: true, ayuda: 'Apellido paterno y materno.', ejemplo: ['Ramírez López (DEMO)', 'Ramírez López (DEMO)'] },
     { clave: 'fechaNacimiento', titulo: 'Fecha de nacimiento', obligatoria: true, ayuda: 'AAAA-MM-DD o DD/MM/AAAA.', ejemplo: ['2017-03-14', '2019-09-02'], validacion: { tipo: 'fecha' } },
     { clave: 'nivel', titulo: 'Nivel', obligatoria: true, ayuda: 'Maternal, Kínder, Primaria, Secundaria, Preparatoria o Universidad (también se entiende «Licenciatura»).', ejemplo: ['Primaria', 'Primaria'], validacion: { tipo: 'lista', valores: ['Maternal', 'Kínder', 'Primaria', 'Secundaria', 'Preparatoria', 'Universidad'] } },

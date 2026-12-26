@@ -105,7 +105,7 @@ const semillaVieja = (): Database => {
 // 5. Piloto Fundador: «primeras 5 escuelas», mismas cifras, igual que los términos.
 {
   const pct = Math.round(DESCUENTO_FUNDADOR * 100)
-  assert.equal(preciosEs.fundadorTexto(pct, MESES_CONGELADO_FUNDADOR), 'Para las primeras 5 escuelas: 50 % de descuento el primer año y su precio queda congelado 24 meses.')
+  assert.equal(preciosEs.fundadorTexto(pct, MESES_CONGELADO_FUNDADOR), 'Para las primeras 5 escuelas: 50\u00a0% de descuento el primer año y su precio queda congelado 24 meses.')
   assert.equal(preciosEn.fundadorTexto(pct, MESES_CONGELADO_FUNDADOR), 'For the first 5 schools: 50% off the first year, and their price is frozen for 24 months.')
   const terminos = JSON.stringify(DOCUMENTOS)
   assert.ok(terminos.includes('las primeras 5 escuelas'), 'los términos hablan de las primeras 5 escuelas')
