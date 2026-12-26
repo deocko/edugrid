@@ -51,11 +51,16 @@ for (const [tema, t] of [['claro', claro], ['oscuro', oscuro]] as const) {
 // Tarjetas pastel (.subj-*): texto del color y texto común sobre el tono mezclado (con blanco en claro, con la superficie en oscuro).
 const tonos = [...css.matchAll(/^\.subj-([a-z]+) \{ --s: (#\w{6}); --s-ink: (#\w{6}); --s-dk: (#\w{6}); --s-ink-dk: (#\w{6}); \}/gm)]
 assert.match(css, /^\[class\*='subj-'\] \{ --s-bg: color-mix\(in srgb, var\(--s\) 10%, #ffffff\); \}/m, 'pastel claro sobre blanco')
+assert.match(css, /^\[class\*='subj-'\] \{ --s-card: color-mix\(in srgb, var\(--s\) 5%, #ffffff\); \}/m, 'tarjeta pastel más clara que el fondo')
+assert.match(css, /:root:not\(\.dark\) \.acceso \.card-tint \{\s*background-color: var\(--c-surface\);/, 'tarjetas públicas en #F9FBFD')
 assert.equal(tonos.length, 10, 'los 10 tonos de materias')
 for (const [, nombre, s, ink, sDk, inkDk] of tonos) {
   const fondoClaro = mix('#ffffff', s, 0.1)
+  const tarjeta = mix('#ffffff', s, 0.05)
+  assert.ok(contrast('#ffffff', tarjeta) < contrast('#ffffff', claro.bg) - 0.03, `la tarjeta ${nombre} se distingue del fondo`)
   const fondoOscuro = mix(oscuro.surface, sDk, 0.2)
   for (const texto of [ink, claro.ink, claro.heading, claro.muted, claro.link, claro.success, claro.danger]) minimo(`pastel ${nombre} claro`, texto, fondoClaro, 4.5)
+  for (const texto of [ink, claro.ink, claro.heading, claro.muted, claro.link, claro.success, claro.danger]) minimo(`tarjeta ${nombre} clara`, texto, tarjeta, 4.5)
   for (const texto of [inkDk, oscuro.ink, oscuro.heading, oscuro.muted, oscuro.link, oscuro.success, oscuro.danger]) minimo(`pastel ${nombre} oscuro`, texto, fondoOscuro, 4.5)
 }
 // Marca de cada escuela: su color se respeta y se lee sobre el fondo y la tarjeta.

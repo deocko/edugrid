@@ -43,12 +43,15 @@ async function recorrer(tema, ancho) {
       oscuro: document.documentElement.classList.contains('dark'),
       sobra: document.documentElement.scrollWidth - innerWidth,
       logo: !!document.querySelector('[data-logo], .logo-animado, svg'),
+      // Tarjetas públicas con otro fondo que #F9FBFD (Mensaje 85).
+      tarjetas: [...document.querySelectorAll('.acceso .card-tint, [data-inicio-contacto]')].filter((e) => getComputedStyle(e).backgroundColor !== 'rgb(249, 251, 253)').length,
       // Bandas de lado a lado (encabezado, pie, secciones) con blanco puro.
       bandas: [...document.querySelectorAll('header, footer, section, main, nav')].filter((e) => e.getBoundingClientRect().width > innerWidth * 0.4 && getComputedStyle(e).backgroundColor === 'rgb(255, 255, 255)').length,
     }))
     if (r.oscuro !== (tema === 'dark')) fallos.push(`${donde}: no aplicó el tema`)
     if (r.fondo !== FONDO[tema]) fallos.push(`${donde}: fondo ${r.fondo}`)
     if (r.sobra > 0) fallos.push(`${donde}: desplazamiento horizontal de ${r.sobra}px`)
+    if (tema === 'light' && r.tarjetas) fallos.push(`${donde}: ${r.tarjetas} tarjetas sin #F9FBFD`)
     if (r.bandas) fallos.push(`${donde}: ${r.bandas} bandas en blanco puro`)
     if (!r.logo) fallos.push(`${donde}: sin logotipo`)
     for (const m of await medir(page)) fallos.push(`${donde}: ${m.tipo} «${m.texto}» ${m.contraste}:1 (mín ${m.min}) ${m.fg} sobre ${m.bg}`)

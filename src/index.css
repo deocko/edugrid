@@ -191,6 +191,10 @@ body {
 /* En claro el pastel se mezcla con blanco, no con la tarjeta: sobre un tono más oscuro el enlace azul baja de 4.5:1. */
 [class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 10%, #ffffff); }
 .dark [class*='subj-'] { --s-bg: color-mix(in srgb, var(--s) 20%, var(--c-surface)); }
+/* Mensaje 85: --s-card es el pastel de las tarjetas completas. En claro va a la mitad que el de las etiquetas para
+   que siempre sea más claro que el fondo turquesa (al 10 % la tarjeta turquesa era casi igual al fondo). */
+[class*='subj-'] { --s-card: color-mix(in srgb, var(--s) 5%, #ffffff); }
+.dark [class*='subj-'] { --s-card: var(--s-bg); }
 
 /* Tarjetas de la app: fondo pastel del color de la sección (o del color propio de la tarjeta).
    Va en la capa de componentes para que las utilidades (bordes de aviso, etc.) la puedan ajustar. */
@@ -198,10 +202,15 @@ body {
   /* La escuela eligió tarjetas «Blanco» en Marca: se respeta el blanco puro (en oscuro, la superficie de siempre). */
   :root:not(.dark) .tarjetas-blancas {
     --s-bg: #ffffff;
+    --s-card: #ffffff;
   }
   .card-tint {
-    background-color: var(--s-bg, var(--c-surface));
+    background-color: var(--s-card, var(--c-surface));
     border-color: color-mix(in srgb, var(--s, var(--c-line)) 22%, var(--c-line));
+  }
+  /* Sitio público y acceso en claro: tarjetas en #F9FBFD; el color de cada módulo queda en el borde, el ícono y la barra. */
+  :root:not(.dark) .acceso .card-tint {
+    background-color: var(--c-surface);
   }
 }
 
@@ -250,6 +259,7 @@ html.a11y-contraste [class*='subj-'] {
   --s: #ffffff !important;
   --s-ink: #ffffff !important;
   --s-bg: var(--c-surface) !important;
+  --s-card: var(--c-surface) !important;
 }
 html.a11y-contraste .card-tint {
   border-color: var(--c-line);

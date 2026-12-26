@@ -101,8 +101,8 @@ export function PreguntasFrecuentes({ titulo: Titulo = 'h2', completa = false }:
               )}
             </div>
           ))}
-          <div className="flex min-w-0 flex-col rounded-2xl border border-[#b9d6f5] bg-[#e6f1fd] p-5 shadow-sm dark:border-[#2a4a73] dark:bg-[#15294a]" data-inicio-contacto>
-            <span aria-hidden="true" className="mb-3 grid size-12 place-items-center rounded-full bg-surface text-[#0f4c9c] dark:bg-[#101d32] dark:text-[#8fc3ff]">
+          <div className="flex min-w-0 flex-col rounded-2xl border border-[#b9d6f5] bg-surface p-5 shadow-sm dark:border-[#2a4a73] dark:bg-[#15294a]" data-inicio-contacto>
+            <span aria-hidden="true" className="mb-3 grid size-12 place-items-center rounded-full bg-info-bg text-[#0f4c9c] dark:bg-[#101d32] dark:text-[#8fc3ff]">
               <Icon name="correo" size={24} />
             </span>
             <h3 className="text-lg leading-snug font-bold text-balance text-[#101d32] dark:text-white">{I.contactoTitulo}</h3>
