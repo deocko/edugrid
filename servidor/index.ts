@@ -1,6 +1,6 @@
 /**
  * Servidor Node de EDUGRID: sirve la app ya compilada (dist/) y la API (/api/datos,
- * /api/salud, /api/cuenta/…) con los mismos manejadores que usa Vercel. Sirve para correr EDUGRID
+ * /api/salud, /api/visitas, /api/cuenta/…) con los mismos manejadores que usa Vercel. Sirve para correr EDUGRID
  * en un VPS (Coolify, Dokploy…) o en la computadora.
  *
  * - Con DATABASE_URL usa Neon (o cualquier Postgres al que llegue el driver de Neon).
@@ -15,7 +15,7 @@ import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { ejecutorNeon, type Ejecutor } from '../api/_lib/db'
 import { elegirBase, registrarBase } from '../api/_lib/base'
-import { manejarCuenta, manejarDatos, manejarPush, manejarSalud, type Entorno } from '../api/_lib/http'
+import { manejarCuenta, manejarDatos, manejarPush, manejarSalud, manejarVisitas, type Entorno } from '../api/_lib/http'
 import type { EnviadorPush } from '../api/_lib/push'
 import { CorreoDemo, type AdaptadorCorreo } from '../api/_lib/correo'
 import type { Database } from '../src/data/types'
@@ -104,7 +104,7 @@ const TIPOS: Record<string, string> = {
 // La misma política de seguridad de contenido que vercel.json (una sola fuente de verdad).
 const CSP = (JSON.parse(readFileSync('vercel.json', 'utf8')) as { headers?: { headers: { key: string; value: string }[] }[] }).headers?.flatMap((h) => h.headers).find((h) => h.key === 'Content-Security-Policy')?.value
 const puerto = Number(process.env.PORT ?? 3000)
-const RUTAS = { '/api/datos': manejarDatos, '/api/salud': manejarSalud } as const
+const RUTAS = { '/api/datos': manejarDatos, '/api/salud': manejarSalud, '/api/visitas': manejarVisitas } as const
 /** Solo para pruebas: simula una red lenta (por ejemplo EDUGRID_LATENCIA_MS=800). */
 const latencia = Number(process.env.EDUGRID_LATENCIA_MS ?? 0)
 

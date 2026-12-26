@@ -766,6 +766,29 @@ end $$`,
       `create policy para_plataforma on "cfdi_suscripcion" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
     ],
   },
+  {
+    version: 23,
+    nombre: 'Contador de visitas del sitio público (Mensaje 84): un solo total agregado',
+    sql: [
+      // Una sola fila, de la plataforma y no de una escuela (por eso sin school_id). Sin IP, navegador, página ni fila
+      // por visita: el total y, para el tope contra abusos, cuántas van en el minuto en curso.
+      `create table if not exists "visitas_publicas" (
+  id text primary key check (id = 'sitio'),
+  total bigint not null default 0,
+  minuto timestamptz,
+  en_minuto integer not null default 0
+)`,
+      // Antes de activar RLS: después nadie puede agregar ni borrar filas.
+      `insert into "visitas_publicas" (id) values ('sitio') on conflict (id) do nothing`,
+      `alter table "visitas_publicas" enable row level security`,
+      `alter table "visitas_publicas" force row level security`,
+      `drop policy if exists leer on "visitas_publicas"`,
+      `create policy leer on "visitas_publicas" for select using (true)`,
+      `drop policy if exists contar on "visitas_publicas"`,
+      `create policy contar on "visitas_publicas" for update
+  using (current_setting('edugrid.visitas', true) = 'si') with check (current_setting('edugrid.visitas', true) = 'si')`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

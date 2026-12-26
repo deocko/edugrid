@@ -7,6 +7,7 @@ import { IdiomaSwitch } from '../../components/IdiomaSwitch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { useIdioma } from '../../lib/idioma'
 import { BotonAccesibilidadPastilla } from '../../components/BotonAccesibilidad'
+import { ContadorVisitas } from './ContadorVisitas'
 import { BOTON_PUBLICO, MODULOS_PUBLICOS, rutaModulo } from '../../lib/modulosPublicos'
 
 /**
@@ -54,9 +55,10 @@ export function EncabezadoPublico() {
 /**
  * Pie de las páginas públicas: derechos, aviso de privacidad y términos. Mensaje 44: el padding inferior deja
  * libre la esquina del botón flotante de accesibilidad (abajo a la derecha, 1rem + 3.5rem de alto), para que
- * nunca tape los enlaces legales al llegar al final de la página.
+ * nunca tape los enlaces legales al llegar al final de la página. Mensaje 84: al final, el contador de visitas
+ * (la página «No encontramos esta página» lo quita: una dirección que no existe no es una visita).
  */
-export function PiePublico() {
+export function PiePublico({ contador = true }: { contador?: boolean }) {
   const { t } = useIdioma()
   const I = t.inicio
   return (
@@ -83,6 +85,7 @@ export function PiePublico() {
           <Link to="/terminos" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.terminos}</Link>
           <Link to="/accesibilidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>
         </nav>
+        {contador && <ContadorVisitas className="lg:basis-full" />}
       </div>
     </footer>
   )
