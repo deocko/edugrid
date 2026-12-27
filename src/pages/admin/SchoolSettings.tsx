@@ -304,8 +304,8 @@ function MenuForm() {
             <legend className="mb-2 block text-sm font-semibold text-heading">Color del menú</legend>
             <div className="grid gap-2">
               {OPCIONES_MENU.map((o) => (
-                <label key={o.value} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border-2 bg-surface p-3 ${draft.menuLateral === o.value ? 'border-primary' : 'border-line hover:border-muted'}`}>
-                  <input type="radio" name="color-menu" value={o.value} checked={draft.menuLateral === o.value} onChange={() => cambiar({ menuLateral: o.value })} className="mt-0.5 size-5 shrink-0 accent-primary" />
+                <label key={o.value} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border-2 bg-surface p-3 ${draft.menuLateral === o.value ? 'border-link' : 'border-line hover:border-muted'}`}>
+                  <input type="radio" name="color-menu" value={o.value} checked={draft.menuLateral === o.value} onChange={() => cambiar({ menuLateral: o.value })} className="mt-0.5 size-5 shrink-0 accent-link" />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-heading">{o.label}</span>
                     <span className="block text-sm text-muted">{o.detalle}</span>
