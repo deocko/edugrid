@@ -70,7 +70,7 @@ function InicioSencillo() {
         <ul className={rejilla}>{lista.filter((e) => !deHijo(e)).map(boton)}</ul>
         {/* Mensaje 91: la calificación y la asistencia de cada hija o hijo se abren desde su tarjeta, que empieza cerrada (Mensaje 92). */}
         {hijos.length > 0 && (
-          <ul className="mt-5 space-y-4" aria-label={t.panel.accesos.familia.hijos.label}>
+          <ul className="mt-5 space-y-4" aria-label={t.panel.accesos.familia.hijos}>
             {hijos.map((k, i) => (
               <li key={k.id}>
                 <TarjetaHijo alumno={k} indice={i} sencilla />

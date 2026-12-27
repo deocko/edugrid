@@ -311,12 +311,7 @@ export const panelEs = {
       calificaciones: { label: 'Calificaciones', description: 'Evaluar al alumnado' },
       mensajes: { label: 'Mensajes', description: 'Consultar chat' },
     },
-    familia: {
-      hijos: { label: 'Mis hijas e hijos', description: 'Consultar información' },
-      qr: { label: 'Credencial QR', description: 'Acceso escolar' },
-      chat: { label: 'Chat', description: 'Escribir a sus maestras y maestros' },
-      pagos: { label: 'Pagos', description: 'Consultar pendientes' },
-    },
+    familia: { hijos: 'Mis hijas e hijos' },
     alumno: {
       horario: 'Mi horario',
       tareas: 'Mis tareas',
@@ -333,7 +328,6 @@ export const panelEs = {
     sinPromedio: 'Aún sin calificaciones',
     credencial: 'Credencial escolar',
     mostrarQr: 'Mostrar mi QR',
-    pendiente: (monto: string) => `Pendiente: ${monto}`,
     alCorriente: 'Al corriente',
     pagosTitulo: 'Mis pagos',
     saldo: (monto: string) => `Saldo pendiente: ${monto}`,
@@ -464,12 +458,7 @@ export const panelEn: typeof panelEs = {
       calificaciones: { label: 'Grades', description: 'Grade students' },
       mensajes: { label: 'Messages', description: 'Read the chat' },
     },
-    familia: {
-      hijos: { label: 'My children', description: 'See their information' },
-      qr: { label: 'QR ID card', description: 'School access' },
-      chat: { label: 'Chat', description: 'Contact teachers' },
-      pagos: { label: 'Payments', description: 'See what’s due' },
-    },
+    familia: { hijos: 'My children' },
     alumno: {
       horario: 'My schedule',
       tareas: 'My homework',
@@ -486,7 +475,6 @@ export const panelEn: typeof panelEs = {
     sinPromedio: 'No grades yet',
     credencial: 'School ID card',
     mostrarQr: 'Show my QR',
-    pendiente: (monto) => `Due: ${monto}`,
     alCorriente: 'Up to date',
     pagosTitulo: 'My payments',
     saldo: (monto) => `Balance due: ${monto}`,

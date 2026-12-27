@@ -38,7 +38,7 @@ jobs:
       - run: npm run build
       - name: Datos estructurados y favicon generados (Mensaje 75)
         run: npm run prueba:marca-google
-      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro (Mensajes 86 a 91)
+      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro (Mensajes 86 a 93)
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1
           npx vite preview --port 4186 --strictPort &

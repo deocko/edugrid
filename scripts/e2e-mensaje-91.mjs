@@ -1,4 +1,4 @@
-// Mensajes 91 y 92 — la tarjeta de cada hija o hijo. En la demo, con una y con dos hijas o hijos, vista completa y modo
+// Mensajes 91, 92 y 93 — la tarjeta de cada hija o hijo. En la demo, con una y con dos hijas o hijos, vista completa y modo
 // sencillo, a 390 px y en escritorio, claro y oscuro, comprueba que:
 //   (a) cerrada (así empieza) es solo el encabezado; al tocarlo se despliega ahí mismo, sin cambiar de pantalla ni mover
 //       la página, y las demás tarjetas no cambian. Desplegada trae, en orden, asistencia de hoy, próxima actividad,
@@ -7,7 +7,9 @@
 //       tareas y horario siguen en su ficha, y los mensajes, en el menú;
 //   (c) la asistencia dice el estado del día (Presente, Retardo, Falta, Justificada, Sin registro) con su color;
 //   (d) lo que se toca mide 44 px (56 en modo sencillo), su nombre incluye el de la hija o hijo, el foco se ve, el texto
-//       cumple 4.5:1 y los íconos 3:1, y nada se desborda.
+//       cumple 4.5:1 y los íconos 3:1, y nada se desborda;
+//   (e) ninguna pantalla de Familia lleva «Accesos rápidos»: Hijas e hijos, Credencial QR, Chat y Pagos se abren desde la
+//       barra de abajo o el menú, y lo pendiente de pago se ve en la tarjeta desplegada y en Pagos.
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
 //   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-91.mjs            (QA_CANAL=chrome usa el Chrome instalado)
@@ -248,9 +250,74 @@ async function estados(tema) {
   console.log(`✓ estados del día, ${tema}`)
 }
 
+/** (e) Mensaje 93: sin accesos rápidos en ninguna pantalla, y cada destino a un toque en la barra de abajo o el menú. */
+const DESTINOS = [['/familia', 'Hola, '], ['/familia/qr', 'QR'], ['/familia/chat', 'Chat'], ['/familia/pagos', 'Por pagar']]
+const PANTALLAS = ['/familia', '/familia/qr', '/familia/chat', '/familia/pagos', '/familia/calendario', '/familia/tarjetas', `/familia/hijo/${HIJOS[0].id}`, '/avisos', '/mas', '/perfil']
+async function sinAccesos(ancho, tema, sencillo) {
+  const et = `${ancho} ${tema} ${sencillo ? 'sencillo' : 'completa'} sin accesos`
+  const { ctx, page } = await abrir(ancho, tema, { sencillo })
+  const ir = async (ruta) => {
+    await page.evaluate((r) => (location.hash = r), ruta)
+    await lista(page)
+  }
+  for (const ruta of PANTALLAS) {
+    await ir(ruta)
+    // La pantalla se descarga al abrirla: se espera a que termine.
+    await page.waitForLoadState('networkidle')
+    await lista(page)
+    if ((await rutaDe(page)) !== ruta) falla(`${et}: ${ruta} termina en ${await rutaDe(page)}`)
+    if ((await page.locator('[data-accesos-rapidos]').count()) || /accesos rápidos/i.test(await page.locator('#contenido').innerText())) falla(`${et}: ${ruta} lleva accesos rápidos`)
+  }
+  const celular = ancho < 1024
+  if (celular) {
+    const barra = await page.locator('nav.fixed').locator('a').evaluateAll((l) => l.map((a) => a.getAttribute('href').slice(1)))
+    const debe = sencillo ? ['/familia', '/avisos', '/mas'] : [...DESTINOS.map(([r]) => r), '/mas']
+    if (barra.join() !== debe.join()) falla(`${et}: la barra de abajo lleva a ${barra}`)
+  }
+  for (const [ruta, texto] of DESTINOS) {
+    await ir('/avisos')
+    // En el celular, la barra; en escritorio y en modo sencillo, el menú: sus grupos y «Ver todo» se despliegan al tocarlos.
+    const enBarra = celular && (!sencillo || ruta === '/familia')
+    if (celular && !enBarra) await page.getByRole('button', { name: /^Abrir menú/ }).click()
+    const menu = page.locator(enBarra ? 'nav.fixed' : celular ? 'dialog[open]' : 'aside')
+    const enlace = menu.locator(`a[href="#${ruta}"]:visible`).first()
+    // Abrir un grupo cierra el anterior: se toca cada uno una sola vez, por su nombre.
+    const tocados = new Set()
+    while (!(await enlace.count())) {
+      const nombres = await menu.locator('button[aria-expanded="false"]:visible').allInnerTexts()
+      const i = nombres.findIndex((n) => !tocados.has(n))
+      if (i < 0) break
+      tocados.add(nombres[i])
+      await menu.locator('button[aria-expanded="false"]:visible').nth(i).click()
+      await cuadros(page)
+    }
+    if (!(await enlace.count())) {
+      falla(`${et}: no hay enlace a ${ruta}`)
+      continue
+    }
+    await enlace.click()
+    await page.waitForFunction((r) => location.hash === `#${r}`, ruta).catch(() => falla(`${et}: el enlace a ${ruta} no llega`))
+    await page.waitForFunction((x) => document.querySelector('#contenido')?.innerText.includes(x), texto).catch(() => falla(`${et}: ${ruta} no muestra «${texto}»`))
+  }
+  // Lo pendiente de cada hija o hijo: la misma cifra en Pagos y en su tarjeta desplegada.
+  await ir('/familia/pagos')
+  await page.getByText('Por pagar').first().waitFor()
+  const enPagos = await page.getByText('Por pagar', { exact: true }).evaluateAll((l) => l.map((p) => p.nextElementSibling.textContent.replace(/\.00$/, '')))
+  if (enPagos.length !== HIJOS.length || !enPagos.some((m) => /[1-9]/.test(m))) falla(`${et}: Pagos no dice lo pendiente: ${enPagos}`)
+  if (!sencillo) {
+    await ir('/familia')
+    for (const h of HIJOS) await desplegar(page, et, h)
+    const enTarjeta = await page.locator('[data-resumen-hijo] a[href$="vista=pagos"] .tabular-nums').allTextContents()
+    if (enTarjeta.join() !== enPagos.join()) falla(`${et}: la tarjeta dice ${enTarjeta} y Pagos ${enPagos}`)
+  }
+  await ctx.close()
+  console.log(`✓ ${et}`)
+}
+
 const t0 = Date.now()
 const COMBOS = [390, 1280].flatMap((ancho) => ['claro', 'oscuro'].flatMap((tema) => [1, 2].flatMap((n) => [false, true].map((s) => () => recorrido(ancho, tema, n, s)))))
-const tareas = [() => estados('claro'), () => estados('oscuro'), ...COMBOS]
+const SIN_ACCESOS = [390, 1280].flatMap((ancho) => ['claro', 'oscuro'].flatMap((tema) => [false, true].map((s) => () => sinAccesos(ancho, tema, s))))
+const tareas = [() => estados('claro'), () => estados('oscuro'), ...COMBOS, ...SIN_ACCESOS]
 const trabajador = async () => {
   for (let t = tareas.shift(); t; t = tareas.shift()) await t().catch((e) => falla(String(e.message).split('\n')[0]))
 }
@@ -261,4 +328,4 @@ if (fallas.size) {
   console.error(`\n${fallas.size} fallas`)
   process.exit(1)
 }
-console.log('✓ Mensajes 91 y 92: la tarjeta de cada hija o hijo lleva a donde dice')
+console.log('✓ Mensajes 91 a 93: la tarjeta de cada hija o hijo lleva a donde dice, y Familia no repite accesos')
