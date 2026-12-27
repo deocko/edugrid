@@ -29,7 +29,7 @@ import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
 import { guardarCompacto, leerCompacto } from '../lib/preferenciasMenu'
 import { myThreads, unreadIn } from '../lib/chat'
 import { Logo } from '../brand/Logo'
-import { ByEdugrid, SchoolLogo } from '../brand/SchoolBrand'
+import { ByEdugrid, LogoMenu, SchoolLogo } from '../brand/SchoolBrand'
 import { brandingOf } from '../lib/branding'
 import { profileOf } from '../lib/profile'
 import { appearanceOf, cardColorFor } from '../lib/appearance'
@@ -191,6 +191,7 @@ export function AppShell() {
   // del personal son datos de la escuela y no se traducen.
   const rolEtiqueta = me.roleLabel !== ROLE_LABEL[session.role] ? me.roleLabel : session.role === 'admin' ? tx.rolDireccion : t.perfiles.nombre[PERFIL_DE_ROL[session.role]]
   const onProfile = location.pathname === '/perfil'
+  const marcaMenu = { logo: brandingOf(db.meta).logo, nombre: db.meta.school.name }
   const cardColor = cardColorFor(appearanceOf(db.meta), location.pathname)
 
   return (
@@ -207,8 +208,8 @@ export function AppShell() {
         {tx.saltarContenido}
       </a>
       {/* Barra lateral (escritorio): menú agrupado del Mensaje 32, con modo compacto (solo íconos).
-          Mensaje 90: fondo, texto y bordes con los tonos `menu-*` de index.css, claros u oscuros según el tema. */}
-      <aside className="sticky top-0 z-40 hidden h-dvh flex-col border-r border-line bg-menu text-menu-ink dark:border-transparent lg:flex" aria-label={tx.navegacion}>
+          Mensaje 95: `zona-menu` y los tonos `menu-*` siguen la opción de la escuela (menuColor.ts). */}
+      <aside className="sticky top-0 z-40 hidden h-dvh zona-menu flex-col border-r border-menu-line bg-menu text-menu-ink lg:flex" aria-label={tx.navegacion}>
         {compacto ? (
           <div className="flex justify-center px-2 pt-4 pb-3">
             <button type="button" onClick={alternarCompacto} className="group/tip relative inline-flex size-12 items-center justify-center rounded-xl text-menu-ink hover:bg-menu-hover hover:text-menu-strong" aria-label={tx.menuUi.expandir} aria-pressed={false} data-alternar-compacto>
@@ -219,13 +220,13 @@ export function AppShell() {
           <div className="px-5 pt-5 pb-4">
             {/* Logo centrado en el bloque (Mensaje 34); el botón de contraer va en la esquina sin moverlo. */}
             <div className="relative flex justify-center">
-              <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={34} enMenu /></Link>
+              <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><LogoMenu height={34} {...marcaMenu} /></Link>
               <button type="button" onClick={alternarCompacto} hidden={sencillo} className="absolute -top-1 -right-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-menu-ink hover:bg-menu-hover hover:text-menu-strong" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
                 <Icon name="contraerMenu" />
               </button>
             </div>
             <p className="mt-3 text-sm font-semibold text-menu-strong">{db.meta.school.name}</p>
-            {brandingOf(db.meta).logo ? <ByEdugrid enMenu className="mt-1" /> : <p className="text-xs text-menu-ink/90">{t.layout.eslogan}</p>}
+            {brandingOf(db.meta).logo ? <ByEdugrid enMenu className="mt-1" /> : <p className="text-xs text-menu-ink">{t.layout.eslogan}</p>}
           </div>
         )}
         <nav className={`flex-1 px-3 ${compacto ? 'overflow-visible' : 'overflow-y-auto pb-3'}`} aria-label={tx.navegacion}>
@@ -233,7 +234,7 @@ export function AppShell() {
         </nav>
         {compacto ? (
           <div className="flex justify-center border-t border-menu-line p-3">
-            <Link to="/perfil" aria-label={tx.miPerfil(me.name)} aria-current={onProfile ? 'page' : undefined} className={`inline-flex rounded-full p-0.5 ${onProfile ? 'ring-2 ring-primary' : 'hover:ring-2 hover:ring-menu-control'}`}>
+            <Link to="/perfil" aria-label={tx.miPerfil(me.name)} aria-current={onProfile ? 'page' : undefined} className={`inline-flex rounded-full p-0.5 ${onProfile ? 'ring-2 ring-menu-strong' : 'hover:ring-2 hover:ring-menu-control'}`}>
               <Avatar name={me.name} src={me.avatar} size={40} />
             </Link>
           </div>
@@ -376,13 +377,13 @@ export function AppShell() {
           setCajonAbierto(false)
           botonCajon.current?.focus()
         }}
-        className="m-0 h-dvh max-h-none w-[min(86vw,20rem)] max-w-none overflow-hidden bg-menu p-0 text-menu-ink backdrop:bg-navy/55 lg:hidden"
+        className="zona-menu m-0 h-dvh max-h-none w-[min(86vw,20rem)] max-w-none overflow-hidden bg-menu p-0 text-menu-ink backdrop:bg-navy/55 lg:hidden"
         data-menu-cajon
       >
         <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           <div className="flex items-start gap-2 px-4 pt-4 pb-3">
             <span className="min-w-0 flex-1">
-              <Link to="/" onClick={cerrarCajon} aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} enMenu /></Link>
+              <Link to="/" onClick={cerrarCajon} aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><LogoMenu height={30} {...marcaMenu} /></Link>
               <span className="mt-2 block text-sm font-semibold text-menu-strong">{db.meta.school.name}</span>
             </span>
             <button type="button" onClick={cerrarCajon} className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-menu-ink hover:bg-menu-hover hover:text-menu-strong" aria-label={tx.menuUi.cerrar}>
@@ -401,7 +402,7 @@ export function AppShell() {
               </span>
             </Link>
             <div className="flex items-center gap-2">
-              {/* Interruptores sobre la superficie del tema (mismo contraste que en la barra superior) */}
+              {/* Dentro de `zona-menu`, la superficie es la del menú: los interruptores van en el mismo sólido. */}
               <span className={`inline-flex h-11 items-center rounded-xl bg-surface px-2 ${sencillo ? '' : 'sm:hidden'}`}>
                 <ThemeSwitch label={tx.modoOscuro} className="" />
               </span>

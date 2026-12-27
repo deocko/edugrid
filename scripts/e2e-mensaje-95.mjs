@@ -1,14 +1,17 @@
-// Mensaje 90 — el menú lateral sigue el tema. En la demo, con cada perfil, vista completa y modo sencillo, a 390 px
-// (menú deslizable) y en escritorio (barra lateral, también compacta), claro y oscuro, comprueba que:
-//   (a) el fondo del menú es el del tema, su texto y su logotipo también, y ningún bloque del menú ni de su pie
-//       (cuenta, interruptores, «Salir», aviso) queda del tema contrario;
-//   (b) cada texto cumple 4.5:1 y cada ícono, borde de «Salir»/«Ver todo» e interruptor 3:1 (el borde de los botones, en claro);
+// Mensaje 95 — menú de color sólido en contraste, configurable por la escuela (sustituye al recorrido del Mensaje 90).
+// En la demo, con cada perfil, vista completa y modo sencillo, a 390 px (menú deslizable) y en escritorio (barra
+// lateral, también compacta), claro y oscuro, comprueba que:
+//   (a) sin elegir nada, el menú es marino en claro y claro en oscuro, con su texto y su logotipo, y ningún bloque del
+//       menú ni de su pie (cuenta, interruptores, «Salir», aviso) queda del color contrario;
+//   (b) cada texto cumple 4.5:1 y cada ícono, borde de «Salir»/«Ver todo» e interruptor 3:1;
 //   (c) la opción activa se distingue sin cambiar el fondo del menú;
 //   (d) al cambiar de tema con el menú abierto, todo cambia en el mismo cuadro: ningún color intermedio;
-//   (e) con la marca de una escuela, el menú claro sigue claro y el oscuro, oscuro.
+//   (e) lo mismo con «Según el tema» y «Color propio» (oscuro, medio y claro) y con la marca de una escuela;
+//   (f) la barra de abajo no cambia con ninguna opción;
+//   (g) la dirección elige el color en Marca con vista previa, se guarda y lo ven los demás perfiles.
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
-//   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-90.mjs            (QA_CANAL=chrome usa el Chrome instalado)
+//   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-95.mjs            (QA_CANAL=chrome usa el Chrome instalado; QA_FOTOS=1 guarda capturas)
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 const require = createRequire(import.meta.url)
@@ -21,13 +24,23 @@ const cargar = (n) => {
 }
 const { chromium } = cargar('playwright') ?? cargar('playwright-core')
 const BASE = process.env.QA_URL ?? 'http://localhost:4186/'
-const SALIDA = process.env.QA_SALIDA ?? 'qa-output/m90'
+const SALIDA = process.env.QA_SALIDA ?? 'qa-output/m95'
 mkdirSync(SALIDA, { recursive: true })
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
 
 const ENTRAR = { admin: 'Ingresar como administración.', docente: 'Ingresar como docente.', familia: 'Ingresar como familia.', alumno: 'Ingresar como estudiante.' }
-const MENU = { claro: { fondo: 'rgb(249, 251, 253)', texto: 'rgb(36, 50, 71)' }, oscuro: { fondo: 'rgb(13, 24, 41)', texto: 'rgb(219, 227, 238)' } }
-const LOGO = { claro: 'rgb(4, 39, 78)', oscuro: 'rgb(255, 255, 255)' }
+const MARINO = { fondo: 'rgb(16, 29, 50)', texto: 'rgb(230, 236, 244)', logo: 'rgb(255, 255, 255)' }
+const CLARO = { fondo: 'rgb(249, 251, 253)', texto: 'rgb(36, 50, 71)', logo: 'rgb(4, 39, 78)' }
+const OSCURO = { fondo: 'rgb(13, 24, 41)', texto: 'rgb(219, 227, 238)', logo: 'rgb(255, 255, 255)' }
+/** Lo que se espera del menú en cada tema; en «propio», el mismo fondo en los dos. */
+const OPCIONES = {
+  contraste: { claro: MARINO, oscuro: CLARO },
+  tema: { claro: CLARO, oscuro: OSCURO },
+  'propio-principal': { look: { menuLateral: 'propio' }, claro: { fondo: 'rgb(23, 105, 210)' }, oscuro: { fondo: 'rgb(23, 105, 210)' } },
+  'propio-medio': { look: { menuLateral: 'propio', menuColor: '#808080' }, claro: { fondo: 'rgb(128, 128, 128)' }, oscuro: { fondo: 'rgb(128, 128, 128)' } },
+  'propio-claro': { look: { menuLateral: 'propio', menuColor: '#f2b632' }, claro: { fondo: 'rgb(242, 182, 50)' }, oscuro: { fondo: 'rgb(242, 182, 50)' } },
+}
+const BARRA = { claro: 'rgb(249, 251, 253)', oscuro: 'rgb(16, 29, 50)' }
 const MARCA = { branding: { logo: null, primary: '#8c1d40', accent: '#f0a500' } }
 
 const fallas = new Set()
@@ -39,7 +52,7 @@ let medidos = 0
 let peor = Infinity
 
 /** Mide todo lo visible del menú: fondos, textos, íconos y bordes. */
-const medirMenu = ([zona, tema]) => {
+const medirMenu = (zona) => {
   const lienzo = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   const parse = (c) => {
     const m = c.match(/^rgba?\(([^)]+)\)$/)
@@ -97,11 +110,11 @@ const medirMenu = ([zona, tema]) => {
     }
     if (e.closest('svg')) continue
     if ([...e.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim())) exigir(e, 'texto', c.color, fondo(e), 4.5)
-    // Bloques: ninguno del tema contrario. Quedan fuera los que llevan color propio en ambos temas: lo activo, el
-    // contador, la foto, los interruptores y la etiqueta que flota fuera del menú.
-    if (parse(c.backgroundColor)[3] > 0 && !e.closest('[aria-current="page"], [role="switch"], .rounded-full, .bg-primary, .pointer-events-none')) {
-      const claro = lum(fondo(e)) > 0.4
-      if (claro !== (tema === 'claro')) malos.push(`bloque del tema contrario: «${nombre(e)}» ${c.backgroundColor}`)
+    // Bloques: ninguno del color contrario. Quedan fuera los que llevan color propio: lo activo, el contador, la foto,
+    // los interruptores, la placa del logotipo y la etiqueta que flota fuera del menú.
+    if (parse(c.backgroundColor)[3] > 0 && !e.closest('[aria-current="page"], [role="switch"], .rounded-full, .bg-primary, .pointer-events-none, [data-placa]')) {
+      const dif = contraste(fondo(e), parse(getComputedStyle(raiz).backgroundColor))
+      if (dif > 1.9) malos.push(`bloque de otro color: «${nombre(e)}» ${c.backgroundColor} (${dif.toFixed(2)}:1 contra el menú)`)
     }
     if (e.matches('[role="switch"]')) {
       // Se distingue por su contorno contra el menú o, encendido con un color de escuela muy oscuro, por la perilla.
@@ -109,7 +122,7 @@ const medirMenu = ([zona, tema]) => {
       if (contraste(parse(c.borderTopColor), fondo(e.parentElement)) >= 3) exigir(e, 'interruptor', c.borderTopColor, fondo(e.parentElement), 3)
       else exigir(e, 'perilla del interruptor', perilla, fondo(e), 3)
     }
-    if (tema === 'claro' && e.matches('[data-salir-menu], [data-menu-ver-todo]')) exigir(e, 'borde de', (c.boxShadow.match(/(?:rgba?|oklab|color)\([^)]*\)(?= 0px 0px 0px 1px)/) ?? ['rgb(255, 255, 255)'])[0], fondo(e.parentElement), 3)
+    if (e.matches('[data-salir-menu], [data-menu-ver-todo]')) exigir(e, 'borde de', (c.boxShadow.match(/(?:rgba?|oklab|color)\([^)]*\)(?= 0px 0px 0px 1px)/) ?? ['rgb(255, 255, 255)'])[0], fondo(e.parentElement), 3)
     if (e.matches('a[aria-current="page"]')) {
       const menu = parse(getComputedStyle(raiz).backgroundColor)
       const contorno = c.boxShadow.match(/((?:rgba?|oklab|color)\([^)]*\)) 0px 0px 0px 2px inset/)
@@ -117,8 +130,10 @@ const medirMenu = ([zona, tema]) => {
     }
   }
   const cs = getComputedStyle(raiz)
+  const barra = [...document.querySelectorAll('nav.fixed ul')].find(visible)
   const tinta = raiz.querySelector('[data-logo-inicio] svg path')
-  return { malos, n, minimo, activos, fondo: cs.backgroundColor, imagen: cs.backgroundImage, texto: cs.color, logo: tinta && visible(tinta.closest('svg')) ? getComputedStyle(tinta).fill : null }
+  if (tinta && visible(tinta.closest('svg'))) exigir(tinta.closest('svg'), 'logotipo', getComputedStyle(tinta).fill, fondo(tinta.closest('svg').parentElement), 4.5)
+  return { malos, n, minimo, activos, fondo: cs.backgroundColor, imagen: cs.backgroundImage, texto: cs.color, barra: barra ? getComputedStyle(barra).backgroundColor : null, logo: tinta && visible(tinta.closest('svg')) ? getComputedStyle(tinta).fill : null }
 }
 
 /** En cada cuadro, los colores de todo el menú y su pie: si algo se queda atrás, aparece un aspecto de más. */
@@ -141,11 +156,22 @@ const vigilar = (zona) => {
 
 const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))))
 
+/** Cambia la configuración guardada de la escuela y vuelve a cargar. */
+async function conMeta(page, meta) {
+  await page.evaluate((m) => {
+    const db = JSON.parse(localStorage.getItem('edugrid.demo.db.v1'))
+    Object.assign(db.meta, m)
+    localStorage.setItem('edugrid.demo.db.v1', JSON.stringify(db))
+  }, meta)
+  await page.reload()
+  await page.locator('#contenido h1').first().waitFor()
+}
+
 async function abrir(role, tema, ancho, sencillo, meta) {
-  const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho < 1024 ? 844 : 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', hasTouch: ancho < 1024 })
+  const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho < 1024 ? 844 : 900 }, deviceScaleFactor: process.env.QA_FOTOS ? 2 : 1, serviceWorkers: 'block', hasTouch: ancho < 1024 })
   await ctx.addInitScript((t) => {
-    if (sessionStorage.getItem('m90')) return
-    sessionStorage.setItem('m90', '1')
+    if (sessionStorage.getItem('m95')) return
+    sessionStorage.setItem('m95', '1')
     localStorage.setItem('edugrid.idioma', 'es')
     localStorage.setItem('edugrid.tema', t)
     localStorage.setItem('edugrid.instalarApp', JSON.stringify({ cerradaHasta: '2099-01-01T00:00:00.000Z' }))
@@ -156,15 +182,7 @@ async function abrir(role, tema, ancho, sencillo, meta) {
   await page.getByRole('button', { name: ENTRAR[role] }).click()
   const inicio = await page.waitForFunction(() => /^#\/(admin|docente|familia|alumno)$/.test(location.hash) && location.hash).then((h) => h.jsonValue())
   await page.locator('#contenido h1').first().waitFor()
-  if (meta) {
-    await page.evaluate((m) => {
-      const db = JSON.parse(localStorage.getItem('edugrid.demo.db.v1'))
-      Object.assign(db.meta, m)
-      localStorage.setItem('edugrid.demo.db.v1', JSON.stringify(db))
-    }, meta)
-    await page.reload()
-    await page.locator('#contenido h1').first().waitFor()
-  }
+  if (meta) await conMeta(page, meta)
   if (sencillo) {
     await page.evaluate((r) => (location.hash = r), role === 'admin' ? '/admin/ajustes' : '/mas')
     await page.locator('[data-interruptor-sencillo]').getByRole('switch').click()
@@ -181,20 +199,24 @@ async function revisar(role, tema, ancho, sencillo, meta) {
   const celular = ancho < 1024
   const zona = celular ? '[data-menu-cajon]' : '[data-marco] > aside'
   const menu = page.locator(zona)
-  const foto = (n) => page.screenshot({ path: `${SALIDA}/${et.replaceAll(' ', '-')}-${n}.png` })
+  const foto = (n) => process.env.QA_FOTOS && page.screenshot({ path: `${SALIDA}/${et.replaceAll(' ', '-')}-${n}.png` })
   let fondos = new Set()
+  let opcion = 'contraste'
   const cuidar = async (donde, t = tema) => {
     await cuadros(page)
-    await page.waitForTimeout(250) // la perilla y las flechas terminan de moverse
-    const m = await page.evaluate(medirMenu, [zona, t])
+    // La perilla y las flechas terminan de moverse.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)))
+    const m = await page.evaluate(medirMenu, zona)
     medidos += m.n
     peor = Math.min(peor, m.minimo)
     fondos.add(m.fondo)
     for (const x of m.malos) falla(`${et}: ${donde}: ${x}`)
     if (m.imagen !== 'none') falla(`${et}: ${donde}: el fondo del menú lleva imagen`)
-    if (meta && t === 'oscuro' ? m.fondo === MENU.claro.fondo : m.fondo !== MENU[t].fondo) falla(`${et}: ${donde}: fondo del menú ${m.fondo}`)
-    if (m.texto !== MENU[t].texto) falla(`${et}: ${donde}: texto del menú ${m.texto}`)
-    if (m.logo && m.logo !== LOGO[t]) falla(`${et}: ${donde}: logotipo ${m.logo}`)
+    const debe = OPCIONES[opcion][t]
+    if (m.fondo !== debe.fondo) falla(`${et}: ${donde}: fondo del menú ${m.fondo}`)
+    if (debe.texto && m.texto !== debe.texto) falla(`${et}: ${donde}: texto del menú ${m.texto}`)
+    if (debe.logo && m.logo && m.logo !== debe.logo) falla(`${et}: ${donde}: logotipo ${m.logo}`)
+    if (celular && m.barra !== BARRA[t]) falla(`${et}: ${donde}: la barra de abajo cambió a ${m.barra}`)
     for (const [n, contraFondo, texto] of m.activos) if (contraFondo < 3 || texto < 4.5) falla(`${et}: ${donde}: la opción activa «${n}» no se distingue (${contraFondo.toFixed(2)} y ${texto.toFixed(2)})`)
     return m
   }
@@ -267,6 +289,74 @@ async function revisar(role, tema, ancho, sencillo, meta) {
       await desplegar('compacto')
       await foto('compacto')
     }
+
+    // (e) Las demás opciones de la escuela, en los dos temas.
+    if (!meta) {
+      if (!celular && !sencillo) await menu.locator('[data-alternar-compacto]').click()
+      for (const [nombre, o] of Object.entries(OPCIONES).slice(1)) {
+        opcion = nombre
+        await conMeta(page, { appearance: { cards: 'seccion', ...(o.look ?? { menuLateral: nombre }) } })
+        await abrirMenu()
+        await cuidar(nombre)
+        await foto(nombre)
+        if (sencillo) await menu.locator('[data-menu-ver-todo]').click()
+        await menu.locator('[data-menu-agrupado] button[data-grupo]:visible').first().click()
+        await page.mouse.move(ancho - 5, 400)
+        await interruptor.click()
+        await cuidar(`${nombre}, cambio a ${otro}`, otro)
+        await interruptor.click()
+        await cuidar(`${nombre}, de vuelta`)
+      }
+    }
+    console.log(`✓ ${et}`)
+  } catch (e) {
+    falla(`${et}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`)
+  }
+  await ctx.close()
+}
+
+/** (g) Marca → «Color del menú»: vista previa, guardar y verlo en los demás perfiles. */
+async function configurar(ancho) {
+  const et = `configuración ${ancho}`
+  const { ctx, page } = await abrir('admin', 'claro', ancho, false)
+  const zona = ancho < 1024 ? '[data-menu-cajon]' : '[data-marco] > aside'
+  const fondoMenu = () => page.locator(zona).evaluate((e) => getComputedStyle(e).backgroundColor)
+  const previa = (t) => page.locator(`[data-previa-menu="${t}"] .zona-menu`).evaluate((e) => getComputedStyle(e).backgroundColor)
+  const debe = async (que, real, esperado) => (await real) !== esperado && falla(`${et}: ${que}: ${await real}, se esperaba ${esperado}`)
+  try {
+    await page.evaluate(() => (location.hash = '/admin/configuracion'))
+    const form = page.locator('[data-color-menu]')
+    await form.waitFor()
+    if (!(await form.getByRole('radio', { name: 'Contraste' }).isChecked())) falla(`${et}: «Contraste» no es la opción de inicio`)
+    await debe('vista previa clara de Contraste', previa('claro'), MARINO.fondo)
+    await debe('vista previa oscura de Contraste', previa('oscuro'), CLARO.fondo)
+    await form.getByRole('radio', { name: 'Según el tema' }).check()
+    await debe('vista previa clara de Según el tema', previa('claro'), CLARO.fondo)
+    await debe('vista previa oscura de Según el tema', previa('oscuro'), OSCURO.fondo)
+    await debe('el menú antes de guardar', fondoMenu(), MARINO.fondo)
+    await form.getByRole('radio', { name: 'Color propio' }).check()
+    await debe('el color propio parte del principal', previa('claro'), 'rgb(23, 105, 210)')
+    await form.getByLabel('Color del menú de tu escuela', { exact: true }).fill('#1f7a4d')
+    for (const t of ['claro', 'oscuro']) await debe(`vista previa ${t} del color propio`, previa(t), 'rgb(31, 122, 77)')
+    await form.screenshot({ path: `${SALIDA}/configuracion-${ancho}.png` })
+    await form.getByRole('button', { name: 'Guardar menú' }).click()
+    await form.getByText('Guardado: Color propio').waitFor()
+    await debe('el menú al guardar', fondoMenu(), 'rgb(31, 122, 77)')
+    // Las tarjetas se guardan aparte y no borran el color del menú.
+    await page.getByRole('radiogroup', { name: 'Fondo de las tarjetas' }).getByRole('radio', { name: 'Verde' }).click()
+    await page.getByText('Guardado: Tarjetas: Verde').waitFor()
+    await page.getByRole('button', { name: 'Volver a los colores originales' }).click()
+    await page.getByText('Guardado: Colores originales').waitFor()
+    await debe('el menú después de cambiar las tarjetas', fondoMenu(), 'rgb(31, 122, 77)')
+    for (const role of ['docente', 'familia', 'alumno']) {
+      if (ancho < 1024) await page.locator('[data-abrir-menu]').click()
+      await page.locator(ancho < 1024 ? '[data-salir-menu]' : '[data-salir-encabezado]').click()
+      await page.evaluate(() => (location.hash = '/demo'))
+      await page.getByRole('button', { name: ENTRAR[role] }).click()
+      await page.waitForFunction((r) => location.hash === `#/${r}`, role)
+      await page.locator('#contenido h1').first().waitFor()
+      await debe(`el menú de ${role}`, fondoMenu(), 'rgb(31, 122, 77)')
+    }
     console.log(`✓ ${et}`)
   } catch (e) {
     falla(`${et}: ${String(e.message).split('\n').slice(0, 3).join(' ')}`)
@@ -277,6 +367,8 @@ async function revisar(role, tema, ancho, sencillo, meta) {
 const t0 = Date.now()
 const TEMAS = ['claro', 'oscuro']
 const tareas = [
+  () => configurar(390),
+  () => configurar(1280),
   ...Object.keys(ENTRAR).flatMap((role) => [390, 1280].flatMap((ancho) => [false, true].flatMap((sencillo) => TEMAS.map((tema) => () => revisar(role, tema, ancho, sencillo))))),
   ...[390, 1280].flatMap((ancho) => TEMAS.map((tema) => () => revisar('familia', tema, ancho, false, MARCA))),
 ]
@@ -291,4 +383,4 @@ if (fallas.size) {
   console.error(`\n${fallas.size} fallas`)
   process.exit(1)
 }
-console.log('✓ Mensaje 90: el menú lateral y su pie siguen el tema en todos los perfiles y vistas')
+console.log('✓ Mensaje 95: menú sólido en contraste y configurable, legible en todos los perfiles y vistas')

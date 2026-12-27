@@ -29,15 +29,6 @@
   --c-nav: #101d32;
   --c-nav-ink: #e6ecf4;
   --c-nav-active: #ffffff;
-  /* Mensaje 90: menú lateral y menú deslizable. En claro, la superficie del tema; en oscuro, el marino de siempre
-     (el de la marca de la escuela, si la tiene). --c-nav queda para las bandas marinas. */
-  --c-menu: var(--c-surface);
-  --c-menu-ink: var(--c-ink);
-  --c-menu-strong: var(--c-heading);
-  --c-menu-hover: var(--c-surface-2);
-  --c-menu-line: var(--c-line);
-  --c-menu-control: var(--c-control);
-  --c-menu-aviso: var(--c-primary);
   --c-success: #0f7a4f;
   --c-success-bg: #e3f5ec;
   --c-warning: #8a5300;
@@ -74,13 +65,6 @@
   --c-nav: #0d1829;
   --c-nav-ink: #dbe3ee;
   --c-nav-active: #ffffff;
-  --c-menu: var(--c-nav);
-  --c-menu-ink: var(--c-nav-ink);
-  --c-menu-strong: #ffffff;
-  --c-menu-hover: rgb(255 255 255 / 0.1);
-  --c-menu-line: rgb(255 255 255 / 0.1);
-  --c-menu-control: rgb(255 255 255 / 0.25);
-  --c-menu-aviso: var(--c-brand-accent, #35c5d9);
   --c-success: #5fd39c;
   --c-success-bg: #0f3326;
   --c-warning: #f3be62;
@@ -253,6 +237,19 @@ html.a11y-letra-muy-grande {
 
 /* Contraste alto: fondo oscuro con texto claro y acentos amarillos (≥ 7:1). Gana sobre la marca de la escuela. */
 html.a11y-contraste {
+  --c-menu: #000000 !important;
+  --c-menu-ink: #ffffff !important;
+  --c-menu-strong: #ffffff !important;
+  --c-menu-hover: #1c1c1c !important;
+  --c-menu-line: #9a9a9a !important;
+  --c-menu-control: #d0d0d0 !important;
+  --c-menu-aviso: #ffd23f !important;
+  --c-menu-foco: #ffd23f !important;
+  --c-menu-contorno: transparent !important;
+  --c-menu-logo: #ffffff !important;
+  --c-menu-placa: #ffffff !important;
+  --c-menu-placa-edugrid: transparent !important;
+  --c-menu-esquema: dark !important;
   --c-bg: #000000 !important;
   --c-surface: #0a0a0a !important;
   --c-surface-2: #1c1c1c !important;
@@ -311,9 +308,25 @@ html.a11y-sin-movimiento *::after {
   }
 }
 
-/* Mensaje 90: contorno de la opción activa del menú oscuro; solo se ve si la marca de la escuela lo pide (branding.ts). */
-.dark :is([data-marco] > aside, [data-menu-cajon]) a[aria-current='page']:not(.rounded-full) {
-  box-shadow: inset 0 0 0 2px var(--c-menu-activo, transparent);
+/*
+  Mensaje 95: menú lateral, menú deslizable y su vista previa en Marca. Los tonos --c-menu* salen de src/lib/menuColor.ts
+  (los pone BrandStyle) según la opción de la escuela y el tema. Dentro del menú, los tonos generales pasan a ser los del
+  menú: así los interruptores y cualquier pieza compartida quedan en el mismo sólido aunque el tema sea el contrario.
+*/
+.zona-menu {
+  --c-surface: var(--c-menu);
+  --c-surface-2: var(--c-menu-hover);
+  --c-ink: var(--c-menu-ink);
+  --c-heading: var(--c-menu-strong);
+  --c-muted: var(--c-menu-ink);
+  --c-line: var(--c-menu-line);
+  --c-control: var(--c-menu-control);
+  --c-focus: var(--c-menu-foco);
+  color-scheme: var(--c-menu-esquema);
+}
+/* Contorno de la opción activa: solo se ve si su color casi no se separa del fondo del menú. */
+.zona-menu a[aria-current='page']:not(.rounded-full) {
+  box-shadow: inset 0 0 0 2px var(--c-menu-contorno, transparent);
 }
 
 /* Mensaje 90: al cambiar de tema, los colores cambian de golpe; solo la perilla del interruptor se desliza. */

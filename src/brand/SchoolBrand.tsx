@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { brandCss, brandingOf, brandTokens } from '../lib/branding'
+import { appearanceOf } from '../lib/appearance'
+import { menuCss } from '../lib/menuColor'
 import { useStore } from '../state/context'
 import type { Meta } from '../data/types'
 import { Logo } from './Logo'
@@ -23,26 +25,45 @@ export function BrandStyle() {
     fijarMarcaTitulo(logo ? `${shortName} · by EDUGRID` : TITULO_BASE, logo ? shortName : 'EDUGRID')
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', nav)
   }, [logo, nav, shortName])
-  return css ? <style data-marca-escuela>{css}</style> : null
+  return (
+    <>
+      {css && <style data-marca-escuela>{css}</style>}
+      {meta && <style data-menu-escuela>{menuCss(appearanceOf(meta), b)}</style>}
+    </>
+  )
 }
 
 /**
  * Logo del encabezado: el de la escuela si lo cargó; si no, el de EDUGRID.
  * Los logos de escuela suelen venir para fondo blanco, así que en modo oscuro van sobre una placa clara.
- * `enMenu`: medidas del menú lateral (Mensaje 90: sigue el tema, como el resto del menú).
  */
-export function SchoolLogo({ height = 28, enMenu = false }: { height?: number; enMenu?: boolean }) {
+export function SchoolLogo({ height = 28 }: { height?: number }) {
   const meta = useMeta()
   const b = brandingOf(meta ?? {})
   if (!b.logo) return <Logo height={height} tone="auto" />
   return (
-    <span className={`inline-flex items-center ${enMenu ? 'rounded-xl px-2 py-1 dark:bg-white' : 'dark:rounded-lg dark:bg-white dark:px-1.5 dark:py-0.5'}`}>
+    <span className="inline-flex items-center dark:rounded-lg dark:bg-white dark:px-1.5 dark:py-0.5">
       <img src={b.logo} alt={meta?.school.name ?? 'Logo de la escuela'} style={{ height, maxWidth: height * 5 }} className="block object-contain" />
     </span>
   )
 }
 
-/** Firma «by EDUGRID» para el pie de página cuando la escuela usa su propia marca. */
+/** El mismo logo dentro del menú: su placa y su versión dependen del fondo del menú, no del tema (Mensaje 95). */
+export function LogoMenu({ height, logo, nombre }: { height: number; logo: string | null; nombre: string }) {
+  if (!logo)
+    return (
+      <span className="inline-flex rounded-lg bg-[var(--c-menu-placa-edugrid)] px-1.5 py-1" data-placa>
+        <Logo height={height} tone="menu" />
+      </span>
+    )
+  return (
+    <span className="inline-flex items-center rounded-xl bg-[var(--c-menu-placa)] px-2 py-1" data-placa>
+      <img src={logo} alt={nombre} style={{ height, maxWidth: height * 5 }} className="block object-contain" />
+    </span>
+  )
+}
+
+/** Firma «by EDUGRID» (en el menú, con sus tonos) cuando la escuela usa su propia marca. */
 export function ByEdugrid({ enMenu = false, className = '' }: { enMenu?: boolean; className?: string }) {
   const meta = useMeta()
   if (!brandingOf(meta ?? {}).logo) return null
@@ -50,8 +71,8 @@ export function ByEdugrid({ enMenu = false, className = '' }: { enMenu?: boolean
     <span className={`inline-flex items-center gap-1.5 text-xs ${enMenu ? 'text-menu-ink' : 'text-muted'} ${className}`}>
       by
       <span className="sr-only">EDUGRID</span>
-      <span aria-hidden="true" className="inline-flex items-center">
-        <Logo height={14} tone="auto" />
+      <span aria-hidden="true" className={`inline-flex items-center ${enMenu ? 'rounded bg-[var(--c-menu-placa-edugrid)] px-1 py-0.5' : ''}`}>
+        <Logo height={14} tone={enMenu ? 'menu' : 'auto'} />
       </span>
     </span>
   )
