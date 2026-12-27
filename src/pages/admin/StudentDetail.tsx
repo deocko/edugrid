@@ -7,7 +7,7 @@ import { rutaTarea } from '../../lib/destinos'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { AccessDenied } from '../../components/guards'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
-import { Badge, Button, Card, DemoBadge, Field, Input, LinkButton, Modal, Notice, PageHeader, Select } from '../../components/ui'
+import { Badge, Button, Card, Field, Input, LinkButton, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { HomeworkSubmission, Student } from '../../data/types'
 import { ArchivoEntrega } from '../../components/EntregaTarea'
 import { NOMBRE_FORMATO } from '../../lib/entregas'
@@ -46,11 +46,7 @@ export function StudentDetail() {
     <>
       <PageHeader
         title={studentName(student)}
-        subtitle={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            {groupLabel(db, student.groupId)} · {ageFrom(student.birthDate)} años · Matrícula {student.enrollmentId} <DemoBadge soloDemo />
-          </span>
-        }
+        subtitle={`${groupLabel(db, student.groupId)} · ${ageFrom(student.birthDate)} años · Matrícula ${student.enrollmentId}`}
         actions={
           isAdmin ? (
             <>

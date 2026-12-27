@@ -17,7 +17,7 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { enEscuela } from '../api/_lib/servicio'
 import { barFor, hubFor, navFor } from '../src/layout/nav'
-import { NOMBRE_PRODUCTO, RUTA_CAMPUS, rutaPermitida } from '../src/lib/productos'
+import { RUTA_CAMPUS, rutaPermitida } from '../src/lib/productos'
 import { cursosVisibles, estadoCampus, materialesDe, promedioCampus, rutaCurso, tareasDelCurso } from '../src/lib/campus'
 import { datosDemo, demoSinCampus, muestraCampus, productoDemo, sinMuestra, type SemillaDemo } from '../src/lib/demoCampus'
 import { panelEn, panelEs } from '../src/lib/idiomaPanel'
@@ -109,12 +109,11 @@ assert.deepEqual(demoSinCampus(prendido), apagado, 'apagarlo devuelve exactament
 assert.deepEqual(apagado, sinMuestra(semilla), 'campus apagado = los datos de la demo de hoy, idénticos')
 ok('campus prendido: Campus en los 4 perfiles, aula con cursos, materiales, tarea y calificación (9.5 de Regina en Español, al control escolar)')
 
-// Textos del botón: nombres oficiales del derecho.
-assert.equal(panelEs.campusDemo.etiqueta(true), 'Campus virtual: activado')
-assert.equal(panelEs.campusDemo.etiqueta(false), 'Campus virtual: desactivado')
-assert.ok(panelEs.campusDemo.explica.includes(`«${NOMBRE_PRODUCTO.base}»`) && panelEs.campusDemo.explica.includes(`«${NOMBRE_PRODUCTO.ambos}»`))
+// Textos de la tarjeta de «Más»/«Configuración» (Mensaje 89).
+assert.equal(panelEs.campusDemo.nombre, 'Campus virtual')
+assert.equal(panelEs.campusDemo.abrir, 'Abrir el campus')
 assert.deepEqual(Object.keys(panelEn.campusDemo), Object.keys(panelEs.campusDemo))
-ok('el botón dice «Campus virtual: activado / desactivado» y explica «Gestión escolar» ↔ «Gestión escolar + campus virtual»')
+ok('la tarjeta dice «Campus virtual» y «Abrir el campus», en español e inglés')
 
 // ───────────── 3–4. API: nada se escribe; la escuela real no cambia ─────────────
 const pg = new PGlite()

@@ -5,7 +5,7 @@ import { puedeIr, rutaAviso } from '../../lib/destinos'
 import { BannerPrueba } from '../cuenta/PruebaTerminada'
 import { ReporteImportacion, type Reporte } from '../../components/ImportarExcel'
 import type { TipoImportacion } from '../../lib/importar'
-import { Badge, Card, DemoBadge, LinkButton, PageHeader, Stat } from '../../components/ui'
+import { Badge, Card, LinkButton, PageHeader, Stat } from '../../components/ui'
 import { formatDate, formatMoney, todayISO, plural } from '../../lib/format'
 import { chargeView, monthCollection } from '../../lib/finance'
 import { LEVEL_LABEL, audienceLabel, levelOfGroup, schoolLevels, studentName } from '../../lib/scope'
@@ -42,11 +42,7 @@ export function AdminHome() {
     <>
       <PageHeader
         title={`Hola, ${session.name.split(' ').slice(0, 2).join(' ')}`}
-        subtitle={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            {db.meta.school.name} <DemoBadge soloDemo />
-          </span>
-        }
+        subtitle={db.meta.school.name}
         actions={
           <>
             <LinkButton to="/admin/entradas" icon="qr">

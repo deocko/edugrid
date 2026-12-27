@@ -9,6 +9,8 @@ import { SubjectTag } from '../../components/Subject'
 import { DateInput } from '../../components/DateInput'
 import { TareaConEntrega } from '../../components/EntregaTarea'
 import { TituloEnlace } from '../../components/FilaEnlace'
+import { hubFor } from '../../layout/nav'
+import { useIdioma } from '../../lib/idioma'
 import { rutaTarea } from '../../lib/destinos'
 import { useEstadoPantalla } from '../../lib/regreso'
 import { EstadoTareaCampus } from './EstadoTareaCampus'
@@ -71,12 +73,16 @@ function AvisoCampusDemo() {
 
 /** Pantalla para quien entra sin la cuenta de su escuela (demo pública): el campus no está abierto. */
 function CampusCerrado() {
+  const { session, esDemo } = useStore()
+  const { t } = useIdioma()
+  // Mensaje 89: en la demo, el campus se activa en «Más»/«Configuración».
+  const opciones = esDemo && session ? hubFor(session, t.panel) : null
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center" data-campus-cerrado>
       <span className="rounded-full bg-surface-2 p-4 text-muted"><Icon name="candado" size={28} /></span>
       <h1 className="text-xl font-bold text-heading">El campus virtual es solo para tu escuela</h1>
-      <p className="text-muted">Para ver cursos, materiales y tareas entra con la cuenta que te dio tu escuela. La demo pública no incluye el campus.</p>
-      <LinkButton to="/" variant="secundario">Ir a mi inicio</LinkButton>
+      <p className="text-muted">Para ver cursos, materiales y tareas entra con la cuenta que te dio tu escuela.{opciones && ` En la demo puedes ver un campus de muestra: activa «${t.panel.campusDemo.nombre}» en «${opciones.label}».`}</p>
+      {opciones ? <LinkButton to={opciones.to} variant="secundario">Ir a «{opciones.label}»</LinkButton> : <LinkButton to="/" variant="secundario">Ir a mi inicio</LinkButton>}
     </div>
   )
 }

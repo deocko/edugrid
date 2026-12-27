@@ -4,7 +4,6 @@
 // El español es idéntico a los textos que ya tenía cada lugar, sin cambios de redacción.
 // Vive en su propio archivo para no chocar con otros cambios del diccionario; idioma.ts lo monta
 // como `t.panel` y `Textos` sigue exigiendo que el inglés tenga exactamente las mismas claves.
-import { NOMBRE_PRODUCTO } from './productos'
 
 /** Nombre de una sección en el menú lateral; `short` es el de la barra inferior del celular. */
 export interface EtiquetaMenu {
@@ -387,12 +386,10 @@ export const panelEs = {
   notificacionesSinLeer: (n: number) => `Notificaciones: ${n} sin leer`,
   sinLeer: (n: number) => `${n} sin leer`,
   modoOscuro: 'Modo oscuro',
-  modoDemo: 'MODO DEMO',
-  franjaDemo: (escuela: string) => `DEMO · ${escuela} · Datos ficticios, no son de personas reales`,
-  /** Mensaje 53: interruptor «Campus virtual» de la demo (nombres oficiales de NOMBRE_PRODUCTO). */
+  /** Mensajes 53 y 89: tarjeta «Campus virtual» de la demo en «Más»/«Configuración» y «Mi perfil». */
   campusDemo: {
-    etiqueta: (prendido: boolean) => `Campus virtual: ${prendido ? 'activado' : 'desactivado'}`,
-    explica: `Cambia la demo entre «${NOMBRE_PRODUCTO.base}» y «${NOMBRE_PRODUCTO.ambos}».`,
+    nombre: 'Campus virtual',
+    explica: 'Agrega cursos y tareas a la demo',
     abrir: 'Abrir el campus',
   },
   salir: 'Salir',
@@ -534,11 +531,9 @@ export const panelEn: typeof panelEs = {
   notificacionesSinLeer: (n) => `Notifications: ${n} unread`,
   sinLeer: (n) => `${n} unread`,
   modoOscuro: 'Dark mode',
-  modoDemo: 'DEMO MODE',
-  franjaDemo: (escuela) => `DEMO · ${escuela} · Fictitious data, not real people`,
   campusDemo: {
-    etiqueta: (prendido) => `Virtual campus: ${prendido ? 'on' : 'off'}`,
-    explica: 'Switches the demo between “School management” and “School management + virtual campus”.',
+    nombre: 'Virtual campus',
+    explica: 'Adds courses and homework to the demo',
     abrir: 'Open the campus',
   },
   salir: 'Sign out',

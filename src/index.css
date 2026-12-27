@@ -444,6 +444,12 @@ html.modo-sencillo [data-logo-inicio] {
 html.modo-sencillo [data-marco] :is(a, button):is([class*='size-11'], [class*='min-w-11'], [class*='w-11']) {
   min-width: 56px;
 }
+/* Tarjetas «Modo sencillo» y «Campus virtual» (Mensaje 89): el interruptor se toca en 44 px; en modo sencillo, en 56. */
+:is([data-interruptor-sencillo], [data-interruptor-campus-demo]) [role='switch']::after {
+  content: '';
+  position: absolute;
+  inset: -10px -2px;
+}
 /* El interruptor conserva su dibujo; lo que crece es su zona tocable. */
 html.modo-sencillo [data-marco] [role='switch']::after {
   content: '';

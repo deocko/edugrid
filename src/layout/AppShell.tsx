@@ -4,7 +4,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cuentaApi } from '../data/cuenta'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon'
-import { Avatar, DemoBadge, LoadingState } from '../components/ui'
+import { Avatar, LoadingState } from '../components/ui'
 import { InstalarApp } from '../components/InstalarApp'
 import { ErrorPantalla } from '../components/ErrorPantalla'
 import { ThemeSwitch } from '../components/ThemeSwitch'
@@ -25,7 +25,6 @@ import { MenuAgrupado } from './MenuAgrupado'
 import { MenuSencillo } from './MenuSencillo'
 import { SalirModoSencillo, VistaSeccion } from './VistaSeccion'
 import { useModoSencillo } from '../lib/modoSencillo'
-import { InterruptorCampusDemo } from './InterruptorCampusDemo'
 import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
 import { guardarCompacto, leerCompacto } from '../lib/preferenciasMenu'
 import { myThreads, unreadIn } from '../lib/chat'
@@ -261,13 +260,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 border-b border-line bg-bg/95 dark:bg-surface/95 backdrop-blur no-print">
-          {esDemo && (
-            <p className="bg-warning-bg px-4 py-1 text-center text-xs font-bold tracking-wide text-warning" data-franja-demo>
-              {tx.franjaDemo(db.meta.school.name)}
-            </p>
-          )}
-          {/* Mensaje 53: en la demo, el interruptor «Campus virtual» (gestión ↔ gestión + campus) */}
-          <InterruptorCampusDemo />
+          {/* Mensaje 89: sin franjas arriba. El aviso de la demo está al pie y «Campus virtual», en «Más»/«Configuración». */}
           <div className="mx-auto flex max-w-6xl items-center gap-0 px-2 py-2 min-[400px]:gap-1 min-[400px]:px-3 sm:gap-1.5 sm:px-4">
             {/* Mensaje 32: menú deslizable del celular y la tableta, con los mismos grupos que la barra lateral */}
             <button
@@ -287,9 +280,6 @@ export function AppShell() {
             </button>
             <span className="shrink-0 lg:hidden">
               <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={28} /></Link>
-            </span>
-            <span className="hidden lg:inline">
-              <DemoBadge label={tx.modoDemo} soloDemo />
             </span>
             {/* Buscador global con filtros (escritorio y tableta: campo; celular: lupa) */}
             <span className="hidden flex-1 md:block lg:hidden" aria-hidden="true" />
@@ -346,13 +336,13 @@ export function AppShell() {
             </Suspense>
           </ErrorPantalla>
           </VistaSeccion>
-          <p className="mt-8 text-center text-xs text-muted lg:hidden">
+          <p className="mt-8 text-center text-sm text-muted lg:hidden" data-aviso-pie>
             {esDemo ? tx.pieDemo : ''}
-            <Link to="/privacidad" className="font-semibold text-link underline">
+            <Link to="/privacidad" className="font-semibold whitespace-nowrap text-link underline">
               {esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}
             </Link>
             {' · '}
-            <Link to="/accesibilidad" className="font-semibold text-link underline">
+            <Link to="/accesibilidad" className="font-semibold whitespace-nowrap text-link underline">
               {t.accesibilidad.enlacePie}
             </Link>
           </p>
@@ -361,7 +351,7 @@ export function AppShell() {
             <Logo height={22} tone="auto" />
           </div>
         </main>
-        <footer className="mx-auto hidden w-full max-w-6xl px-4 pb-6 text-xs text-muted lg:block">
+        <footer className="mx-auto hidden w-full max-w-6xl px-4 pb-6 text-sm text-muted lg:block" data-aviso-pie>
           <span className="block">{brandingOf(db.meta).logo || !esDemo ? db.meta.school.name : tx.pieEdugrid}{esDemo ? tx.pieDemoLargo : ''}</span>
           <span className="mt-1 block">
             <Link to="/privacidad" className="font-semibold text-link underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>
