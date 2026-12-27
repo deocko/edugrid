@@ -389,7 +389,7 @@ export const panelEs = {
   /** Mensajes 53 y 89: tarjeta «Campus virtual» de la demo en «Más»/«Configuración» y «Mi perfil». */
   campusDemo: {
     nombre: 'Campus virtual',
-    explica: 'Agrega cursos y tareas a la demo',
+    explica: 'Cursos y tareas de muestra',
     abrir: 'Abrir el campus',
   },
   salir: 'Salir',
@@ -533,7 +533,7 @@ export const panelEn: typeof panelEs = {
   modoOscuro: 'Dark mode',
   campusDemo: {
     nombre: 'Virtual campus',
-    explica: 'Adds courses and homework to the demo',
+    explica: 'Sample courses and homework',
     abrir: 'Open the campus',
   },
   salir: 'Sign out',

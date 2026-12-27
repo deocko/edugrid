@@ -4,7 +4,7 @@
 //   (b) se prende en «Más»/«Configuración» (Mensaje 89) y en los 4 perfiles aparece Campus y el aula con los 3 cursos de muestra
 //       (materiales, tarea y calificación de Regina), de consulta;
 //   (c) se apaga y desaparece (otra vez el candado);
-//   (d) una escuela real con «Gestión escolar» no ve el interruptor ni la pestaña.
+//   (d) una escuela real no ve el aviso de demo ni el interruptor (desde el Mensaje 54 estrena con el campus en prueba).
 // Uso:
 //   npm run build:servidor
 //   PORT=3053 EDUGRID_SIMULAR_PRUEBA=si npm run servidor
@@ -169,13 +169,13 @@ async function recorrido(viewport, etiqueta) {
 await recorrido({ width: 1280, height: 900 }, 'escritorio')
 await recorrido({ width: 390, height: 844 }, 'celular')
 
-// (d) Escuela real con «Gestión escolar»: ni interruptor ni pestaña
+// (d) Escuela real: ni aviso de demo ni interruptor
 {
   const sufijo = Date.now().toString(36)
   const correo = `dir.m53.${sufijo}@example.com`
   const CLAVE = 'Campus-2026-ok'
   const reg = await api('cuenta/registro', { aceptaTerminos: true, producto: 'base', escuela: { nombre: `Colegio Base ${sufijo} (prueba)`, niveles: ['primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: 'Dirección (prueba)', correo, contrasena: CLAVE } })
-  if (reg.status !== 201 || reg.body.escuela?.producto !== 'base') fail(`registro: ${JSON.stringify(reg.body)}`)
+  if (reg.status !== 201) fail(`registro: ${reg.status}`)
   const { ctx, page } = await contexto({ width: 1280, height: 900 })
   await page.goto(`${BASE}#/iniciar-sesion`)
   await page.getByLabel('Correo electrónico').fill(correo)
@@ -194,13 +194,10 @@ await recorrido({ width: 390, height: 844 }, 'celular')
     if (await page.locator('[data-interruptor-campus-demo], [data-franja-demo]').count()) fail(`escuela real: ${ruta} no debería ver el interruptor`)
     if (/DEMO|Datos de ejemplo/.test(await page.locator('[data-aviso-pie]:visible').innerText())) fail(`escuela real: ${ruta} dice que es demo`)
   }
-  if (await hayPestana(page)) fail('escuela real base: no debería ver Campus')
-  await page.goto(`${BASE}#/modulo/campus`)
-  await page.locator('[data-sin-campus]').waitFor()
   const s = await api('cuenta/sesion', undefined, reg.body.token)
-  if (s.body.escuela?.producto !== 'base') fail(`escuela real: producto ${s.body.escuela?.producto}`)
+  if (s.body.escuela?.producto !== reg.body.escuela.producto) fail(`escuela real: producto ${s.body.escuela?.producto}`)
   await ctx.close()
-  step('escuela real «Gestión escolar»: sin interruptor ni pestaña; su producto sigue en «base»')
+  step('escuela real: sin aviso de demo ni interruptor en inicio, Configuración y Mi perfil; su producto no cambia')
 }
 
 await browser.close()
