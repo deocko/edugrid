@@ -31,7 +31,7 @@ const OPCIONES = { admin: '/admin/ajustes', docente: '/mas', familia: '/mas', al
 const ESENCIAL = {
   admin: [['Alumnado', 'Alumnado', /^\/admin\/alumnos$/], ['Pagos', 'Pagos', /^\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/], ['Grupos', 'Grupos', /^\/admin\/escuela$/]],
   docente: [['Mis grupos', null, /^\/grupos\/./], ['Asistencia', 'Asistencia', /^\/docente\/asistencia$/], ['Tareas', 'Tareas', /^\/docente\/tareas$/], ['Avisos', 'Avisos', /^\/avisos$/]],
-  familia: [['Pagos', 'Pagos', /^\/familia\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/], ['Calificaciones', null, /^\/familia\/hijo\/.+vista=calificaciones$/], ['Asistencia', null, /^\/familia\/hijo\/.+vista=asistencia$/]],
+  familia: [['Pagos', 'Pagos', /^\/familia\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/]], // Calificaciones y asistencia: en la tarjeta de cada hija o hijo (e2e-mensaje-91).
   alumno: [['Mis tareas', 'Mis tareas', /^\/alumno\/tareas$/], ['Mis clases', 'Mis clases', /^\/alumno\/horario$/], ['Avisos', 'Avisos', /^\/avisos$/], ['Calificaciones', 'Calificaciones', /^\/alumno\/calificaciones$/]],
 }
 const BARRA = { claro: 'rgb(249, 251, 253)', oscuro: 'rgb(16, 29, 50)' }
@@ -236,7 +236,7 @@ async function porPersona() {
   await ir(page, '/familia')
   for (const m of await page.evaluate(revisar)) falla(`familia 360: ${m}`)
   // La tabla más ancha: se desplaza dentro de su tarjeta, sin ensanchar la página.
-  await page.locator('[data-esencial-boton=calificaciones] a').first().click()
+  await page.locator('[data-info-academica]').first().click()
   await page.locator('#contenido table').first().waitFor()
   for (const m of await page.evaluate(revisar)) falla(`familia 360 calificaciones: ${m}`)
   await ir(page, '/familia')

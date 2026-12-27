@@ -276,7 +276,7 @@ async function contexto(s) {
   if (role === 'familia') {
     await ir(page, '/familia')
     await page.locator('#expedientes-hijos button[aria-expanded]').first().click()
-    await page.getByRole('link', { name: /Asistencia\s*$/ }).last().click()
+    await page.getByRole('link', { name: /% Asistencia de / }).first().click()
     await page.waitForFunction(() => location.hash.includes('vista=asistencia'))
     await lista(page)
     await page.getByRole('tab', { name: 'Tareas' }).click()

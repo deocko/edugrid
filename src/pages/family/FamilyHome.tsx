@@ -1,20 +1,19 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { rutaAviso, rutaTarea } from '../../lib/destinos'
+import { rutaAviso } from '../../lib/destinos'
 import { useEstadoPantalla } from '../../lib/regreso'
 import { Icon, type IconName } from '../../components/Icon'
-import { Avatar, Badge, EmptyState, LinkButton, PageHeader } from '../../components/ui'
-import { ATT_LABEL, attendanceOfDay, attendanceSummary } from '../../lib/attendance'
+import { Badge, EmptyState, LinkButton, PageHeader } from '../../components/ui'
+import { attendanceSummary } from '../../lib/attendance'
 import { formatDate, formatMoney, todayISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
-import { avatarOf } from '../../lib/profile'
-import { LEVEL_LABEL, averageFor, formatAverage, groupLabel, isPreschool, levelOfGroup, userKey, visibleAnnouncements, visibleEvents, visibleStudents } from '../../lib/scope'
+import { averageFor, formatAverage, isPreschool, levelOfGroup, userKey, visibleAnnouncements, visibleEvents, visibleStudents } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
-import { checkinsOfDay } from '../../lib/presence'
 import type { Database } from '../../data/types'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
 import { AccesosRapidos } from '../../components/AccesosRapidos'
+import { TarjetaHijo } from '../../components/TarjetaHijo'
 import { useIdioma } from '../../lib/idioma'
 import { myThreads, unreadIn } from '../../lib/chat'
 
@@ -30,7 +29,7 @@ export function FamilyHome() {
   const upcoming = visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= todayISO()).slice(0, 4)
 
   // Mensaje 32: accesos rápidos y resumen de cada hijo (textos del diccionario ES/EN).
-  const { t, idioma } = useIdioma()
+  const { t } = useIdioma()
   const ac = t.panel.accesos
   const chatSinLeer = myThreads(db, session).reduce((n, th) => n + unreadIn(db, th.id, userKey(session)), 0)
   const porPagar = kids.reduce((n, k) => n + Math.max(studentBalance(db, k.id).balance, 0), 0)
@@ -53,61 +52,36 @@ export function FamilyHome() {
             const att = attendanceSummary(db, k.id)
             const avg = averageFor(db, k.id, 'p1')
             const bal = studentBalance(db, k.id)
-            const isOpen = open.has(k.id)
-            const panel = `expediente-${k.id}`
+            const de = <span className="sr-only"> de {k.firstName}</span>
             return (
               <li key={k.id}>
-                <article className={`${FOLDER_COLORS[idx % FOLDER_COLORS.length]} relative overflow-hidden rounded-3xl border border-line border-l-[6px] border-l-[var(--s)] bg-surface shadow-sm transition ${isOpen ? 'shadow-md' : 'hover:shadow-md'}`}>
-                  <h2 className="m-0">
-                    <button type="button" onClick={() => toggle(k.id)} aria-expanded={isOpen} aria-controls={panel} className="flex w-full items-center gap-3 rounded-3xl p-4 text-left sm:gap-4 sm:p-5">
-                      <Avatar name={`${k.firstName} ${k.lastName}`} src={avatarOf(k)} size={64} />
-                      <span aria-hidden="true" className="hidden h-14 w-px shrink-0 bg-line min-[400px]:block" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-lg leading-tight font-extrabold text-heading sm:text-xl">{k.firstName} {k.lastName}</span>
-                        <span className="mt-0.5 block text-sm text-muted">{groupLabel(db, k.groupId)}</span>
-                        <span className="mt-1.5 flex flex-wrap gap-1.5">
-                          <Badge tone="info">{level ? LEVEL_LABEL[level] : 'Sin nivel'}</Badge>
-                          <Badge>Matrícula: {k.enrollmentId}</Badge>
-                        </span>
-                      </span>
-                      <span className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-heading shadow-sm transition ${isOpen ? 'rotate-180 text-link' : ''}`}>
-                        <Icon name="abajo" size={22} />
-                      </span>
-                      <span className="sr-only">{isOpen ? 'Contraer expediente' : 'Abrir expediente'}</span>
-                    </button>
-                  </h2>
-                  <ResumenHijo db={db} studentId={k.id} groupId={k.groupId} idioma={idioma} />
-                  {isOpen && (
-                    <div id={panel} className="mx-4 space-y-3 border-t border-line pt-4 pb-4 sm:mx-5 sm:pb-5">
-                      <TodayAttendance db={db} studentId={k.id} />
-                      <LastNote db={db} studentId={k.id} />
-                      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                        <Link to={`/familia/hijo/${k.id}?vista=asistencia`} className="subj-verde flex flex-col items-center rounded-2xl bg-[var(--s-bg)] px-1.5 py-3 text-center no-underline ring-1 ring-transparent transition hover:ring-[var(--s)] focus-visible:ring-[var(--s)]">
-                          <Icon name="asistencia" size={24} className="text-[var(--s-ink)]" />
-                          <span className="mt-1 text-xl font-extrabold tabular-nums text-heading min-[400px]:text-2xl">{att.rate}%</span>
-                          <span className="text-xs text-heading min-[400px]:text-sm">Asistencia</span>
-                          <span aria-hidden="true" className="mt-1.5 block h-1.5 w-4/5 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-success" style={{ width: `${att.rate}%` }} /></span>
-                        </Link>
-                        <Link to={`/familia/hijo/${k.id}?vista=calificaciones`} className="subj-azul flex flex-col items-center rounded-2xl bg-[var(--s-bg)] px-1.5 py-3 text-center no-underline ring-1 ring-transparent transition hover:ring-[var(--s)] focus-visible:ring-[var(--s)]">
-                          <Icon name="docente" size={24} className="text-[var(--s-ink)]" />
-                          <span className="mt-1 text-xl font-extrabold tabular-nums text-heading min-[400px]:text-2xl">{isPreschool(level) ? 'Ver' : formatAverage(avg)}</span>
-                          <span className="text-xs text-heading min-[400px]:text-sm">{isPreschool(level) ? 'Evaluación' : 'Promedio'}</span>
-                        </Link>
-                        <Link to={`/familia/hijo/${k.id}?vista=pagos`} className="subj-ambar flex flex-col items-center rounded-2xl bg-[var(--s-bg)] px-1.5 py-3 text-center no-underline ring-1 ring-transparent transition hover:ring-[var(--s)] focus-visible:ring-[var(--s)]">
-                          <Icon name="cartera" size={24} className="text-[var(--s-ink)]" />
-                          <span className={`mt-1 text-base font-extrabold tabular-nums min-[360px]:text-lg min-[400px]:text-xl ${bal.overdue > 0 ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance).replace(/\.00$/, '')}</span>
-                          <span className="text-xs text-heading min-[400px]:text-sm">Saldo</span>
-                        </Link>
-                      </div>
-                      {bal.overdue > 0 && <p className="text-sm font-semibold text-danger">Tienes {formatMoney(bal.overdue)} vencido.</p>}
-                      <Link to={`/familia/hijo/${k.id}`} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-primary px-4 font-bold text-link no-underline transition hover:bg-info-bg">
-                        <Icon name="ojo" size={22} />
-                        <span>Ver expediente de {k.firstName}</span>
-                        <Icon name="flecha" size={20} />
-                      </Link>
-                    </div>
-                  )}
-                </article>
+                <TarjetaHijo alumno={k} indice={idx} abierta={open.has(k.id)} alAlternar={() => toggle(k.id)}>
+                  <LastNote db={db} studentId={k.id} nombre={k.firstName} />
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                    <Link to={`/familia/hijo/${k.id}?vista=asistencia`} className="subj-verde flex flex-col items-center rounded-2xl bg-[var(--s-bg)] px-1.5 py-3 text-center no-underline ring-1 ring-transparent transition hover:ring-[var(--s)] focus-visible:ring-[var(--s)]">
+                      <Icon name="asistencia" size={24} className="text-[var(--s-ink)]" />
+                      <span className="mt-1 text-xl font-extrabold tabular-nums text-heading min-[400px]:text-2xl">{att.rate}%</span>
+                      <span className="text-xs text-heading min-[400px]:text-sm">Asistencia{de}</span>
+                      <span aria-hidden="true" className="mt-1.5 block h-1.5 w-4/5 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-success" style={{ width: `${att.rate}%` }} /></span>
+                    </Link>
+                    <Link to={`/familia/hijo/${k.id}?vista=calificaciones`} className="subj-azul flex flex-col items-center rounded-2xl bg-[var(--s-bg)] px-1.5 py-3 text-center no-underline ring-1 ring-transparent transition hover:ring-[var(--s)] focus-visible:ring-[var(--s)]">
+                      <Icon name="docente" size={24} className="text-[var(--s-ink)]" />
+                      <span className="mt-1 text-xl font-extrabold tabular-nums text-heading min-[400px]:text-2xl">{isPreschool(level) ? 'Ver' : formatAverage(avg)}</span>
+                      <span className="text-xs text-heading min-[400px]:text-sm">{isPreschool(level) ? 'Evaluación' : 'Promedio'}{de}</span>
+                    </Link>
+                    <Link to={`/familia/hijo/${k.id}?vista=pagos`} className="subj-ambar flex flex-col items-center rounded-2xl bg-[var(--s-bg)] px-1.5 py-3 text-center no-underline ring-1 ring-transparent transition hover:ring-[var(--s)] focus-visible:ring-[var(--s)]">
+                      <Icon name="cartera" size={24} className="text-[var(--s-ink)]" />
+                      <span className={`mt-1 text-base font-extrabold tabular-nums min-[360px]:text-lg min-[400px]:text-xl ${bal.overdue > 0 ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance).replace(/\.00$/, '')}</span>
+                      <span className="text-xs text-heading min-[400px]:text-sm">Saldo{de}</span>
+                    </Link>
+                  </div>
+                  {bal.overdue > 0 && <p className="text-sm font-semibold text-danger">Tienes {formatMoney(bal.overdue)} vencido.</p>}
+                  <Link to={`/familia/hijo/${k.id}`} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-primary px-4 font-bold text-link no-underline transition hover:bg-info-bg">
+                    <Icon name="ojo" size={22} />
+                    <span>Ver expediente de {k.firstName}</span>
+                    <Icon name="flecha" size={20} />
+                  </Link>
+                </TarjetaHijo>
               </li>
             )
           })}
@@ -213,42 +187,8 @@ function HomeCard({ color, icon, title, count, link, children }: { color: string
   )
 }
 
-/** Color de la franja de cada expediente (misma paleta accesible de las materias). */
-const FOLDER_COLORS = ['subj-azul', 'subj-rosa', 'subj-verde', 'subj-morado', 'subj-naranja']
-
-/** Asistencia de hoy: estado del día y horas de entrada/salida con QR. */
-function TodayAttendance({ db, studentId }: { db: Database; studentId: string }) {
-  const today = checkinsOfDay(db, studentId)
-  const att = attendanceOfDay(db, studentId, todayISO())
-  const entry = today.find((c) => c.type === 'entrada')
-  const exit = today.findLast((c) => c.type === 'salida')
-  const times = [entry && `Entrada registrada · ${entry.at.slice(11, 16)} h`, exit && `Salida · ${exit.at.slice(11, 16)} h`].filter(Boolean).join(' · ')
-  return (
-    <Link to={`/familia/hijo/${studentId}?vista=asistencia`} data-tarjeta="asistencia" className="-mx-2 flex min-h-12 items-center gap-3 rounded-2xl px-2 py-1 text-ink no-underline transition hover:bg-surface-2">
-      <span className="subj-verde inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--s-bg)] text-[var(--s-ink)]">
-        <Icon name="asistencia" size={24} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="font-bold text-heading">Asistencia de hoy<span className="sr-only">:</span></p>
-        <p className="text-sm text-muted">{times || 'Aún sin registro de entrada'}</p>
-      </div>
-      {att ? (
-        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-bold ${PILL[att.status]}`}>
-          {att.status === 'presente' && <Icon name="check" size={16} />}
-          {ATT_LABEL[att.status]}
-        </span>
-      ) : (
-        <Badge>Sin registro</Badge>
-      )}
-      <Icon name="derecha" size={18} className="shrink-0 text-muted" />
-    </Link>
-  )
-}
-
-const PILL = { presente: 'bg-success text-surface', retardo: 'bg-warning-bg text-warning', falta: 'bg-danger text-surface', justificada: 'bg-info-bg text-link' } as const
-
 /** Última observación que escribió su docente (la más reciente, de cualquier día). */
-function LastNote({ db, studentId }: { db: Database; studentId: string }) {
+function LastNote({ db, studentId, nombre }: { db: Database; studentId: string; nombre: string }) {
   const last = db.studentUpdates.filter((u) => u.studentId === studentId).sort((a, b) => b.at.localeCompare(a.at))[0]
   return (
     <Link to={`/familia/hijo/${studentId}?vista=dia`} data-tarjeta="dia" className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3 text-ink no-underline transition hover:brightness-95 sm:p-4">
@@ -256,7 +196,7 @@ function LastNote({ db, studentId }: { db: Database; studentId: string }) {
         <Icon name="observacion" size={24} />
       </span>
       <div className="min-w-0 flex-1 border-l border-line pl-3">
-        <p className="font-bold text-heading">Última observación docente</p>
+        <p className="font-bold text-heading">Última observación docente<span className="sr-only"> de {nombre}:</span></p>
         {last ? (
           <>
             <p className="mt-0.5 text-sm">{last.text}</p>
@@ -272,54 +212,5 @@ function LastNote({ db, studentId }: { db: Database; studentId: string }) {
       </div>
       <Icon name="derecha" size={18} className="shrink-0 text-muted" />
     </Link>
-  )
-}
-
-const COLOR_ESTADO = { presente: 'text-success', retardo: 'text-warning', falta: 'text-danger', justificada: 'text-link' } as const
-
-/**
- * Mensaje 32: resumen siempre visible de cada hijo (sin abrir el expediente): asistencia de hoy, próxima actividad
- * (tarea por entregar o evento de su grupo) y acceso a su información académica.
- */
-function ResumenHijo({ db, studentId, groupId, idioma }: { db: Database; studentId: string; groupId: string; idioma: 'es' | 'en' }) {
-  const { session } = useApp()
-  const { t } = useIdioma()
-  const tx = t.panel.accesos.hijo
-  const hoy = todayISO()
-  const att = attendanceOfDay(db, studentId, hoy)
-  const tarea = db.homework.filter((h) => h.groupId === groupId && h.dueDate >= hoy).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
-  const evento = visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= hoy).sort((a, b) => a.date.localeCompare(b.date))[0]
-  const prox = tarea && (!evento || tarea.dueDate <= evento.date) ? { titulo: tarea.title, fecha: tarea.dueDate, to: rutaTarea(session, tarea, studentId) } : evento ? { titulo: evento.title, fecha: evento.date, to: `/familia/calendario?fecha=${evento.date}` } : null
-  const fecha = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
-  return (
-    <div className="mx-4 mb-4 flex flex-col gap-2 sm:mx-5 lg:flex-row lg:items-center" data-resumen-hijo>
-      <Link to={`/familia/hijo/${studentId}?vista=asistencia`} data-tarjeta="asistencia" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm no-underline transition hover:brightness-95">
-        <Icon name="asistencia" size={18} className="text-muted" />
-        <span className="text-muted">{tx.asistenciaHoy}:</span>
-        <span className={`font-bold ${att ? COLOR_ESTADO[att.status] : 'text-muted'}`}>{att ? tx.estados[att.status] : tx.estados.sinRegistro}</span>
-        <Icon name="derecha" size={16} className="ml-auto text-muted" />
-      </Link>
-      {prox ? (
-        <Link to={prox.to} data-tarjeta={prox.to} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm no-underline transition hover:brightness-95">
-          <Icon name="calendario" size={18} className="shrink-0 text-muted" />
-          <span className="min-w-0 flex-1 truncate">
-            <span className="text-muted">{tx.proxima}: </span>
-            <span className="font-semibold text-heading">{prox.titulo}</span>
-            <span className="text-muted"> · {fecha(prox.fecha)}</span>
-          </span>
-          <Icon name="derecha" size={16} className="shrink-0 text-muted" />
-        </Link>
-      ) : (
-        <p className="m-0 flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
-          <Icon name="calendario" size={18} className="text-muted" />
-          <span className="text-muted">{tx.sinProximas}</span>
-        </p>
-      )}
-      <Link to={`/familia/hijo/${studentId}?vista=calificaciones`} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-xl px-3 text-sm font-bold text-link no-underline hover:bg-info-bg">
-        <Icon name="libro" size={18} />
-        {tx.infoAcademica}
-        <Icon name="derecha" size={16} />
-      </Link>
-    </div>
   )
 }

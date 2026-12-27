@@ -3,13 +3,14 @@ import { Link } from 'react-router'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
 import { Icon } from '../../components/Icon'
 import { StatList } from '../../components/StatList'
+import { TarjetaHijo } from '../../components/TarjetaHijo'
 import { Button, Modal } from '../../components/ui'
 import { rutaGrupo } from '../../lib/destinos'
 import { esencialesDe, type Esencial } from '../../lib/esenciales'
 import { useIdioma } from '../../lib/idioma'
 import { nombreDePila, useVista } from '../../lib/modoSencillo'
 import { useEstadoPantalla } from '../../lib/regreso'
-import { groupLabel, teacherGroupIds, userKey, visibleAnnouncements } from '../../lib/scope'
+import { groupLabel, teacherGroupIds, userKey, visibleAnnouncements, visibleStudents } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 
@@ -32,7 +33,8 @@ function InicioSencillo() {
   const usuario = userKey(session)
   // Dirección escribe los avisos: no tiene «sin leer» (igual que en el menú).
   const sinLeer = session.role === 'admin' ? 0 : visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === usuario)).length
-  const hijos = [...new Map(lista.flatMap((e) => (e.hijo ? [[e.hijo.id, e.hijo.nombre] as const] : [])))]
+  const deHijo = (e: Esencial) => !!e.to?.startsWith('/familia/hijo/')
+  const hijos = lista.some(deHijo) ? visibleStudents(db, session) : []
 
   const boton = (e: Esencial) => {
     const n = e.id === 'avisos' ? sinLeer : 0
@@ -44,13 +46,12 @@ function InicioSencillo() {
         </span>
         <span>
           {tx.botones[e.id]}
-          {e.hijo && <span className="sr-only"> · {e.hijo.nombre}</span>}
           {n > 0 && <span className="sr-only">, {t.panel.sinLeer(n)}</span>}
         </span>
       </>
     )
     return (
-      <li key={`${e.id}${e.hijo?.id ?? ''}`} data-esencial-boton={e.id}>
+      <li key={e.id} data-esencial-boton={e.id}>
         {e.to ? (
           <Link to={e.to} className={BOTON}>{contenido}</Link>
         ) : (
@@ -66,13 +67,17 @@ function InicioSencillo() {
       <h1 className="mb-4 text-2xl font-bold text-heading">{tx.hola(nombreDePila(session.name))}</h1>
       <ConsentimientoFamilia />
       <section aria-label={tx.esencial}>
-        <ul className={rejilla}>{lista.filter((e) => !e.hijo).map(boton)}</ul>
-        {hijos.map(([id, nombre]) => (
-          <div key={id} className="mt-5">
-            <h2 className="mb-2 text-lg font-bold text-heading">{nombre}</h2>
-            <ul className={rejilla}>{lista.filter((e) => e.hijo?.id === id).map(boton)}</ul>
-          </div>
-        ))}
+        <ul className={rejilla}>{lista.filter((e) => !deHijo(e)).map(boton)}</ul>
+        {/* Mensaje 91: la calificación y la asistencia de cada hija o hijo se abren desde su tarjeta. */}
+        {hijos.length > 0 && (
+          <ul className="mt-5 space-y-4" aria-label={t.panel.accesos.familia.hijos.label}>
+            {hijos.map((k, i) => (
+              <li key={k.id}>
+                <TarjetaHijo alumno={k} indice={i} sencilla />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <Button variant="secundario" className="mt-5 w-full text-base" onClick={alternar} data-ver-todo-inicio>
         {tx.verTodo}
