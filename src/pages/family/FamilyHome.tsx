@@ -3,9 +3,9 @@ import { Link } from 'react-router'
 import { rutaAviso, rutaTarea } from '../../lib/destinos'
 import { useEstadoPantalla } from '../../lib/regreso'
 import { Icon, type IconName } from '../../components/Icon'
-import { Avatar, Badge, Button, Card, EmptyState, LinkButton, PageHeader } from '../../components/ui'
+import { Avatar, Badge, EmptyState, LinkButton, PageHeader } from '../../components/ui'
 import { ATT_LABEL, attendanceOfDay, attendanceSummary } from '../../lib/attendance'
-import { formatDate, formatMoney, nowISO, todayISO } from '../../lib/format'
+import { formatDate, formatMoney, todayISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
 import { avatarOf } from '../../lib/profile'
 import { LEVEL_LABEL, averageFor, formatAverage, groupLabel, isPreschool, levelOfGroup, userKey, visibleAnnouncements, visibleEvents, visibleStudents } from '../../lib/scope'
@@ -13,19 +13,19 @@ import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 import { checkinsOfDay } from '../../lib/presence'
 import type { Database } from '../../data/types'
+import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
 import { AccesosRapidos } from '../../components/AccesosRapidos'
 import { useIdioma } from '../../lib/idioma'
 import { myThreads, unreadIn } from '../../lib/chat'
 
 export function FamilyHome() {
-  const { db, session, act } = useApp()
+  const { db, session } = useApp()
   // E3: saldos y avisos al día sin recargar (por ejemplo, después de que la escuela aprueba un depósito).
   useDatosAlDia()
   const kids = visibleStudents(db, session)
   // Cada hijo es un expediente contraído; al tocarlo se abre con lo de hoy y sus datos.
   const [open, setOpen] = useEstadoPantalla<Set<string>>('expedientes', () => new Set())
   const toggle = (id: string) => setOpen((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
-  const me = db.guardians.find((g) => g.id === session.personId)
   const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session)))
   const upcoming = visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= todayISO()).slice(0, 4)
 
@@ -40,23 +40,10 @@ export function FamilyHome() {
     lista?.focus({ preventScroll: true })
   }
 
-  const consent = async () => {
-    await act((repo) => repo.update('guardians', session.personId, { consentAt: nowISO() }), { action: 'Otorgó consentimiento', detail: 'Aviso de privacidad aceptado desde el portal' })
-  }
-
   return (
     <>
       <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Aquí ves todo lo de tus hijas e hijos en la escuela." actions={kids.length > 0 ? <><LinkButton to="/familia/qr" icon="qr">Mostrar QR</LinkButton><LinkButton to="/familia/chat" variant="secundario" icon="chat">Chat con maestras</LinkButton></> : undefined} />
-      {me && !me.consentAt && (
-        <Card className="mb-4 border-warning/60">
-          <p className="font-semibold text-heading">Necesitamos tu consentimiento</p>
-          <p className="mt-1 text-sm">
-            Para cuidar los datos de tus hijas e hijos, lee el{' '}
-            <Link to="/privacidad" className="font-semibold text-link underline">aviso de privacidad</Link> y confirma que estás de acuerdo.
-          </p>
-          <Button className="mt-3" icon="check" onClick={() => void consent()}>Leí y acepto el aviso de privacidad</Button>
-        </Card>
-      )}
+      <ConsentimientoFamilia />
       {kids.length === 0 ? (
         <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
       ) : (

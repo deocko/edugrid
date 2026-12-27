@@ -24,13 +24,13 @@ export function SchoolStructure() {
   const actual = view === 'carreras' && !conUniversidad ? 'grupos' : view
   return (
     <>
-      <PageHeader title="Ciclos y grupos" subtitle="Organiza ciclos escolares, grados, grupos y materias." actions={<ImportarExcel tipo="grupos" />} />
-      <Tabs
+      <PageHeader title="Ciclos y grupos" corto="Grupos" subtitle="Organiza ciclos escolares, grados, grupos y materias." actions={<span className="contents" data-extra=""><ImportarExcel tipo="grupos" /></span>} />
+      <div data-extra={actual === 'grupos' ? '' : undefined}><Tabs
         label="Secciones"
         value={actual}
         onChange={setView}
         options={[{ value: 'grupos', label: 'Grados y grupos' }, { value: 'ciclos', label: 'Ciclos y trimestres' }, { value: 'materias', label: 'Materias' }, ...(conUniversidad ? [{ value: 'carreras' as const, label: 'Carreras' }] : [])]}
-      />
+      /></div>
       {actual === 'grupos' && <GroupsView />}
       {actual === 'ciclos' && <CyclesView />}
       {actual === 'materias' && <SubjectsView />}
@@ -198,11 +198,11 @@ function GroupsView() {
                 <li key={g.id} className="tarjeta-tocable flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <div>
                     <p className="font-semibold text-heading"><TituloEnlace to={rutaGrupo(g.id)}>{groupLabel(db, g)}</TituloEnlace></p>
-                    <p className="text-muted">Titular: {homeroomName(db, g)}{g.room ? ` · ${g.room}` : ''}</p>
+                    <p className="text-muted" data-extra="">Titular: {homeroomName(db, g)}{g.room ? ` · ${g.room}` : ''}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="info">{plural(db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length, 'estudiante', 'estudiantes')}</Badge>
-                    <Button variant="fantasma" onClick={() => setEditGroup(g.id)} aria-label={`Materias y docentes de ${groupLabel(db, g)}`}>Materias y docentes</Button>
+                    <Button data-extra="" variant="fantasma" onClick={() => setEditGroup(g.id)} aria-label={`Materias y docentes de ${groupLabel(db, g)}`}>Materias y docentes</Button>
                   </div>
                 </li>
               ))}
@@ -213,7 +213,7 @@ function GroupsView() {
       <Modal open={editGroup !== null} onClose={() => setEditGroup(null)} title={editGroup ? `Materias y docentes · ${groupLabel(db, editGroup)}` : 'Materias y docentes'}>
         {editGroup && <GroupAssignments groupId={editGroup} onDone={() => setEditGroup(null)} />}
       </Modal>
-      <Card title="Nuevo grupo" className="h-fit">
+      <div data-extra=""><Card title="Nuevo grupo" className="h-fit">
         <form onSubmit={(e) => void submit(e)} className="space-y-3">
           <Field label="Grado">
             {(id) => (
@@ -240,7 +240,7 @@ function GroupsView() {
           {msg && <Notice>{msg}</Notice>}
           <Button type="submit" icon="mas" className="w-full">Crear grupo</Button>
         </form>
-      </Card>
+      </Card></div>
     </div>
   )
 }

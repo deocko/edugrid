@@ -155,13 +155,13 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
         </div>
       )}
       {!esAlumno && metodos.includes('tarjeta') && !hasCards && pasarela.demo && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint rounded-2xl border p-4 shadow-sm">
+        <div data-extra="" className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint rounded-2xl border p-4 shadow-sm">
           <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso.</p>
           <LinkButton to="/familia/tarjetas" icon="tarjeta">Agregar tarjeta</LinkButton>
         </div>
       )}
       {reminders.length > 0 && (
-        <Card title="Recordatorios de la escuela" className="mb-4">
+        <div data-extra=""><Card title="Recordatorios de la escuela" className="mb-4">
           <ul className="divide-y divide-line" data-recordatorios>
             {reminders.map((r) => (
               <li key={r.id}><FilaEnlace to={`/pagos/estado/${r.studentId}`} className="text-sm" abre="Estado de cuenta">
@@ -170,7 +170,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
               </FilaEnlace></li>
             ))}
           </ul>
-        </Card>
+        </Card></div>
       )}
       {revisiones.length > 0 && (
         <Card title="Depósitos enviados" className="mb-4">
@@ -212,12 +212,12 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
               ) : (
                 <ul className="mt-3 divide-y divide-line">
                   {pending.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm" data-cargo={c.id}>
+                    <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm sencillo:flex-wrap sencillo:py-3 sencillo:text-base" data-cargo={c.id}>
                       <div className="min-w-0">
                         <p className="font-semibold text-heading">{c.description}</p>
                         <p className="text-xs text-muted">Vence {formatDate(c.dueDate)}{c.paid > 0 ? ` · pagado ${formatMoney(c.paid)} de ${formatMoney(c.amount)}` : ''}</p>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 sencillo:ml-auto">
                         <div className="text-right">
                           <p className="font-semibold text-heading">{formatMoney(c.balance)}</p>
                           <span className="inline-flex flex-wrap justify-end gap-1">
@@ -238,12 +238,12 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
                   ))}
                 </ul>
               )}
-              <LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="mt-4" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton>
+              <span className="contents" data-extra=""><LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="mt-4" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton></span>
             </Card>
           )
         })}
       </div>
-      <Card title="Recibos" className="mt-4">
+      <div data-extra=""><Card title="Recibos" className="mt-4">
         {recibos.length === 0 ? (
           <p className="text-sm text-muted">Aquí aparece el recibo de cada pago, en cuanto se registra.</p>
         ) : (
@@ -265,7 +265,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
             })}
           </ul>
         )}
-      </Card>
+      </Card></div>
       <Modal open={!!paying} onClose={() => setPaying(null)} title="Pagar">
         {paying && <PayDialog charge={paying.charge} inicial={paying.metodo} esAlumno={esAlumno} onDone={(r) => { setPaying(null); setHecho(r) }} />}
       </Modal>

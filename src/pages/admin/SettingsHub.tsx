@@ -1,10 +1,14 @@
 import { Link } from 'react-router'
+import { InterruptorSencillo } from '../../components/InterruptorSencillo'
 import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/ui'
 import { hubFor } from '../../layout/nav'
 import { useIdioma } from '../../lib/idioma'
 import { userKey, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
+
+/** Mensaje 88: lo personal, que se queda en modo sencillo; las demás secciones, con «Ver todo». */
+const ESENCIAL = ['/perfil', '/ajustes/notificaciones', '/privacidad']
 
 /**
  * Pantalla de tarjetas de cada perfil: «Configuración» de la dirección y «Más» de docente,
@@ -19,9 +23,10 @@ export function SettingsHub() {
   return (
     <>
       <PageHeader title={hub.title} subtitle={hub.subtitle} />
+      <InterruptorSencillo />
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {hub.items.map((it) => (
-          <li key={it.to}>
+          <li key={it.to} data-extra={ESENCIAL.includes(it.to) ? undefined : ''}>
             <Link
               to={it.to}
               className={`subj-${it.color} group relative isolate flex h-full min-h-32 flex-col gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--s)_22%,var(--c-line))] bg-[var(--s-card)] p-3 text-heading no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--s)] hover:shadow-md focus-visible:border-[var(--s)] sm:p-4`}
@@ -36,7 +41,7 @@ export function SettingsHub() {
                 <Icon name={it.icon} size={22} />
               </span>
               <span className="font-bold leading-tight">{it.label}</span>
-              <span className="max-w-[85%] text-xs text-muted">{it.description}</span>
+              <span className="max-w-[85%] text-xs text-muted" data-extra="">{it.description}</span>
               {it.to === '/avisos' && unread > 0 && (
                 <span className="absolute top-3 right-3 rounded-full bg-cyan px-2 text-xs font-bold text-navy" aria-label={t.panel.sinLeer(unread)}>{unread}</span>
               )}

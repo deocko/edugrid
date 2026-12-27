@@ -349,6 +349,20 @@ export const panelEs = {
       estados: { presente: 'Presente', retardo: 'Retardo', falta: 'Falta', justificada: 'Justificada', sinRegistro: 'Sin registro' },
     },
   },
+  /** Mensaje 88: «Modo sencillo» (menos botones y menos texto; mismas pantallas, datos y permisos). */
+  sencillo: {
+    nombre: 'Modo sencillo',
+    explica: 'Menos botones, solo lo esencial',
+    salir: 'Salir del modo sencillo',
+    activado: 'Modo sencillo activado',
+    desactivado: 'Modo sencillo desactivado',
+    verTodo: 'Ver todo',
+    verMenos: 'Ver menos',
+    hola: (nombre: string) => `Hola, ${nombre}`,
+    esencial: 'Lo esencial',
+    botones: { alumnado: 'Alumnado', pagos: 'Pagos', avisos: 'Avisos', grupos: 'Grupos', misGrupos: 'Mis grupos', asistencia: 'Asistencia', tareas: 'Tareas', calificaciones: 'Calificaciones', misTareas: 'Mis tareas', misClases: 'Mis clases' },
+    sinGrupos: 'Aún no tienes grupos.',
+  },
   hub: {
     configuracion: 'Configuración',
     /** «Configuración» no cabe en la barra de celulares angostos: ahí se ve este nombre. */
@@ -484,6 +498,19 @@ export const panelEn: typeof panelEs = {
       asistenciaHoy: 'Today’s attendance',
       estados: { presente: 'Present', retardo: 'Late', falta: 'Absent', justificada: 'Excused', sinRegistro: 'Not recorded' },
     },
+  },
+  sencillo: {
+    nombre: 'Simple mode',
+    explica: 'Fewer buttons, just the essentials',
+    salir: 'Exit simple mode',
+    activado: 'Simple mode on',
+    desactivado: 'Simple mode off',
+    verTodo: 'See all',
+    verMenos: 'See less',
+    hola: (nombre) => `Hello, ${nombre}`,
+    esencial: 'The essentials',
+    botones: { alumnado: 'Students', pagos: 'Payments', avisos: 'Announcements', grupos: 'Groups', misGrupos: 'My groups', asistencia: 'Attendance', tareas: 'Homework', calificaciones: 'Grades', misTareas: 'My homework', misClases: 'My classes' },
+    sinGrupos: 'You don’t have any groups yet.',
   },
   hub: {
     configuracion: 'Settings',

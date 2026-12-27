@@ -47,7 +47,7 @@ export function TareaPage() {
   const hermanos = role === 'familia' && alumnado.length > 1 && !!alumno
   return (
     <div data-tarea-detalle={tarea.id}>
-      <PageHeader title={tarea.title} subtitle={`${hermanos ? `Tarea de ${alumno.firstName} · ` : ''}Entregar el ${formatDate(tarea.dueDate)}`} />
+      <PageHeader title={tarea.title} subtitle={`${hermanos ? `Tarea de ${alumno.firstName} · ` : ''}Entregar el ${formatDate(tarea.dueDate)}`} dato />
       <div className="space-y-4">
         <Card title={personal ? 'De qué trata' : undefined}>
           {personal || !alumno ? <DatosDeLaTarea tarea={tarea} conEntregas={!permisos || puedeVer(permisos, 'tareas')} /> : <TareaDelAlumno tarea={tarea} alumno={alumno} />}

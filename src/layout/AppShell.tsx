@@ -1,6 +1,6 @@
 import { BannerSuscripcion } from '../components/BannerSuscripcion'
 import { BannerCampusPrueba } from '../components/BannerCampusPrueba'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cuentaApi } from '../data/cuenta'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Icon } from '../components/Icon'
@@ -16,12 +16,15 @@ import { PERFIL_DE_ROL } from '../data/cuentaTipos'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
-import { barFor, esRutaActiva, homeFor, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
+import { barFor, barraSencilla, esRutaActiva, homeFor, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
 import { BotonVolver } from './BotonVolver'
 import { rutaSuperior } from '../lib/destinos'
 import { fijarNavegacion, lugarActual, recordarPara, useAtrasCierra, useDesplazamiento } from '../lib/regreso'
 import { useTituloPagina } from '../lib/titulo'
 import { MenuAgrupado } from './MenuAgrupado'
+import { MenuSencillo } from './MenuSencillo'
+import { SalirModoSencillo, VistaSeccion } from './VistaSeccion'
+import { useModoSencillo } from '../lib/modoSencillo'
 import { InterruptorCampusDemo } from './InterruptorCampusDemo'
 import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
 import { guardarCompacto, leerCompacto } from '../lib/preferenciasMenu'
@@ -40,6 +43,10 @@ const pillClass = (active: boolean) =>
   `relative flex h-11 items-center justify-center rounded-full no-underline [-webkit-tap-highlight-color:transparent] min-[400px]:h-12 ${
     active ? 'gap-1.5 pr-3.5 pl-3 text-link min-[400px]:pr-4 [&_svg]:stroke-[2.5]' : 'w-11 text-muted hover:text-heading min-[400px]:w-12'
   }`
+
+/** Mensaje 88: botón de la barra en modo sencillo, con su nombre siempre a la vista. Lo activo, igual: solo ícono y nombre. */
+const botonSencillo = (active: boolean) =>
+  `relative flex flex-col items-center justify-center rounded-2xl px-1 py-1 text-center text-sm leading-tight font-bold no-underline [-webkit-tap-highlight-color:transparent] ${active ? 'text-link [&_svg]:stroke-[2.5]' : 'text-muted hover:text-heading'}`
 
 /** Nombre en la barra inferior; `narrow` es el que se ve en celulares angostos. */
 interface BarName {
@@ -81,10 +88,10 @@ function ActiveLabel({ name, all }: { name: BarName; all: BarName[] }) {
 }
 
 /** Contador de avisos sin leer sobre el ícono, también en la sección activa. */
-function NavCount({ n, active }: { n: number; active: boolean }) {
+function NavCount({ n, active, sencillo }: { n: number; active: boolean; sencillo: boolean }) {
   const { t } = useIdioma()
   return (
-    <span className={`absolute min-w-4 rounded-full bg-cyan px-1 text-center text-[10px] leading-4 font-bold text-navy ${active ? '-top-0.5 left-7' : 'top-0.5 right-0.5'}`}><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
+    <span className={`absolute min-w-4 rounded-full bg-cyan px-1 text-center text-[10px] leading-4 font-bold text-navy ${sencillo ? 'top-0 left-1/2 ml-2' : active ? '-top-0.5 left-7' : 'top-0.5 right-0.5'}`}><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
   )
 }
 
@@ -146,15 +153,28 @@ export function AppShell() {
     ...(chatSinLeer > 0 ? { [`/${session.role}/chat`]: chatSinLeer } : {}),
   }
   // Mensaje 32: accesos rápidos de la barra inferior por perfil; lo demás, en «Más»/«Configuración» y en el menú deslizable.
-  const primary = barFor(session, tx)
+  // Mensaje 88: en modo sencillo, la barra y los menús se quedan con lo esencial (mismas rutas y permisos).
+  const { sencillo } = useModoSencillo()
+  const primary = sencillo ? barraSencilla(session, tx) : barFor(session, tx)
+  const Menu = sencillo ? MenuSencillo : MenuAgrupado
+  // La letra y el alto de los botones crecen con esta clase (index.css); fuera de la app no existe.
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('modo-sencillo', sencillo)
+    return () => document.documentElement.classList.remove('modo-sencillo')
+  }, [sencillo])
+  // Lo dice el lector de pantalla al cambiar (no al entrar).
+  const [modoAntes, setModoAntes] = useState({ usuario: userKey(session), sencillo, anuncio: '' })
+  if (modoAntes.usuario !== userKey(session)) setModoAntes({ usuario: userKey(session), sencillo, anuncio: '' })
+  else if (modoAntes.sencillo !== sencillo) setModoAntes({ usuario: modoAntes.usuario, sencillo, anuncio: sencillo ? tx.sencillo.activado : tx.sencillo.desactivado })
   const rest = items.filter((i) => !primary.includes(i))
+  const enBarraRuta = (to: string) => sencillo && primary.some((i) => i.to === to)
   const enBarra = primary.some((i) => esRutaActiva(i, location.pathname))
   // Pendientes que no tienen botón en la barra inferior: se avisan en el botón del menú deslizable.
   const pendientesFuera = Object.entries(contadores).reduce((n, [to, c]) => n + (primary.some((i) => i.to === to) ? 0 : (c ?? 0)), 0)
   // Modo compacto de la barra lateral (solo íconos), recordado por usuario en este navegador.
   const [pref, setPref] = useState(() => ({ usuario, compacto: leerCompacto(usuario) }))
   if (pref.usuario !== usuario) setPref({ usuario, compacto: leerCompacto(usuario) })
-  const compacto = pref.compacto
+  const compacto = pref.compacto && !sencillo
   const alternarCompacto = () => {
     guardarCompacto(usuario, !compacto)
     setPref({ usuario, compacto: !compacto })
@@ -175,7 +195,7 @@ export function AppShell() {
   const cardColor = cardColorFor(appearanceOf(db.meta), location.pathname)
 
   return (
-    <div className={`min-h-dvh lg:grid ${compacto ? 'lg:grid-cols-[76px_1fr]' : 'lg:grid-cols-[264px_1fr]'}`} data-menu-compacto={compacto ? '' : undefined}>
+    <div data-marco className={`min-h-dvh lg:grid ${compacto ? 'lg:grid-cols-[76px_1fr]' : 'lg:grid-cols-[264px_1fr]'}`} data-menu-compacto={compacto ? '' : undefined}>
       {/* El «#» es la dirección de la pantalla: el salto mueve el foco, no la liga. */}
       <a
         href="#contenido"
@@ -200,7 +220,7 @@ export function AppShell() {
             {/* Logo centrado en el bloque (Mensaje 34); el botón de contraer va en la esquina sin moverlo. */}
             <div className="relative flex justify-center">
               <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={34} onDark /></Link>
-              <button type="button" onClick={alternarCompacto} className="absolute -top-1 -right-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
+              <button type="button" onClick={alternarCompacto} hidden={sencillo} className="absolute -top-1 -right-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
                 <Icon name="contraerMenu" />
               </button>
             </div>
@@ -209,7 +229,7 @@ export function AppShell() {
           </div>
         )}
         <nav className={`flex-1 px-3 ${compacto ? 'overflow-visible' : 'overflow-y-auto pb-3'}`} aria-label={tx.navegacion}>
-          <MenuAgrupado groups={groups} usuario={usuario} idBase="lateral" compacto={compacto} contadores={contadores} />
+          <Menu groups={groups} usuario={usuario} idBase="lateral" compacto={compacto} contadores={contadores} />
         </nav>
         {compacto ? (
           <div className="flex justify-center border-t border-white/10 p-3">
@@ -282,21 +302,22 @@ export function AppShell() {
               </Link>
               {/* Mensaje 50: accesibilidad como ícono del encabezado (el flotante solo está en páginas públicas). Para que
                   quepa en el celular, «Salir» se queda en el menú deslizable debajo de 640 px. */}
+              {/* Mensaje 88: en modo sencillo, debajo de 1024 px quedan menú, buscar, campana y accesibilidad; lo demás, en el menú. */}
               <BotonAccesibilidad variante="barra" />
-              <span className="inline-flex h-11 items-center rounded-xl px-1">
+              <span className={`${sencillo ? 'hidden lg:inline-flex' : 'inline-flex'} h-11 items-center rounded-xl px-1`}>
                 <IdiomaSwitch />
               </span>
-              <span className="hidden h-11 items-center rounded-xl px-1 sm:inline-flex">
+              <span className={`hidden h-11 items-center rounded-xl px-1 ${sencillo ? 'lg:inline-flex' : 'sm:inline-flex'}`}>
                 <ThemeSwitch label={tx.modoOscuro} className="" />
               </span>
-              <Link to="/perfil" aria-label={tx.miPerfil(me.name)} className={`${BOTON_BARRA} hidden sm:inline-flex`}>
+              <Link to="/perfil" aria-label={tx.miPerfil(me.name)} className={`${BOTON_BARRA} hidden ${sencillo ? 'lg:inline-flex' : 'sm:inline-flex'}`}>
                 <Avatar name={me.name} src={me.avatar} size={28} />
                 <span className="hidden max-w-[11rem] text-left leading-tight xl:block">
                   <span className="block truncate text-sm font-semibold text-heading">{me.name}</span>
                   <span className="block truncate text-xs text-muted" data-rol-encabezado>{rolEtiqueta}</span>
                 </span>
               </Link>
-              <button type="button" onClick={logout} className={`${BOTON_BARRA} hidden text-sm font-semibold sm:inline-flex`} aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-encabezado>
+              <button type="button" onClick={logout} className={`${BOTON_BARRA} hidden text-sm font-semibold ${sencillo ? 'lg:inline-flex' : 'sm:inline-flex'}`} aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-encabezado>
                 <Icon name="salir" />
                 <span className="hidden md:inline">{tx.salir}</span>
               </button>
@@ -304,13 +325,18 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="contenido" tabIndex={-1} className={`outline-none ${cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-28 lg:pb-10`} key={location.pathname}>
-          <BotonVolver />
-          {moduleName && (
+        <main id="contenido" tabIndex={-1} className={`outline-none ${sencillo ? '' : cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full max-w-6xl flex-1 px-4 ${sencillo ? 'pt-2' : 'pt-5'} pb-28 lg:pb-10`} key={location.pathname}>
+          <div className={sencillo ? 'mb-2 flex items-center justify-between gap-2' : 'contents'}>
+            <BotonVolver />
+            <SalirModoSencillo />
+          </div>
+          <p role="status" className="sr-only">{modoAntes.anuncio}</p>
+          {moduleName && !sencillo && (
             <p className="mb-1 text-sm font-bold text-link" data-modulo>
               {moduleName}
             </p>
           )}
+          <VistaSeccion>
           <BannerSuscripcion />
           <BannerCampusPrueba />
           {/* Mensaje 72: cada pantalla se descarga al abrirla; el marco de la app no desaparece mientras llega. */}
@@ -319,6 +345,7 @@ export function AppShell() {
               <Outlet />
             </Suspense>
           </ErrorPantalla>
+          </VistaSeccion>
           <p className="mt-8 text-center text-xs text-muted lg:hidden">
             {esDemo ? tx.pieDemo : ''}
             <Link to="/privacidad" className="font-semibold text-link underline">
@@ -371,7 +398,7 @@ export function AppShell() {
             </button>
           </div>
           <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label={tx.navegacion}>
-            <MenuAgrupado groups={groups} usuario={usuario} idBase="cajon" contadores={contadores} alNavegar={cerrarCajon} />
+            <Menu groups={groups} usuario={usuario} idBase="cajon" contadores={contadores} alNavegar={cerrarCajon} />
           </nav>
           <div className="space-y-2 border-t border-white/10 p-3">
             <Link to="/perfil" onClick={cerrarCajon} aria-current={onProfile ? 'page' : undefined} className={`flex items-center gap-3 rounded-2xl p-2 no-underline ${onProfile ? 'bg-primary text-nav-active' : 'text-white hover:bg-white/10'}`}>
@@ -383,9 +410,14 @@ export function AppShell() {
             </Link>
             <div className="flex items-center gap-2">
               {/* Interruptores sobre su superficie de siempre (mismo contraste que en la barra superior) */}
-              <span className="inline-flex h-11 items-center rounded-xl bg-surface px-2 sm:hidden">
+              <span className={`inline-flex h-11 items-center rounded-xl bg-surface px-2 ${sencillo ? '' : 'sm:hidden'}`}>
                 <ThemeSwitch label={tx.modoOscuro} className="" />
               </span>
+              {sencillo && (
+                <span className="inline-flex items-center rounded-xl bg-surface px-2">
+                  <IdiomaSwitch />
+                </span>
+              )}
               <button type="button" onClick={logout} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/10" aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-menu>
                 <Icon name="salir" />
                 {tx.salir}
@@ -409,13 +441,13 @@ export function AppShell() {
       <nav data-barra-inferior className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label={tx.navegacion}>
         <ul className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
           {primary.map((it) => (
-            <li key={it.to} className="flex justify-center has-[[aria-current=page]]:min-w-0">
-              <NavLink to={it.to} end={it.end} className={({ isActive }) => pillClass(isActive)}>
+            <li key={it.to} className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center has-[[aria-current=page]]:min-w-0'}>
+              <NavLink to={it.to} end={it.end} className={({ isActive }) => (sencillo ? botonSencillo(isActive) : pillClass(isActive))}>
                 {({ isActive }) => (
                   <>
-                    <Icon name={it.icon} size={22} />
-                    {isActive ? <ActiveLabel name={{ label: it.short ?? it.label }} all={barLabels} /> : <span className="sr-only">{it.short ?? it.label}</span>}
-                    {(contadores[it.to] ?? 0) > 0 && <NavCount n={contadores[it.to] ?? 0} active={isActive} />}
+                    <Icon name={it.icon} size={sencillo ? 26 : 22} />
+                    {sencillo ? <span>{it.short ?? it.label}</span> : isActive ? <ActiveLabel name={{ label: it.short ?? it.label }} all={barLabels} /> : <span className="sr-only">{it.short ?? it.label}</span>}
+                    {(contadores[it.to] ?? 0) > 0 && <NavCount n={contadores[it.to] ?? 0} active={isActive} sencillo={sencillo} />}
                   </>
                 )}
               </NavLink>
@@ -423,13 +455,13 @@ export function AppShell() {
           ))}
           {rest.length > 0 && (() => {
             // Si la página ya tiene su botón en la barra, «Más»/«Configuración» no se marca también.
-            const active = inHub(session, location.pathname) && !enBarra
+            const active = sencillo ? location.pathname === hub.to : inHub(session, location.pathname) && !enBarra
             return (
-              <li className="flex justify-center">
-                <Link to={hub.to} aria-current={active ? 'page' : undefined} className={pillClass(active)}>
-                  <Icon name={hub.ajustes ? 'ajustes' : 'menu'} size={22} />
-                  {active ? <ActiveLabel name={hubName} all={barLabels} /> : <span className="sr-only">{hub.label}</span>}
-                  {session.role !== 'admin' && unread > 0 && hub.items.some((i) => i.to === '/avisos') && <NavCount n={unread} active={active} />}
+              <li className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center'}>
+                <Link to={hub.to} aria-current={active ? 'page' : undefined} className={sencillo ? botonSencillo(active) : pillClass(active)}>
+                  <Icon name={hub.ajustes ? 'ajustes' : 'menu'} size={sencillo ? 26 : 22} />
+                  {sencillo ? <span><BarWord {...hubName} /></span> : active ? <ActiveLabel name={hubName} all={barLabels} /> : <span className="sr-only">{hub.label}</span>}
+                  {session.role !== 'admin' && unread > 0 && !enBarraRuta('/avisos') && hub.items.some((i) => i.to === '/avisos') && <NavCount n={unread} active={active} sencillo={sencillo} />}
                 </Link>
               </li>
             )

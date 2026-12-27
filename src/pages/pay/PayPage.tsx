@@ -12,6 +12,7 @@ import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 import { StatList } from '../../components/StatList'
 import { FilaEnlace } from '../../components/FilaEnlace'
+import { useVista } from '../../lib/modoSencillo'
 import { puedeIr, rutaPago } from '../../lib/destinos'
 import { DateInput } from '../../components/DateInput'
 
@@ -30,6 +31,7 @@ export function PayPage() {
   const view: View = reg === 'cargo' ? 'cargos' : reg ? 'pago' : (VISTAS.find((v) => v === params.get('vista')) ?? 'adeudos')
   const preStudent = params.get('alumno') ?? ''
   const { db, session } = useApp()
+  const { sencillo } = useVista()
   // E3: los comprobantes que suben las familias y los pagos que registra otra persona llegan sin recargar.
   useDatosAlDia()
   const porValidar = db.paymentReviews.filter((r) => r.status === 'en-revision').length
@@ -37,14 +39,17 @@ export function PayPage() {
     <>
       <PageHeader
         title="Pagos y cuotas"
+        corto="Pagos"
+        actions={sencillo && view !== 'pago' ? <Button icon="mas" onClick={() => setParams({ vista: 'pago' })}>Registrar pago</Button> : undefined}
         subtitle={<>Cargos, cobros y adeudos. Las familias pagan en la app (tarjeta, SPEI y OXXO{conektaConectada(db.meta) ? ' con la cuenta Conekta de la escuela' : ', hoy en modo demo'}), en la escuela o con depósito y comprobante; cada pago genera su recibo. {puedeIr(session, '/admin/cobro') && <Link to="/admin/cobro" className="font-semibold text-white underline">Formas de cobro</Link>}</>}
       />
-      <Tabs
+      {/* Mensaje 88: en modo sencillo se ven los adeudos y «Registrar pago»; las demás secciones, con «Ver todo». */}
+      <div data-extra={view === 'adeudos' || view === 'pago' ? '' : undefined}><Tabs
         label="Secciones de pagos"
         value={view}
         onChange={(v) => setParams({ vista: v }, { replace: true })}
         options={[{ value: 'adeudos', label: 'Adeudos' }, { value: 'recibidos', label: 'Pagos recibidos' }, { value: 'validar', label: porValidar ? `Por validar (${porValidar})` : 'Por validar' }, { value: 'pago', label: 'Registrar pago' }, { value: 'cargos', label: 'Cargos' }, { value: 'conceptos', label: 'Conceptos' }]}
-      />
+      /></div>
       {view === 'adeudos' && <Debts />}
       {view === 'recibidos' && <Recibidos />}
       {view === 'validar' && <PorValidar />}
@@ -118,7 +123,7 @@ function Debts() {
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-extra="">
         <Stat label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" action="Ver por alumna o alumno" details={<StatList rows={[...rows].sort((a, b) => b.overdue - a.overdue).map((r) => ({ key: r.student.id, label: studentName(r.student), value: formatMoney(r.overdue), to: `/pagos/estado/${r.student.id}` }))} empty="No hay adeudos vencidos." />} />
         <Stat label="Estudiantes con atraso" value={rows.length} hint={`de ${plural(db.students.filter((s) => s.status === 'activo').length, 'estudiante', 'estudiantes')}`} icon="alumnos" tone="aviso" progress={rows.length / Math.max(1, db.students.filter((s) => s.status === 'activo').length)} details={<StatList rows={rows.map((r) => ({ key: r.student.id, label: studentName(r.student), value: groupLabel(db, r.student.groupId), to: `/pagos/estado/${r.student.id}` }))} empty="Todas las familias están al corriente." />} />
         <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`de ${formatMoney(monthExpected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={monthPayments.map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: rutaPago(db, p) }))} empty="Aún no hay pagos este mes." />} />
@@ -128,14 +133,14 @@ function Debts() {
         title="Alumnado con saldo vencido"
         action={
           <span className="inline-flex flex-wrap items-center gap-2">
-              <BotonExportar
+              <span className="contents" data-extra=""><BotonExportar
                 datos={() => ({
                   archivo: 'pagos-adeudos-vencidos',
                   hoja: 'Adeudos vencidos',
                   columnas: ['Alumna o alumno', 'Grupo', 'Vencido', 'Recordatorio'],
                   filas: rows.map((r) => [studentName(r.student), groupLabel(db, r.student.groupId), r.overdue, remindedToday(r.student.id) ? 'Recordado hoy' : 'Sin recordar hoy']),
                 })}
-              />
+              /></span>
               {rows.length > 0 && <Button variant="secundario" icon="campana" onClick={() => void remind(rows)}>Recordar a todos</Button>}
             </span>
         }
@@ -148,8 +153,8 @@ function Debts() {
               <tr>
                 <th className={TH}>Alumna o alumno</th>
                 <th className={`${TH} text-right`}>Vencido</th>
-                <th className={TH}>Último pago</th>
-                <th className={`${TH} text-right`}>Acciones</th>
+                <th className={TH} data-extra="">Último pago</th>
+                <th className={`${TH} text-right`} data-extra="">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -160,8 +165,8 @@ function Debts() {
                     <p className="text-xs text-muted">{groupLabel(db, r.student.groupId)}</p>
                   </td>
                   <td className={`${TD} text-right font-bold whitespace-nowrap text-danger`}>{formatMoney(r.overdue)}</td>
-                  <td className={`${TD} text-sm whitespace-nowrap`}>{(() => { const u = ultimoPago(r.student.id); return u ? `${formaDePago(u)} · ${formatDate(u.paidAt)}` : 'Sin pagos' })()}</td>
-                  <td className={`${TD} text-right`}>
+                  <td className={`${TD} text-sm whitespace-nowrap`} data-extra="">{(() => { const u = ultimoPago(r.student.id); return u ? `${formaDePago(u)} · ${formatDate(u.paidAt)}` : 'Sin pagos' })()}</td>
+                  <td className={`${TD} text-right`} data-extra="">
                     {remindedToday(r.student.id) ? <Badge tone="exito">Recordado hoy</Badge> : <Button variant="fantasma" icon="campana" onClick={() => void remind([r])}>Recordar</Button>}
                   </td>
                 </tr>
@@ -170,7 +175,7 @@ function Debts() {
           </Table>
         )}
       </Card>
-      <Card title="Cargos con pago parcial" className="mt-4">
+      <div data-extra=""><Card title="Cargos con pago parcial" className="mt-4">
         {parciales.length === 0 ? (
           <p className="text-sm text-muted">No hay cargos con pago parcial.</p>
         ) : (
@@ -201,7 +206,7 @@ function Debts() {
             </tbody>
           </Table>
         )}
-      </Card>
+      </Card></div>
     </>
   )
 }
