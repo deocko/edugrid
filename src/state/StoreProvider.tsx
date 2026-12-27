@@ -171,7 +171,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     const apply = () => {
       // Mensaje 41: el contraste alto de accesibilidad siempre usa fondo oscuro con texto claro.
       const dark = contrasteAlto() || theme === 'oscuro' || (theme === 'sistema' && media.matches)
-      document.documentElement.classList.toggle('dark', dark)
+      const raiz = document.documentElement
+      if (raiz.classList.contains('dark') === dark) return
+      // Mensaje 90: todo cambia de tema en el mismo cuadro; sin esto, lo que tiene transición de color (interruptores,
+      // botones) se quedaba un momento en el tema anterior.
+      raiz.classList.add('cambiando-tema')
+      raiz.classList.toggle('dark', dark)
+      requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove('cambiando-tema')))
     }
     apply()
     media.addEventListener('change', apply)

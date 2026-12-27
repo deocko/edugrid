@@ -28,29 +28,30 @@ export function BrandStyle() {
 
 /**
  * Logo del encabezado: el de la escuela si lo cargó; si no, el de EDUGRID.
- * Los logos de escuela suelen venir para fondo blanco, así que en fondos oscuros van sobre una placa clara.
+ * Los logos de escuela suelen venir para fondo blanco, así que en modo oscuro van sobre una placa clara.
+ * `enMenu`: medidas del menú lateral (Mensaje 90: sigue el tema, como el resto del menú).
  */
-export function SchoolLogo({ height = 28, onDark = false }: { height?: number; onDark?: boolean }) {
+export function SchoolLogo({ height = 28, enMenu = false }: { height?: number; enMenu?: boolean }) {
   const meta = useMeta()
   const b = brandingOf(meta ?? {})
-  if (!b.logo) return <Logo height={height} tone={onDark ? 'invertida' : 'auto'} />
+  if (!b.logo) return <Logo height={height} tone="auto" />
   return (
-    <span className={`inline-flex items-center ${onDark ? 'rounded-xl bg-white px-2 py-1' : 'dark:rounded-lg dark:bg-white dark:px-1.5 dark:py-0.5'}`}>
+    <span className={`inline-flex items-center ${enMenu ? 'rounded-xl px-2 py-1 dark:bg-white' : 'dark:rounded-lg dark:bg-white dark:px-1.5 dark:py-0.5'}`}>
       <img src={b.logo} alt={meta?.school.name ?? 'Logo de la escuela'} style={{ height, maxWidth: height * 5 }} className="block object-contain" />
     </span>
   )
 }
 
 /** Firma «by EDUGRID» para el pie de página cuando la escuela usa su propia marca. */
-export function ByEdugrid({ onDark = false, className = '' }: { onDark?: boolean; className?: string }) {
+export function ByEdugrid({ enMenu = false, className = '' }: { enMenu?: boolean; className?: string }) {
   const meta = useMeta()
   if (!brandingOf(meta ?? {}).logo) return null
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs ${onDark ? 'text-nav-ink' : 'text-muted'} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs ${enMenu ? 'text-menu-ink' : 'text-muted'} ${className}`}>
       by
       <span className="sr-only">EDUGRID</span>
       <span aria-hidden="true" className="inline-flex items-center">
-        <Logo height={14} tone={onDark ? 'invertida' : 'auto'} />
+        <Logo height={14} tone="auto" />
       </span>
     </span>
   )

@@ -39,7 +39,7 @@ export function MenuSencillo(props: ComponentProps<typeof MenuAgrupado>) {
                 to={i.to}
                 onClick={props.alNavegar}
                 aria-current={activa ? 'page' : undefined}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-base font-semibold no-underline ${activa ? 'bg-primary text-nav-active' : 'text-nav-ink hover:bg-white/10 hover:text-white'}`}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-base font-semibold no-underline ${activa ? 'bg-primary text-nav-active' : 'text-menu-ink hover:bg-menu-hover hover:text-menu-strong'}`}
               >
                 <Icon name={i.icon} size={24} />
                 <span className="min-w-0 flex-1">{i.label}</span>
@@ -59,7 +59,7 @@ export function MenuSencillo(props: ComponentProps<typeof MenuAgrupado>) {
         aria-expanded={todo}
         aria-controls={panel}
         onClick={() => setTodo(!todo)}
-        className="mt-3 flex w-full items-center gap-3 rounded-xl px-3 text-left text-base font-semibold text-white ring-1 ring-white/25 hover:bg-white/10"
+        className="mt-3 flex w-full items-center gap-3 rounded-xl px-3 text-left text-base font-semibold text-menu-strong ring-1 ring-menu-control hover:bg-menu-hover"
         data-menu-ver-todo
       >
         <Icon name="abajo" size={20} className={todo ? 'rotate-180' : ''} />
