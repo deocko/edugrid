@@ -11,10 +11,7 @@ import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 import type { Database } from '../../data/types'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
-import { AccesosRapidos } from '../../components/AccesosRapidos'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
-import { useIdioma } from '../../lib/idioma'
-import { myThreads, unreadIn } from '../../lib/chat'
 
 export function FamilyHome() {
   const { db, session } = useApp()
@@ -24,17 +21,6 @@ export function FamilyHome() {
   const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session)))
   const upcoming = visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= todayISO()).slice(0, 4)
 
-  // Mensaje 32: accesos rápidos y resumen de cada hijo (textos del diccionario ES/EN).
-  const { t } = useIdioma()
-  const ac = t.panel.accesos
-  const chatSinLeer = myThreads(db, session).reduce((n, th) => n + unreadIn(db, th.id, userKey(session)), 0)
-  const porPagar = kids.reduce((n, k) => n + Math.max(studentBalance(db, k.id).balance, 0), 0)
-  const irAHijos = () => {
-    const lista = document.getElementById('expedientes-hijos')
-    lista?.scrollIntoView({ behavior: document.documentElement.classList.contains('a11y-sin-movimiento') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
-    lista?.focus({ preventScroll: true })
-  }
-
   return (
     <>
       <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Aquí ves todo lo de tus hijas e hijos en la escuela." actions={kids.length > 0 ? <><LinkButton to="/familia/qr" icon="qr">Mostrar QR</LinkButton><LinkButton to="/familia/chat" variant="secundario" icon="chat">Chat con maestras</LinkButton></> : undefined} />
@@ -42,7 +28,7 @@ export function FamilyHome() {
       {kids.length === 0 ? (
         <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
       ) : (
-        <ul id="expedientes-hijos" tabIndex={-1} className="scroll-mt-24 space-y-3 focus:outline-none" aria-label="Expedientes de tus hijas e hijos">
+        <ul id="expedientes-hijos" className="space-y-3" aria-label="Expedientes de tus hijas e hijos">
           {kids.map((k, idx) => {
             const level = levelOfGroup(db, k.groupId)
             const att = attendanceSummary(db, k.id)
@@ -78,16 +64,6 @@ export function FamilyHome() {
           })}
         </ul>
       )}
-      <AccesosRapidos
-        className="mt-5"
-        titulo={ac.titulo}
-        items={[
-          { onClick: irAHijos, icon: 'hijo', color: 'rosa', ...ac.familia.hijos },
-          { to: '/familia/qr', icon: 'qr', color: 'azul', ...ac.familia.qr },
-          { to: '/familia/chat', icon: 'chat', color: 'turquesa', ...ac.familia.chat, contador: chatSinLeer, contadorLabel: t.panel.menuUi.mensajesSinLeer(chatSinLeer) },
-          { to: '/familia/pagos', icon: 'pagos', color: 'ambar', label: ac.familia.pagos.label, description: porPagar > 0 ? ac.pendiente(formatMoney(porPagar)) : ac.familia.pagos.description },
-        ]}
-      />
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <HomeCard color="subj-naranja" icon="avisos" title="Avisos sin leer" count={unread.length} link={{ to: '/avisos', label: 'Ir a avisos' }}>
           {unread.length === 0 ? (

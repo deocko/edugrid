@@ -347,11 +347,10 @@ for (const quien of ['docente', 'familia', 'alumno']) {
   if ((await hijos.count()) !== 2) fail(`Familia: ${await hijos.count()} tarjetas de hijo`)
   const t0 = await hijos.first().textContent()
   if (!/Asistencia de hoy/.test(t0) || !/Próxima actividad|Sin actividades/.test(t0) || !/información académica/i.test(t0)) fail(`Familia: resumen incompleto «${t0}»`)
-  const accesos = await p.locator('[data-accesos-rapidos] li > * > span.min-w-0 > span > span.min-w-0').allTextContents()
-  if (!igual(accesos, ['Mis hijas e hijos', 'Credencial QR', 'Chat', 'Pagos'])) fail(`Familia: accesos ${JSON.stringify(accesos)}`)
-  await p.locator('[data-accesos-rapidos]').scrollIntoViewIfNeeded()
+  // Mensaje 93: sin accesos rápidos; los mismos destinos están en la barra de abajo.
+  if (await p.locator('[data-accesos-rapidos]').count()) fail('Familia: volvieron los accesos rápidos')
   await p.screenshot({ path: `${SALIDA}/07-familia-tablero-390.png`, fullPage: true })
-  step('Familia: una tarjeta por hijo con foto, nombre, grupo, asistencia de hoy, próxima actividad e información académica; 4 accesos rápidos')
+  step('Familia: una tarjeta por hijo con foto, nombre, grupo, asistencia de hoy, próxima actividad e información académica; sin accesos rápidos')
   await p.context().close()
 }
 {

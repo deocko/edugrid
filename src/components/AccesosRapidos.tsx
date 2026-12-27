@@ -4,9 +4,8 @@ import type { SubjectColor } from '../data/types'
 import { Icon, type IconName } from './Icon'
 
 export interface AccesoRapido {
-  /** Ruta que abre (si no hay ruta, `onClick`). */
-  to?: string
-  onClick?: () => void
+  /** Ruta que abre. */
+  to: string
   icon: IconName
   /** Tono pastel: la misma paleta accesible de las materias. */
   color: SubjectColor
@@ -20,7 +19,8 @@ export interface AccesoRapido {
 }
 
 /**
- * Mensaje 32: accesos rápidos de los tableros de docente, familia y alumno. Cada tarjeta enlaza a una ruta que ya existe.
+ * Mensaje 32: accesos rápidos de los tableros de docente y alumno. Cada tarjeta enlaza a una ruta que ya existe.
+ * Familia no los lleva (Mensaje 93): los mismos destinos ya están en la barra de abajo y en el menú.
  * `grande`: tarjetas grandes y coloridas del alumno, con un dato destacado.
  */
 export function AccesosRapidos({ titulo, items, grande = false, className = '' }: { titulo: string; items: AccesoRapido[]; grande?: boolean; className?: string }) {
@@ -60,15 +60,9 @@ export function AccesosRapidos({ titulo, items, grande = false, className = '' }
           )
           return (
             <li key={it.label}>
-              {it.to ? (
-                <Link to={it.to} className={clase}>
-                  {contenido}
-                </Link>
-              ) : (
-                <button type="button" onClick={it.onClick} className={`${clase} w-full`}>
-                  {contenido}
-                </button>
-              )}
+              <Link to={it.to} className={clase}>
+                {contenido}
+              </Link>
             </li>
           )
         })}
