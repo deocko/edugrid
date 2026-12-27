@@ -160,15 +160,15 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, abierta = false,
           </div>
         )}
         {!sencilla && (
-          // Dos por renglón en el celular; con la letra grande, uno por renglón para que el nombre quepa completo.
+          // Dos por renglón en el celular (en los más angostos, el ícono arriba del nombre); con la letra grande, uno por renglón para que el nombre quepa completo.
           <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.7rem),1fr))] gap-2 sm:grid-cols-2 md:grid-cols-4 md:gap-3" data-accesos-hijo>
             {accesos.map((a) => (
               <li key={a.label}>
-                <Link to={a.to} className="relative flex h-full min-h-12 items-center gap-2 rounded-2xl border border-line px-2.5 py-2 text-sm font-bold text-heading no-underline transition hover:border-primary hover:bg-info-bg md:flex-col md:justify-center md:gap-1.5 md:py-3">
+                <Link to={a.to} className="relative flex h-full min-h-12 items-center gap-2 rounded-2xl border border-line px-2.5 py-2 text-sm font-bold text-heading no-underline transition hover:border-primary hover:bg-info-bg max-[379px]:flex-col max-[379px]:justify-center max-[379px]:gap-1 md:flex-col md:justify-center md:gap-1.5 md:py-3">
                   <Icon name={a.icon} size={20} className="shrink-0 text-link" />
                   <span className="min-w-0">{a.label}{de}</span>
                   {!!a.n && (
-                    <span className="ml-auto inline-flex min-w-6 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-xs leading-6 font-bold text-on-primary md:absolute md:top-2 md:right-2">
+                    <span className="ml-auto inline-flex min-w-6 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-xs leading-6 font-bold text-on-primary max-[379px]:absolute max-[379px]:top-1.5 max-[379px]:right-1.5 md:absolute md:top-2 md:right-2">
                       <span aria-hidden="true">{a.n}</span>
                       <span className="sr-only">, {a.nLabel}</span>
                     </span>
