@@ -354,7 +354,7 @@ export const inHub = (who: QuienNavega, pathname: string) => {
   return pathname === hub.to || hub.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
 }
 
-/** Módulo de EDUGRID al que pertenece cada vista (se muestra arriba del título). */
+/** Módulo de EDUGRID al que pertenece cada vista (solo para el lector de pantalla, Mensaje 94). */
 const MODULES: [prefix: string, name: string][] = [
   [RUTA_CAMPUS, 'EDUGRID Campus'],
   ['/familia/pagos', 'EDUGRID Pay'],
