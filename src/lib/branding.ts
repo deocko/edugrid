@@ -113,17 +113,18 @@ export function brandTokens(b: Branding): BrandTokens {
 
 export const isDefaultBranding = (b: Branding) => b.primary.toLowerCase() === EDUGRID_PRIMARY && b.accent.toLowerCase() === EDUGRID_ACCENT
 
+/** Bandas marinas (y menú «Según el tema») en modo oscuro, con el tono de la escuela. */
+export const navOscuro = (nav: string) => mix(nav, '#000000', 0.25)
+
 /** Hoja de estilos que reemplaza los tokens de color con los de la escuela. Vacía si usa los de EDUGRID. */
 export function brandCss(b: Branding) {
   if (isDefaultBranding(b)) return ''
   const t = brandTokens(b)
   const infoBg = mix(t.primary, '#ffffff', 0.9)
   const infoBgDark = mix(t.primary, SURFACE_DARK, 0.75)
-  const navDark = mix(t.nav, '#000000', 0.25)
-  // Mensaje 90: con un principal muy oscuro (vino, negro), la opción activa casi no se separa del menú oscuro: lleva contorno.
-  const activo = contrast(t.primary, navDark) < 3 ? `;--c-menu-activo:${t.linkDark}` : ''
+  const navDark = navOscuro(t.nav)
   return `:root{--c-primary:${t.primary};--c-primary-hover:${t.primaryHover};--c-link:${t.primary};--c-info:${t.primary};--c-info-bg:${infoBg};--c-focus:${t.primary};--c-nav:${t.nav};--c-accent:${t.accentOnNav};--c-brand-navy:${t.nav};--c-brand-accent:${t.accentOnNav};--c-acento-publico:${t.accentOnLight}}
-.dark{--c-acento-publico:${t.accentOnHero};--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${navDark}${activo}}`
+.dark{--c-acento-publico:${t.accentOnHero};--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${navDark}}`
 }
 
 /** Convierte cualquier imagen (PNG, JPG, SVG) en PNG de máximo 480×240 px, conservando transparencia. */

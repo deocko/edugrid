@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Logo } from '../../brand/Logo'
+import { LogoMenu } from '../../brand/SchoolBrand'
 import { BotonCopiar } from '../../components/BotonCopiar'
 import { CampoSubdominio } from '../../components/CampoSubdominio'
 import { Badge, Button, Card, Field, FilePickButton, Input, Notice, PageHeader } from '../../components/ui'
@@ -9,7 +10,8 @@ import type { Appearance, Branding, SubjectColor } from '../../data/types'
 import { Icon } from '../../components/Icon'
 import { appearanceOf, DEFAULT_APPEARANCE } from '../../lib/appearance'
 import { SUBJECT_COLORS } from '../../lib/subjects'
-import { DEFAULT_BRANDING, SCHOOL_PRESETS, brandTokens, brandingOf, isHex, logoToPng, type SchoolPreset } from '../../lib/branding'
+import { DEFAULT_BRANDING, SCHOOL_PRESETS, brandTokens, brandingOf, contrast, isHex, logoToPng, type SchoolPreset } from '../../lib/branding'
+import { colorPropio, tonosMenu, varsMenu, type TemaMenu } from '../../lib/menuColor'
 import { useApp, useStore } from '../../state/context'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
@@ -23,6 +25,7 @@ export function SchoolSettings() {
         <DireccionEscuela />
         <PresetPicker />
         <IdentityForm />
+        <MenuForm />
         <AppearanceForm />
       </div>
     </>
@@ -201,7 +204,7 @@ function IdentityForm() {
             <p className="mt-1 text-xs text-muted">PNG con fondo transparente se ve mejor. Máximo 2 MB. Sin logo se muestra el de EDUGRID.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <ColorField label="Color principal" hint="Botones, enlaces y menú" value={draft.primary} onChange={(primary) => setDraft({ ...draft, primary })} />
+            <ColorField label="Color principal" hint="Botones y enlaces" value={draft.primary} onChange={(primary) => setDraft({ ...draft, primary })} />
             <ColorField label="Color de acento" hint="Detalles y avisos" value={draft.accent} onChange={(accent) => setDraft({ ...draft, accent })} />
           </div>
           {t.adjusted && <Notice tone="info">Oscurecimos un poco el color principal en botones y enlaces para que el texto se lea bien.</Notice>}
@@ -250,6 +253,124 @@ function IdentityForm() {
   )
 }
 
+const OPCIONES_MENU: { value: Appearance['menuLateral']; label: string; detalle: string }[] = [
+  { value: 'contraste', label: 'Contraste', detalle: 'Azul marino en modo claro y claro en modo oscuro.' },
+  { value: 'tema', label: 'Según el tema', detalle: 'Claro en modo claro y oscuro en modo oscuro.' },
+  { value: 'propio', label: 'Color propio', detalle: 'El color de tu escuela, igual en los dos modos.' },
+]
+
+/** Mensaje 95: color del menú lateral para toda la escuela, con vista previa en claro y oscuro antes de guardar. */
+function MenuForm() {
+  const { db, act } = useApp()
+  const look = appearanceOf(db.meta)
+  const marca = brandingOf(db.meta)
+  const [draft, setDraft] = useState(look)
+  const [ok, setOk] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  // Si lo guardado cambió por otro lado, el formulario se pone al día.
+  const key = JSON.stringify([look.menuLateral, look.menuColor])
+  const [seen, setSeen] = useState(key)
+  if (key !== seen) {
+    setSeen(key)
+    setDraft(look)
+  }
+  const cambiar = (patch: Partial<Appearance>) => {
+    setOk('')
+    setDraft({ ...draft, ...patch })
+  }
+  const color = colorPropio(draft, marca)
+  const propio = tonosMenu({ ...draft, menuLateral: 'propio' }, 'claro', marca)
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault()
+    const { menuLateral, menuColor } = draft
+    const etiqueta = OPCIONES_MENU.find((o) => o.value === menuLateral)?.label ?? menuLateral
+    setOcupado(true)
+    try {
+      await act((repo) => repo.updateMeta({ appearance: { cards: look.cards, menuLateral, ...(menuColor ? { menuColor } : {}) } }), {
+        action: 'Cambió el color del menú',
+        detail: menuLateral === 'propio' ? `${etiqueta}: ${color}` : etiqueta,
+      })
+      setOk(etiqueta)
+    } finally {
+      setOcupado(false)
+    }
+  }
+  return (
+    <Card title="Color del menú">
+      <form onSubmit={(e) => void guardar(e)} className="grid gap-6 lg:grid-cols-2" data-color-menu>
+        <div className="space-y-4">
+          <p className="text-sm text-muted">Elige el color del menú lateral. Se aplica a toda la escuela, también en modo sencillo. La barra de abajo del celular no cambia.</p>
+          <fieldset>
+            <legend className="mb-2 block text-sm font-semibold text-heading">Color del menú</legend>
+            <div className="grid gap-2">
+              {OPCIONES_MENU.map((o) => (
+                <label key={o.value} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border-2 bg-surface p-3 ${draft.menuLateral === o.value ? 'border-primary' : 'border-line hover:border-muted'}`}>
+                  <input type="radio" name="color-menu" value={o.value} checked={draft.menuLateral === o.value} onChange={() => cambiar({ menuLateral: o.value })} className="mt-0.5 size-5 shrink-0 accent-primary" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-heading">{o.label}</span>
+                    <span className="block text-sm text-muted">{o.detalle}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {draft.menuLateral === 'propio' && (
+            <div className="space-y-3">
+              <ColorField label="Color del menú de tu escuela" hint={draft.menuColor ? 'Formato #RRGGBB' : 'Ahora es el color principal de tu marca'} value={color} onChange={(menuColor) => cambiar({ menuColor })} />
+              {draft.menuColor && <Button variant="secundario" onClick={() => cambiar({ menuColor: undefined })}>Usar el color principal</Button>}
+              <Notice tone="info">
+                Con este color, el texto del menú va en {propio.esquema === 'dark' ? 'claro' : 'oscuro'} para que se lea bien (contraste {(Math.floor(contrast(propio.tinta, propio.fondo) * 10) / 10).toFixed(1)}:1).
+              </Notice>
+            </div>
+          )}
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-semibold text-heading">Vista previa</p>
+          <div className="grid grid-cols-2 gap-3">
+            {(['claro', 'oscuro'] as const).map((tema) => (
+              <PreviaMenu key={tema} tema={tema} look={draft} />
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-3 lg:col-span-2">
+          <span role="status" aria-live="polite">{ok && <Badge tone="exito">Guardado: {ok}</Badge>}</span>
+          <Button type="submit" icon="check" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar menú'}</Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+/** Un menú en pequeño con los mismos tonos que el de verdad, en el tema indicado. */
+function PreviaMenu({ tema, look }: { tema: TemaMenu; look: Appearance }) {
+  const { db } = useApp()
+  const marca = brandingOf(db.meta)
+  const m = tonosMenu(look, tema, marca)
+  const oscuro = tema === 'oscuro'
+  return (
+    <figure className="m-0 min-w-0">
+      <div role="img" aria-label={`Menú en modo ${tema}`} data-previa-menu={tema} className={`flex overflow-hidden rounded-2xl border border-line ${oscuro ? 'bg-[#0a1322]' : 'bg-[#e6f4f7]'}`}>
+        <div className="zona-menu w-4/5 bg-menu p-2 text-menu-ink" style={varsMenu(m) as CSSProperties}>
+          <LogoMenu height={16} logo={marca.logo} nombre="" />
+          <p className="mt-1 truncate text-xs font-semibold text-menu-strong">{db.meta.school.shortName}</p>
+          <div className="mt-2 space-y-1 text-xs font-semibold">
+            <p className="flex items-center gap-1.5 rounded-lg bg-primary px-2 py-1.5 text-nav-active" style={{ boxShadow: `inset 0 0 0 2px ${m.contorno}` }}><Icon name="inicio" size={14} />Inicio</p>
+            <p className="flex items-center gap-1.5 px-2 py-1.5"><Icon name="avisos" size={14} />Avisos</p>
+            <p className="flex items-center gap-1.5 rounded-lg bg-menu-hover px-2 py-1.5 text-menu-strong"><Icon name="chat" size={14} />Chat</p>
+          </div>
+          <p className="mt-2 flex items-center gap-1.5 border-t border-menu-line px-2 pt-2 text-xs"><Icon name="salir" size={14} />Salir</p>
+        </div>
+        <div className="flex-1 space-y-1.5 p-1.5" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={`block h-6 rounded ${oscuro ? 'bg-[#101d32]' : 'bg-[#f9fbfd]'}`} />
+          ))}
+        </div>
+      </div>
+      <figcaption className="mt-1 text-center text-xs text-muted">Modo {tema}</figcaption>
+    </figure>
+  )
+}
+
 /** Colores de las tarjetas, para toda la escuela. El menú de abajo es fijo por tema (Mensaje 87). */
 function AppearanceForm() {
   const { db, act } = useApp()
@@ -276,7 +397,7 @@ function AppearanceForm() {
         />
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button variant="secundario" onClick={() => void set(DEFAULT_APPEARANCE, 'Colores originales')}>Volver a los colores originales</Button>
+        <Button variant="secundario" onClick={() => void set({ cards: DEFAULT_APPEARANCE.cards }, 'Colores originales')}>Volver a los colores originales</Button>
         <span role="status" aria-live="polite">{saved && <Badge tone="exito">Guardado: {saved}</Badge>}</span>
       </div>
     </Card>
