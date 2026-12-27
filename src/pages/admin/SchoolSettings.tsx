@@ -210,13 +210,13 @@ function IdentityForm() {
         <div>
           <p className="mb-2 text-sm font-semibold text-heading">Así lo verán todos</p>
           <div className="overflow-hidden rounded-2xl border border-line bg-[#e6f4f7] text-[#243247]" aria-label="Vista previa de la marca">
-            <div className="flex items-center gap-3 px-4 py-3" style={{ background: t.nav }}>
+            <div className="flex items-center gap-3 border-b border-[#d5e3e7] bg-[#f9fbfd] px-4 py-3">
               {draft.logo ? (
-                <span className="rounded-lg bg-white px-2 py-1"><img src={draft.logo} alt="" className="h-7 max-w-[9rem] object-contain" /></span>
+                <span className="py-1"><img src={draft.logo} alt="" className="h-7 max-w-[9rem] object-contain" /></span>
               ) : (
-                <Logo height={22} tone="invertida" />
+                <Logo height={22} tone="color" />
               )}
-              <span className="truncate text-sm font-semibold text-white">{name || 'Tu escuela'}</span>
+              <span className="truncate text-sm font-semibold text-[#101d32]">{name || 'Tu escuela'}</span>
             </div>
             <div className="space-y-3 p-4">
               <p className="text-sm font-bold" style={{ color: t.primary }}>Avisos</p>

@@ -206,11 +206,12 @@ export function AppShell() {
       >
         {tx.saltarContenido}
       </a>
-      {/* Barra lateral (escritorio): menú agrupado del Mensaje 32, con modo compacto (solo íconos) */}
-      <aside className="sticky top-0 z-40 hidden h-dvh flex-col bg-nav text-nav-ink lg:flex" aria-label={tx.navegacion}>
+      {/* Barra lateral (escritorio): menú agrupado del Mensaje 32, con modo compacto (solo íconos).
+          Mensaje 90: fondo, texto y bordes con los tonos `menu-*` de index.css, claros u oscuros según el tema. */}
+      <aside className="sticky top-0 z-40 hidden h-dvh flex-col border-r border-line bg-menu text-menu-ink dark:border-transparent lg:flex" aria-label={tx.navegacion}>
         {compacto ? (
           <div className="flex justify-center px-2 pt-4 pb-3">
-            <button type="button" onClick={alternarCompacto} className="group/tip relative inline-flex size-12 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.expandir} aria-pressed={false} data-alternar-compacto>
+            <button type="button" onClick={alternarCompacto} className="group/tip relative inline-flex size-12 items-center justify-center rounded-xl text-menu-ink hover:bg-menu-hover hover:text-menu-strong" aria-label={tx.menuUi.expandir} aria-pressed={false} data-alternar-compacto>
               <Icon name="expandirMenu" size={22} />
             </button>
           </div>
@@ -218,41 +219,41 @@ export function AppShell() {
           <div className="px-5 pt-5 pb-4">
             {/* Logo centrado en el bloque (Mensaje 34); el botón de contraer va en la esquina sin moverlo. */}
             <div className="relative flex justify-center">
-              <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={34} onDark /></Link>
-              <button type="button" onClick={alternarCompacto} hidden={sencillo} className="absolute -top-1 -right-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
+              <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={34} enMenu /></Link>
+              <button type="button" onClick={alternarCompacto} hidden={sencillo} className="absolute -top-1 -right-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-menu-ink hover:bg-menu-hover hover:text-menu-strong" aria-label={tx.menuUi.contraer} aria-pressed={false} data-alternar-compacto>
                 <Icon name="contraerMenu" />
               </button>
             </div>
-            <p className="mt-3 text-sm font-semibold text-white">{db.meta.school.name}</p>
-            {brandingOf(db.meta).logo ? <ByEdugrid onDark className="mt-1" /> : <p className="text-xs text-nav-ink/90">{t.layout.eslogan}</p>}
+            <p className="mt-3 text-sm font-semibold text-menu-strong">{db.meta.school.name}</p>
+            {brandingOf(db.meta).logo ? <ByEdugrid enMenu className="mt-1" /> : <p className="text-xs text-menu-ink/90">{t.layout.eslogan}</p>}
           </div>
         )}
         <nav className={`flex-1 px-3 ${compacto ? 'overflow-visible' : 'overflow-y-auto pb-3'}`} aria-label={tx.navegacion}>
           <Menu groups={groups} usuario={usuario} idBase="lateral" compacto={compacto} contadores={contadores} />
         </nav>
         {compacto ? (
-          <div className="flex justify-center border-t border-white/10 p-3">
-            <Link to="/perfil" aria-label={tx.miPerfil(me.name)} aria-current={onProfile ? 'page' : undefined} className={`inline-flex rounded-full p-0.5 ${onProfile ? 'ring-2 ring-primary' : 'hover:ring-2 hover:ring-white/30'}`}>
+          <div className="flex justify-center border-t border-menu-line p-3">
+            <Link to="/perfil" aria-label={tx.miPerfil(me.name)} aria-current={onProfile ? 'page' : undefined} className={`inline-flex rounded-full p-0.5 ${onProfile ? 'ring-2 ring-primary' : 'hover:ring-2 hover:ring-menu-control'}`}>
               <Avatar name={me.name} src={me.avatar} size={40} />
             </Link>
           </div>
         ) : (
-        <div className="border-t border-white/10 p-3">
+        <div className="border-t border-menu-line p-3">
           <Link
             to="/perfil"
             aria-current={onProfile ? 'page' : undefined}
-            className={`group flex items-center gap-3 rounded-2xl p-2 no-underline transition ${onProfile ? 'bg-primary text-nav-active' : 'text-white hover:bg-white/10'}`}
+            className={`group flex items-center gap-3 rounded-2xl p-2 no-underline ${onProfile ? 'bg-primary text-nav-active' : 'text-menu-strong hover:bg-menu-hover'}`}
           >
             <Avatar name={me.name} src={me.avatar} size={42} />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block text-sm font-semibold break-words">{me.name}</span>
-              <span className={`block text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`} data-rol-lateral>{rolEtiqueta}</span>
-              <span className={`mt-0.5 block text-xs font-semibold ${onProfile ? 'text-nav-active' : 'text-nav-ink underline'}`}>{tx.editarPerfil}</span>
+              <span className={`block text-xs ${onProfile ? 'text-nav-active' : 'text-menu-ink'}`} data-rol-lateral>{rolEtiqueta}</span>
+              <span className={`mt-0.5 block text-xs font-semibold ${onProfile ? 'text-nav-active' : 'text-menu-ink underline'}`}>{tx.editarPerfil}</span>
             </span>
-            <Icon name="ajustes" size={18} className={onProfile ? '' : 'text-nav-ink group-hover:text-white'} />
+            <Icon name="ajustes" size={18} className={onProfile ? '' : 'text-menu-ink group-hover:text-menu-strong'} />
           </Link>
-          <p className="mt-2 px-2 text-xs text-nav-ink">
-            <Link to="/privacidad" className="font-semibold text-nav-ink underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
+          <p className="mt-2 px-2 text-xs text-menu-ink">
+            <Link to="/privacidad" className="font-semibold text-menu-ink underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
           </p>
         </div>
         )}
@@ -374,32 +375,32 @@ export function AppShell() {
           setCajonAbierto(false)
           botonCajon.current?.focus()
         }}
-        className="m-0 h-dvh max-h-none w-[min(86vw,20rem)] max-w-none overflow-hidden bg-nav p-0 text-nav-ink backdrop:bg-navy/55 lg:hidden"
+        className="m-0 h-dvh max-h-none w-[min(86vw,20rem)] max-w-none overflow-hidden bg-menu p-0 text-menu-ink backdrop:bg-navy/55 lg:hidden"
         data-menu-cajon
       >
         <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           <div className="flex items-start gap-2 px-4 pt-4 pb-3">
             <span className="min-w-0 flex-1">
-              <Link to="/" onClick={cerrarCajon} aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} onDark /></Link>
-              <span className="mt-2 block text-sm font-semibold text-white">{db.meta.school.name}</span>
+              <Link to="/" onClick={cerrarCajon} aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} enMenu /></Link>
+              <span className="mt-2 block text-sm font-semibold text-menu-strong">{db.meta.school.name}</span>
             </span>
-            <button type="button" onClick={cerrarCajon} className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-nav-ink hover:bg-white/10 hover:text-white" aria-label={tx.menuUi.cerrar}>
+            <button type="button" onClick={cerrarCajon} className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-menu-ink hover:bg-menu-hover hover:text-menu-strong" aria-label={tx.menuUi.cerrar}>
               <Icon name="cerrar" />
             </button>
           </div>
           <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label={tx.navegacion}>
             <Menu groups={groups} usuario={usuario} idBase="cajon" contadores={contadores} alNavegar={cerrarCajon} />
           </nav>
-          <div className="space-y-2 border-t border-white/10 p-3">
-            <Link to="/perfil" onClick={cerrarCajon} aria-current={onProfile ? 'page' : undefined} className={`flex items-center gap-3 rounded-2xl p-2 no-underline ${onProfile ? 'bg-primary text-nav-active' : 'text-white hover:bg-white/10'}`}>
+          <div className="space-y-2 border-t border-menu-line p-3">
+            <Link to="/perfil" onClick={cerrarCajon} aria-current={onProfile ? 'page' : undefined} className={`flex items-center gap-3 rounded-2xl p-2 no-underline ${onProfile ? 'bg-primary text-nav-active' : 'text-menu-strong hover:bg-menu-hover'}`}>
               <Avatar name={me.name} src={me.avatar} size={38} />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-sm font-semibold">{me.name}</span>
-                <span className={`block truncate text-xs ${onProfile ? 'text-nav-active' : 'text-nav-ink'}`}>{rolEtiqueta}</span>
+                <span className={`block truncate text-xs ${onProfile ? 'text-nav-active' : 'text-menu-ink'}`}>{rolEtiqueta}</span>
               </span>
             </Link>
             <div className="flex items-center gap-2">
-              {/* Interruptores sobre su superficie de siempre (mismo contraste que en la barra superior) */}
+              {/* Interruptores sobre la superficie del tema (mismo contraste que en la barra superior) */}
               <span className={`inline-flex h-11 items-center rounded-xl bg-surface px-2 ${sencillo ? '' : 'sm:hidden'}`}>
                 <ThemeSwitch label={tx.modoOscuro} className="" />
               </span>
@@ -408,13 +409,13 @@ export function AppShell() {
                   <IdiomaSwitch />
                 </span>
               )}
-              <button type="button" onClick={logout} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/10" aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-menu>
+              <button type="button" onClick={logout} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-menu-strong ring-1 ring-menu-control hover:bg-menu-hover" aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-menu>
                 <Icon name="salir" />
                 {tx.salir}
               </button>
             </div>
-            <p className="px-1 text-xs text-nav-ink">
-              <Link to="/privacidad" onClick={cerrarCajon} className="font-semibold text-nav-ink underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
+            <p className="px-1 text-xs text-menu-ink">
+              <Link to="/privacidad" onClick={cerrarCajon} className="font-semibold text-menu-ink underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>{esDemo ? tx.demoFicticios : ''}
             </p>
           </div>
         </div>
