@@ -114,11 +114,11 @@ const fac = await text('admin', '/facturacion')
 const xml = await text('admin', '/facturacion', async (p) => { await p.getByRole('button', { name: /XML/ }).first().click() })
 check('5 Factura CFDI-DEMO-1 emitida, XML visible, avisos de pruebas y configuración incompleta', xml.includes('cfdi:Comprobante') && fac.includes('CFDI-DEMO-1') && fac.includes('Modo de pruebas') && fac.includes('Configuración incompleta') && seed.invoices[0]?.xml.includes('Rfc="DEMO123456T78"') && seed.invoices[0]?.xml.includes('UsoCFDI="G03"') && seed.invoices[0]?.xml.includes('MetodoPago="PUE"') && seed.invoices[0]?.xml.includes('RegimenFiscal="601"'))
 
-// 8. Etiqueta de módulo en cada vista
+// 8. Módulo de cada vista, para el lector de pantalla (Mensaje 94: ya no se ve)
 const modulos = [['admin', '/admin', 'EDUGRID Admin'], ['docente', '/docente', 'EDUGRID Academy'], ['familia', '/familia', 'EDUGRID Family'], ['regina', '/alumno', 'EDUGRID Student'], ['familia', '/avisos', 'EDUGRID Connect'], ['admin', '/pagos', 'EDUGRID Pay'], ['admin', '/facturacion', 'EDUGRID Pay'], ['familia', '/familia/pagos', 'EDUGRID Pay']]
 const malos = []
 for (const [w, r, m] of modulos) if (!(await text(w, r)).startsWith(m)) malos.push(r)
-check('8 Cada vista muestra su módulo', malos.length === 0, malos.join(', '))
+check('8 Cada vista dice su módulo al lector de pantalla', malos.length === 0, malos.join(', '))
 
 // 9. Lenguaje claro
 const cal = await text('docente', '/docente/calificaciones')
