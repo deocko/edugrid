@@ -342,6 +342,7 @@ for (const quien of ['docente', 'familia', 'alumno']) {
 {
   const p = await nueva('familia', { width: 390, height: 844 })
   await ir(p, '/familia')
+  for (const b of await p.locator('[data-tarjeta-hijo] h2 button').all()) await b.click()
   const hijos = p.locator('[data-resumen-hijo]')
   if ((await hijos.count()) !== 2) fail(`Familia: ${await hijos.count()} tarjetas de hijo`)
   const t0 = await hijos.first().textContent()

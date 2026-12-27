@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { rutaAviso } from '../../lib/destinos'
-import { useEstadoPantalla } from '../../lib/regreso'
 import { Icon, type IconName } from '../../components/Icon'
 import { Badge, EmptyState, LinkButton, PageHeader } from '../../components/ui'
 import { attendanceSummary } from '../../lib/attendance'
@@ -22,9 +21,6 @@ export function FamilyHome() {
   // E3: saldos y avisos al día sin recargar (por ejemplo, después de que la escuela aprueba un depósito).
   useDatosAlDia()
   const kids = visibleStudents(db, session)
-  // Cada hijo es un expediente contraído; al tocarlo se abre con lo de hoy y sus datos.
-  const [open, setOpen] = useEstadoPantalla<Set<string>>('expedientes', () => new Set())
-  const toggle = (id: string) => setOpen((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const unread = visibleAnnouncements(db, session).filter((a) => !db.receipts.some((r) => r.announcementId === a.id && r.userKey === userKey(session)))
   const upcoming = visibleEvents(db, session).filter((e) => (e.endDate ?? e.date) >= todayISO()).slice(0, 4)
 
@@ -55,7 +51,7 @@ export function FamilyHome() {
             const de = <span className="sr-only"> de {k.firstName}</span>
             return (
               <li key={k.id}>
-                <TarjetaHijo alumno={k} indice={idx} abierta={open.has(k.id)} alAlternar={() => toggle(k.id)}>
+                <TarjetaHijo alumno={k} indice={idx}>
                   <LastNote db={db} studentId={k.id} nombre={k.firstName} />
                   <div className="grid grid-cols-3 gap-2 sm:gap-3">
                     <Link to={`/familia/hijo/${k.id}?vista=asistencia`} className="subj-verde flex flex-col items-center rounded-2xl bg-[var(--s-bg)] px-1.5 py-3 text-center no-underline ring-1 ring-transparent transition hover:ring-[var(--s)] focus-visible:ring-[var(--s)]">
@@ -76,11 +72,6 @@ export function FamilyHome() {
                     </Link>
                   </div>
                   {bal.overdue > 0 && <p className="text-sm font-semibold text-danger">Tienes {formatMoney(bal.overdue)} vencido.</p>}
-                  <Link to={`/familia/hijo/${k.id}`} className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-primary px-4 font-bold text-link no-underline transition hover:bg-info-bg">
-                    <Icon name="ojo" size={22} />
-                    <span>Ver expediente de {k.firstName}</span>
-                    <Icon name="flecha" size={20} />
-                  </Link>
                 </TarjetaHijo>
               </li>
             )

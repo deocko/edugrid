@@ -1,7 +1,7 @@
 // Chat entre docentes y familias. Cada conversación es de una docente con una
 // madre, padre o tutor, sobre un alumno en particular.
 import type { ChatThread, Database, Session } from '../data/types'
-import { teacherGroupIds, userKey } from './scope'
+import { teacherGroupIds } from './scope'
 
 export const myThreads = (db: Database, session: Session): ChatThread[] => {
   if (session.role === 'familia') return db.chatThreads.filter((t) => t.guardianId === session.personId)
@@ -15,19 +15,6 @@ export const myThreads = (db: Database, session: Session): ChatThread[] => {
 export const otherKey = (t: ChatThread, session: Session) => (session.role === 'familia' ? `docente:${t.teacherId}` : `familia:${t.guardianId}`)
 
 export const unreadIn = (db: Database, threadId: string, myKey: string) => db.chatMessages.filter((m) => m.threadId === threadId && m.fromKey !== myKey && !m.readAt).length
-
-/**
- * Mensaje 91: «Mensajes» en la tarjeta de una hija o hijo. Abre una conversación sobre esa hija o hijo: la que tiene
- * mensajes sin leer o, si no hay, la más reciente. Si todavía no tiene, la lista, donde se empieza una nueva.
- */
-export function chatDeHijo(db: Database, session: Session, studentId: string): { to: string; sinLeer: number } {
-  const yo = userKey(session)
-  const hilos = myThreads(db, session)
-    .filter((t) => t.studentId === studentId)
-    .map((t) => ({ id: t.id, n: unreadIn(db, t.id, yo), ultimo: db.chatMessages.reduce((m, x) => (x.threadId === t.id && x.at > m ? x.at : m), t.createdAt) }))
-    .sort((a, b) => Number(b.n > 0) - Number(a.n > 0) || b.ultimo.localeCompare(a.ultimo))
-  return { to: hilos[0] ? `/familia/chat?c=${encodeURIComponent(hilos[0].id)}` : '/familia/chat', sinLeer: hilos.reduce((n, t) => n + t.n, 0) }
-}
 
 /** Con quién puede iniciar una conversación cada perfil. */
 export function contactsFor(db: Database, session: Session): { teacherId: string; guardianId: string; studentId: string; label: string }[] {

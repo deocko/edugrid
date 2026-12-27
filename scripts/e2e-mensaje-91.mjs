@@ -1,8 +1,10 @@
-// Mensaje 91 — la tarjeta de cada hija o hijo, con tarjetas dentro. En la demo, con una y con dos hijas o hijos, vista
-// completa y modo sencillo, a 390 px y en escritorio, claro y oscuro, comprueba que:
-//   (a) cada tarjeta trae asistencia de hoy, próxima actividad y «Ver información académica»; los accesos rápidos, solo
-//       en la vista completa, y en modo sencillo «Ver todo» los muestra;
+// Mensajes 91 y 92 — la tarjeta de cada hija o hijo. En la demo, con una y con dos hijas o hijos, vista completa y modo
+// sencillo, a 390 px y en escritorio, claro y oscuro, comprueba que:
+//   (a) cerrada (así empieza) es solo el encabezado; al tocarlo se despliega ahí mismo, sin cambiar de pantalla ni mover
+//       la página, y las demás tarjetas no cambian. Desplegada trae, en orden, asistencia de hoy, próxima actividad,
+//       observación y cifras (vista completa) y «Ver información académica», y ningún otro acceso;
 //   (b) cada enlace abre justo lo de esa hija o hijo, y «Volver» regresa al mismo punto con la tarjeta como estaba;
+//       tareas y horario siguen en su ficha, y los mensajes, en el menú;
 //   (c) la asistencia dice el estado del día (Presente, Retardo, Falta, Justificada, Sin registro) con su color;
 //   (d) lo que se toca mide 44 px (56 en modo sencillo), su nombre incluye el de la hija o hijo, el foco se ve, el texto
 //       cumple 4.5:1 y los íconos 3:1, y nada se desborda.
@@ -106,12 +108,50 @@ async function destino(page, et, hijo, selector, ruta, titulo) {
   await lista(page)
   const llego = await rutaDe(page)
   if (llego !== ruta) falla(`${et}: ${hijo.nombre}: «${selector}» abre ${llego} y no ${ruta}`)
-  const texto = NORMAL(await page.locator('#contenido').innerText())
-  if (!texto.includes(titulo)) falla(`${et}: ${hijo.nombre}: ${llego} no muestra «${titulo}»`)
+  // La pantalla se descarga al abrirla: se espera su contenido, no solo el encabezado.
+  await page.waitForFunction((x) => document.querySelector('#contenido')?.innerText.replace(/\s+/g, ' ').includes(x), titulo).catch(() => falla(`${et}: ${hijo.nombre}: ${llego} no muestra «${titulo}»`))
   await page.locator('[data-volver]').click()
   await page.waitForFunction(() => location.hash === '#/familia')
   await lista(page)
   await page.waitForFunction((y) => Math.abs(scrollY - y) <= 4, antes, { timeout: 4000 }).catch(() => falla(`${et}: ${hijo.nombre}: al volver de ${llego} no conserva la posición`))
+}
+
+/** Cerrada: el encabezado y nada más. */
+async function cerrada(page, et, h, sencillo) {
+  const alumno = semilla.students.find((s) => s.id === h.id)
+  const t = page.locator(`[data-tarjeta-hijo="${h.id}"]`)
+  const boton = t.locator('h2 button')
+  if ((await boton.getAttribute('aria-expanded')) !== 'false') falla(`${et}: ${h.nombre}: no se anuncia cerrada`)
+  if ((await t.locator('a, button').count()) !== 1 || (await t.locator('> *').count()) !== 1) falla(`${et}: ${h.nombre}: cerrada trae más que el encabezado`)
+  const texto = NORMAL(await t.innerText())
+  if (!texto.includes(`${h.nombre} ${alumno.lastName}`)) falla(`${et}: ${h.nombre}: el encabezado dice «${texto}»`)
+  if (!sencillo && !texto.endsWith(`Matrícula: ${alumno.enrollmentId}`)) falla(`${et}: ${h.nombre}: el encabezado no termina en la matrícula: «${texto}»`)
+}
+
+/** Toca el encabezado: se despliega sin cambiar de pantalla ni mover la página. */
+async function desplegar(page, et, h) {
+  const boton = page.locator(`[data-tarjeta-hijo="${h.id}"] h2 button`)
+  // Al centro: en el borde lo tapa la barra de abajo y el navegador de la prueba movería la página para tocarlo.
+  await boton.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+  await cuadros(page)
+  const donde = () => page.evaluate(() => `${location.hash} ${Math.round(scrollY)}`)
+  const antes = await donde()
+  await boton.click()
+  await page.locator(`#expediente-${h.id}`).waitFor()
+  await cuadros(page)
+  if ((await donde()) !== antes) falla(`${et}: ${h.nombre}: al desplegar pasa de ${antes} a ${await donde()}`)
+  if ((await boton.getAttribute('aria-expanded')) !== 'true' || (await boton.getAttribute('aria-controls')) !== `expediente-${h.id}`) falla(`${et}: ${h.nombre}: no se anuncia desplegada`)
+}
+
+/** Desplegada: estos enlaces, en este orden y ninguno más. */
+async function contenido(page, et, h, sencillo) {
+  const t = page.locator(`[data-tarjeta-hijo="${h.id}"] [data-resumen-hijo]`)
+  const v = (x) => `#/familia/hijo/${h.id}?vista=${x}`
+  const hay = await t.locator('a').evaluateAll((l) => l.map((a) => (a.hasAttribute('data-proxima') ? 'próxima' : a.getAttribute('href'))))
+  const debe = [v('asistencia'), 'próxima', ...(sencillo ? [] : [v('dia'), v('asistencia'), v('calificaciones'), v('pagos')]), v('calificaciones')]
+  if (hay.join() !== debe.join()) falla(`${et}: ${h.nombre}: desplegada trae ${hay}`)
+  const pendientes = await t.locator('[data-proxima] [data-tareas-pendientes]').count()
+  if (sencillo ? pendientes : !pendientes) falla(`${et}: ${h.nombre}: tareas pendientes ${sencillo ? 'de más' : 'sin decir'}`)
 }
 
 async function recorrido(ancho, tema, cuantos, sencillo) {
@@ -124,9 +164,16 @@ async function recorrido(ancho, tema, cuantos, sencillo) {
   try {
     const tarjetas = page.locator('[data-tarjeta-hijo]')
     if ((await tarjetas.count()) !== cuantos) falla(`${et}: hay ${await tarjetas.count()} tarjetas`)
-    if ((await page.locator('[data-accesos-hijo]').count()) !== (sencillo ? 0 : cuantos)) falla(`${et}: accesos rápidos de más o de menos`)
-    await cuidar(page, et, tema, sencillo ? 56 : 44)
-    await foto('')
+    for (const h of hijos) await cerrada(page, et, h, sencillo)
+    await cuidar(page, `${et} (cerrada)`, tema, sencillo ? 56 : 44)
+    await foto('-cerrada')
+    for (const [i, h] of hijos.entries()) {
+      await desplegar(page, et, h)
+      for (const otra of hijos.slice(i + 1)) await cerrada(page, et, otra, sencillo)
+      await contenido(page, et, h, sencillo)
+    }
+    await cuidar(page, `${et} (desplegada)`, tema, sencillo ? 56 : 44)
+    await foto('-desplegada')
     for (const h of hijos) {
       const alumno = semilla.students.find((s) => s.id === h.id)
       const ficha = `/familia/hijo/${h.id}`
@@ -138,33 +185,32 @@ async function recorrido(ancho, tema, cuantos, sencillo) {
       await destino(page, et, h, 'a[data-proxima]', prox, NORMAL(await t.locator('[data-proxima] .font-bold.text-heading').innerText()))
       await destino(page, et, h, '[data-info-academica]', `${ficha}?vista=calificaciones`, nombre)
       if (sencillo) continue
-      const hilo = semilla.chatThreads.find((c) => c.studentId === h.id && c.guardianId === FAMILIA)
-      const accesos = t.locator('[data-accesos-hijo] a')
-      const nombres = (await accesos.allInnerTexts()).map((x) => NORMAL(x).split(' ')[0])
-      if (nombres.join() !== 'Calificaciones,Tareas,Horario,Mensajes') falla(`${et}: ${h.nombre}: accesos ${nombres}`)
-      for (const v of ['calificaciones', 'tareas', 'horario']) await destino(page, et, h, `[data-accesos-hijo] a[href="#${ficha}?vista=${v}"]`, `${ficha}?vista=${v}`, nombre)
-      await destino(page, et, h, '[data-accesos-hijo] a[href^="#/familia/chat"]', hilo ? `/familia/chat?c=${hilo.id}` : '/familia/chat', hilo ? `Sobre ${h.nombre}` : 'Conversaciones')
+      for (const v of ['asistencia', 'calificaciones', 'pagos']) await destino(page, et, h, `[data-resumen-hijo] .grid-cols-3 a[href="#${ficha}?vista=${v}"]`, `${ficha}?vista=${v}`, h.nombre)
+      await destino(page, et, h, '[data-tarjeta="dia"]', `${ficha}?vista=dia`, `Día a día de ${h.nombre}`)
     }
     if (sencillo) {
       await page.locator('[data-ver-todo-inicio]').click()
-      await page.locator('[data-accesos-hijo]').first().waitFor()
+      await page.locator('[data-tarjeta="dia"]').first().waitFor()
+      for (const h of hijos) await contenido(page, `${et} (ver todo)`, h, false)
       await cuidar(page, `${et} (ver todo)`, tema, 56)
       await foto('-ver-todo')
     } else {
-      // Desplegar: abre con el teclado, el foco se ve y al volver sigue abierta.
+      // Con el teclado: el foco se ve, Enter cierra y vuelve a abrir, y el foco se queda en el encabezado.
+      if ((await page.locator('[data-tarjeta-hijo] button[aria-expanded="true"]').count()) !== cuantos) falla(`${et}: al volver no siguen desplegadas`)
       const boton = tarjetas.first().locator('h2 button')
       await page.keyboard.press('Tab')
       await boton.focus()
-      if ((await boton.evaluate((e) => getComputedStyle(e).outlineStyle + getComputedStyle(e).outlineOffset)) !== 'solid-4px') falla(`${et}: el foco no se ve al desplegar`)
+      if ((await boton.evaluate((e) => getComputedStyle(e).outlineStyle + getComputedStyle(e).outlineOffset)) !== 'solid-4px') falla(`${et}: el foco no se ve en el encabezado`)
       await page.keyboard.press('Enter')
-      await page.locator(`#expediente-${hijos[0].id}`).waitFor()
-      await cuidar(page, `${et} (desplegada)`, tema, 44)
-      await foto('-desplegada')
-      for (const v of ['asistencia', 'calificaciones', 'pagos']) await destino(page, et, hijos[0], `#expediente-${hijos[0].id} a[href="#/familia/hijo/${hijos[0].id}?vista=${v}"]`, `/familia/hijo/${hijos[0].id}?vista=${v}`, hijos[0].nombre)
-      await destino(page, et, hijos[0], `#expediente-${hijos[0].id} [data-tarjeta="dia"]`, `/familia/hijo/${hijos[0].id}?vista=dia`, `Día a día de ${hijos[0].nombre}`)
-      if ((await page.locator('[data-tarjeta-hijo] button[aria-expanded="true"]').count()) !== 1) falla(`${et}: al volver no sigue desplegada`)
-      await boton.click()
-      if (await page.locator(`#expediente-${hijos[0].id}`).count()) falla(`${et}: no se contrae`)
+      await cuadros(page)
+      await cerrada(page, et, hijos[0], false)
+      await page.keyboard.press('Enter')
+      await contenido(page, et, hijos[0], false)
+      if (!(await boton.evaluate((e) => e === document.activeElement))) falla(`${et}: el encabezado pierde el foco`)
+      // Lo que ya no está en la tarjeta: tareas y horario en su ficha; mensajes en el menú.
+      if (!(await page.locator('aside a[href="#/familia/chat"], nav a[href="#/familia/chat"]').count())) falla(`${et}: el menú no lleva a los mensajes`)
+      await tarjetas.first().locator('[data-info-academica]').click()
+      for (const v of ['Calificaciones', 'Tareas', 'Horario']) await page.getByRole('tab', { name: v }).waitFor().catch(() => falla(`${et}: la ficha no tiene «${v}»`))
     }
     console.log(`✓ ${et}`)
   } catch (e) {
@@ -189,6 +235,7 @@ async function estados(tema) {
     }
     const { ctx, page } = await abrir(360, tema, { datos })
     const et = `360 ${tema} ${texto}`
+    await desplegar(page, et, HIJOS[0])
     const caja = page.locator(`[data-tarjeta-hijo="${HIJOS[0].id}"] [data-tarjeta="asistencia"]`).first()
     if ((await caja.getAttribute('data-estado')) !== (estado ?? 'sinRegistro') || !(await caja.innerText()).includes(texto)) falla(`${et}: dice «${NORMAL(await caja.innerText())}»`)
     const verde = (await caja.evaluate((e) => getComputedStyle(e).backgroundColor)) === VERDE[tema]
@@ -214,4 +261,4 @@ if (fallas.size) {
   console.error(`\n${fallas.size} fallas`)
   process.exit(1)
 }
-console.log('✓ Mensaje 91: la tarjeta de cada hija o hijo lleva a donde dice')
+console.log('✓ Mensajes 91 y 92: la tarjeta de cada hija o hijo lleva a donde dice')
