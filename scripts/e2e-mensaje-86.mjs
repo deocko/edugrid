@@ -100,8 +100,13 @@ async function sesion(role, ancho, tema) {
   page.on('pageerror', (e) => falla(`${et}: error de la página: ${e.message}`))
   await page.goto(`${BASE}#/demo`)
   await page.getByRole('button', { name: ENTRAR[role] }).click()
+  // Mensaje 89: el campus se activa en «Más»/«Configuración».
+  const inicio = await page.waitForFunction(() => /^#\/(admin|docente|familia|alumno)$/.test(location.hash) && location.hash).then((h) => h.jsonValue())
+  await page.evaluate((r) => (location.hash = r), role === 'admin' ? '/admin/ajustes' : '/mas')
   await page.locator('[data-interruptor-campus-demo]').getByRole('switch').click()
   await page.locator('[data-interruptor-campus-demo="activado"]').waitFor()
+  await page.evaluate((r) => (location.hash = r), inicio)
+  await page.waitForFunction((r) => location.hash === r && !document.querySelector('[data-interruptor-campus-demo]'), inicio)
   await lista(page)
   return { ctx, page, et, role }
 }

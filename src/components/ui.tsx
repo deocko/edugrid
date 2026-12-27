@@ -133,14 +133,9 @@ export function Badge({ tone = 'neutro', children }: { tone?: Tone; children: Re
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${TONE[tone]}`}>{children}</span>
 }
 
-/**
- * Marca DEMO. Con `soloDemo` se muestra únicamente en el Colegio Demo (en una escuela
- * real no hay datos de ejemplo). Sin él se muestra siempre (por ejemplo, el CFDI sigue en demo).
- */
-export function DemoBadge({ label, soloDemo = false }: { label?: string; soloDemo?: boolean }) {
-  const { esDemo } = useStore()
+/** Marca DEMO de un documento o función de muestra (por ejemplo, el CFDI). Que la escuela es de ejemplo se avisa solo al pie (Mensaje 89). */
+export function DemoBadge({ label }: { label?: string }) {
   const { t } = useIdioma()
-  if (soloDemo && !esDemo) return null
   return (
     <span className="inline-flex items-center rounded-md border border-warning/50 bg-warning-bg px-2 py-0.5 text-xs font-bold tracking-wide text-warning" title={t.panel.comunes.demoTitulo}>
       {label ?? t.panel.comunes.demo}

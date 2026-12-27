@@ -74,8 +74,13 @@ async function abrir(role, tema, ancho, meta) {
   page.setDefaultTimeout(10_000)
   await page.goto(`${BASE}#/demo`)
   await page.getByRole('button', { name: ENTRAR[role] }).click()
+  // Mensaje 89: el campus se activa en «Más»/«Configuración».
+  const inicio = await page.waitForFunction(() => /^#\/(admin|docente|familia|alumno)$/.test(location.hash) && location.hash).then((h) => h.jsonValue())
+  await page.evaluate((r) => (location.hash = r), role === 'admin' ? '/admin/ajustes' : '/mas')
   await page.locator('[data-interruptor-campus-demo]').getByRole('switch').click()
   await page.locator('[data-interruptor-campus-demo="activado"]').waitFor()
+  await page.evaluate((r) => (location.hash = r), inicio)
+  await page.waitForFunction((r) => location.hash === r && !document.querySelector('[data-interruptor-campus-demo]'), inicio)
   if (meta) {
     await page.evaluate((m) => {
       const db = JSON.parse(localStorage.getItem('edugrid.demo.db.v1'))
