@@ -322,8 +322,9 @@ export function AppShell() {
             <SalirModoSencillo />
           </div>
           <p role="status" className="sr-only">{modoAntes.anuncio}</p>
-          {moduleName && !sencillo && (
-            <p className="mb-1 text-sm font-bold text-link" data-modulo>
+          {/* Mensaje 94: el módulo ya no se ve, porque la tarjeta de abajo dice dónde está; se queda para el lector de pantalla. */}
+          {moduleName && (
+            <p className="sr-only" data-modulo>
               {moduleName}
             </p>
           )}
