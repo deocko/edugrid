@@ -116,6 +116,9 @@ const ir = async (page, ruta) => {
     await page.waitForFunction((r) => location.hash === `#${r}` || !location.hash.includes(r.split('?')[0]), ruta)
   }
   await lista(page)
+  // Mensaje 92: las tarjetas de hijas e hijos empiezan cerradas; se despliegan para recorrer lo que traen.
+  await page.evaluate(() => document.querySelectorAll('[data-tarjeta-hijo] button[aria-expanded="false"]').forEach((b) => b.click()))
+  await page.waitForFunction(() => !document.querySelector('[data-tarjeta-hijo] button[aria-expanded="false"]'))
 }
 
 /** (a) y (b): abre cada pantalla a la que lleva algún enlace del perfil, empezando por el inicio y el menú. */
@@ -275,7 +278,7 @@ async function contexto(s) {
   }
   if (role === 'familia') {
     await ir(page, '/familia')
-    await page.locator('#expedientes-hijos button[aria-expanded]').first().click()
+    const abiertas = await page.locator('#expedientes-hijos button[aria-expanded="true"]').count()
     await page.getByRole('link', { name: /% Asistencia de / }).first().click()
     await page.waitForFunction(() => location.hash.includes('vista=asistencia'))
     await lista(page)
@@ -287,7 +290,7 @@ async function contexto(s) {
     if ((await page.getByRole('tab', { name: 'Tareas' }).getAttribute('aria-selected')) !== 'true') falla(`${et}: la ficha no conserva la pestaña al volver`)
     await page.goBack()
     await lista(page)
-    if ((await page.locator('#expedientes-hijos button[aria-expanded="true"]').count()) !== 1) falla(`${et}: el inicio no conserva el expediente abierto`)
+    if ((await page.locator('#expedientes-hijos button[aria-expanded="true"]').count()) !== abiertas || !abiertas) falla(`${et}: el inicio no conserva las tarjetas desplegadas`)
   }
   if (role === 'alumno') {
     // Menú deslizable (celular): «atrás» lo cierra y no cambia de pantalla.

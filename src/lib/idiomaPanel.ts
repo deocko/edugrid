@@ -345,12 +345,11 @@ export const panelEs = {
       sinProximas: 'Sin actividades próximas',
       infoAcademica: 'Ver información académica',
       asistenciaHoy: 'Asistencia de hoy',
-      /** Mensaje 91: completa el nombre de cada enlace para el lector de pantalla («Horario de Regina»). */
+      /** Mensaje 91: completa el nombre de cada enlace para el lector de pantalla («Asistencia de hoy de Regina»). */
       de: (nombre: string) => `de ${nombre}`,
       entrada: (hora: string) => `Entrada registrada · ${hora} h`,
       salida: (hora: string) => `Salida · ${hora} h`,
       sinEntrada: 'Aún sin registro de entrada',
-      accesos: { calificaciones: 'Calificaciones', tareas: 'Tareas', horario: 'Horario', mensajes: 'Mensajes' },
       estados: { presente: 'Presente', retardo: 'Retardo', falta: 'Falta', justificada: 'Justificada', sinRegistro: 'Sin registro' },
     },
   },
@@ -503,7 +502,6 @@ export const panelEn: typeof panelEs = {
       entrada: (hora) => `Arrival recorded · ${hora}`,
       salida: (hora) => `Departure · ${hora}`,
       sinEntrada: 'No arrival recorded yet',
-      accesos: { calificaciones: 'Grades', tareas: 'Homework', horario: 'Schedule', mensajes: 'Messages' },
       estados: { presente: 'Present', retardo: 'Late', falta: 'Absent', justificada: 'Excused', sinRegistro: 'Not recorded' },
     },
   },

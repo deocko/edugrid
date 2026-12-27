@@ -236,6 +236,8 @@ async function porPersona() {
   await ir(page, '/familia')
   for (const m of await page.evaluate(revisar)) falla(`familia 360: ${m}`)
   // La tabla más ancha: se desplaza dentro de su tarjeta, sin ensanchar la página.
+  await page.locator('[data-tarjeta-hijo] h2 button').first().click()
+  for (const m of await page.evaluate(revisar)) falla(`familia 360 tarjeta desplegada: ${m}`)
   await page.locator('[data-info-academica]').first().click()
   await page.locator('#contenido table').first().waitFor()
   for (const m of await page.evaluate(revisar)) falla(`familia 360 calificaciones: ${m}`)
