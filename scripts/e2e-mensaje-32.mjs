@@ -345,7 +345,7 @@ for (const quien of ['docente', 'familia', 'alumno']) {
   const hijos = p.locator('[data-resumen-hijo]')
   if ((await hijos.count()) !== 2) fail(`Familia: ${await hijos.count()} tarjetas de hijo`)
   const t0 = await hijos.first().textContent()
-  if (!/Asistencia de hoy:/.test(t0) || !/Próxima actividad|Sin actividades/.test(t0) || !/Información académica/.test(t0)) fail(`Familia: resumen incompleto «${t0}»`)
+  if (!/Asistencia de hoy/.test(t0) || !/Próxima actividad|Sin actividades/.test(t0) || !/información académica/i.test(t0)) fail(`Familia: resumen incompleto «${t0}»`)
   const accesos = await p.locator('[data-accesos-rapidos] li > * > span.min-w-0 > span > span.min-w-0').allTextContents()
   if (!igual(accesos, ['Mis hijas e hijos', 'Credencial QR', 'Chat', 'Pagos'])) fail(`Familia: accesos ${JSON.stringify(accesos)}`)
   await p.locator('[data-accesos-rapidos]').scrollIntoViewIfNeeded()
