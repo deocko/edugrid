@@ -27,10 +27,15 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    // Mensaje 96: dirección de la API para public/tema.js, que pide los datos antes de que llegue el código de la app.
+    { name: 'edugrid-api', transformIndexHtml: () => (process.env.VITE_EDUGRID_API ? [{ tag: 'meta', attrs: { name: 'edugrid-api', content: process.env.VITE_EDUGRID_API.replace(/\/+$/, '') }, injectTo: 'head-prepend' as const }] : []) },
     // version.json: la app lo compara con su propia versión para avisar que hay una nueva.
     { name: 'edugrid-version', apply: 'build', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: VERSION }) }) } },
   ],
   build: {
     chunkSizeWarningLimit: 900,
+    // Mensaje 96: React y el enrutador van en su propio archivo. Casi nunca cambian: al publicar una versión nueva, el
+    // teléfono que ya los tiene no los vuelve a bajar (son más de la mitad del código inicial).
+    rollupOptions: { output: { manualChunks: (id) => (/\/node_modules\/(react|react-dom|react-router|scheduler)\//.test(id) ? 'react' : undefined) } },
   },
 })

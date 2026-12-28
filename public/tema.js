@@ -55,3 +55,29 @@ try {
 } catch (e) {
   document.documentElement.classList.add('sin-inicio-estatico')
 }
+
+// Mensaje 96: con sesión guardada (o al abrir la demo) los datos se piden desde aquí, mientras baja el código de la app;
+// ella usa esta misma respuesta (src/data/adelanto.ts). Solo si la compilación tiene API (<meta name="edugrid-api">).
+try {
+  var api = document.querySelector('meta[name="edugrid-api"]')
+  var cuenta = JSON.parse(localStorage.getItem('edugrid.sesion') || 'null')
+  var enDemo = !cuenta && (localStorage.getItem('edugrid.demo.sesion') || location.hash.split('?')[0] === '#/demo')
+  if (api && (enDemo || (cuenta && cuenta.token && cuenta.perfil && !(cuenta.escuela && cuenta.escuela.pruebaVencida)))) {
+    var opciones = { headers: { 'content-type': 'application/json' } }
+    if (cuenta) opciones.headers.authorization = 'Bearer ' + cuenta.token
+    var adelantar = function (r) {
+      var p = fetch(api.getAttribute('content') + '/' + r, opciones)
+      p.catch(function () {})
+      return p
+    }
+    window.edugridAdelanto = { token: cuenta ? cuenta.token : null, en: Date.now(), pedidos: { datos: adelantar('datos') } }
+    if (cuenta) window.edugridAdelanto.pedidos['cuenta/sesion'] = adelantar('cuenta/sesion')
+  }
+} catch (e) {}
+
+// Mensaje 96: la ilustración de la portada se pide desde aquí solo cuando la portada es lo que se va a ver. En el HTML va
+// con loading="lazy": oculta no se descarga (antes la bajaban todas las pantallas, también el acceso y los paneles).
+try {
+  var ilustracion = document.querySelector('link[data-ilustracion-portada]')
+  if (ilustracion && !marca && !document.documentElement.classList.contains('sin-inicio-estatico')) ilustracion.media = '(max-width: 639px)'
+} catch (e) {}

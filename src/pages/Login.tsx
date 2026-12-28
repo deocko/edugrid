@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Button, Field, LinkButton, Notice } from '../components/ui'
-import { cuentaApi, hayServidor } from '../data/cuenta'
+import { cuentaApi, despertarServidor, hayServidor } from '../data/cuenta'
 import { ROL_DE_PERFIL, type SesionPublica } from '../data/cuentaTipos'
 import { HOME_BY_ROLE } from '../lib/permissions'
 import { EMAIL_RE } from '../lib/profile'
@@ -21,6 +21,7 @@ export function Login() {
   const L = t.login
   useTituloPagina(t.inicio.iniciarSesion)
   const navigate = useNavigate()
+  useEffect(despertarServidor, [])
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [ver, setVer] = useState(false)

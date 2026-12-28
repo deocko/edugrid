@@ -75,9 +75,9 @@ export function muestraCampus(semilla: SemillaDemo): MuestraCampus {
  * Datos que ve la sesión demo: sin campus con el interruptor apagado; con él prendido, la demo de siempre más el
  * campus de muestra (solo los cursos de grupos, materias y docentes que siguen existiendo en la demo).
  */
-export function datosDemo(db: Database, campus: boolean, semilla: SemillaDemo): Database {
+export function datosDemo(db: Database, campus: boolean, semilla: SemillaDemo | null): Database {
   const base = demoSinCampus(sinMuestra(db))
-  if (!campus) return base
+  if (!campus || !semilla) return base
   const m = muestraCampus(semilla)
   const grupos = new Set(db.groups.map((g) => g.id))
   const courses = m.courses.filter((c) => grupos.has(c.groupId))

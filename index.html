@@ -199,6 +199,8 @@
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <!-- Tipografía: Sora (títulos) e Inter (texto). Mensaje 72: se sirven desde el propio sitio (src/fuentes.ts, @fontsource)
          y ya no bloquean el primer dibujo con una hoja externa; mientras cargan se usa la del sistema (font-display: swap). -->
+    <!-- Mensaje 96: tema.js la activa solo en la portada (media="not all" no descarga nada). -->
+    <link rel="preload" as="image" type="image/avif" href="%BASE_URL%inicio-hero-movil.avif" media="not all" fetchpriority="high" data-ilustracion-portada />
     <script src="%BASE_URL%tema.js"></script>
   </head>
   <body>

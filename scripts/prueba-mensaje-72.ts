@@ -119,11 +119,14 @@ const semillaVieja = (): Database => {
   const fuentes = leer('src/fuentes.ts')
   for (const f of ['inter/400', 'inter/500', 'inter/600', 'sora/600', 'sora/700', 'sora/800']) assert.ok(fuentes.includes(`@fontsource/${f}.css`), `fuente ${f}`)
   assert.ok(leer('src/main.tsx').includes("import './fuentes'"))
-  const app = leer('src/App.tsx')
-  for (const p of ['AdminHome', 'TeacherHome', 'StudentHome', 'FamilyHome', 'InvoicesPage', 'PlataformaPage']) assert.match(app, new RegExp(`const ${p} = perezosa\\(`), `${p} se carga bajo demanda`)
-  for (const p of ['Inicio', 'Precios', 'RegistroEscuela', 'DemoLogin', 'Login']) assert.match(app, new RegExp(`^import \\{[^}]*\\b${p}\\b[^}]*\\} from`, 'm'), `${p} viene en el paquete inicial`)
+  // Mensaje 96: las pantallas públicas también van aparte (src/pantallas.ts); main.tsx espera la de la dirección abierta
+  // antes de montar, así el HTML ya escrito sigue a la vista. El peso de cada una lo cuida prueba-mensaje-96.mjs.
+  const pantallas = leer('src/pantallas.ts')
+  for (const p of ['AdminHome', 'TeacherHome', 'StudentHome', 'FamilyHome', 'InvoicesPage', 'PlataformaPage', 'Inicio', 'Precios', 'RegistroEscuela', 'DemoLogin', 'Login'])
+    assert.match(pantallas, new RegExp(`const ${p} = perezosa\\(`), `${p} se carga bajo demanda`)
+  assert.match(leer('src/main.tsx'), /precargarPantallaInicial\(\)/, 'la primera pantalla se pide antes de montar')
   assert.ok(leer('src/layout/AppShell.tsx').includes('<Suspense fallback={<LoadingState />}>'), 'el marco de la app se queda mientras llega la pantalla')
-  paso('fuentes propias (sin hoja externa bloqueante) y pantallas internas bajo demanda; inicio, precios, registro y demo en el paquete inicial')
+  paso('fuentes propias (sin hoja externa bloqueante) y cada pantalla bajo demanda, con la primera pedida antes de montar')
 }
 
 console.log(`\nMensaje 72: ${n} comprobaciones en verde.`)
