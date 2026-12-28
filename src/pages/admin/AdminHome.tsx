@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { FilaEnlace } from '../../components/FilaEnlace'
 import { puedeIr, rutaAviso } from '../../lib/destinos'
+import { BannerIA } from '../../components/BannerIA'
 import { BannerPrueba } from '../cuenta/PruebaTerminada'
 import { ReporteImportacion, type Reporte } from '../../components/ImportarExcel'
 import type { TipoImportacion } from '../../lib/importar'
@@ -59,6 +60,7 @@ export function AdminHome() {
       />
 
       <BannerPrueba />
+      <BannerIA />
       {importacion && (
         <Card title="Datos cargados desde Excel" className="mb-4">
           <ReporteImportacion tipo={importacion.tipo} reporte={importacion.reporte} />

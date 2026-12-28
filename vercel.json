@@ -13,7 +13,7 @@
       "maxDuration": 30
     },
     "api/cuenta/[accion].ts": {
-      "maxDuration": 30
+      "maxDuration": 60
     },
     "api/push/[accion].ts": {
       "maxDuration": 30

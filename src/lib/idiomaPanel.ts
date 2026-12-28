@@ -403,6 +403,11 @@ export const panelEs = {
     explica: 'Cursos y tareas de muestra',
     abrir: 'Abrir el campus',
   },
+  /** Mensaje 99: interruptor de «Configuración»; solo se muestra si el servidor tiene la IA configurada. */
+  ia: {
+    nombre: 'IA del campus',
+    explica: 'Propone borradores a tus docentes, que los revisan y aprueban',
+  },
   salir: 'Salir',
   salirDemo: 'Salir de la cuenta demo',
   cerrarSesion: 'Cerrar sesión',
@@ -544,6 +549,10 @@ export const panelEn: typeof panelEs = {
     nombre: 'Virtual campus',
     explica: 'Sample courses and homework',
     abrir: 'Open the campus',
+  },
+  ia: {
+    nombre: 'Campus AI',
+    explica: 'Suggests drafts to your teachers, who review and approve them',
   },
   salir: 'Sign out',
   salirDemo: 'Leave the demo account',

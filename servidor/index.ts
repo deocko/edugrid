@@ -18,6 +18,7 @@ import { elegirBase, registrarBase } from '../api/_lib/base'
 import { manejarCuenta, manejarDatos, manejarPush, manejarSalud, manejarVisitas, type Entorno } from '../api/_lib/http'
 import type { EnviadorPush } from '../api/_lib/push'
 import { CorreoDemo, type AdaptadorCorreo } from '../api/_lib/correo'
+import { proveedorSimulado } from '../api/_lib/iaProveedor'
 import type { Database } from '../src/data/types'
 
 let ejecutor: Ejecutor | null = null
@@ -86,6 +87,8 @@ const pushEnArchivo = (ruta: string): EnviadorPush => ({
 let semilla: Database | null = null
 const buzonPush = (process.env.EDUGRID_PUSH_BUZON ?? '').trim()
 const buzon = (process.env.EDUGRID_BUZON ?? '').trim()
+// Mensaje 99, solo en la computadora (en Vercel no existe): EDUGRID_IA_SIMULADA=si prueba la IA del campus sin llave ni internet.
+const iaSimulada = (process.env.EDUGRID_IA_SIMULADA ?? '').toLowerCase() === 'si' && !process.env.EDUGRID_IA_LLAVE
 const entorno: Entorno = {
   ejecutor: () => {
     if (errorBase) throw errorBase
@@ -95,6 +98,7 @@ const entorno: Entorno = {
   variables: process.env,
   ...(buzon && !process.env.RESEND_API_KEY ? { correo: buzonEnArchivo(buzon) } : {}),
   ...(buzonPush && !process.env.VAPID_PRIVATE_KEY ? { push: pushEnArchivo(buzonPush) } : {}),
+  ...(iaSimulada ? { ia: proveedorSimulado() } : {}),
 }
 
 const TIPOS: Record<string, string> = {
