@@ -11,6 +11,7 @@ import { apagarAlSalir, EVENTO_RENOVAR, sincronizarPush } from '../lib/push'
 import { userKey } from '../lib/scope'
 import { PRODUCTO_PREDETERMINADO } from '../lib/productos'
 import { bloqueoTotal } from '../lib/campusPrueba'
+import { guardarIADemo } from '../lib/iaDemo'
 import { datosDemo, guardarCampusDemo, leerCampusDemo, productoDemo, type SemillaDemo } from '../lib/demoCampus'
 import { cargarSemillaDemo } from '../data/semilla'
 import { StoreContext, type AuditInput, type StoreValue, type ThemeChoice } from './context'
@@ -326,6 +327,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         await repo.reset()
         // Mensaje 53: restablecer la demo también apaga el campus (vuelve a «Gestión escolar»).
         cambiarCampusDemo(false)
+        guardarIADemo(false)
         await refresh()
       },
       campusDemo: !cuenta && campusDemo,

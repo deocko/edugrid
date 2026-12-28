@@ -17,6 +17,8 @@ import { Icon } from '../../components/Icon'
 import { ArchivoEntrega } from '../../components/EntregaTarea'
 import { entregasDe, FORMATOS, formatosDe, NOMBRE_FORMATO } from '../../lib/entregas'
 import { useEntregas } from '../../lib/entregasCliente'
+import { useRetroalimentacionIA } from '../../state/useIA'
+import type { BorradorIA } from '../../lib/ia'
 import { useDatosAlDia } from '../../state/useAlDia'
 import type { FormatoEntrega, Homework, HomeworkSubmission, Level } from '../../data/types'
 
@@ -42,7 +44,7 @@ export function FormatosEntrega({ value, onChange }: { value: FormatoEntrega[]; 
  * Una entrega en la revisión: quién entregó, cuándo, el archivo y el formulario para marcarla revisada.
  * Mensaje 47: en una tarea del campus (`level` definido) la revisión lleva calificación, que es la que ve el control escolar.
  */
-function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nombre: string; campus?: { level: Level | undefined } }) {
+function EntregaParaRevisar({ e, nombre, campus, frases = [] }: { e: HomeworkSubmission; nombre: string; campus?: { level: Level | undefined }; frases?: BorradorIA[] }) {
   const { revisar } = useEntregas()
   // Mensaje 53: en la demo pública el campus es de muestra: la calificación se ve, pero no se cambia.
   const { esDemo } = useApp()
@@ -103,6 +105,19 @@ function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nomb
             )}
           </>
         )}
+        {/* Mensaje 99: retroalimentación que esta persona docente ya aprobó; se copia al comentario y se guarda como siempre. */}
+        {frases.length > 0 && (
+          <div data-usar-retroalimentacion>
+            <label htmlFor={`retro-${e.id}`} className="block text-sm font-semibold text-heading">Agregar una retroalimentación aprobada</label>
+            <Select id={`retro-${e.id}`} value="" onChange={(ev) => {
+              const f = frases.find((x) => x.id === ev.target.value)
+              if (f) setComentario((c) => [c.trim(), f.contenido].filter(Boolean).join('\n\n').slice(0, 1000))
+            }}>
+              <option value="">Elegir…</option>
+              {frases.map((f) => <option key={f.id} value={f.id}>{f.titulo}</option>)}
+            </Select>
+          </div>
+        )}
         <label htmlFor={`com-${e.id}`} className="block text-sm font-semibold text-heading">Comentario (opcional)</label>
         <Textarea id={`com-${e.id}`} rows={2} maxLength={1000} value={comentario} onChange={(ev) => setComentario(ev.target.value)} />
         {error && <p className="text-sm text-danger" role="alert">{error}</p>}
@@ -119,6 +134,7 @@ function EntregaParaRevisar({ e, nombre, campus }: { e: HomeworkSubmission; nomb
 export function ListaEntregas({ tarea }: { tarea: Homework }) {
   const { db } = useApp()
   const campus = tarea.courseId ? { level: levelOfGroup(db, tarea.groupId) } : undefined
+  const frases = useRetroalimentacionIA(tarea.courseId)
   const alumnos = db.students.filter((s) => s.groupId === tarea.groupId && s.status !== 'baja').sort((a, b) => studentName(a).localeCompare(studentName(b)))
   return (
       <ul className="divide-y divide-line" data-lista-entregas>
@@ -127,7 +143,7 @@ export function ListaEntregas({ tarea }: { tarea: Homework }) {
           return (
             <li key={s.id} className="py-3">
               {ultima ? (
-                <EntregaParaRevisar e={ultima} nombre={studentName(s)} campus={campus} />
+                <EntregaParaRevisar e={ultima} nombre={studentName(s)} campus={campus} frases={frases} />
               ) : (
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-heading">{studentName(s)}</p>

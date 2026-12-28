@@ -98,6 +98,9 @@ import {
   tablero,
   type ContextoPlataforma,
 } from './plataforma.js'
+import { aprobarBorrador, configurarIA, descartarBorrador, estadoIA, generarBorrador, guardarBorrador, listarBorradores, registroIA, type ContextoIA } from './ia.js'
+import { proveedorIADe, type ProveedorIA } from './iaProveedor.js'
+import { IA_NO_DISPONIBLE } from '../../src/lib/ia.js'
 import { contarVisita, delSitio, esRobot, leerVisitas } from './visitas.js'
 
 export interface Entorno {
@@ -123,6 +126,10 @@ export interface Entorno {
   recuperarMinimoMs?: number
   /** Mensaje 67 — solo pruebas: fetch simulado de Facturama (si no, el fetch real con las variables EDUGRID_FACTURAMA_*). */
   facturama?: typeof fetch
+  /** Mensaje 99 — pruebas y servidor local: proveedor de IA simulado (si no, el de EDUGRID_IA_LLAVE; sin llave, ninguno). */
+  ia?: ProveedorIA
+  /** Mensaje 99 — solo pruebas: cuánto se espera al proveedor de IA. */
+  iaEsperaMs?: number
 }
 
 /**
@@ -657,6 +664,12 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST suscripcion-cancelar · suscripcion-reanudar · suscripcion-reenviar
  *   POST suscripcion-simular  (solo desarrollo y vista previa) Mueve fechas para probar avisos y suspensión.
  *   POST suscripcion-campus   (Mensaje 48) { accion: 'agregar' | 'quitar' } — añade (prorrateado) o quita el campus virtual.
+ *   Mensaje 99 — IA del campus (ia.ts; sin EDUGRID_IA_LLAVE, ia-estado responde «no disponible» y lo demás 404):
+ *   GET  ia-estado       Si la IA existe y está encendida para este perfil; a la administración, también uso y tope del mes.
+ *   POST ia-config       (administrador) Enciende o apaga la IA y cambia el tope mensual.
+ *   GET  ia-registro     (administrador) Quién generó, editó y aprobó cada borrador, sin su contenido.
+ *   GET  ia-borradores   (docente) Sus borradores de un curso (?curso=…).
+ *   POST ia-generar · ia-guardar · ia-aprobar · ia-descartar   (docente) Solo ia-aprobar crea la tarea o el material.
  *   GET|POST suscripcion-avisos  Cron diario (CRON_SECRET): avisos de vencimiento/suspensión y licencias pendientes.
  */
 async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown, req: Request, accion: string): Promise<void> {
@@ -666,6 +679,41 @@ async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown
   if (r.ok) return
   console.warn(`[edugrid-recaptcha] ${accion} rechazado: ${r.motivo ?? 'sin motivo'}`)
   throw new ErrorCuenta(400, 'No pudimos confirmar que eres una persona (reCAPTCHA). Recarga la página e intenta de nuevo.')
+}
+
+/** Mensaje 99: IA del campus. Siempre con cuenta y campus contratado; la demo solo sabe si la función existe. */
+async function manejarIA(req: Request, h: Headers, db: Ejecutor, op: Opciones, entorno: Entorno, accion: string): Promise<Response> {
+  const ctx: ContextoIA = { proveedor: entorno.ia ?? proveedorIADe(entorno.variables), variables: entorno.variables, ahora: op.ahora(), espera: entorno.iaEsperaMs }
+  const url = new URL(req.url)
+  if (req.method === 'GET') {
+    if (accion === 'ia-estado') {
+      if (!ctx.proveedor) return responder(h, 200, IA_NO_DISPONIBLE)
+      if (!tokenDe(req)) return responder(h, 200, { ...IA_NO_DISPONIBLE, disponible: true })
+      const s = await sesionDe(req, db, op)
+      // Sin campus, con el campus en solo lectura o con la prueba terminada no hay nada que mostrar: no es un error.
+      if (bloqueoTotal(s) || campusSoloLectura(s) || !incluyeCampus(productoDeSesion(s))) return responder(h, 200, IA_NO_DISPONIBLE)
+      return responder(h, 200, await estadoIA(db, s, ctx))
+    }
+    if (accion === 'ia-borradores') return responder(h, 200, await listarBorradores(db, await quienCampus(req, db, op), url.searchParams.get('curso'), ctx))
+    if (accion === 'ia-registro') return responder(h, 200, await registroIA(db, await quienCampus(req, db, op), ctx))
+    return responder(h, 404, { error: 'Acción desconocida.' })
+  }
+  const s = await quienCampus(req, db, op, true)
+  const cuerpo = await leerCuerpo(req)
+  switch (accion) {
+    case 'ia-config':
+      return responder(h, 200, await configurarIA(db, s, cuerpo, ctx))
+    case 'ia-generar':
+      return responder(h, 201, await generarBorrador(db, s, cuerpo, ctx))
+    case 'ia-guardar':
+      return responder(h, 200, await guardarBorrador(db, s, cuerpo, ctx))
+    case 'ia-aprobar':
+      return responder(h, 201, await aprobarBorrador(db, s, cuerpo, ctx))
+    case 'ia-descartar':
+      return responder(h, 200, await descartarBorrador(db, s, cuerpo, ctx))
+    default:
+      return responder(h, 404, { error: 'Acción desconocida.' })
+  }
 }
 
 async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
@@ -872,6 +920,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     // Mensaje 47: archivo de un material del campus (a quien ve el curso).
     if (metodo === 'GET' && accion === 'campus-material-archivo')
       return responder(h, 200, await leerArchivoMaterial(db, await quienCampus(req, db, op), url.searchParams.get('id'), Number(url.searchParams.get('parte') ?? '0')))
+    if (accion.startsWith('ia-') && (metodo === 'GET' || post)) return await manejarIA(req, h, db, op, entorno, accion)
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
     // Mensaje 62: la demo pública no escribe (los recordatorios automáticos solo responden que no hay nada).
     if (!tokenDe(req) && demoSoloLectura(v)) {

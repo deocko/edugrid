@@ -10,6 +10,7 @@ import type { PlanPago } from '../lib/planes'
 import type { CambioImportacion, TipoImportacion } from '../lib/importar'
 import type { AltaSegundoFactor, DiagnosticoEmergencia, DiagnosticoPush, EntradaBitacora, EstadoSegundoFactor, FiltrosLogs, PaseSegundoFactor, RegistroErrorPublico, ResultadoPrueba, Tablero } from '../lib/plataforma'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
+import type { AprobacionIA, BorradorIA, EstadoIA, PeticionIA, RegistroIA } from '../lib/ia'
 import type { ResumenActivacion } from '../lib/activacion'
 
 /**
@@ -108,6 +109,15 @@ export const cuentaApi = {
   tareaEntregaBorrar: (token: string | undefined, c: Record<string, unknown>) => pedir<{ ok: true }>('tarea-entrega-borrar', { cuerpo: c, token }),
   tareaArchivo: (token: string | undefined, query: string) =>
     pedir<{ nombre: string; tipo: string; tamano: number; partes: number; parte: number; datos: string }>('tarea-archivo', { query, token }),
+  // IA del campus (Mensaje 99). Sin token: la demo solo pregunta si la función existe en este servidor.
+  iaEstado: (token?: string) => pedir<EstadoIA>('ia-estado', { token }),
+  iaConfig: (token: string, c: { activa?: boolean; tope?: number }) => pedir<EstadoIA>('ia-config', { cuerpo: c, token }),
+  iaRegistro: (token: string) => pedir<{ registro: RegistroIA[] }>('ia-registro', { token }),
+  iaBorradores: (token: string, cursoId: string) => pedir<{ borradores: BorradorIA[] }>('ia-borradores', { query: `?curso=${encodeURIComponent(cursoId)}`, token }),
+  iaGenerar: (token: string, c: PeticionIA & { cursoId: string }) => pedir<{ borrador: BorradorIA; activa: boolean }>('ia-generar', { cuerpo: c, token }),
+  iaGuardar: (token: string, c: { id: string; titulo: string; contenido: string }) => pedir<{ borrador: BorradorIA }>('ia-guardar', { cuerpo: c, token }),
+  iaAprobar: (token: string, c: AprobacionIA) => pedir<{ borrador: BorradorIA; destino: string | null }>('ia-aprobar', { cuerpo: c, token }),
+  iaDescartar: (token: string, id: string) => pedir<{ ok: true }>('ia-descartar', { cuerpo: { id }, token }),
   // Campus virtual (Mensaje 47): material en archivo. Siempre con sesión de la escuela.
   campusMaterialIniciar: (token: string, c: Record<string, unknown>) => pedir<{ id: string; parte: number }>('campus-material-iniciar', { cuerpo: c, token }),
   campusMaterialParte: (token: string, c: Record<string, unknown>) => pedir<{ partes: number }>('campus-material-parte', { cuerpo: c, token }),

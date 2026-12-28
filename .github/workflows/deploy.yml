@@ -58,6 +58,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+      # Después de guardar el sitio: compila aparte la versión con servidor, que no se publica.
+      - name: IA del campus en el navegador, con proveedor simulado y sin llave (Mensaje 99)
+        run: |
+          npm run build:servidor
+          npx esbuild servidor/index.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/servidor.mjs --log-level=warning
+          PORT=3099 EDUGRID_IA_SIMULADA=si EDUGRID_SIMULAR_PRUEBA=si node node_modules/.tmp/servidor.mjs &
+          PORT=3098 EDUGRID_SIMULAR_PRUEBA=si node node_modules/.tmp/servidor.mjs &
+          for p in 3098 3099; do for i in $(seq 30); do curl -sf -o /dev/null http://localhost:$p/api/salud && break; sleep 1; done; done
+          QA_CANAL=chrome npm run prueba:ia
 
   deploy:
     if: github.event_name != 'pull_request'

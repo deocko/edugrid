@@ -1,7 +1,7 @@
 // Mensaje 47 — Campus virtual, Fase 1: el aula virtual de la escuela (cursos, materiales, tareas y calificaciones).
 // Ocupa la pestaña Campus (`#/modulo/campus`) que prepara el Mensaje 48, sin cambiar la pestaña ni las rutas.
 // Acceso cerrado: solo con la cuenta de EDUGRID de la escuela; en la demo pública no hay campus.
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, Field, FilePickButton, Input, LinkButton, Notice, PageHeader, Select, Tabs, Textarea, type Tone } from '../../components/ui'
 import { Icon } from '../../components/Icon'
@@ -38,11 +38,17 @@ import { formatoTamano } from '../../lib/entregasCliente'
 import { formatDate, nowISO, plural, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, levelOfGroup, studentName, subjectName, teacherName } from '../../lib/scope'
 import { useApp, useStore } from '../../state/context'
+import { BannerIA } from '../../components/BannerIA'
+import { perezosa } from '../../lib/perezosa'
+import { useIA } from '../../state/useIA'
 import { AvisoCampusSoloLectura } from '../../components/BannerCampusPrueba'
 import { useCampusSoloLectura } from '../../state/useCampusSoloLectura'
 import { RUTA_USUARIOS_CAMPUS } from '../../lib/productos'
 import { puedeAbrir } from '../../lib/roles'
 import { useDatosAlDia } from '../../state/useAlDia'
+
+/** Mensaje 99: el panel de borradores con IA se descarga solo si la escuela la tiene encendida. */
+const PanelIA = perezosa(() => import('./PanelIA'), 'PanelIA')
 
 const SUBTITULO: Record<Session['role'], string> = {
   admin: 'Los cursos en línea de tu escuela: materiales, tareas y calificaciones de cada materia y grupo.',
@@ -115,6 +121,7 @@ function ListaCursos() {
         actions={usuariosCampus(session) ? <LinkButton to={RUTA_USUARIOS_CAMPUS} variant="secundario" icon="alumnos">Usuarios del campus</LinkButton> : undefined}
       />
       <AvisoCampusDemo />
+      <BannerIA />
       <div className="grid gap-4 medio:grid-cols-3">
         <div className={`grid h-fit gap-4 ${puedeCrear ? 'medio:col-span-2' : 'medio:col-span-3'}`}>
           {hijos.length > 1 && (
@@ -311,7 +318,19 @@ function DetalleCurso() {
           </div>
         )}
       </div>
+      {docente && session.role === 'docente' && !soloLectura && <IAdelCurso curso={curso} />}
     </div>
+  )
+}
+
+/** Sin llave en el servidor o con la IA apagada no se dibuja nada. */
+function IAdelCurso({ curso }: { curso: Course }) {
+  const { estado } = useIA()
+  if (!estado.disponible || !estado.activa) return null
+  return (
+    <Suspense fallback={null}>
+      <PanelIA key={curso.id} curso={curso} />
+    </Suspense>
   )
 }
 

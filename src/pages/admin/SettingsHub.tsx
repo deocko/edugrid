@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { InterruptorCampusDemo } from '../../components/InterruptorCampusDemo'
+import { InterruptorIA } from '../../components/InterruptorIA'
 import { InterruptorSencillo } from '../../components/InterruptorSencillo'
 import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/ui'
@@ -26,6 +27,7 @@ export function SettingsHub() {
       <PageHeader title={hub.title} subtitle={hub.subtitle} />
       <InterruptorSencillo />
       <InterruptorCampusDemo />
+      <InterruptorIA />
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 amplio:grid-cols-4 ancho:grid-cols-5">
         {hub.items.map((it) => (
           <li key={it.to} data-extra={ESENCIAL.includes(it.to) ? undefined : ''}>
