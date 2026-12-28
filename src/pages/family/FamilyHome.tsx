@@ -28,7 +28,7 @@ export function FamilyHome() {
       {kids.length === 0 ? (
         <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
       ) : (
-        <ul id="expedientes-hijos" className="space-y-3" aria-label="Expedientes de tus hijas e hijos">
+        <ul id="expedientes-hijos" className={`grid gap-3 ${kids.length > 1 ? 'items-start medio:grid-cols-2' : ''} ${kids.length > 2 ? 'ancho:grid-cols-3' : ''}`} aria-label="Expedientes de tus hijas e hijos">
           {kids.map((k, idx) => {
             const level = levelOfGroup(db, k.groupId)
             const att = attendanceSummary(db, k.id)
@@ -64,7 +64,7 @@ export function FamilyHome() {
           })}
         </ul>
       )}
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid gap-4 medio:grid-cols-2">
         <HomeCard color="subj-naranja" icon="avisos" title="Avisos sin leer" count={unread.length} link={{ to: '/avisos', label: 'Ir a avisos' }}>
           {unread.length === 0 ? (
             <p className="flex items-center gap-2 rounded-2xl bg-success-bg px-4 py-3 text-sm font-semibold text-success">

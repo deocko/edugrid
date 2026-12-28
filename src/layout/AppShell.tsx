@@ -24,6 +24,7 @@ import { useTituloPagina } from '../lib/titulo'
 import { MenuAgrupado } from './MenuAgrupado'
 import { MenuSencillo } from './MenuSencillo'
 import { SalirModoSencillo, VistaSeccion } from './VistaSeccion'
+import { useCierraDesde } from '../lib/useCierraDesde'
 import { useModoSencillo } from '../lib/modoSencillo'
 import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
 import { guardarCompacto, leerCompacto } from '../lib/preferenciasMenu'
@@ -183,6 +184,8 @@ export function AppShell() {
   const [cajonAbierto, setCajonAbierto] = useState(false)
   const cerrarCajon = () => cajon.current?.close()
   useAtrasCierra(cajonAbierto, cerrarCajon)
+  // Mensaje 98: al girar la tableta se queda solo el menú lateral; abierto sin verse, el deslizable bloquearía la pantalla.
+  useCierraDesde('(min-width: 64rem)', cerrarCajon)
   const hub = hubFor(session, tx)
   const hubName: BarName = { label: hub.label, narrow: hub.short }
   const barLabels: BarName[] = [...primary.map((it) => ({ label: it.short ?? it.label })), ...(rest.length ? [hubName] : [])]
@@ -263,7 +266,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 border-b border-line bg-bg/95 dark:bg-surface/95 backdrop-blur no-print">
           {/* Mensaje 89: sin franjas arriba. El aviso de la demo está al pie y «Campus virtual», en «Más»/«Configuración». */}
-          <div className="mx-auto flex max-w-6xl items-center gap-0 px-2 py-2 min-[400px]:gap-1 min-[400px]:px-3 sm:gap-1.5 sm:px-4">
+          <div className="mx-auto flex w-full tope-contenido items-center gap-0 px-2 py-2 min-[400px]:gap-1 min-[400px]:px-3 sm:gap-1.5 sm:margen-lateral">
             {/* Mensaje 32: menú deslizable del celular y la tableta, con los mismos grupos que la barra lateral */}
             <button
               ref={botonCajon}
@@ -284,10 +287,9 @@ export function AppShell() {
               <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={28} /></Link>
             </span>
             {/* Buscador global con filtros (escritorio y tableta: campo; celular: lupa) */}
-            <span className="hidden flex-1 md:block lg:hidden" aria-hidden="true" />
             {/* Mensaje 48: con solo campus no hay nada de gestión que buscar. */}
             {session.producto !== 'campus' ? <BuscadorGlobal /> : <span className="flex-1" aria-hidden="true" />}
-            <div className="ml-auto flex items-center gap-0 min-[400px]:gap-1 sm:gap-1.5 md:ml-0">
+            <div className="ml-auto flex items-center gap-0 min-[400px]:gap-1 sm:gap-1.5">
               <Link to="/notificaciones" className={`${BOTON_BARRA} relative inline-flex`} aria-label={notes > 0 ? tx.notificacionesSinLeer(notes) : tx.notificaciones}>
                 <Icon name="campana" />
                 {notes > 0 && <span className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-on-primary">{notes}</span>}
@@ -317,8 +319,8 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="contenido" tabIndex={-1} className={`outline-none ${sencillo ? '' : cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full max-w-6xl flex-1 px-4 ${sencillo ? 'pt-2' : 'pt-5'} pb-28 lg:pb-10`} key={location.pathname}>
-          <div className={sencillo ? 'mb-2 flex items-center justify-between gap-2' : 'contents'}>
+        <main id="contenido" tabIndex={-1} className={`outline-none ${sencillo ? '' : cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full tope-contenido flex-1 margen-lateral ${sencillo ? 'pt-2' : 'pt-5'} pb-28 lg:pb-10`} key={location.pathname}>
+          <div className={sencillo ? 'mb-2 flex flex-wrap items-center justify-between gap-x-2' : 'contents'}>
             <BotonVolver />
             <SalirModoSencillo />
           </div>
@@ -354,7 +356,7 @@ export function AppShell() {
             <Logo height={22} tone="auto" />
           </div>
         </main>
-        <footer className="mx-auto hidden w-full max-w-6xl px-4 pb-6 text-sm text-muted lg:block" data-aviso-pie>
+        <footer className="mx-auto hidden w-full tope-contenido margen-lateral pb-6 text-sm text-muted lg:block" data-aviso-pie>
           <span className="block">{brandingOf(db.meta).logo || !esDemo ? db.meta.school.name : tx.pieEdugrid}{esDemo ? tx.pieDemoLargo : ''}</span>
           <span className="mt-1 block">
             <Link to="/privacidad" className="font-semibold text-link underline">{esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}</Link>
@@ -432,7 +434,7 @@ export function AppShell() {
       {/* Navegación inferior (móvil y tableta): barra flotante de íconos; la sección activa muestra su nombre.
           Mensaje 87: el fondo es siempre la superficie del tema (opaca), igual en todas las secciones, perfiles y escuelas. */}
       <nav data-barra-inferior className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label={tx.navegacion}>
-        <ul className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
+        <ul className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 sm:max-w-xl rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
           {primary.map((it) => (
             <li key={it.to} className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center has-[[aria-current=page]]:min-w-0'}>
               <NavLink to={it.to} end={it.end} className={({ isActive }) => (sencillo ? botonSencillo(isActive) : pillClass(isActive))}>

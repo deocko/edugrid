@@ -26,7 +26,7 @@ export function BotonVolver() {
       data-volver
     >
       <Icon name="izquierda" size={18} className="shrink-0" />
-      <span className="truncate">{nombre ? t.panel.volverA(nombre) : t.panel.volver}</span>
+      <span className="line-clamp-2 text-left leading-tight">{nombre ? t.panel.volverA(nombre) : t.panel.volver}</span>
     </button>
   )
 }

@@ -188,7 +188,7 @@ function IdentityForm() {
 
   return (
     <Card title="Logo, nombre y colores">
-      <form onSubmit={(e) => void save(e)} className="grid gap-6 lg:grid-cols-2">
+      <form onSubmit={(e) => void save(e)} className="grid gap-6 medio:grid-cols-2">
         <div className="space-y-4">
           <Field label="Nombre de la escuela">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
           <Field label="Nombre corto" hint="Se usa en la pestaña del navegador y en espacios pequeños.">{(id) => <Input id={id} value={shortName} onChange={(e) => setShortName(e.target.value)} />}</Field>
@@ -242,9 +242,9 @@ function IdentityForm() {
           </div>
         </div>
 
-        {error && <div className="lg:col-span-2"><Notice tone="peligro">{error}</Notice></div>}
-        {ok && <div className="lg:col-span-2" role="status"><Notice tone="exito" icon="check">{ok}</Notice></div>}
-        <div className="flex flex-wrap justify-end gap-2 lg:col-span-2">
+        {error && <div className="medio:col-span-2"><Notice tone="peligro">{error}</Notice></div>}
+        {ok && <div className="medio:col-span-2" role="status"><Notice tone="exito" icon="check">{ok}</Notice></div>}
+        <div className="flex flex-wrap justify-end gap-2 medio:col-span-2">
           <Button variant="secundario" onClick={() => setDraft(DEFAULT_BRANDING)}>Usar colores de EDUGRID</Button>
           <Button type="submit" icon="check">Guardar marca</Button>
         </div>
@@ -297,7 +297,7 @@ function MenuForm() {
   }
   return (
     <Card title="Color del menú">
-      <form onSubmit={(e) => void guardar(e)} className="grid gap-6 lg:grid-cols-2" data-color-menu>
+      <form onSubmit={(e) => void guardar(e)} className="grid gap-6 medio:grid-cols-2" data-color-menu>
         <div className="space-y-4">
           <p className="text-sm text-muted">Elige el color del menú lateral. Se aplica a toda la escuela, también en modo sencillo. La barra de abajo del celular no cambia.</p>
           <fieldset>
@@ -332,7 +332,7 @@ function MenuForm() {
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3 lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-end gap-3 medio:col-span-2">
           <span role="status" aria-live="polite">{ok && <Badge tone="exito">Guardado: {ok}</Badge>}</span>
           <Button type="submit" icon="check" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar menú'}</Button>
         </div>

@@ -41,8 +41,8 @@ export function CobroSettings() {
     <>
       <PageHeader title="Cobro" subtitle="Cómo pueden pagar las familias. El dinero llega a la cuenta de la escuela, nunca a EDUGRID." />
       {ok && <div className="mb-4" role="status"><Notice tone="exito" icon="check">{ok}</Notice></div>}
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card title="Formas de pago" className="h-fit lg:col-span-3">
+      <div className="grid gap-4 medio:grid-cols-5">
+        <Card title="Formas de pago" className="h-fit medio:col-span-3">
           <ul className="divide-y divide-line" data-metodos-cobro>
             {METODOS_COBRO.map((m) => {
               const faltaBanco = requiereBanco(m) && !banco
@@ -70,7 +70,7 @@ export function CobroSettings() {
             </div>
           )}
         </Card>
-        <div className="space-y-4 lg:col-span-2">
+        <div className="space-y-4 medio:col-span-2">
           <Card title={`Alumnado de ${quienes}`}>
             <Switch
               checked={cfg.alumnosPagan}

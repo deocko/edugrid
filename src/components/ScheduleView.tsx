@@ -32,7 +32,7 @@ export function ScheduleView({ db, slots, show }: { db: Database; slots: Schedul
   // Mensaje 88: en modo sencillo se ven las clases de hoy (en fin de semana, toda la semana).
   const hoyHabil = today >= 1 && today <= 5
   return (
-    <div className="grid gap-3 md:grid-cols-5">
+    <div className="grid gap-3 medio:grid-cols-3 amplio:grid-cols-5">
       {[1, 2, 3, 4, 5].map((d) => {
         const list = slots.filter((s) => s.day === d).sort((a, b) => a.start.localeCompare(b.start))
         return (

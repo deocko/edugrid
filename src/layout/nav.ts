@@ -118,12 +118,16 @@ const ADMIN_SETTINGS: SettingsDef[] = [
   { to: '/admin/lugares-qr', icon: 'qr', color: 'verde' },
   { to: '/admin/permisos', icon: 'escudo', color: 'morado' },
   { to: '/admin/respaldo', icon: 'nube', color: 'turquesa' },
+  { to: '/admin/entradas', icon: 'camara', color: 'turquesa' },
   { to: '/admin/suscripcion', icon: 'tarjeta', color: 'azul' },
   { to: '/admin/bitacora', icon: 'bitacora', color: 'gris' },
   { to: '/privacidad', icon: 'candado', color: 'turquesa' },
 ]
 
-/** Lo que no cabe en la barra inferior del celular, en tarjetas: docente, familia y alumno. */
+/**
+ * Lo que no cabe en la barra inferior del celular, en tarjetas: docente, familia y alumno. Mensaje 98: todo lo que está
+ * en el menú lateral y no en la barra está aquí, para no perder nada al pasar de un menú a otro.
+ */
 const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
   docente: [
     { to: '/perfil', icon: 'persona', color: 'azul' },
@@ -132,11 +136,15 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
     { to: '/avisos', icon: 'avisos', color: 'naranja' },
     { to: '/docente/tareas', icon: 'tareas', color: 'rosa' },
     { to: '/docente/horario', icon: 'horario', color: 'turquesa' },
+    { to: '/docente/chat', icon: 'chat', color: 'azul' },
+    { to: '/docente/novedades', icon: 'camara', color: 'rosa' },
+    { to: '/docente/entradas', icon: 'qr', color: 'verde' },
     { to: '/ajustes/notificaciones', icon: 'campana', color: 'ambar' },
     { to: '/privacidad', icon: 'candado', color: 'gris' },
   ],
   familia: [
     { to: '/perfil', icon: 'persona', color: 'azul' },
+    { to: '/avisos', icon: 'avisos', color: 'verde' },
     { to: '/familia/calendario', icon: 'calendario', color: 'naranja' },
     { to: '/familia/pagos', icon: 'pagos', color: 'ambar' },
     { to: '/familia/tarjetas', icon: 'tarjeta', color: 'morado' },
@@ -145,6 +153,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
   ],
   alumno: [
     { to: '/perfil', icon: 'persona', color: 'morado' },
+    { to: '/alumno/calificaciones', icon: 'calificaciones', color: 'rosa' },
     { to: '/alumno/qr', icon: 'qr', color: 'azul' },
     { to: '/alumno/pagos', icon: 'pagos', color: 'ambar' },
     { to: '/avisos', icon: 'avisos', color: 'naranja' },

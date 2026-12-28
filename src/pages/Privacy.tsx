@@ -9,7 +9,7 @@ export function Privacy() {
   useTituloPagina(esDemo ? 'Aviso de ejemplo (demo)' : 'Aviso de privacidad')
   return (
     <div className={session ? '' : 'min-h-dvh bg-bg px-4 py-6 pb-24'}>
-      <div className="mx-auto max-w-3xl">
+      <div className={session ? '' : 'mx-auto max-w-3xl'}>
         {!session && (
           <div className="mb-6 flex items-center justify-between gap-3">
             <Link to="/" aria-label="EDUGRID, ir al inicio" className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} /></Link>
@@ -23,7 +23,7 @@ export function Privacy() {
         <p className="mt-1 flex flex-wrap items-center gap-2 text-muted">
           <DemoBadge /> Texto de ejemplo para la demo. Cada escuela debe publicar su propio aviso con apoyo legal.
         </p>
-        <Card className="mt-5 space-y-4 text-ink">
+        <Card className={`mt-5 space-y-4 text-ink ${session ? 'amplio:columns-2 amplio:gap-10 [&>section]:break-inside-avoid' : ''}`}>
           <section>
             <h2 className="font-bold text-heading">¿Quién cuida tus datos?</h2>
             <p>El Colegio Demo EDUGRID (escuela ficticia) es responsable de los datos personales del alumnado, las familias y el personal. EDUGRID es la plataforma que la escuela usa para guardarlos de forma segura.</p>

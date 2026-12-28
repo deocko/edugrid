@@ -71,7 +71,7 @@ export function PushSettings() {
   return (
     <>
       <PageHeader title="Notificaciones" subtitle="Avisos en tu celular, aunque la app esté cerrada." />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="grid gap-4 medio:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <Card title="En este dispositivo">
           <div className="space-y-4" data-push-soporte={esDemo ? 'demo' : soporte}>
             <p className="text-sm">Te avisamos en el celular cuando haya entradas, salidas, avisos o mensajes.</p>

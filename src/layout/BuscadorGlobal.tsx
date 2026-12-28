@@ -6,6 +6,7 @@ import { useIdioma } from '../lib/idioma'
 import type { SubjectColor } from '../data/types'
 import { useApp } from '../state/context'
 import { useAtrasCierra } from '../lib/regreso'
+import { useCierraDesde } from '../lib/useCierraDesde'
 
 /** Ícono y tono pastel (paleta accesible de materias) de cada tipo de resultado. */
 const ESTILO: Record<TipoBusqueda, { icon: IconName; color: SubjectColor }> = {
@@ -59,10 +60,11 @@ export function BuscadorGlobal() {
   }
 
   useAtrasCierra(hojaAbierta, cerrarHoja)
+  useCierraDesde('(min-width: 48rem)', cerrarHoja)
 
   return (
     <>
-      <div className="relative hidden min-w-0 flex-1 md:block md:max-w-md lg:max-w-xl" data-buscador="barra">
+      <div className="relative hidden min-w-0 flex-1 md:block lg:max-w-xl" data-buscador="barra">
         <PanelBusqueda modo="barra" campo={campo} />
       </div>
       <button type="button" onClick={abrirHoja} className={`${BOTON_BARRA} inline-flex md:hidden`} aria-label={tx.abrir} aria-haspopup="dialog" data-buscador-lupa>

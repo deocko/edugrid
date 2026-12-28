@@ -87,13 +87,13 @@ export function Inicio() {
               </span>
               <span aria-hidden="true" className="h-1 w-10 rounded-full bg-[#0e8fa0] sm:w-24 dark:bg-[#35c5d9]" />
             </h2>
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-inicio-tarjetas>
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-inicio-tarjetas>
               {TARJETAS.map((c) => (
                 <li key={c.id} className="flex min-w-0">
                   <Link
                     to={rutaModulo(c.id)}
                     aria-label={I.verModulo(I.tarjetas[c.id])}
-                    className={`${c.color} card-tint flex min-w-0 flex-1 cursor-pointer items-start gap-4 rounded-2xl border p-5 text-inherit no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}
+                    className={`${c.color} card-tint flex min-w-0 flex-1 cursor-pointer items-start gap-4 rounded-2xl border p-5 xl:gap-3 xl:p-4 text-inherit no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg`}
                     data-inicio-tarjeta={c.id}
                   >
                     {/* Ícono de línea en el color del módulo, sin pastilla (Mensaje 44). Mensaje 62: contenido arriba para que
@@ -104,7 +104,7 @@ export function Inicio() {
                       <p className="mt-1 text-sm leading-snug text-ink" data-inicio-descripcion>{I.modulos[c.id].descripcion}</p>
                       <span aria-hidden="true" className="mt-3 block h-1.5 w-full max-w-24 rounded-full bg-[var(--s)]" />
                     </div>
-                    <Icon name="derecha" size={28} className="shrink-0 self-center text-[var(--s-ink)]" />
+                    <Icon name="derecha" size={24} className="shrink-0 self-center text-[var(--s-ink)]" />
                   </Link>
                 </li>
               ))}

@@ -206,7 +206,7 @@ export function ScanPage() {
   return (
     <>
       <PageHeader title="Entradas y salidas" subtitle="Escanea la credencial QR. La primera lectura del día es la entrada; la siguiente, la salida. La familia recibe un aviso en ese momento." />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 medio:grid-cols-2">
         <Card title="Escanear">
           <div className="relative mb-3 aspect-[4/3] overflow-hidden rounded-xl bg-navy">
             <video ref={videoRef} className={`size-full object-cover ${cam === 'activa' ? '' : 'hidden'}`} muted playsInline aria-label="Vista de la cámara" />

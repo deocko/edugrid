@@ -115,8 +115,8 @@ function ListaCursos() {
         actions={usuariosCampus(session) ? <LinkButton to={RUTA_USUARIOS_CAMPUS} variant="secundario" icon="alumnos">Usuarios del campus</LinkButton> : undefined}
       />
       <AvisoCampusDemo />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className={`grid h-fit gap-4 ${puedeCrear ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+      <div className="grid gap-4 medio:grid-cols-3">
+        <div className={`grid h-fit gap-4 ${puedeCrear ? 'medio:col-span-2' : 'medio:col-span-3'}`}>
           {hijos.length > 1 && (
             <Tabs label="Hija o hijo" value={hijo?.id ?? ''} onChange={setHijoId} options={hijos.map((h) => ({ value: h.id, label: h.firstName }))} />
           )}
@@ -277,8 +277,8 @@ function DetalleCurso() {
           <Notice tone="info" icon="ojo">Vista de consulta para la familia{alumno ? ` de ${studentName(alumno)}` : ''}: las tareas las entrega la alumna o el alumno con su cuenta.</Notice>
         </div>
       )}
-      <div className={`grid gap-4 ${editor ? 'lg:grid-cols-3' : ''}`}>
-        <div className={`grid h-fit gap-4 ${editor ? 'lg:col-span-2' : ''}`}>
+      <div className={`grid gap-4 ${editor ? 'medio:grid-cols-3' : ''}`}>
+        <div className={`grid h-fit gap-4 ${editor ? 'medio:col-span-2' : ''}`}>
           <Card title={`Materiales (${materiales.length})`}>
             {materiales.length === 0 ? (
               <p className="text-sm text-muted">{editor ? 'Agrega el primer material: un enlace de video, un PDF o una imagen, o un texto.' : 'Tu maestra o maestro todavía no comparte materiales.'}</p>

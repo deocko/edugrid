@@ -173,8 +173,8 @@ export function HomeworkPage() {
   return (
     <>
       <PageHeader title="Tareas" subtitle="Lo que dejes aquí lo ven el alumnado y sus familias. Aquí también revisas sus entregas." actions={sencillo && !creando ? <Button icon="mas" onClick={() => setCreando(true)}>Nueva tarea</Button> : undefined} />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div data-extra={creando ? undefined : ''} className="lg:order-2"><Card title="Nueva tarea" className="h-fit">
+      <div className="grid gap-4 medio:grid-cols-3">
+        <div data-extra={creando ? undefined : ''} className="medio:order-2"><Card title="Nueva tarea" className="h-fit">
           <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
             <Field label="Grupo y materia">
               {(id) => (
@@ -191,7 +191,7 @@ export function HomeworkPage() {
             <Button type="submit" icon="mas" className="w-full">Publicar tarea</Button>
           </form>
         </Card></div>
-        <Card title="Tareas publicadas" className="lg:col-span-2 lg:order-1">
+        <Card title="Tareas publicadas" className="medio:col-span-2 medio:order-1">
           {list.length === 0 ? (
             <EmptyState icon="tareas" title="Aún no dejas tareas">Las tareas que dejes a este grupo aparecerán aquí con su fecha de entrega.</EmptyState>
           ) : (

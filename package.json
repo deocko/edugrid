@@ -23,6 +23,7 @@
     "prueba:campus-demo": "node scripts/e2e-mensaje-89.mjs",
     "prueba:menu": "node scripts/e2e-mensaje-95.mjs",
     "prueba:hijos": "node scripts/e2e-mensaje-91.mjs",
+    "prueba:ancho": "node scripts/e2e-mensaje-98.mjs",
     "prueba:colores": "esbuild scripts/prueba-mensaje-83.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-83.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-83.mjs && esbuild scripts/prueba-mensaje-95.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-95.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-95.mjs",
     "prueba:etiquetas": "node scripts/e2e-mensaje-94.mjs",
     "build:servidor": "EDUGRID_CON_API=1 vite build && EDUGRID_CON_API=1 node scripts/prerender-inicio.mjs",

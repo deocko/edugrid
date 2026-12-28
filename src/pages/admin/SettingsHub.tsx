@@ -26,7 +26,7 @@ export function SettingsHub() {
       <PageHeader title={hub.title} subtitle={hub.subtitle} />
       <InterruptorSencillo />
       <InterruptorCampusDemo />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 amplio:grid-cols-4 ancho:grid-cols-5">
         {hub.items.map((it) => (
           <li key={it.to} data-extra={ESENCIAL.includes(it.to) ? undefined : ''}>
             <Link

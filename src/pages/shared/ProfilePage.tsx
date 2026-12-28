@@ -62,7 +62,7 @@ export function ProfilePage() {
       <PageHeader title="Mi perfil" subtitle={esDemo ? 'Tu avatar y tus datos de contacto. Los cambios se guardan en esta demo.' : 'Tu avatar y tus datos de contacto.'} />
       <InterruptorSencillo />
       <InterruptorCampusDemo />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_1fr]">
+      <div className="grid gap-4 medio:grid-cols-[minmax(0,20rem)_1fr]">
         <Card title="Tu avatar">
           <div className="flex flex-col items-center text-center">
             <Avatar name={p.name} src={p.avatar} size={120} />

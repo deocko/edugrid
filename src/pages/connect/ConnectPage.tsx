@@ -62,7 +62,7 @@ export function ConnectPage() {
               : 'Aquí aparecerán los mensajes de sus maestras y maestros para el grupo de tu hija o hijo.'}
         </EmptyState>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 ancho:grid-cols-2">
           {list.map((a) => {
             const read = isRead(a)
             const recipients = recipientsOf(db, a)
@@ -70,7 +70,7 @@ export function ConnectPage() {
             const author = canWrite && (session.role === 'admin' || a.authorId === session.personId)
             return (
               <li key={a.id}>
-                <Card as="article" className={`tarjeta-tocable ${!read && !canWrite ? 'border-l-4 border-l-primary' : ''}`}>
+                <Card as="article" className={`tarjeta-tocable h-full ${!read && !canWrite ? 'border-l-4 border-l-primary' : ''}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h2 className="text-lg font-bold text-heading"><TituloEnlace to={rutaAviso(a.id)}>{a.title}</TituloEnlace></h2>
