@@ -29,7 +29,7 @@ jobs:
       - run: npm run lint
       - name: API y base de datos (Postgres en memoria con PGlite)
         run: npm run prueba:api
-      - name: Colores del manual y contraste de los tokens y de los menús (Mensajes 83, 95 y 97)
+      - name: Colores del manual y contraste de los tokens y del menú (Mensajes 83 y 95)
         run: npm run prueba:colores
       - name: Cada tarjeta tiene destino y su perfil lo puede abrir (Mensaje 86)
         run: npm run prueba:destinos
@@ -38,7 +38,7 @@ jobs:
       - run: npm run build
       - name: Datos estructurados y favicon generados (Mensaje 75)
         run: npm run prueba:marca-google
-      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro (Mensajes 86 a 97)
+      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro (Mensajes 86 a 95)
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1
           npx vite preview --port 4186 --strictPort &
