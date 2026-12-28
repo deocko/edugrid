@@ -39,8 +39,8 @@ export function ChatPage() {
         subtitle={session.role === 'familia' ? 'Escribe directo a las maestras y maestros de tus hijas e hijos.' : 'Conversaciones con las familias de tus grupos.'}
         actions={<Button icon="chat" onClick={() => setCreating(true)}>Nueva conversación</Button>}
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Card className={open ? 'hidden lg:block' : ''} title="Conversaciones">
+      <div className="grid gap-4 medio:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <Card className={open ? 'hidden medio:block' : ''} title="Conversaciones">
           {threads.length === 0 ? (
             <EmptyState icon="chat" title="Aún no tienes conversaciones" action={<Button variant="secundario" onClick={() => setCreating(true)}>Empezar una</Button>} />
           ) : (
@@ -53,8 +53,8 @@ export function ChatPage() {
                     <button type="button" onClick={() => abrir(t.id)} aria-current={open?.id === t.id} className={`flex w-full items-center gap-3 rounded-xl p-2 text-left ${open?.id === t.id ? 'bg-info-bg' : 'hover:bg-surface-2'}`}>
                       <Avatar name={name} size={40} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-heading">{name}</span>
-                        <span className="block truncate text-xs text-muted">{about}{last ? ` · ${last.text}` : ''}</span>
+                        <span className="block leading-tight font-semibold text-heading">{name}</span>
+                        <span className="block truncate text-xs text-muted" data-vista-previa="">{about}{last ? ` · ${last.text}` : ''}</span>
                       </span>
                       {n > 0 && <span className="rounded-full bg-primary px-2 text-xs font-bold text-on-primary" aria-label={`${n} sin leer`}>{n}</span>}
                     </button>
@@ -67,7 +67,7 @@ export function ChatPage() {
         {open ? (
           <Conversation key={open.id} thread={open} title={title(open)} onBack={() => (desdeLista ? navigate(-1) : setParams({}, { replace: true }))} />
         ) : (
-          <Card className="hidden lg:block"><EmptyState icon="chat" title="Elige una conversación">O empieza una nueva con el botón de arriba.</EmptyState></Card>
+          <Card className="hidden medio:block"><EmptyState icon="chat" title="Elige una conversación">O empieza una nueva con el botón de arriba.</EmptyState></Card>
         )}
       </div>
       <Modal open={creating} onClose={() => setCreating(false)} title="Nueva conversación">
@@ -120,7 +120,7 @@ function Conversation({ thread, title, onBack }: { thread: ChatThread; title: { 
   return (
     <section className="flex min-h-[28rem] min-w-0 flex-col rounded-2xl border border-line bg-surface" aria-label={`Conversación con ${title.name}`}>
       <header className="flex items-center gap-3 border-b border-line p-3 sm:p-4">
-        <Button variant="fantasma" icon="izquierda" onClick={onBack} className="lg:hidden" aria-label="Volver a conversaciones" />
+        <Button variant="fantasma" icon="izquierda" onClick={onBack} className="medio:hidden" aria-label="Volver a conversaciones" />
         <Avatar name={title.name} size={40} />
         <div className="min-w-0">
           <h2 className="truncate font-bold text-heading">{title.name}</h2>

@@ -27,10 +27,10 @@ export function AccesosRapidos({ titulo, items, grande = false, className = '' }
   return (
     <section aria-label={titulo} className={className} data-accesos-rapidos>
       <h2 className="mb-2 text-sm font-bold text-muted">{titulo}</h2>
-      <ul className={`grid grid-cols-2 gap-3 ${grande ? 'xl:grid-cols-4' : 'lg:grid-cols-4'}`}>
+      <ul className="grid grid-cols-2 gap-3 amplio:grid-cols-4">
         {items.map((it) => {
           const clase = `subj-${it.color} group relative isolate flex h-full overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--s)_24%,var(--c-line))] bg-[var(--s-card)] text-left no-underline shadow-sm transition hover:shadow-md hover:ring-1 hover:ring-[var(--s)] ${
-            grande ? 'min-h-44 flex-col p-4 sm:p-5' : 'items-center gap-3 p-3 sm:p-4'
+            grande ? 'min-h-44 flex-col p-3 min-[421px]:p-4 sm:p-5' : 'flex-col items-start gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4 amplio:gap-2 amplio:p-3 ancho:gap-3 ancho:p-4'
           }`
           const contenido = (
             <>
@@ -43,7 +43,7 @@ export function AccesosRapidos({ titulo, items, grande = false, className = '' }
                 <Icon name={it.icon} size={grande ? 24 : 22} />
               </span>
               <span className={`min-w-0 ${grande ? 'mt-3 flex flex-1 flex-col' : 'flex-1'}`}>
-                <span className={`flex items-center gap-2 font-bold text-heading ${grande ? 'text-lg' : 'text-base'}`}>
+                <span className={`flex items-center gap-2 font-bold text-heading ${grande ? 'text-lg max-[420px]:text-base max-[375px]:text-sm' : 'text-base max-[420px]:text-[0.9375rem]'}`}>
                   <span className="min-w-0">{it.label}</span>
                   {!!it.contador && it.contador > 0 && (
                     <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--s-ink)] px-1.5 text-xs font-bold text-surface">
@@ -55,7 +55,7 @@ export function AccesosRapidos({ titulo, items, grande = false, className = '' }
                 {grande && it.valor !== undefined && <span className="mt-1 block text-[var(--s-ink)]">{it.valor}</span>}
                 {it.description && <span className={`block text-sm text-muted ${grande ? 'mt-auto pt-2' : ''}`}>{it.description}</span>}
               </span>
-              {!grande && <Icon name="derecha" size={18} className="hidden text-muted group-hover:text-link sm:block" />}
+              {!grande && <Icon name="derecha" size={18} className="hidden text-muted group-hover:text-link sm:block amplio:hidden ancho:block" />}
             </>
           )
           return (

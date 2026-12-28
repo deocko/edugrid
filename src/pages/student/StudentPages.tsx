@@ -94,13 +94,13 @@ export function StudentHome() {
       <PageHeader title={simple ? `¡Hola, ${me.firstName}!` : `Hola, ${me.firstName}`} subtitle={groupLabel(db, me.groupId)} />
       <TarjetasAlumno />
       {!simple && (
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="mb-4 grid grid-cols-2 gap-3 medio:grid-cols-3">
           <Stat label="Promedio 1er trimestre" value={formatAverage(avg)} icon="calificaciones" tone="info" progress={avg === null ? undefined : avg / 10} to="/alumno/calificaciones" action="Ver boleta" />
           <Stat label="Asistencia" value={`${att.rate}%`} hint={`${att.list.length} días registrados`} icon="asistencia" tone="exito" progress={att.rate / 100} details={<AttendanceList db={db} studentId={me.id} limit={30} />} />
           <Stat label="Faltas" value={att.falta} hint={att.retardo ? `y ${att.retardo} ${att.retardo === 1 ? 'retardo' : 'retardos'}` : undefined} icon="alerta" tone="aviso" action="Ver fechas" details={<StatList rows={att.list.filter((a) => a.status !== 'presente').map((a) => ({ key: a.id, label: formatDate(a.date), value: ATT_LABEL[a.status] }))} empty="No tienes faltas ni retardos. ¡Muy bien!" />} />
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 medio:grid-cols-2">
         <Card title={`Tus clases del ${DAYS[day]?.toLowerCase()}`}>
           {classes.length === 0 && <EmptyState icon="horario" title={`Aún no hay clases registradas para el ${DAYS[day]?.toLowerCase()}`}>Cuando la escuela cargue tu horario, aquí verás tus clases del día.</EmptyState>}
           <ul className={simple ? 'space-y-2' : 'divide-y divide-line'}>
@@ -116,7 +116,7 @@ export function StudentHome() {
           <HomeworkList limit={simple ? 3 : 5} />
         </Card>
         <PagosAlumno />
-        <Card title="Avisos" className="lg:col-span-2" action={<Link to="/avisos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
+        <Card title="Avisos" className="medio:col-span-2" action={<Link to="/avisos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
           {news.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay avisos de la escuela.</p>}
           <ul className="divide-y divide-line">
             {news.map((a) => (
@@ -169,7 +169,7 @@ function TarjetasAlumno() {
   const fecha = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
   const avg = averageFor(db, me.id, 'p1')
   const evals = db.gradeRecords.filter((g) => g.studentId === me.id).length
-  const grande = 'block text-2xl leading-tight font-extrabold'
+  const grande = 'block text-2xl leading-tight font-extrabold max-[420px]:text-xl'
   return (
     <AccesosRapidos
       grande
@@ -184,7 +184,7 @@ function TarjetasAlumno() {
           valor: sig ? (
             <>
               <span className="block text-xs font-bold tracking-wide uppercase">{titulo}</span>
-              <span className={`${grande} truncate`} data-siguiente-clase>{subjectName(db, sig.subjectId)}</span>
+              <span className={`${grande} text-balance`} data-siguiente-clase>{subjectName(db, sig.subjectId)}</span>
               <span className="block text-sm font-semibold">{sig.start} – {sig.end}</span>
             </>
           ) : (
@@ -238,7 +238,7 @@ function PagosAlumno() {
   if (!me || !db.charges.some((c) => c.studentId === me.id)) return null
   const bal = studentBalance(db, me.id)
   return (
-    <Card title={ac.pagosTitulo} className="lg:col-span-2" action={<Link to="/alumno/pagos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">{t.panel.menu['/alumno/pagos'].label}</Link>}>
+    <Card title={ac.pagosTitulo} className="medio:col-span-2" action={<Link to="/alumno/pagos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">{t.panel.menu['/alumno/pagos'].label}</Link>}>
       <p className={`m-0 text-sm font-semibold ${bal.overdue > 0 ? 'text-danger' : bal.balance > 0 ? 'text-heading' : 'text-success'}`} data-estado-pagos>
         {bal.balance > 0 ? ac.saldo(formatMoney(bal.balance)) : ac.alCorriente}
       </p>

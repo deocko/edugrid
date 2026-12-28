@@ -70,15 +70,15 @@ export function Families() {
         {list.length === 0 ? (
           <EmptyState icon="hijo" title={q.trim() ? 'No encontramos familias con esa búsqueda' : sinFirma ? 'Todas las familias ya firmaron' : 'Aún no hay familias registradas'}>{sinFirma && !q.trim() ? 'Quita el filtro para ver todas las familias.' : q.trim() ? 'Prueba con otro nombre, teléfono o el nombre de su hija o hijo.' : 'Da de alta a la madre, padre, tutora o tutor, o impórtalos desde Excel.'}</EmptyState>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line ancho:grid ancho:grid-cols-2 ancho:gap-x-12">
             {list.slice(0, 80).map(({ g, kids }) => (
               <li key={g.id} className="flex flex-wrap items-center gap-3 py-3">
                 <PersonAvatarButton table="guardians" id={g.id} name={`${g.firstName} ${g.lastName}`} photo={g.photo} profilePhoto={g.profilePhoto} size={40} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-48">
                   <p className="font-semibold text-heading">{g.firstName} {g.lastName} <span className="font-normal text-muted">· {g.relation}</span></p>
-                  <p className="text-sm text-muted">{g.phone}{g.email ? ` · ${g.email}` : ''}</p>
+                  <p className="text-sm wrap-anywhere text-muted">{g.phone}{g.email ? ` · ${g.email}` : ''}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-1">
-                    {kids.length === 0 ? <Badge tone="aviso">Sin hijas ni hijos vinculados</Badge> : kids.map((k) => <Link key={k.id} to={`/alumnos/${k.id}`} className="inline-flex min-h-11 items-center no-underline" aria-label={`Expediente de ${studentName(k)}`}><Badge tone="info">{k.firstName} · {groupLabel(db, k.groupId)}</Badge></Link>)}
+                    {kids.length === 0 ? <Badge tone="aviso">Sin hijas ni hijos vinculados</Badge> : kids.map((k) => <Link key={k.id} to={`/alumnos/${k.id}`} className="inline-flex min-h-11 items-center no-underline [&>span]:whitespace-normal" aria-label={`Expediente de ${studentName(k)}`}><Badge tone="info">{k.firstName} · {groupLabel(db, k.groupId)}</Badge></Link>)}
                     {!g.consentAt && <Badge tone="aviso">Falta consentimiento</Badge>}
                   </p>
                 </div>

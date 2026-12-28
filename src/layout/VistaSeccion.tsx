@@ -25,7 +25,7 @@ export function VistaSeccion({ children }: { children: ReactNode }) {
   }
   return (
     <VistaContext.Provider value={{ sencillo, esencial, alternar }}>
-      <div data-esencial={esencial ? '' : undefined}>{children}</div>
+      <div data-esencial={esencial ? '' : undefined} className="@container/contenido">{children}</div>
     </VistaContext.Provider>
   )
 }

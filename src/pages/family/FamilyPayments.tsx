@@ -199,7 +199,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
         </Card>
       )}
       {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnado vinculado">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijas e hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 medio:grid-cols-2">
         {kids.map((k) => {
           const bal = studentBalance(db, k.id)
           const pending = studentCharges(db, k.id).filter((c) => c.balance > 0)

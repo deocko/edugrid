@@ -60,17 +60,19 @@ function InicioSencillo() {
       </li>
     )
   }
-  const rejilla = 'grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4'
+  const sueltos = lista.filter((e) => !deHijo(e))
+  // Mensaje 98: con dos botones (familia) se reparten todo el ancho; con cuatro, en web van en un solo renglón.
+  const rejilla = `grid grid-cols-2 gap-3 sm:gap-4 ${sueltos.length > 2 ? 'amplio:grid-cols-4' : ''}`
 
   return (
     <div data-inicio-sencillo>
       <h1 className="mb-4 text-2xl font-bold text-heading">{tx.hola(nombreDePila(session.name))}</h1>
       <ConsentimientoFamilia />
       <section aria-label={tx.esencial}>
-        <ul className={rejilla}>{lista.filter((e) => !deHijo(e)).map(boton)}</ul>
+        <ul className={rejilla}>{sueltos.map(boton)}</ul>
         {/* Mensaje 91: la calificación y la asistencia de cada hija o hijo se abren desde su tarjeta, que empieza cerrada (Mensaje 92). */}
         {hijos.length > 0 && (
-          <ul className="mt-5 space-y-4" aria-label={t.panel.accesos.familia.hijos}>
+          <ul className={`mt-5 grid grid-cols-1 gap-4 ${hijos.length > 1 ? 'items-start medio:grid-cols-2' : ''}`} aria-label={t.panel.accesos.familia.hijos}>
             {hijos.map((k, i) => (
               <li key={k.id}>
                 <TarjetaHijo alumno={k} indice={i} sencilla />

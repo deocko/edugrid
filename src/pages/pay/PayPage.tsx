@@ -123,7 +123,7 @@ function Debts() {
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-extra="">
+      <div className="mb-4 grid grid-cols-2 gap-3 amplio:grid-cols-4" data-extra="">
         <Stat label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" action="Ver por alumna o alumno" details={<StatList rows={[...rows].sort((a, b) => b.overdue - a.overdue).map((r) => ({ key: r.student.id, label: studentName(r.student), value: formatMoney(r.overdue), to: `/pagos/estado/${r.student.id}` }))} empty="No hay adeudos vencidos." />} />
         <Stat label="Estudiantes con atraso" value={rows.length} hint={`de ${plural(db.students.filter((s) => s.status === 'activo').length, 'estudiante', 'estudiantes')}`} icon="alumnos" tone="aviso" progress={rows.length / Math.max(1, db.students.filter((s) => s.status === 'activo').length)} details={<StatList rows={rows.map((r) => ({ key: r.student.id, label: studentName(r.student), value: groupLabel(db, r.student.groupId), to: `/pagos/estado/${r.student.id}` }))} empty="Todas las familias están al corriente." />} />
         <Stat label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`de ${formatMoney(monthExpected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={monthPayments.map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: rutaPago(db, p) }))} empty="Aún no hay pagos este mes." />} />
@@ -433,8 +433,8 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-5">
-      <Card title="Registrar pago" className="h-fit lg:col-span-3">
+    <div className="grid gap-4 medio:grid-cols-5">
+      <Card title="Registrar pago" className="h-fit medio:col-span-3">
         <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
           <Field label="Alumna o alumno">{(id) => <StudentSelect id={id} value={studentId} onChange={(v) => { setStudentId(v); setChargeId(''); setDone(null) }} />}</Field>
           {studentId && pending.length === 0 && <Notice tone="exito" icon="check">No tiene cargos pendientes.</Notice>}
@@ -515,7 +515,7 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
           </div>
         </form>
       </Card>
-      <Card title="Últimos pagos" className="h-fit lg:col-span-2">
+      <Card title="Últimos pagos" className="h-fit medio:col-span-2">
         <ul className="divide-y divide-line">
           {recent.map((p) => <li key={p.id}><FilaPago pago={p} /></li>)}
         </ul>
@@ -582,8 +582,8 @@ function Charges({ initialStudent }: { initialStudent: string }) {
   const recent = [...db.charges].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8)
 
   return (
-    <div className="grid gap-4 lg:grid-cols-5">
-      <Card title="Nuevo cargo" className="h-fit lg:col-span-3">
+    <div className="grid gap-4 medio:grid-cols-5">
+      <Card title="Nuevo cargo" className="h-fit medio:col-span-3">
         <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
           <Field label="Alumna o alumno">{(id) => <StudentSelect id={id} value={studentId} onChange={setStudentId} />}</Field>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -602,7 +602,7 @@ function Charges({ initialStudent }: { initialStudent: string }) {
           <div className="flex justify-end"><Button type="submit" icon="mas">Generar cargo</Button></div>
         </form>
       </Card>
-      <div className="space-y-4 lg:col-span-2">
+      <div className="space-y-4 medio:col-span-2">
         <Card title="Colegiatura del mes">
           <p className="text-sm">Genera la <strong>{bulkDesc.toLowerCase()}</strong> para todo el alumnado activo con la tarifa de su nivel. Vence el {formatDate(bulkDue)}.</p>
           <Button className="mt-3 w-full" variant="secundario" icon="mas" onClick={() => void bulk()}>Generar para todos</Button>
@@ -671,8 +671,8 @@ function Concepts() {
     if (paraColegiatura) setParams({ vista: 'conceptos' }, { replace: true })
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Conceptos de cobro" className="lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <Card title="Conceptos de cobro" className="medio:col-span-2">
         {db.concepts.length === 0 ? (
           <EmptyState icon="pagos" title="Aún no hay conceptos de cobro">Crea uno con «Nuevo concepto» (por ejemplo, la colegiatura mensual con su monto) para poder generar cargos.</EmptyState>
         ) : (

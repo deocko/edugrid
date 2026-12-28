@@ -26,7 +26,7 @@ export function SettingsHub() {
       <PageHeader title={hub.title} subtitle={hub.subtitle} />
       <InterruptorSencillo />
       <InterruptorCampusDemo />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 amplio:grid-cols-4 ancho:grid-cols-5">
         {hub.items.map((it) => (
           <li key={it.to} data-extra={ESENCIAL.includes(it.to) ? undefined : ''}>
             <Link
@@ -42,7 +42,7 @@ export function SettingsHub() {
               <span className="inline-flex size-10 items-center justify-center rounded-xl bg-surface text-[var(--s-ink)] shadow-sm ring-1 ring-[color-mix(in_srgb,var(--s)_25%,transparent)]">
                 <Icon name={it.icon} size={22} />
               </span>
-              <span className="font-bold leading-tight">{it.label}</span>
+              <span className="font-bold leading-tight max-[420px]:text-sm">{it.label}</span>
               <span className="max-w-[85%] text-xs text-muted" data-extra="">{it.description}</span>
               {it.to === '/avisos' && unread > 0 && (
                 <span className="absolute top-3 right-3 rounded-full bg-cyan px-2 text-xs font-bold text-navy" aria-label={t.panel.sinLeer(unread)}>{unread}</span>

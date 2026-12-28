@@ -3,6 +3,36 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Mensaje 88: ajustes puntuales del modo sencillo (`sencillo:grid-cols-2`). */
 @custom-variant sencillo (&:where(.modo-sencillo *));
+/*
+  Mensaje 98: las columnas de cada pantalla dependen del ancho que le queda al contenido (VistaSeccion), no del de la
+  ventana: una tableta vertical con barra abajo y una horizontal con menú lateral dejan casi el mismo espacio. Los cortes
+  van en rem, así que con letra más grande hay menos columnas. Dentro de la app se usan estos en lugar de `lg:` y `xl:`.
+    medio: dos o tres columnas (tableta) · amplio: cuatro (web) · ancho: pantallas grandes, listas en columnas.
+*/
+@custom-variant medio {
+  @container contenido (width >= 42rem) {
+    @slot;
+  }
+}
+@custom-variant amplio {
+  @container contenido (width >= 52rem) {
+    @slot;
+  }
+}
+@custom-variant ancho {
+  @container contenido (width >= 76rem) {
+    @slot;
+  }
+}
+/* Mismo margen a los lados en el encabezado, el contenido y el pie: 16 px en móvil, 24 en tableta y 32 en web. */
+@utility margen-lateral {
+  padding-left: max(var(--margen), env(safe-area-inset-left));
+  padding-right: max(var(--margen), env(safe-area-inset-right));
+}
+/* Tope del contenido en monitores grandes (1600 px más sus márgenes); de ahí en adelante se centra. */
+@utility tope-contenido {
+  max-width: calc(1600px + 2 * var(--margen));
+}
 
 /*
   Paleta del Manual de Identidad EDUGRID v2.0 (solo los HEX oficiales)
@@ -42,6 +72,7 @@
   --c-control: #7b8798;
   /* Acento de texto de las páginas públicas: 7:1 sobre el fondo y las tarjetas en claro (Mensaje 39), sobre marino en oscuro. */
   --c-acento-publico: #185962;
+  --margen: 16px;
   color-scheme: light;
   /* Sin internet (o mientras carga Google Fonts) se usa la letra del sistema. */
   --fuente-sistema: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
@@ -127,6 +158,22 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+}
+/* Una rejilla de una columna mide lo que la pantalla, no lo que su contenido más ancho (las utilidades grid-cols-* mandan). */
+@layer base {
+  :where(#contenido .grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 640px) {
+  :root {
+    --margen: 24px;
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --margen: 32px;
+  }
 }
 
 body {

@@ -85,7 +85,7 @@ export function StatusPage() {
   return (
     <>
       <PageHeader title="Novedades para las familias" subtitle="Cuéntales cómo va su hija o hijo. Les llega al momento, con foto si quieres." />
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="grid gap-4 medio:grid-cols-[3fr_2fr]">
         <Card>
           <form onSubmit={(e) => void submit(e)} className="space-y-4" noValidate>
             <div className="grid gap-3 sm:grid-cols-2">

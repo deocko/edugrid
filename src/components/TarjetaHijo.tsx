@@ -122,7 +122,7 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
       </h2>
       {abierta && (
         <div id={panel} className="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5" data-resumen-hijo>
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
             <Link to={`${ficha}?vista=asistencia`} data-tarjeta="asistencia" data-estado={estado} className={`${INTERIOR} ${TOCABLE} ${tono.caja}`}>
               <span className={`inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface ${tono.texto}`}>
                 <Icon name={tono.icono} size={26} />

@@ -132,8 +132,8 @@ export function RespaldoPage() {
         {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card title="Destino" className="h-fit lg:col-span-3">
+      <div className="grid gap-4 medio:grid-cols-5">
+        <Card title="Destino" className="h-fit medio:col-span-3">
           <div className="flex items-start gap-3" data-destino-actual={config.destino}>
             <span className="rounded-2xl bg-info-bg p-3 text-info"><Icon name={destino.icono} size={28} /></span>
             <div className="min-w-0">
@@ -263,7 +263,7 @@ function Programa({ estado, onGuardar }: { estado: EstadoRespaldos; onGuardar: (
   const [p, setP] = useState<ProgramaRespaldo>(estado.config.programa)
   const cambiado = JSON.stringify(p) !== JSON.stringify(estado.config.programa)
   return (
-    <Card title="Respaldo automático" className="h-fit lg:col-span-2">
+    <Card title="Respaldo automático" className="h-fit medio:col-span-2">
       <Switch checked={p.activo} onChange={(v) => setP({ ...p, activo: v })} label="Respaldar automáticamente" description="Se guarda en el destino elegido; si no responde, en EDUGRID." />
       {p.activo && (
         <div className="mt-3 grid grid-cols-2 gap-3">

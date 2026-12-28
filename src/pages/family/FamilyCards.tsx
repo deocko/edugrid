@@ -19,7 +19,7 @@ export function FamilyCards() {
           Demostración: solo se aceptan tarjetas de prueba. No escribas los datos de una tarjeta real.
         </Notice>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 medio:grid-cols-2">
         <Card title="Tarjetas guardadas" action={!adding && <Button variant="secundario" icon="mas" onClick={() => setAdding(true)}>Agregar tarjeta</Button>}>
           {mine.length === 0 ? (
             <EmptyState icon="tarjeta" title="Aún no tienes tarjetas">Agrega una tarjeta para pagar colegiaturas desde la app en un paso.</EmptyState>

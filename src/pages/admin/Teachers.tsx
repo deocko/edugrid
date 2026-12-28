@@ -91,7 +91,7 @@ export function Teachers() {
             <tr>
               <th className={TH}>Docente</th>
               <th className={TH}>Grupos y materias</th>
-              <th className={`${TH} hidden md:table-cell`}>Contacto</th>
+              <th className={`${TH} hidden amplio:table-cell`}>Contacto</th>
               <th className={`${TH} text-right`}>Acciones</th>
             </tr>
           </thead>
@@ -122,9 +122,11 @@ export function Teachers() {
                   <td className={TD}>
                     {homeroom.length > 0 && <p className="text-sm">Titular: {homeroom.map((g) => groupLabel(db, g)).join(', ')}</p>}
                     <p className="text-xs text-muted" data-materias-docente>{subjects.length ? `${subjects.join(', ')} · ${plural(groups.size, 'grupo', 'grupos')}` : 'Sin materias asignadas'}</p>
+                    {/* En tableta el contacto va aquí: en su propia columna, el correo se partía en tres renglones. */}
+                    <p className="mt-1 hidden text-xs wrap-anywhere text-muted md:block amplio:hidden">{t.email} · {t.phone}</p>
                   </td>
-                  <td className={`${TD} hidden text-sm md:table-cell`}>
-                    <p className="break-all">{t.email}</p>
+                  <td className={`${TD} hidden text-sm amplio:table-cell`}>
+                    <p className="wrap-anywhere">{t.email}</p>
                     <p className="text-muted">{t.phone}</p>
                   </td>
                   <td className={`${TD} text-right`}>

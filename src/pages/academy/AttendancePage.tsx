@@ -112,7 +112,7 @@ export function AttendancePage() {
                         role="radio"
                         aria-checked={on}
                         onClick={() => { setDraft({ ...draft, [s.id]: st }); setSaved('') }}
-                        className={`min-h-11 rounded-xl border px-2 text-xs font-semibold sencillo:text-base sm:text-sm ${on ? ACTIVE[st] : 'border-line bg-surface text-muted hover:bg-surface-2'}`}
+                        className={`min-h-11 rounded-xl border px-1 text-xs font-semibold max-[389px]:text-[0.6875rem] sencillo:text-base sm:px-2 sm:text-sm ${on ? ACTIVE[st] : 'border-line bg-surface text-muted hover:bg-surface-2'}`}
                       >
                         {st === 'justificada' ? 'Justificada' : ATT_LABEL[st]}
                       </button>

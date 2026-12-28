@@ -91,7 +91,7 @@ export function PersonPhotos({ table, id, name, photo = null, profilePhoto = nul
 
   return (
     <div className="mx-auto w-full max-w-[16rem]">
-      <div role="tablist" aria-label={`Fotos de ${name}`} className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-surface-2 p-1 text-sm font-semibold">
+      <div role="tablist" aria-label={`Fotos de ${name}`} className="mb-3 grid grid-cols-2 gap-1 rounded-3xl bg-surface-2 p-1 text-sm font-semibold">
         {slides.map((s, i) => (
           <button
             key={s.key}
@@ -100,7 +100,7 @@ export function PersonPhotos({ table, id, name, photo = null, profilePhoto = nul
             aria-selected={slide === i}
             aria-label={s.label}
             onClick={() => go(i)}
-            className={`min-h-11 rounded-full px-2 transition-colors ${slide === i ? 'bg-primary text-on-primary shadow-sm' : 'text-muted hover:text-heading'}`}
+            className={`min-h-11 rounded-full px-1.5 leading-tight transition-colors ${slide === i ? 'bg-primary text-on-primary shadow-sm' : 'text-muted hover:text-heading'}`}
           >
             {s.tab}
           </button>

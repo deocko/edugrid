@@ -17,7 +17,7 @@ export function Accesibilidad() {
   useDescripcionPagina(descripcionPublica('/accesibilidad'))
   return (
     <div lang={idioma === 'en' ? 'en' : 'es-MX'} className={session ? '' : 'min-h-dvh bg-bg px-4 py-6 pb-24'}>
-      <div className="mx-auto max-w-3xl">
+      <div className={session ? '' : 'mx-auto max-w-3xl'}>
         {!session && (
           <div className="mb-6 flex items-center justify-between gap-3">
             <Link to="/" aria-label={t.layout.irAlInicio(null)} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} /></Link>
@@ -29,8 +29,8 @@ export function Accesibilidad() {
         <h1 className="flex items-center gap-2 text-2xl font-extrabold text-heading sm:text-3xl" data-titulo-accesibilidad>
           <Icon name="accesibilidad" size={30} /> {P.titulo}
         </h1>
-        <p className="mt-2 text-ink">{P.intro}</p>
-        <Card className="mt-5 space-y-5 text-ink">
+        <p className="mt-2 max-w-prose text-ink">{P.intro}</p>
+        <Card className={`mt-5 space-y-5 text-ink ${session ? 'amplio:columns-2 amplio:gap-10 [&>section]:break-inside-avoid' : ''}`}>
           <section>
             <h2 className="font-bold text-heading">{P.opcionesTitulo}</h2>
             <p className="mt-1">{P.opcionesIntro}</p>

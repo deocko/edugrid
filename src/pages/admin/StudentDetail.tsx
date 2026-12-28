@@ -70,7 +70,7 @@ export function StudentDetail() {
       <Modal open={modal === 'baja'} onClose={() => setModal(null)} title={student.status === 'activo' ? 'Dar de baja' : 'Reactivar inscripción'}>
         <Withdraw student={student} onDone={() => setModal(null)} />
       </Modal>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 medio:grid-cols-2 amplio:grid-cols-3">
         <Card title="Datos generales">
           <div className="mb-4"><PersonPhotos table="students" id={student.id} name={studentName(student)} photo={student.photo} profilePhoto={student.profilePhoto} /></div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
@@ -88,7 +88,7 @@ export function StudentDetail() {
             <dd className="text-heading" data-salon>{roomName(group)}</dd>
           </dl>
         </Card>
-        <Card title="Familia" className="lg:col-span-2">
+        <Card title="Familia" className="amplio:col-span-2">
           <ul className="divide-y divide-line">
             {guardians.map((g) => (
               <li key={g.id}><FilaEnlace to={`/admin/familias?familia=${g.id}`} className="text-sm"><div className="flex flex-wrap items-center justify-between gap-2">
@@ -112,11 +112,11 @@ export function StudentDetail() {
         <Card title="Asistencia reciente">
           <AttendanceList db={db} studentId={student.id} limit={6} />
         </Card>
-        {isAdmin && <QrCard studentId={student.id} />}
-        <Card title="Día a día" className={isAdmin ? 'lg:col-span-2' : 'lg:col-span-3'}>
+        <Card title="Día a día" className="amplio:col-span-2">
           <DayLog db={db} studentId={student.id} days={3} />
         </Card>
-        <Card title="Calificaciones" className="lg:col-span-2" action={<ReportCardButton studentId={student.id} />}>
+        {isAdmin && <QrCard studentId={student.id} />}
+        <Card title="Calificaciones" className={isAdmin ? 'amplio:col-span-2' : 'medio:col-span-full'} action={<ReportCardButton studentId={student.id} />}>
           <GradesTable db={db} studentId={student.id} />
         </Card>
         {isAdmin && <EntregasAlumno studentId={student.id} />}
@@ -138,7 +138,7 @@ function EntregasAlumno({ studentId }: { studentId: string }) {
   const entregas = db.homeworkSubmissions.filter((e) => e.studentId === studentId).sort((a, b) => b.at.localeCompare(a.at))
   const puedeBorrar = !session.permisos
   return (
-    <Card title="Entregas de tareas" className="lg:col-span-3">
+    <Card title="Entregas de tareas" className="medio:col-span-full">
       {entregas.length === 0 ? (
         <p className="text-sm text-muted">Todavía no hay entregas en línea.</p>
       ) : (

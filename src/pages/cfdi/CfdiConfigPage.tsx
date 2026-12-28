@@ -27,8 +27,8 @@ export function CfdiConfigPage() {
   return (
     <>
       <PageHeader title="Configuración de facturación" subtitle={<span className="inline-flex flex-wrap items-center gap-2">Datos de la escuela, certificado del SAT (CSD) y proveedor que timbra (PAC) <DemoBadge /></span>} />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Datos del emisor" className="lg:col-span-2">
+      <div className="grid gap-4 medio:grid-cols-3">
+        <Card title="Datos del emisor" className="medio:col-span-2">
           <form onSubmit={(e) => void save(e)} className="grid gap-3 sm:grid-cols-2" noValidate>
             <Field label="RFC del emisor">{(id) => <Input id={id} value={form.rfcEmisor} maxLength={13} onChange={(e) => setForm({ ...form, rfcEmisor: e.target.value.toUpperCase() })} />}</Field>
             <Field label="Código postal (lugar de expedición)">{(id) => <Input id={id} value={form.codigoPostal} maxLength={5} inputMode="numeric" onChange={(e) => setForm({ ...form, codigoPostal: e.target.value })} />}</Field>

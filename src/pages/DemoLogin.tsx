@@ -91,7 +91,7 @@ export function DemoLogin() {
       <div className="border-b border-line bg-bg text-heading dark:border-transparent dark:bg-navy dark:text-white">
         <div className="relative mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8 sm:py-12">
           <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line sm:top-6 dark:ring-0" data-tema-acceso><IdiomaSwitch /><ThemeSwitch className="" /><BotonAccesibilidadPastilla /></div>
-          <Link to="/iniciar-sesion" className="w-fit text-sm font-semibold text-acento-publico underline">{D.volverACuenta}</Link>
+          <Link to="/iniciar-sesion" className="w-fit text-sm font-semibold text-acento-publico underline max-sm:max-w-[calc(100%-11rem)]">{D.volverACuenta}</Link>
           <span className="flex flex-wrap items-center justify-center gap-4"><Link to="/" aria-label={t.layout.irAlInicio(null)} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={48} /></Link><ByEdugrid /></span>
           <div>
             <p className="text-sm font-semibold tracking-wide text-acento-publico uppercase">{branded ? D.portal : D.identificador}</p>

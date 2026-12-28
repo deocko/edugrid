@@ -59,14 +59,14 @@ export function InvoicesPage() {
         ) : (
           <ul className="divide-y divide-line">
             {list.map((inv) => (
-              <li key={inv.id} className="flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-between">
+              <li key={inv.id} className="flex flex-col gap-2 py-3 medio:flex-row medio:items-center medio:justify-between">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-heading">
                     {inv.serie}-{inv.folio} · {formatMoney(inv.total)}
                     {inv.status === 'vigente' ? <Badge tone="exito">Vigente</Badge> : <Badge tone="peligro">Cancelada</Badge>}
                   </p>
                   <p className="text-sm text-muted">{inv.receptorNombre} · {inv.receptorRfc} · {formatDateTime(inv.fecha)}</p>
-                  <p className="text-xs break-all text-muted">UUID {inv.uuid} · Alumno: {studentName(db.students.find((s) => s.id === inv.studentId))}</p>
+                  <p className="text-xs wrap-anywhere text-muted">UUID {inv.uuid} · Alumno: {studentName(db.students.find((s) => s.id === inv.studentId))}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   <InvoiceActions invoice={inv} />

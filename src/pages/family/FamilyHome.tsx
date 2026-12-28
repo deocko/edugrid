@@ -28,7 +28,7 @@ export function FamilyHome() {
       {kids.length === 0 ? (
         <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
       ) : (
-        <ul id="expedientes-hijos" className="space-y-3" aria-label="Expedientes de tus hijas e hijos">
+        <ul id="expedientes-hijos" className={`grid grid-cols-1 gap-3 ${kids.length > 1 ? 'items-start medio:grid-cols-2' : ''} ${kids.length > 2 ? 'ancho:grid-cols-3' : ''}`} aria-label="Expedientes de tus hijas e hijos">
           {kids.map((k, idx) => {
             const level = levelOfGroup(db, k.groupId)
             const att = attendanceSummary(db, k.id)
@@ -64,7 +64,7 @@ export function FamilyHome() {
           })}
         </ul>
       )}
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid gap-4 medio:grid-cols-2">
         <HomeCard color="subj-naranja" icon="avisos" title="Avisos sin leer" count={unread.length} link={{ to: '/avisos', label: 'Ir a avisos' }}>
           {unread.length === 0 ? (
             <p className="flex items-center gap-2 rounded-2xl bg-success-bg px-4 py-3 text-sm font-semibold text-success">
@@ -136,15 +136,15 @@ function HomeCard({ color, icon, title, count, link, children }: { color: string
       <div aria-hidden="true" className="pointer-events-none absolute -top-6 -right-6 -z-10 rotate-12 text-[var(--s)] opacity-[0.12] dark:opacity-[0.16]">
         <Icon name={icon} size={150} />
       </div>
-      <div className="mb-3 flex items-center gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-surface text-[var(--s-ink)] shadow-sm ring-1 ring-[color-mix(in_srgb,var(--s)_25%,transparent)]">
           <Icon name={icon} size={22} />
         </span>
-        <h2 className="min-w-0 flex-1 text-base font-bold text-heading sm:text-lg">
+        <h2 className="min-w-0 flex-1 basis-24 text-base font-bold text-heading sm:text-lg">
           {title}
           {count !== undefined && count > 0 && <span className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--s-ink)] px-1.5 align-middle text-xs font-bold text-surface">{count}</span>}
         </h2>
-        <Link to={link.to} className="-mr-1 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-link no-underline hover:bg-surface">
+        <Link to={link.to} className="-mr-1 ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-link no-underline hover:bg-surface">
           {link.label}
           <Icon name="derecha" size={16} />
         </Link>

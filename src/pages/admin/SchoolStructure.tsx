@@ -104,8 +104,8 @@ function CarrerasView() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Carreras de universidad" className="lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <Card title="Carreras de universidad" className="medio:col-span-2">
         {carreras.length === 0 && <p className="text-sm text-muted">Aún no hay carreras. Crea la primera con «Nueva carrera»: se generan sus semestres, cada uno con su grupo A.</p>}
         <ul className="divide-y divide-line" data-carreras>
           {carreras.map((c) => {
@@ -186,8 +186,8 @@ function GroupsView() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="space-y-4 lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <div className="space-y-4 medio:col-span-2">
         {/* Solo los niveles que atiende la escuela: sin secciones vacías de niveles que no contrató. */}
         {schoolLevels(db).length === 0 && <Card><p className="text-sm text-muted">La escuela todavía no tiene grados ni grupos.</p></Card>}
         {schoolLevels(db).map((l) => (
@@ -256,8 +256,8 @@ function CyclesView() {
     await act((repo) => repo.insert('cycles', [{ id: uid('c'), name: name.trim(), startDate: start, endDate: end, active: false }]), { action: 'Creó ciclo escolar', detail: name })
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Ciclos escolares" className="lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <Card title="Ciclos escolares" className="medio:col-span-2">
         <ul className="divide-y divide-line">
           {db.cycles.map((c) => (
             <li key={c.id} className="py-3">
@@ -307,8 +307,8 @@ function SubjectsView() {
     setColor(null)
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 medio:col-span-2">
         {schoolLevels(db).map((l) => (
           <Card key={l} title={LEVEL_LABEL[l]}>
             {!db.subjects.some((s) => s.level === l) && <p className="text-sm text-muted">Aún no hay materias en {LEVEL_LABEL[l]}.</p>}
