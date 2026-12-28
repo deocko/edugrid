@@ -363,7 +363,7 @@ export async function revisarCampus(db: Ejecutor, s: SesionPublica, o: Operacion
 
 // ───────────── Material en archivo (PDF o imagen) ─────────────
 
-async function cursoQueCambia(db: Ejecutor, s: SesionPublica, cursoId: string): Promise<Course> {
+export async function cursoQueCambia(db: Ejecutor, s: SesionPublica, cursoId: string): Promise<Course> {
   const curso = cursoId ? await fila<Course>(db, s.escuela.id, 'cursos', cursoId) : null
   if (!curso) throw new ErrorCuenta(404, 'No se encontró el curso.')
   if (!(await puedeCambiarCurso(db, s, curso))) throw new ErrorCuenta(403, 'Solo la maestra o el maestro del curso, o la dirección, pueden agregar materiales.')

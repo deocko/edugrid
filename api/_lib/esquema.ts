@@ -789,6 +789,66 @@ end $$`,
   using (current_setting('edugrid.visitas', true) = 'si') with check (current_setting('edugrid.visitas', true) = 'si')`,
     ],
   },
+  {
+    version: 24,
+    nombre: 'Mensaje 99: IA del campus (interruptor y tope por escuela, uso con costo estimado y borradores del docente)',
+    sql: [
+      // Sin fila, la IA está apagada. Solo la administración la enciende (api/_lib/ia.ts).
+      `create table if not exists "ia_escuela" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  activa boolean not null default false,
+  tope_mxn numeric(10,2) not null default 200 check (tope_mxn > 0),
+  apagada_mes text,
+  cambiado_por text,
+  cambiado_at timestamptz
+)`,
+      // Cada petición al proveedor, sin su texto: quién, qué tipo, tokens y costo estimado en pesos.
+      `create table if not exists "ia_uso" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  mes text not null,
+  creado timestamptz not null,
+  docente_id text not null,
+  docente text not null,
+  tipo text not null check (tipo in ('tarea', 'rubrica', 'retroalimentacion')),
+  proveedor text not null,
+  modelo text not null,
+  tokens_entrada integer not null default 0,
+  tokens_salida integer not null default 0,
+  costo_mxn numeric(12,4) not null default 0,
+  estado text not null check (estado in ('en-curso', 'lista', 'sin-respuesta', 'error')),
+  primary key (school_id, id)
+)`,
+      `create index if not exists "ia_uso_mes" on "ia_uso" (school_id, mes)`,
+      // Los borradores NO están en TABLAS (tablas.ts): nunca viajan por /api/datos. Solo los lee quien los pidió.
+      `create table if not exists "ia_borradores" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  docente_id text not null,
+  curso_id text not null,
+  tipo text not null check (tipo in ('tarea', 'rubrica', 'retroalimentacion')),
+  tema text not null,
+  nivel text not null,
+  titulo text not null,
+  contenido text not null,
+  estado text not null default 'propuesta' check (estado in ('propuesta', 'aprobada', 'descartada')),
+  generado_por text not null,
+  generado_at timestamptz not null,
+  editado_por text,
+  editado_at timestamptz,
+  aprobado_por text,
+  aprobado_at timestamptz,
+  descartado_por text,
+  descartado_at timestamptz,
+  destino_id text,
+  primary key (school_id, id)
+)`,
+      `create index if not exists "ia_borradores_docente" on "ia_borradores" (school_id, docente_id, curso_id)`,
+      ...rls('"ia_escuela"'),
+      ...rls('"ia_uso"'),
+      ...rls('"ia_borradores"'),
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (
