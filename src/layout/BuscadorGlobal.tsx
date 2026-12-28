@@ -7,6 +7,7 @@ import type { SubjectColor } from '../data/types'
 import { useApp } from '../state/context'
 import { useAtrasCierra } from '../lib/regreso'
 import { useCierraDesde } from '../lib/useCierraDesde'
+import { BOTON_BARRA } from './botonBarra'
 
 /** Ícono y tono pastel (paleta accesible de materias) de cada tipo de resultado. */
 const ESTILO: Record<TipoBusqueda, { icon: IconName; color: SubjectColor }> = {
@@ -21,9 +22,6 @@ const ESTILO: Record<TipoBusqueda, { icon: IconName; color: SubjectColor }> = {
 /** Sin filtro se ven los primeros de cada tipo; con filtro, más de ese tipo. */
 const POR_TIPO = 5
 const CON_FILTRO = 30
-
-/** Botones de la barra superior: todos del mismo alto, ícono y separación (Mensaje 32). Sin `display`: cada uso dice cuándo se ve. */
-export const BOTON_BARRA = 'h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-2.5 text-heading no-underline hover:bg-surface-2'
 
 /**
  * Mensaje 32: buscador global de la barra superior con filtros por tipo (chips, estilo Gmail). Busca en los datos

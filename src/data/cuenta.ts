@@ -1,4 +1,5 @@
 import type { ArchivoCfdi, CfdiPublico, DatosFiscales, EstadoFacturacionPublico, PanelFacturacion } from '../lib/facturacion'
+import { pedirConAdelanto } from './adelanto'
 import { apiUrl } from './apiAdapter'
 import { conFolio } from '../lib/folio'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
@@ -41,7 +42,8 @@ async function pedir<T>(accion: string, o: { cuerpo?: unknown; token?: string; q
   if (o.pase) headers['x-edugrid-pase'] = o.pase
   let res: Response
   try {
-    res = await fetch(`${apiUrl().replace(/\/+$/, '')}/cuenta/${accion}${o.query ?? ''}`, o.cuerpo === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(o.cuerpo) })
+    const pedir = () => fetch(`${apiUrl().replace(/\/+$/, '')}/cuenta/${accion}${o.query ?? ''}`, o.cuerpo === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(o.cuerpo) })
+    res = await (accion === 'sesion' ? pedirConAdelanto('cuenta/sesion', o.token, pedir) : pedir())
   } catch {
     throw new ErrorApi(0, 'Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
   }
@@ -50,6 +52,17 @@ async function pedir<T>(accion: string, o: { cuerpo?: unknown; token?: string; q
   if (res.status === 401 && o.token && typeof window !== 'undefined') window.dispatchEvent(new Event(SESION_TERMINADA))
   if (!res.ok) throw new ErrorApi(res.status, conFolio(cuerpo?.error ?? `El servidor respondió con error ${res.status}.`, res.status, cuerpo?.folio), (cuerpo ?? {}) as Record<string, unknown>)
   return cuerpo as T
+}
+
+let despierto = 0
+/**
+ * Mensaje 96: despierta las dos funciones del servidor que se usan al entrar, mientras la persona escribe su contraseña.
+ * Dormidas tardan cerca de un segundo en arrancar. OPTIONS responde vacío, sin tocar la base ni la sesión.
+ */
+export function despertarServidor(): void {
+  if (!hayServidor() || Date.now() - despierto < 4 * 60_000) return
+  despierto = Date.now()
+  for (const ruta of ['cuenta/sesion', 'datos']) void fetch(`${apiUrl().replace(/\/+$/, '')}/${ruta}`, { method: 'OPTIONS' }).catch(() => undefined)
 }
 
 export const cuentaApi = {

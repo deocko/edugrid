@@ -11,7 +11,7 @@ import { ThemeSwitch } from '../components/ThemeSwitch'
 import { IdiomaSwitch } from '../components/IdiomaSwitch'
 import { BotonAccesibilidad } from '../components/BotonAccesibilidad'
 import { useIdioma } from '../lib/idioma'
-import { DialogoEntregaGlobal } from '../components/EntregaTarea'
+import { perezosa } from '../lib/perezosa'
 import { PERFIL_DE_ROL } from '../data/cuentaTipos'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
@@ -26,7 +26,8 @@ import { MenuSencillo } from './MenuSencillo'
 import { SalirModoSencillo, VistaSeccion } from './VistaSeccion'
 import { useCierraDesde } from '../lib/useCierraDesde'
 import { useModoSencillo } from '../lib/modoSencillo'
-import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
+import { BOTON_BARRA } from './botonBarra'
+import { BuscadorGlobal } from './BuscadorGlobal'
 import { guardarCompacto, leerCompacto } from '../lib/preferenciasMenu'
 import { myThreads, unreadIn } from '../lib/chat'
 import { Logo } from '../brand/Logo'
@@ -35,8 +36,11 @@ import { brandingOf } from '../lib/branding'
 import { profileOf } from '../lib/profile'
 import { appearanceOf, cardColorFor } from '../lib/appearance'
 
+// Mensaje 96: la ventana de entrega llega después del panel; si una tarea ya la pidió, se abre al llegar.
+const DialogoEntregaGlobal = perezosa(() => import('../components/EntregaTarea'), 'DialogoEntregaGlobal')
+
 /**
- * Botón de la barra inferior: ícono en gris, o ícono y nombre en el color de acento si es la sección activa.
+ * Botón de la barra inferior: solo ícono, o ícono y nombre en el color de acento si es la sección activa.
  * Mensaje 87: lo activo se marca solo en el ícono y el nombre, sin fondo propio y sin transición de color.
  */
 const pillClass = (active: boolean) =>
@@ -44,9 +48,10 @@ const pillClass = (active: boolean) =>
     active ? 'gap-1.5 pr-3.5 pl-3 text-link min-[400px]:pr-4 [&_svg]:stroke-[2.5]' : 'w-11 text-muted hover:text-heading min-[400px]:w-12'
   }`
 
-/** Mensaje 88: botón de la barra en modo sencillo, con su nombre siempre a la vista. Lo activo, igual: solo ícono y nombre. */
+/** Mensaje 88: botón de la barra en modo sencillo, con su nombre siempre a la vista. Lo activo, igual: solo ícono y nombre,
+ *  que además va subrayado para que no dependa solo del color (Mensaje 97). */
 const botonSencillo = (active: boolean) =>
-  `relative flex flex-col items-center justify-center rounded-2xl px-1 py-1 text-center text-sm leading-tight font-bold no-underline [-webkit-tap-highlight-color:transparent] ${active ? 'text-link [&_svg]:stroke-[2.5]' : 'text-muted hover:text-heading'}`
+  `relative flex flex-col items-center justify-center rounded-2xl px-1 py-1 text-center text-sm leading-tight font-bold no-underline [-webkit-tap-highlight-color:transparent] ${active ? 'text-link [&_svg]:stroke-[2.5] [&_[data-nombre]]:underline [&_[data-nombre]]:decoration-2 [&_[data-nombre]]:underline-offset-4' : 'text-muted hover:text-heading'}`
 
 /** Nombre en la barra inferior; `narrow` es el que se ve en celulares angostos. */
 interface BarName {
@@ -91,7 +96,7 @@ function ActiveLabel({ name, all }: { name: BarName; all: BarName[] }) {
 function NavCount({ n, active, sencillo }: { n: number; active: boolean; sencillo: boolean }) {
   const { t } = useIdioma()
   return (
-    <span className={`absolute min-w-4 rounded-full bg-cyan px-1 text-center text-[10px] leading-4 font-bold text-navy ${sencillo ? 'top-0 left-1/2 ml-2' : active ? '-top-0.5 left-7' : 'top-0.5 right-0.5'}`}><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
+    <span className={`absolute min-w-4 rounded-full bg-cyan px-1 text-center text-[10px] leading-4 font-bold text-navy ring-2 ring-surface ${sencillo ? 'top-0 left-1/2 ml-2' : active ? '-top-0.5 left-7' : 'top-0.5 right-0.5'}`}><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
   )
 }
 
@@ -426,22 +431,27 @@ export function AppShell() {
       </dialog>
 
       {/* Mensaje 41: pantalla de entrega de tareas (alumna o alumno, y familia) */}
-      {(session.role === 'alumno' || session.role === 'familia') && <DialogoEntregaGlobal />}
+      {(session.role === 'alumno' || session.role === 'familia') && (
+        <Suspense fallback={null}>
+          <DialogoEntregaGlobal />
+        </Suspense>
+      )}
 
       {/* Mensaje 25: burbuja para instalar la app (solo móvil, después de entrar) */}
       <InstalarApp />
 
       {/* Navegación inferior (móvil y tableta): barra flotante de íconos; la sección activa muestra su nombre.
-          Mensaje 87: el fondo es siempre la superficie del tema (opaca), igual en todas las secciones, perfiles y escuelas. */}
+          Mensaje 87: un solo color opaco, igual en todas las secciones y perfiles; lo activo no cambia el fondo.
+          Mensaje 97: ese color contrasta con el tema o es el que elige la escuela (`zona-barra`, menuColor.ts). */}
       <nav data-barra-inferior className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label={tx.navegacion}>
-        <ul className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 sm:max-w-xl rounded-full border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
+        <ul className="zona-barra pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-full sm:max-w-xl border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
           {primary.map((it) => (
             <li key={it.to} className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center has-[[aria-current=page]]:min-w-0'}>
               <NavLink to={it.to} end={it.end} className={({ isActive }) => (sencillo ? botonSencillo(isActive) : pillClass(isActive))}>
                 {({ isActive }) => (
                   <>
                     <Icon name={it.icon} size={sencillo ? 26 : 22} />
-                    {sencillo ? <span>{it.short ?? it.label}</span> : isActive ? <ActiveLabel name={{ label: it.short ?? it.label }} all={barLabels} /> : <span className="sr-only">{it.short ?? it.label}</span>}
+                    {sencillo ? <span data-nombre>{it.short ?? it.label}</span> : isActive ? <ActiveLabel name={{ label: it.short ?? it.label }} all={barLabels} /> : <span className="sr-only">{it.short ?? it.label}</span>}
                     {(contadores[it.to] ?? 0) > 0 && <NavCount n={contadores[it.to] ?? 0} active={isActive} sencillo={sencillo} />}
                   </>
                 )}
@@ -455,7 +465,7 @@ export function AppShell() {
               <li className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center'}>
                 <Link to={hub.to} aria-current={active ? 'page' : undefined} className={sencillo ? botonSencillo(active) : pillClass(active)}>
                   <Icon name={hub.ajustes ? 'ajustes' : 'menu'} size={sencillo ? 26 : 22} />
-                  {sencillo ? <span><BarWord {...hubName} /></span> : active ? <ActiveLabel name={hubName} all={barLabels} /> : <span className="sr-only">{hub.label}</span>}
+                  {sencillo ? <span data-nombre><BarWord {...hubName} /></span> : active ? <ActiveLabel name={hubName} all={barLabels} /> : <span className="sr-only">{hub.label}</span>}
                   {session.role !== 'admin' && unread > 0 && !enBarraRuta('/avisos') && hub.items.some((i) => i.to === '/avisos') && <NavCount n={unread} active={active} sencillo={sencillo} />}
                 </Link>
               </li>

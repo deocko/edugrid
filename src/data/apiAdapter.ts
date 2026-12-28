@@ -1,6 +1,7 @@
 import type { EdugridRepository, EventoRepositorio } from './repository'
 import type { Database, Meta, TableName, Tables } from './types'
 import { conFolio } from '../lib/folio'
+import { pedirConAdelanto } from './adelanto'
 
 const clone = <T,>(value: T): T => structuredClone(value)
 
@@ -86,7 +87,8 @@ export class ApiRepository implements EdugridRepository {
     try {
       const headers: Record<string, string> = { 'content-type': 'application/json' }
       if (this.token) headers.authorization = `Bearer ${this.token}`
-      res = await fetch(`${this.base}/datos`, { ...init, headers })
+      const pedir = () => fetch(`${this.base}/datos`, { ...init, headers })
+      res = await (init ? pedir() : pedirConAdelanto('datos', this.token, pedir))
     } catch {
       throw new Error('Sin conexión con el servidor de EDUGRID. Revisa tu internet e intenta de nuevo.')
     }

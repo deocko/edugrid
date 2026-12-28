@@ -38,6 +38,8 @@ jobs:
       - run: npm run build
       - name: Datos estructurados y favicon generados (Mensaje 75)
         run: npm run prueba:marca-google
+      - name: Presupuesto de carga, cuánto baja cada pantalla para abrir (Mensaje 96)
+        run: npm run prueba:carga
       - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, y ajuste a lo ancho de 360 a 1280 px (Mensajes 86 a 98)
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1

@@ -5,7 +5,7 @@
 // Mensaje 50: con sesión iniciada el flotante no se dibuja; el mismo panel se abre desde un ícono del encabezado
 // (variante «barra», montada en AppShell) como desplegable debajo del botón.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { BOTON_BARRA } from '../layout/BuscadorGlobal'
+import { BOTON_BARRA } from '../layout/botonBarra'
 import { useStore } from '../state/context'
 import { cambiarAccesibilidad, restablecerAccesibilidad, useAccesibilidad, type TamanoLetra } from '../lib/accesibilidad'
 import { useIdioma } from '../lib/idioma'

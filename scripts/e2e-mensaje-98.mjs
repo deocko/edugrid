@@ -60,8 +60,12 @@ async function lista(page) {
   await cuadro(page)
 }
 const ir = async (page, ruta) => {
-  await page.evaluate((r) => (location.hash = r), ruta)
-  await page.waitForFunction((r) => location.hash === `#${r}`, ruta)
+  // La pantalla anterior se queda a la vista mientras baja la nueva: se marca, y se espera a que ya no esté.
+  await page.evaluate((r) => {
+    if (location.hash.slice(1).split('?')[0] !== r.split('?')[0]) document.querySelector('#contenido').dataset.anterior = ''
+    location.hash = r
+  }, ruta)
+  await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior])'), ruta)
   await lista(page)
 }
 
