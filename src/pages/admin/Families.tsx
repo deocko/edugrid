@@ -43,7 +43,7 @@ export function Families() {
 
   return (
     <>
-      <PageHeader title="Familias" subtitle="Madres, padres, tutoras y tutores. Una misma persona puede tener varias hijas e hijos en la escuela." actions={<><Button icon="mas" onClick={() => setEditing('nuevo')}>Dar de alta familia</Button><ImportarExcel tipo="familias" />
+      <PageHeader title="Familias" subtitle="Madres, padres, tutoras y tutores de tu alumnado." actions={<Button icon="mas" onClick={() => setEditing('nuevo')}>Dar de alta familia</Button>} masAcciones={<><ImportarExcel tipo="familias" />
         <BotonExportar
           datos={() => ({
             archivo: 'familias',

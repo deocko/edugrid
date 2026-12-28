@@ -36,9 +36,9 @@ export function StatementPage() {
       <PageHeader
         title="Estado de cuenta"
         subtitle={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            {studentName(student)} · {groupLabel(db, student.groupId)} · Ciclo 2026-2027 <DemoBadge />
-          </span>
+          <>
+            {studentName(student)} · {groupLabel(db, student.groupId)} <DemoBadge />
+          </>
         }
         actions={
           <>

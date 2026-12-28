@@ -39,7 +39,7 @@ export function CobroSettings() {
 
   return (
     <>
-      <PageHeader title="Cobro" subtitle="Cómo pueden pagar las familias. El dinero llega a la cuenta de la escuela, nunca a EDUGRID." />
+      <PageHeader title="Cobro" subtitle="El dinero llega a la cuenta de la escuela, nunca a EDUGRID." />
       {ok && <div className="mb-4" role="status"><Notice tone="exito" icon="check">{ok}</Notice></div>}
       <div className="grid gap-4 medio:grid-cols-5">
         <Card title="Formas de pago" className="h-fit medio:col-span-3">

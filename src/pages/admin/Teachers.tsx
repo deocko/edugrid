@@ -65,7 +65,7 @@ export function Teachers() {
 
   return (
     <>
-      <PageHeader title="Docentes" subtitle={plural(db.teachers.filter((t) => t.active).length, 'docente activo', 'docentes activos')} actions={<><Button icon="mas" onClick={() => setEditing('nuevo')}>Registrar docente</Button><ImportarExcel tipo="docentes" />
+      <PageHeader title="Docentes" subtitle={plural(db.teachers.filter((t) => t.active).length, 'docente activo', 'docentes activos')} actions={<Button icon="mas" onClick={() => setEditing('nuevo')}>Registrar docente</Button>} masAcciones={<><ImportarExcel tipo="docentes" />
         <BotonExportar
           datos={() => ({
             archivo: showInactive ? 'docentes-dados-de-baja' : 'docentes',

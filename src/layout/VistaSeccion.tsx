@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { startTransition, useEffect, useRef, type ReactNode } from 'react'
 import { Icon } from '../components/Icon'
 import { useIdioma } from '../lib/idioma'
 import { useModoSencillo, VistaContext } from '../lib/modoSencillo'
@@ -19,10 +19,16 @@ export function VistaSeccion({ children }: { children: ReactNode }) {
   const { sencillo } = useModoSencillo()
   const [verTodo, setVerTodo] = useEstadoPantalla('ver-todo', false)
   const esencial = sencillo && !verTodo
+  // Mensaje 100: en transición, para que la tarjeta principal no desaparezca mientras baja la pantalla completa.
+  const alternado = useRef(false)
   const alternar = () => {
-    setVerTodo(!verTodo)
-    cuidarFoco()
+    alternado.current = true
+    startTransition(() => setVerTodo(!verTodo))
   }
+  useEffect(() => {
+    if (alternado.current) cuidarFoco()
+    alternado.current = false
+  }, [verTodo])
   return (
     <VistaContext.Provider value={{ sencillo, esencial, alternar }}>
       <div data-esencial={esencial ? '' : undefined} className="@container/contenido">{children}</div>
@@ -42,10 +48,10 @@ export function SalirModoSencillo() {
         cambiar(false)
         cuidarFoco()
       }}
-      className="no-print -mr-2 ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-muted underline underline-offset-4 hover:bg-surface-2 hover:text-heading"
+      className="no-print -mr-2 ml-auto inline-flex min-w-0 items-center gap-1.5 text-left leading-tight rounded-xl px-2 text-sm font-semibold text-muted underline underline-offset-4 hover:bg-surface-2 hover:text-heading"
       data-salir-sencillo
     >
-      <Icon name="cerrar" size={16} />
+      <Icon name="cerrar" size={16} className="shrink-0" />
       {t.panel.sencillo.salir}
     </button>
   )

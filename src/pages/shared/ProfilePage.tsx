@@ -59,7 +59,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="Mi perfil" subtitle={esDemo ? 'Tu avatar y tus datos de contacto. Los cambios se guardan en esta demo.' : 'Tu avatar y tus datos de contacto.'} />
+      <PageHeader title="Mi perfil" subtitle={esDemo ? 'Tu avatar y tus datos de contacto en esta demo.' : 'Tu avatar y tus datos de contacto.'} />
       <InterruptorSencillo />
       <InterruptorCampusDemo />
       <div className="grid gap-4 medio:grid-cols-[minmax(0,20rem)_1fr]">

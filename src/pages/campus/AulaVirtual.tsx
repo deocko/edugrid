@@ -35,7 +35,7 @@ import {
 import { useCampus } from '../../lib/campusCliente'
 import { entregasDe, FORMATOS, NOMBRE_FORMATO } from '../../lib/entregas'
 import { formatoTamano } from '../../lib/entregasCliente'
-import { formatDate, nowISO, plural, todayISO, uid } from '../../lib/format'
+import { tituloLargo, formatDate, nowISO, plural, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, levelOfGroup, studentName, subjectName, teacherName } from '../../lib/scope'
 import { useApp, useStore } from '../../state/context'
 import { BannerIA } from '../../components/BannerIA'
@@ -51,10 +51,10 @@ import { useDatosAlDia } from '../../state/useAlDia'
 const PanelIA = perezosa(() => import('./PanelIA'), 'PanelIA')
 
 const SUBTITULO: Record<Session['role'], string> = {
-  admin: 'Los cursos en línea de tu escuela: materiales, tareas y calificaciones de cada materia y grupo.',
-  docente: 'Tus cursos en línea: comparte materiales, deja tareas y califícalas. La calificación pasa al control escolar.',
-  familia: 'Los cursos de tus hijas e hijos, sus tareas pendientes y sus calificaciones. Solo consulta.',
-  alumno: 'Tus cursos: abre los materiales y entrega tus tareas en el formato que pida tu maestra o maestro.',
+  admin: 'Cursos en línea con materiales, tareas y calificaciones.',
+  docente: 'Comparte materiales, deja tareas y califícalas.',
+  familia: 'Los cursos de tus hijas e hijos. Solo consulta.',
+  alumno: 'Abre los materiales de tus cursos y entrega tus tareas.',
 }
 
 /** ¿Puede esta sesión crear o cambiar el curso? La dirección (con «Tareas» si tiene rol) o su docente. */
@@ -271,10 +271,12 @@ function DetalleCurso() {
     <div data-campus data-curso-detalle={curso.id}>
       <PageHeader
         title={curso.name}
-        subtitle={`${subjectName(db, curso.subjectId)} · ${groupLabel(db, curso.groupId)} · ${teacherName(db, curso.teacherId)}`}
+        subtitle={`${groupLabel(db, curso.groupId)} · ${teacherName(db, curso.teacherId)}`}
       />
       <AvisoCampusDemo />
       <AvisoCampusSoloLectura />
+      {!curso.name.includes(subjectName(db, curso.subjectId)) && <p className="mb-2 text-sm font-semibold text-muted">Materia: {subjectName(db, curso.subjectId)}</p>}
+      {tituloLargo(curso.name) && <p className="mb-2 font-bold text-heading">{curso.name}</p>}
       {curso.description && <p className="mb-4 whitespace-pre-wrap text-ink">{curso.description}</p>}
       {session.role === 'familia' && (
         <div className="mb-4 grid gap-3">

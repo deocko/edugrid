@@ -2,7 +2,8 @@
 // perfil, vista completa y modo sencillo, a 390 px y en escritorio, claro y oscuro, en todas las pantallas del menú:
 //   (a) ninguna etiqueta de módulo se ve y la pantalla se titula sola (un h1 visible);
 //   (b) el lector de pantalla sigue oyendo el módulo, y la pestaña conserva su título;
-//   (c) no queda hueco: la tarjeta empieza justo debajo de «Volver» o, en el inicio, del encabezado.
+//   (c) no queda hueco: la tarjeta empieza justo debajo de «Volver» o, en el inicio, del renglón
+//       reservado para «Volver» (Mensaje 100: la tarjeta empieza en el mismo punto en todas las pantallas).
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
 //   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-94.mjs            (QA_CANAL=chrome usa el Chrome instalado)
@@ -54,7 +55,7 @@ const revisar = () => {
     titulo: h1?.textContent.trim() ?? '',
     modulo: etiqueta && getComputedStyle(etiqueta).display !== 'none' && !etiqueta.closest('[aria-hidden="true"]') ? etiqueta.textContent.trim() : '',
     pestana: document.title,
-    hueco: tarjeta ? tarjeta.getBoundingClientRect().top - (arriba.length ? Math.max(...arriba) : main.getBoundingClientRect().top) : null,
+    hueco: tarjeta ? tarjeta.getBoundingClientRect().top - (arriba.length ? Math.max(...arriba) : (main.querySelector('[data-renglon-volver]') ?? main).getBoundingClientRect().bottom) : null,
   }
 }
 

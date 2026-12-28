@@ -27,7 +27,7 @@ export function InvoicesPage() {
     <>
       <PageHeader
         title="Facturación"
-        subtitle={<span className="inline-flex flex-wrap items-center gap-2">Facturas electrónicas (CFDI 4.0) en modo demostración <DemoBadge /></span>}
+        subtitle={<>Facturas electrónicas (CFDI 4.0) en modo demostración <DemoBadge /></>}
         actions={
           <>
             <Button icon="factura" onClick={() => setPicker(true)}>Facturar un pago</Button>

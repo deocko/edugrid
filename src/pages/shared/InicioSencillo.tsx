@@ -4,7 +4,7 @@ import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
 import { Icon } from '../../components/Icon'
 import { StatList } from '../../components/StatList'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
-import { Button, Modal } from '../../components/ui'
+import { Button, Modal, PageHeader } from '../../components/ui'
 import { rutaGrupo } from '../../lib/destinos'
 import { esencialesDe, type Esencial } from '../../lib/esenciales'
 import { useIdioma } from '../../lib/idioma'
@@ -66,7 +66,7 @@ function InicioSencillo() {
 
   return (
     <div data-inicio-sencillo>
-      <h1 className="mb-4 text-2xl font-bold text-heading">{tx.hola(nombreDePila(session.name))}</h1>
+      <PageHeader title={tx.hola(nombreDePila(session.name))} sinVerTodo />
       <ConsentimientoFamilia />
       <section aria-label={tx.esencial}>
         <ul className={rejilla}>{sueltos.map(boton)}</ul>

@@ -26,7 +26,7 @@ export function CfdiConfigPage() {
 
   return (
     <>
-      <PageHeader title="Configuración de facturación" subtitle={<span className="inline-flex flex-wrap items-center gap-2">Datos de la escuela, certificado del SAT (CSD) y proveedor que timbra (PAC) <DemoBadge /></span>} />
+      <PageHeader title="Configuración de facturación" subtitle={<>Datos fiscales, certificado (CSD) y timbrado (PAC) <DemoBadge /></>} />
       <div className="grid gap-4 medio:grid-cols-3">
         <Card title="Datos del emisor" className="medio:col-span-2">
           <form onSubmit={(e) => void save(e)} className="grid gap-3 sm:grid-cols-2" noValidate>

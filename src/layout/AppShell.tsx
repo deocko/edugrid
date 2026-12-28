@@ -324,8 +324,8 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="contenido" tabIndex={-1} className={`outline-none ${sencillo ? '' : cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full tope-contenido flex-1 margen-lateral ${sencillo ? 'pt-2' : 'pt-5'} pb-28 lg:pb-10`} key={location.pathname}>
-          <div className={sencillo ? 'mb-2 flex flex-wrap items-center justify-between gap-x-2' : 'contents'}>
+        <main id="contenido" tabIndex={-1} className={`outline-none ${sencillo ? '' : cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full tope-contenido flex-1 margen-lateral pt-2 pb-28 lg:pb-10`} key={location.pathname}>
+          <div className="renglon-volver" data-renglon-volver>
             <BotonVolver />
             <SalirModoSencillo />
           </div>

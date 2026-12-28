@@ -50,7 +50,7 @@ export function FamilyCalendar() {
 
   return (
     <>
-      <PageHeader title="Calendario" subtitle="Eventos de la escuela, entregas de tareas y el registro de entradas y salidas de tus hijas e hijos." />
+      <PageHeader title="Calendario" subtitle="Eventos, tareas y las entradas y salidas de cada día." />
       {kids.length > 1 && (
         <Tabs label="Ver calendario de" value={who} onChange={setWho} options={[{ value: 'todos', label: 'Todos' }, ...kids.map((k) => ({ value: k.id, label: studentName(k) }))]} />
       )}

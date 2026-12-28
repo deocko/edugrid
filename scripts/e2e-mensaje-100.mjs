@@ -1,0 +1,265 @@
+// Mensaje 100 — la tarjeta principal (la del título de cada pantalla) mide lo mismo en todos los perfiles y rubros. En la
+// demo, con cada perfil, vista completa y modo sencillo, claro y oscuro, español e inglés, abre todas las pantallas (menú,
+// opciones y un detalle de cada tipo) y en cada ancho comprueba que:
+//   (a) la tarjeta mide exactamente --alto-principal y empieza en el mismo punto: al cambiar de rubro no brinca un píxel;
+//   (b) título, apoyo y botones quedan completos dentro: nada se sale, se corta ni se encima, y lleva a lo más dos botones;
+//   (c) el texto y los botones contrastan (4.5:1) y los botones miden al menos 44 px (56 en modo sencillo);
+//   (d) la altura aguanta títulos larguísimos: se recortan con «…», la tarjeta no crece;
+//   (e) los botones del inicio y del chat abren lo de siempre.
+// Uso:
+//   npm run build && npx vite preview --port 4186 &
+//   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-100.mjs
+//   (QA_COMPLETO=1 recorre también inglés en oscuro; QA_CANAL=chrome usa el Chrome instalado; QA_ANCHOS, QA_ROL, QA_TEMAS, QA_IDIOMAS y QA_LETRA acotan o cambian el
+//   recorrido; QA_FOTOS=1 guarda capturas en qa-output/m100; TABLA=1 imprime las medidas)
+import { createRequire } from 'node:module'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { medir as medirContraste } from './contraste-medir.mjs'
+const require = createRequire(import.meta.url)
+const cargar = (n) => {
+  try {
+    return require(n)
+  } catch {
+    return null
+  }
+}
+const { chromium } = cargar('playwright') ?? cargar('playwright-core')
+const BASE = process.env.QA_URL ?? 'http://localhost:4186/'
+const SALIDA = process.env.QA_SALIDA ?? 'qa-output/m100'
+const FOTOS = process.env.QA_FOTOS === '1'
+const lista = (v, d) => (process.env[v] ?? d).split(',')
+const ANCHOS = lista('QA_ANCHOS', '360,390,768,1024,1280').map(Number)
+/** El tema no cambia medidas: en inglés basta el claro, salvo con QA_COMPLETO=1. */
+const COMPLETO = process.env.QA_COMPLETO === '1'
+/** La altura estándar, la misma de index.css (--alto-principal), con la letra normal. */
+const ALTO = 208
+mkdirSync(SALIDA, { recursive: true })
+const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
+
+const ENTRAR = {
+  es: { admin: 'Ingresar como administración.', docente: 'Ingresar como docente.', familia: 'Ingresar como familia.', alumno: 'Ingresar como estudiante.' },
+}
+const INICIO = { admin: '/admin', docente: '/docente', familia: '/familia', alumno: '/alumno' }
+const HUB = { admin: '/admin/ajustes', docente: '/mas', familia: '/mas', alumno: '/mas' }
+/** Botón de la tarjeta → lo que abre. */
+const DESTINOS = {
+  admin: [['/admin', 'Escanear entradas', '/admin/entradas'], ['/admin', 'Inscribir alumna o alumno', '/admin/alumnos?alta=1']],
+  docente: [['/docente', 'Escanear QR', '/docente/entradas'], ['/docente', 'Enviar novedad', '/docente/novedades'], ['/docente/chat', 'Nueva conversación', null]],
+  familia: [['/familia', 'Mostrar QR', '/familia/qr'], ['/familia', 'Chat con maestras', '/familia/chat'], ['/familia/chat', 'Nueva conversación', null]],
+  alumno: [],
+}
+const ROLES = lista('QA_ROL', 'admin,docente,familia,alumno')
+
+const fallas = new Set()
+const falla = (m) => {
+  if (!fallas.has(m)) console.error(`✗ ${m}`)
+  fallas.add(m)
+}
+/** ancho → vista → alturas y posiciones vistas, y las pantallas medidas. */
+const alturas = new Map()
+const filas = []
+let medidas = 0
+
+const cuadro = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+async function llego(page) {
+  await cuadro(page)
+  await page.waitForFunction(() => {
+    const zona = document.querySelector('#contenido [class*="@container/contenido"]')
+    return !!zona && !zona.querySelector('[role=status] .eg-spin') && ([...zona.querySelectorAll('h1')].some((h) => h.getClientRects().length) || zona.innerText.trim().length > 40)
+  })
+  await cuadro(page)
+}
+const ir = async (page, ruta) => {
+  await page.evaluate((r) => {
+    if (location.hash.slice(1).split('?')[0] !== r.split('?')[0]) document.querySelector('#contenido').dataset.anterior = ''
+    location.hash = r
+  }, ruta)
+  await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior])'), ruta)
+  await llego(page)
+}
+
+/** Medidas de la tarjeta abierta y lo que esté mal dentro de ella. */
+const medir = () => {
+  scrollTo(0, 0)
+  const t = document.querySelector('#contenido [data-tarjeta-principal]')
+  if (!t) return null
+  const malos = []
+  const r = t.getBoundingClientRect()
+  const nombre = (e) => `«${e.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)}»`
+  const visible = (e) => e.getClientRects().length > 0 && !e.closest('.sr-only')
+  const cajas = []
+  for (const e of t.querySelectorAll('h1, [data-apoyo], a, button')) {
+    if (!visible(e)) continue
+    const q = e.getBoundingClientRect()
+    if (q.top < r.top + 7 || q.bottom > r.bottom - 7 || q.left < r.left + 7 || q.right > r.right - 7) malos.push(`${nombre(e)} se sale de la tarjeta`)
+    if (e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).display !== 'inline') malos.push(`${nombre(e)} no cabe y se recorta (${e.scrollHeight} px en ${e.clientHeight})`)
+    if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') malos.push(`${nombre(e)} es más ancho que su espacio`)
+    const min = document.documentElement.classList.contains('modo-sencillo') ? 56 : 44
+    if (e.matches('a, button') && !e.closest('[data-apoyo]') && q.height < min - 0.5) malos.push(`${nombre(e)} mide ${Math.round(q.height)} px de alto`)
+    if (!e.closest('[data-apoyo] *')) cajas.push([e, q])
+  }
+  // El ícono del encabezado tampoco puede quedar bajo el texto.
+  for (const e of t.querySelectorAll('[data-icono-principal]')) if (e.getClientRects().length) cajas.push([e, e.getBoundingClientRect()])
+  for (let i = 0; i < cajas.length; i++)
+    for (let j = i + 1; j < cajas.length; j++) {
+      const [a, x] = cajas[i]
+      const [b, y] = cajas[j]
+      if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) malos.push(`se enciman ${nombre(a)} y ${nombre(b)}`)
+    }
+  const botones = [...t.querySelectorAll('[data-acciones] :is(a, button)')].filter(visible).length
+  if (botones > 2) malos.push(`lleva ${botones} botones; caben dos`)
+  return { alto: r.height, y: r.top, botones, titulo: t.querySelector('h1').textContent, malos: [...new Set(malos)] }
+}
+
+async function medirAnchos(page, et, vista, ruta) {
+  for (const ancho of ANCHOS) {
+    await page.setViewportSize({ width: ancho, height: 900 })
+    await cuadro(page)
+    const m = await page.evaluate(medir)
+    const donde = `${et} ${ancho} px ${ruta}`
+    if (!m) {
+      falla(`${donde}: no tiene tarjeta principal`)
+      continue
+    }
+    medidas++
+    filas.push({ perfil: et, ancho, ruta, titulo: m.titulo, alto: m.alto, y: m.y, botones: m.botones })
+    if (Math.abs(m.alto - ALTO) > 0.05) falla(`${donde}: la tarjeta mide ${m.alto} px; el estándar es ${ALTO}`)
+    for (const x of m.malos) falla(`${donde}: ${x}`)
+    const clave = `${ancho} ${vista}`
+    const a = alturas.get(clave) ?? { alto: new Set(), y: new Set(), pantallas: 0 }
+    a.alto.add(m.alto)
+    if (!a.y.has(m.y) && a.y.size) falla(`${donde}: la tarjeta empieza en ${m.y} px; en las demás pantallas, en ${[...a.y].join(', ')}`)
+    a.y.add(m.y)
+    a.pantallas++
+    alturas.set(clave, a)
+    if (FOTOS) await page.screenshot({ path: `${SALIDA}/${et.replaceAll(' ', '-')}${ruta.replace(/[/?=]+/g, '-')}-${ancho}.png` })
+  }
+}
+
+/** Una dirección por tipo de pantalla: los identificadores se quitan para no repetir. */
+const tipo = (ruta) => ruta.split('?')[0].split('/').map((s) => (/\d|-/.test(s) && !['lugares-qr', 'datos-bancarios', 'usuarios-campus'].includes(s) ? ':id' : s)).join('/')
+
+async function perfil(role, tema, sencillo, idioma) {
+  const vista = sencillo ? 'sencilla' : 'completa'
+  const et = `${role} ${tema} ${vista} ${idioma}`
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  await ctx.addInitScript(({ t, letra }) => {
+    if (location.protocol === 'about:') return
+    if (!localStorage.getItem('edugrid.idioma')) localStorage.setItem('edugrid.idioma', 'es')
+    localStorage.setItem('edugrid.tema', t)
+    localStorage.setItem('edugrid.instalarApp', JSON.stringify({ cerradaHasta: '2099-01-01T00:00:00.000Z' }))
+    // Con Inter, para que la medida sea la misma en cualquier equipo (ver e2e-mensaje-98).
+    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: `:root { --fuente-sistema: ${letra}, sans-serif !important }` })))
+  }, { t: tema, letra: process.env.QA_LETRA ?? "'Inter'" })
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(15_000)
+  page.on('pageerror', (e) => falla(`${et}: error de la página: ${e.message}`))
+  await page.goto(`${BASE}#/demo`)
+  await page.getByRole('button', { name: ENTRAR.es[role] }).click()
+  await llego(page)
+  // El menú del modo sencillo es más corto: las pantallas se toman antes de activarlo, para medirlas todas.
+  const ligas = () => page.evaluate(() => [...document.querySelectorAll('[data-marco] a[href^="#/"]')].map((a) => a.getAttribute('href').slice(1)).filter((h) => h !== '/'))
+  // Con «Campus virtual» encendido también se miden los cursos y sus tareas.
+  await ir(page, HUB[role])
+  await page.locator('[data-interruptor-campus-demo] [role=switch]').click()
+  await page.locator('[data-marco] a[href="#/modulo/campus"]').first().waitFor({ state: 'attached' })
+  const delMenu = await ligas()
+  if (sencillo) {
+    await ir(page, HUB[role])
+    delMenu.push(...(await ligas()))
+    await page.locator('[data-interruptor-sencillo] [role=switch]').click()
+    await page.waitForFunction(() => document.documentElement.classList.contains('modo-sencillo'))
+  }
+  if (idioma === 'en') {
+    await page.evaluate(() => localStorage.setItem('edugrid.idioma', 'en'))
+    await page.reload()
+    await llego(page)
+  }
+  const rutas = new Map([[INICIO[role], INICIO[role]], [HUB[role], HUB[role]], ['/notificaciones', '/notificaciones']])
+  const agregar = (hs) => hs.forEach((h) => rutas.has(tipo(h)) || rutas.set(tipo(h), h.split('?')[0]))
+  agregar(delMenu)
+  for (const [, ruta] of rutas) {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await ir(page, ruta)
+    agregar(await ligas())
+    await medirAnchos(page, et, vista, ruta)
+    const texto = (await page.locator('[data-tarjeta-principal]').allTextContents()).join(' ')
+    for (const x of (await medirContraste(page, { estricto: '[data-tarjeta-principal]' })).filter((v) => v.min === 4.5 && v.texto && texto.includes(v.texto))) falla(`${et} ${ruta}: contraste ${x.contraste}:1 «${x.texto}»`)
+    const todo = page.locator('#contenido').locator('[data-ver-todo], [data-ver-todo-inicio]').first()
+    if (sencillo && (await todo.isVisible())) {
+      // Desde que se toca hasta que llega la pantalla completa, la tarjeta sigue a la vista (un cuadro sin ella parpadea).
+      await page.evaluate(() => {
+        window.__huecos = 0
+        const mirar = () => {
+          if (!document.querySelector('#contenido [data-tarjeta-principal]')?.getClientRects().length) window.__huecos++
+          window.__mirando = requestAnimationFrame(mirar)
+        }
+        mirar()
+      })
+      const antes = await todo.textContent()
+      await todo.click()
+      await page.waitForFunction((t) => document.querySelector('#contenido [data-ver-todo]')?.textContent !== t && !document.querySelector('[data-inicio-sencillo]'), antes)
+      await cuadro(page)
+      if (await page.evaluate(() => (cancelAnimationFrame(window.__mirando), window.__huecos))) falla(`${et} ${ruta}: la tarjeta desaparece un momento al tocar «Ver todo»`)
+      await medirAnchos(page, `${et} «Ver todo»`, vista, ruta)
+    }
+  }
+  // (d) Un título y un apoyo larguísimos (el nombre de una tarea o de una persona) no estiran la tarjeta.
+  for (const ancho of ANCHOS) {
+    await page.setViewportSize({ width: ancho, height: 900 })
+    const alto = await page.evaluate(() => {
+      const t = document.querySelector('#contenido [data-tarjeta-principal]')
+      const h = t.querySelector('h1')
+      const antes = h.textContent
+      h.textContent = 'Proyecto integrador de ciencias naturales y tecnología '.repeat(6)
+      const alto = t.getBoundingClientRect().height
+      const cabe = h.getBoundingClientRect().bottom <= t.getBoundingClientRect().bottom
+      h.textContent = antes
+      return cabe ? alto : -1
+    })
+    if (alto !== ALTO) falla(`${et} ${ancho} px: con un título muy largo la tarjeta mide ${alto} px`)
+  }
+  // Con la letra más grande de accesibilidad la tarjeta crece igual en todas las pantallas y tampoco corta el texto.
+  if (tema === 'claro' && idioma === 'es')
+    for (const letra of ['a11y-letra-grande', 'a11y-letra-muy-grande']) {
+      await page.evaluate((c) => document.documentElement.classList.add(c), letra)
+      const vistas = new Set()
+      for (const [t, ruta] of rutas) {
+        if (/:id|contratar/.test(t)) continue // los nombres que captura la escuela sí se recortan con «…»
+        await ir(page, ruta)
+        for (const ancho of [360, 1280]) {
+          await page.setViewportSize({ width: ancho, height: 900 })
+          await cuadro(page)
+          const m = await page.evaluate(medir)
+          vistas.add(Math.round(m.alto * 10) / 10)
+          for (const x of m.malos) falla(`${et} ${letra} ${ancho} px ${ruta}: ${x}`)
+        }
+      }
+      if (vistas.size !== 1) falla(`${et} ${letra}: la tarjeta mide ${[...vistas].join(', ')} px`)
+      await page.evaluate((c) => document.documentElement.classList.remove(c), letra)
+    }
+  // (e) Destinos de los botones, una vez por perfil.
+  if (!sencillo && idioma === 'es')
+    for (const [ruta, boton, destino] of DESTINOS[role]) {
+      await ir(page, ruta)
+      await page.locator('[data-tarjeta-principal] [data-acciones]').getByText(boton, { exact: true }).click()
+      if (destino) await page.waitForFunction((d) => location.hash === `#${d}`, destino, { timeout: 5000 }).catch(() => falla(`${et}: «${boton}» no abre ${destino}`))
+      else await page.locator('dialog[open]').waitFor({ timeout: 5000 }).then(() => page.keyboard.press('Escape'), () => falla(`${et}: «${boton}» no abre su ventana`))
+      await llego(page)
+    }
+  console.log(`· ${et}: ${rutas.size} pantallas`)
+  await ctx.close()
+}
+
+const trabajos = ROLES.flatMap((r) => ['completa', 'sencilla'].flatMap((v) => lista('QA_TEMAS', 'claro,oscuro').flatMap((t) => lista('QA_IDIOMAS', 'es,en').filter((i) => COMPLETO || i === 'es' || t === 'claro').map((i) => () => perfil(r, t, v === 'sencilla', i)))))
+const turno = async () => {
+  for (let t = trabajos.shift(); t; t = trabajos.shift()) await t().catch((e) => falla(`el recorrido se detuvo: ${e.message.split('\n').slice(0, 3).join(' ')}`))
+}
+await Promise.all(Array.from({ length: Number(process.env.QA_TURNOS ?? 4) }, turno))
+await browser.close()
+writeFileSync(`${SALIDA}/medidas.json`, JSON.stringify(filas))
+if (process.env.TABLA) console.table([...alturas].sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([k, a]) => ({ vista: k, pantallas: a.pantallas, alto: [...a.alto].join(', '), empieza: [...a.y].join(', ') })))
+if (fallas.size) {
+  console.error(`\n✗ ${fallas.size} fallas en ${medidas} medidas`)
+  process.exit(1)
+}
+console.log(`\n✓ ${medidas} tarjetas principales medidas en ${ANCHOS.join(', ')} px: todas de ${ALTO} px y en el mismo lugar`)

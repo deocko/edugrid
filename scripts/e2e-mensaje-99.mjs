@@ -92,6 +92,9 @@ const revisar = async (page, sel, donde) => {
       if (r.left < -1 || r.right > W + 1) m.push(`se sale: ${e.tagName} «${(e.textContent ?? '').slice(0, 40)}»`)
       if (e.matches('button:not([role=switch]), input:not([type=checkbox]), select') && r.height < 40) m.push(`muy bajo para tocar (${Math.round(r.height)} px): «${(e.textContent ?? '').slice(0, 40)}»`)
     }
+    // Mensaje 100: con la IA encendida, la tarjeta principal mide lo mismo que en las demás pantallas.
+    const alto = document.querySelector('[data-tarjeta-principal]')?.getBoundingClientRect().height ?? 0
+    if (Math.abs(alto - 208) > 0.05) m.push(`la tarjeta principal mide ${alto} px y no 208`)
     return m
   }, sel)
   exigir(malos.length === 0, `${donde}: ${malos.slice(0, 4).join('; ')}`)

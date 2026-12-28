@@ -1,7 +1,7 @@
 // Mensaje 41: página /accesibilidad (con o sin sesión). Explica las opciones del botón de accesibilidad,
 // cómo navegar con teclado, el compromiso (objetivo WCAG 2.2 AA), las limitaciones conocidas y el contacto.
 import { Link } from 'react-router'
-import { Card } from '../components/ui'
+import { Card, PageHeader } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { useStore } from '../state/context'
 import { SchoolLogo } from '../brand/SchoolBrand'
@@ -26,9 +26,13 @@ export function Accesibilidad() {
             </Link>
           </div>
         )}
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold text-heading sm:text-3xl" data-titulo-accesibilidad>
-          <Icon name="accesibilidad" size={30} /> {P.titulo}
-        </h1>
+        {session ? (
+          <PageHeader title={P.titulo} />
+        ) : (
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-heading sm:text-3xl" data-titulo-accesibilidad>
+            <Icon name="accesibilidad" size={30} /> {P.titulo}
+          </h1>
+        )}
         <p className="mt-2 max-w-prose text-ink">{P.intro}</p>
         <Card className={`mt-5 space-y-5 text-ink ${session ? 'amplio:columns-2 amplio:gap-10 [&>section]:break-inside-avoid' : ''}`}>
           <section>

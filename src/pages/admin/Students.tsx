@@ -50,10 +50,12 @@ export function Students() {
         title="Alumnado"
         subtitle={`${plural(db.students.filter((s) => s.status === 'activo').length, 'estudiante inscrito', 'estudiantes inscritos')} en el ciclo actual`}
         actions={
+          <Button icon="mas" onClick={() => setParams({ alta: '1' }, { replace: true })}>
+            Inscribir alumna o alumno
+          </Button>
+        }
+        masAcciones={
           <>
-            <Button icon="mas" onClick={() => setParams({ alta: '1' }, { replace: true })}>
-              Inscribir alumna o alumno
-            </Button>
             <ImportarExcel tipo="alumnos" />
             <BotonExportar
               datos={() => ({

@@ -73,3 +73,6 @@ export const initials = (name: string) =>
 
 /** Cantidad con su palabra en singular o plural: plural(1, 'grupo', 'grupos') → "1 grupo". */
 export const plural = (n: number, singular: string, pluralForm: string) => `${n} ${n === 1 ? singular : pluralForm}`
+
+/** Mensaje 100: la tarjeta principal recorta con «…» los nombres más largos; ahí la pantalla lo repite completo abajo. */
+export const tituloLargo = (titulo: string): boolean => titulo.length > 50

@@ -1,6 +1,6 @@
 import { useParams } from 'react-router'
 import { Badge, Button, Card, EmptyState, LinkButton, PageHeader } from '../../components/ui'
-import { formatDateTime, plural } from '../../lib/format'
+import { tituloLargo, formatDateTime, plural } from '../../lib/format'
 import { audienceLabel, visibleAnnouncements } from '../../lib/scope'
 import { useEstadoPantalla } from '../../lib/regreso'
 import { useApp } from '../../state/context'
@@ -35,6 +35,7 @@ export function AvisoPage() {
           {!escribe && (leido ? <Badge tone="exito">Leído</Badge> : <Badge tone="info">Nuevo</Badge>)}
           {a.requiresAck && <Badge tone="aviso">Requiere confirmación</Badge>}
         </div>
+        {tituloLargo(a.title) && <p className="mb-2 font-bold text-heading">{a.title}</p>}
         <p className="whitespace-pre-line">{a.body}</p>
         {!escribe && !leido && (
           <Button className="mt-4" icon="check" onClick={() => void acknowledge(a)} data-confirmar-aviso>

@@ -19,7 +19,7 @@ export function QrPage() {
 
   return (
     <>
-      <PageHeader title={mine ? 'Mi credencial QR' : 'Credencial QR'} subtitle="Muéstrala en la entrada: la primera lectura del día registra la entrada y la siguiente, la salida." />
+      <PageHeader title={mine ? 'Mi credencial QR' : 'Credencial QR'} subtitle="Primera lectura del día, entrada; la siguiente, salida." />
       {kids.length > 1 && <Tabs label="Credencial de" value={st.id} onChange={setWho} options={kids.map((k) => ({ value: k.id, label: k.firstName }))} />}
       <div className="grid gap-4 medio:grid-cols-[auto_1fr]">
         <Card className="flex flex-col items-center text-center">

@@ -34,7 +34,7 @@ export function ConnectPage() {
       <PageHeader
         title={session.role === 'docente' ? 'Mensajes y avisos' : 'Avisos'}
         corto="Avisos"
-        subtitle="Comunicación de la escuela con las familias, con confirmación de lectura."
+        subtitle="De la escuela a las familias, con confirmación de lectura."
         actions={canWrite ? <Button icon="enviar" onClick={() => setComposer(true)}>{session.role === 'admin' ? 'Publicar aviso' : 'Enviar mensaje al grupo'}</Button> : undefined}
       />
       <Tabs
