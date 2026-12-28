@@ -12,10 +12,14 @@ import { useTituloPagina } from '../lib/titulo'
 const TARJETAS = MODULOS_PUBLICOS
 
 const HEROE = `${import.meta.env.BASE_URL}inicio-hero.png`
+/** Mensaje 96: en celular, la misma ilustración a 1536 px en AVIF (2 píxeles por punto): 98 KB en lugar de 440. */
+const HEROE_MOVIL = `${import.meta.env.BASE_URL}inicio-hero-movil.avif`
 
 /**
  * Ilustración del héroe (public/inicio-hero.png, ilustración original de Diego). Mensaje 39: WebP en alta
  * calidad en varios anchos (el navegador elige según la pantalla) y el PNG como respaldo.
+ * Mensaje 96: loading="lazy" porque el HTML de la portada viaja en todas las direcciones con «#»: así, oculta, no se
+ * descarga. En la portada public/tema.js la pide por adelantado.
  * Si el archivo falta o no carga, queda un panel provisional con el degradado de la marca y el isotipo.
  */
 function IlustracionHeroe({ alt }: { alt: string }) {
@@ -28,8 +32,9 @@ function IlustracionHeroe({ alt }: { alt: string }) {
     )
   return (
     <picture className="contents">
+      <source type="image/avif" media="(max-width: 639px)" srcSet={HEROE_MOVIL} />
       <source type="image/webp" srcSet={srcsetWebp('inicio-hero.png', ANCHOS_HEROE)} sizes="(max-width: 639px) 768px, 100vw" />
-      <img src={HEROE} alt={alt} onError={() => setFalla(true)} className="h-full w-full object-cover object-[50%_40%]" data-heroe-ilustracion="imagen" />
+      <img src={HEROE} alt={alt} loading="lazy" fetchPriority="high" onError={() => setFalla(true)} className="h-full w-full object-cover object-[50%_40%]" data-heroe-ilustracion="imagen" />
     </picture>
   )
 }

@@ -11,7 +11,7 @@ import { ThemeSwitch } from '../components/ThemeSwitch'
 import { IdiomaSwitch } from '../components/IdiomaSwitch'
 import { BotonAccesibilidad } from '../components/BotonAccesibilidad'
 import { useIdioma } from '../lib/idioma'
-import { DialogoEntregaGlobal } from '../components/EntregaTarea'
+import { perezosa } from '../lib/perezosa'
 import { PERFIL_DE_ROL } from '../data/cuentaTipos'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
@@ -25,7 +25,8 @@ import { MenuAgrupado } from './MenuAgrupado'
 import { MenuSencillo } from './MenuSencillo'
 import { SalirModoSencillo, VistaSeccion } from './VistaSeccion'
 import { useModoSencillo } from '../lib/modoSencillo'
-import { BOTON_BARRA, BuscadorGlobal } from './BuscadorGlobal'
+import { BOTON_BARRA } from './botonBarra'
+import { BuscadorGlobal } from './BuscadorGlobal'
 import { guardarCompacto, leerCompacto } from '../lib/preferenciasMenu'
 import { myThreads, unreadIn } from '../lib/chat'
 import { Logo } from '../brand/Logo'
@@ -33,6 +34,9 @@ import { ByEdugrid, LogoMenu, SchoolLogo } from '../brand/SchoolBrand'
 import { brandingOf } from '../lib/branding'
 import { profileOf } from '../lib/profile'
 import { appearanceOf, cardColorFor } from '../lib/appearance'
+
+// Mensaje 96: la ventana de entrega llega después del panel; si una tarea ya la pidió, se abre al llegar.
+const DialogoEntregaGlobal = perezosa(() => import('../components/EntregaTarea'), 'DialogoEntregaGlobal')
 
 /**
  * Botón de la barra inferior: ícono en gris, o ícono y nombre en el color de acento si es la sección activa.
@@ -424,7 +428,11 @@ export function AppShell() {
       </dialog>
 
       {/* Mensaje 41: pantalla de entrega de tareas (alumna o alumno, y familia) */}
-      {(session.role === 'alumno' || session.role === 'familia') && <DialogoEntregaGlobal />}
+      {(session.role === 'alumno' || session.role === 'familia') && (
+        <Suspense fallback={null}>
+          <DialogoEntregaGlobal />
+        </Suspense>
+      )}
 
       {/* Mensaje 25: burbuja para instalar la app (solo móvil, después de entrar) */}
       <InstalarApp />

@@ -12,7 +12,7 @@ import { userKey } from '../lib/scope'
 import { PRODUCTO_PREDETERMINADO } from '../lib/productos'
 import { bloqueoTotal } from '../lib/campusPrueba'
 import { datosDemo, guardarCampusDemo, leerCampusDemo, productoDemo, type SemillaDemo } from '../lib/demoCampus'
-import semillaDemo from '../data/seed.json'
+import { cargarSemillaDemo } from '../data/semilla'
 import { StoreContext, type AuditInput, type StoreValue, type ThemeChoice } from './context'
 
 const SESSION_KEY = 'edugrid.demo.sesion'
@@ -137,6 +137,10 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     setDb(null)
     ;(async () => {
       try {
+        // Mensaje 96: los datos se piden al mismo tiempo que la revisión de la sesión, no después: el servidor revisa la
+        // sesión en las dos, y en frío cada una tarda cerca de un segundo en despertar.
+        const datos = repo.snapshot()
+        datos.catch(() => undefined)
         if (token) {
           // Revisa que la sesión siga viva y trae los días de prueba al día.
           const fresca = await cuentaApi.sesion(token)
@@ -144,7 +148,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           actualizarCuenta(fresca)
           if (bloqueoTotal(fresca)) return
         }
-        const snap = await repo.snapshot()
+        const snap = await datos
         if (!alive) return
         setDb(snap)
         setStatus('listo')
@@ -217,11 +221,38 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   }, [token, escuelaId, usuarioPush])
 
   // Mensaje 53: la demo ve sus datos sin nada del campus, o con el campus de muestra si el interruptor está prendido.
-  const dbVisible = useMemo(() => (db && !cuenta ? datosDemo(db, campusDemo, semillaDemo as unknown as SemillaDemo) : db), [db, cuenta, campusDemo])
+  // Mensaje 96: el campus de muestra viene en la semilla, que se descarga aparte. Al prender el interruptor primero se
+  // baja y luego se prende (la pantalla sigue a la vista); si la demo se abre con él ya prendido, se espera como a los datos.
+  const [semilla, setSemilla] = useState<SemillaDemo | null>(null)
+  const campusPedido = useRef(campusDemo)
+  const cambiarCampusDemo = useCallback((prendido: boolean) => {
+    campusPedido.current = prendido
+    const aplicar = (valor: boolean) => {
+      guardarCampusDemo(valor)
+      setCampusDemo(valor)
+    }
+    if (!prendido) return aplicar(false)
+    cargarSemillaDemo().then(
+      (s) => {
+        if (!campusPedido.current) return
+        setSemilla(s)
+        aplicar(true)
+      },
+      () => {
+        aplicar(false)
+        setSaveError('No se pudo abrir el campus de muestra. Revisa tu internet e intenta de nuevo.')
+      },
+    )
+  }, [])
+  const faltaSemilla = !!sesionDemo && !cuenta && campusDemo && !semilla
+  useEffect(() => {
+    if (faltaSemilla) cambiarCampusDemo(true)
+  }, [faltaSemilla, cambiarCampusDemo])
+  const dbVisible = useMemo(() => (db && !cuenta ? datosDemo(db, campusDemo, semilla) : db), [db, cuenta, campusDemo, semilla])
 
   const value = useMemo<StoreValue>(
     () => ({
-      status,
+      status: faltaSemilla && status === 'listo' ? 'cargando' : status,
       error,
       db: dbVisible,
       repo,
@@ -294,20 +325,17 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       resetDemo: async () => {
         await repo.reset()
         // Mensaje 53: restablecer la demo también apaga el campus (vuelve a «Gestión escolar»).
-        guardarCampusDemo(false)
-        setCampusDemo(false)
+        cambiarCampusDemo(false)
         await refresh()
       },
       campusDemo: !cuenta && campusDemo,
       cambiarCampusDemo: (prendido) => {
-        if (cuenta) return
-        guardarCampusDemo(prendido)
-        setCampusDemo(prendido)
+        if (!cuenta) cambiarCampusDemo(prendido)
       },
     }),
     // `session` se deriva de cuenta y demoSession.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [status, error, dbVisible, repo, cuenta, demoSession, sesionDemo, campusDemo, theme, refresh, writeAudit, salirLocal, actualizarCuenta, pedirDemo],
+    [status, faltaSemilla, error, dbVisible, repo, cuenta, demoSession, sesionDemo, campusDemo, cambiarCampusDemo, theme, refresh, writeAudit, salirLocal, actualizarCuenta, pedirDemo],
   )
 
   return (
