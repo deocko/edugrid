@@ -34,7 +34,7 @@ const ESENCIAL = {
   familia: [['Pagos', 'Pagos', /^\/familia\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/]], // Calificaciones y asistencia: en la tarjeta de cada hija o hijo (e2e-mensaje-91).
   alumno: [['Mis tareas', 'Mis tareas', /^\/alumno\/tareas$/], ['Mis clases', 'Mis clases', /^\/alumno\/horario$/], ['Avisos', 'Avisos', /^\/avisos$/], ['Calificaciones', 'Calificaciones', /^\/alumno\/calificaciones$/]],
 }
-const BARRA = { claro: 'rgb(249, 251, 253)', oscuro: 'rgb(16, 29, 50)' }
+const BARRA = { claro: 'rgb(16, 29, 50)', oscuro: 'rgb(249, 251, 253)' } // en contraste con el tema (Mensaje 97)
 const FONDO = { claro: 'rgb(230, 244, 247)', oscuro: 'rgb(10, 19, 34)' }
 
 const fallas = new Set()

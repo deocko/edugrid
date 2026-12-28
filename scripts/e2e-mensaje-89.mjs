@@ -29,7 +29,7 @@ const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.
 
 const ENTRAR = { admin: 'Ingresar como administración.', docente: 'Ingresar como docente.', familia: 'Ingresar como familia.', alumno: 'Ingresar como estudiante.' }
 const OPCIONES = { admin: '/admin/ajustes', docente: '/mas', familia: '/mas', alumno: '/mas' }
-const BARRA = { claro: 'rgb(249, 251, 253)', oscuro: 'rgb(16, 29, 50)' }
+const BARRA = { claro: 'rgb(16, 29, 50)', oscuro: 'rgb(249, 251, 253)' } // en contraste con el tema (Mensaje 97)
 const AULA = '/modulo/campus'
 
 const fallas = new Set()
