@@ -2,7 +2,7 @@
 //   contraste — sólido opuesto al tema: marino en modo claro, claro en modo oscuro (predeterminado);
 //   tema      — el del Mensaje 90: claro en modo claro, oscuro en modo oscuro, con el tono de la escuela;
 //   propio    — un color de la escuela, igual en los dos temas; el texto se ajusta solo para que se lea.
-// La barra de abajo no usa estos tonos (Mensaje 87).
+// Mensaje 97: el menú de abajo del celular tiene las mismas opciones, guardadas aparte (`menuAbajo`), y sus propios tonos.
 import { LOGO_CYAN, LOGO_NAVY } from '../brand/logoPaths'
 import type { Appearance, Branding } from '../data/types'
 import { brandTokens, contrast, ensureContrast, isDefaultBranding, isHex, mix, navOscuro } from './branding'
@@ -37,9 +37,9 @@ export interface TonosMenu {
 const BLANCO = '#ffffff'
 const NADA = 'transparent'
 
-/** El color del menú que aplica con la opción «Color propio»: el elegido o, si no hay, el principal de la escuela. */
-export function colorPropio(look: Appearance, b: Branding): string {
-  const c = look.menuColor && isHex(look.menuColor) ? look.menuColor : isHex(b.primary) ? b.primary : MENU_MARINO
+/** El color que aplica con la opción «Color propio»: el elegido o, si no hay, el principal de la escuela. */
+export function colorPropio(elegido: string | undefined, b: Branding): string {
+  const c = elegido && isHex(elegido) ? elegido : isHex(b.primary) ? b.primary : MENU_MARINO
   return c.toLowerCase()
 }
 
@@ -114,11 +114,49 @@ function propio(fondo: string, primario: string): TonosMenu {
 
 export function tonosMenu(look: Appearance, tema: TemaMenu, b: Branding): TonosMenu {
   const t = brandTokens(b)
-  if (look.menuLateral === 'propio') return propio(colorPropio(look, b), t.primary)
+  if (look.menuLateral === 'propio') return propio(colorPropio(look.menuColor, b), t.primary)
   if ((look.menuLateral === 'tema') === (tema === 'claro')) return claro(t.primary)
   if (look.menuLateral === 'tema') return oscuro(isDefaultBranding(b) ? '#0d1829' : navOscuro(t.nav), '#dbe3ee', t, t.accentOnNav)
   return oscuro(MENU_MARINO, '#e6ecf4', t, t.accentOnNav)
 }
+
+/** Tonos del menú de abajo del celular (Mensaje 97). */
+export interface TonosBarra {
+  fondo: string
+  /** Íconos y nombres. */
+  tinta: string
+  /** Opción bajo el cursor. */
+  fuerte: string
+  /** Ícono y nombre de la opción activa; el fondo no cambia. */
+  activo: string
+  linea: string
+  foco: string
+}
+
+/** El color de lo activo: el preferido si se lee sobre la barra; si no, la tinta (lo activo lleva además trazo grueso y su nombre). */
+const activoEn = (fondo: string, tinta: string, preferido: string) => (contrast(preferido, fondo) >= 4.5 ? preferido : tinta)
+
+export function tonosBarra(look: Appearance, tema: TemaMenu, b: Branding): TonosBarra {
+  const t = brandTokens(b)
+  if (look.menuAbajo === 'propio') {
+    const m = propio(colorPropio(look.menuAbajoColor, b), t.primary)
+    return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, activo: activoEn(m.fondo, m.tinta, m.esquema === 'dark' ? t.accentOnNav : t.primary), linea: m.linea, foco: m.foco }
+  }
+  // Solo hay dos sólidos, los del manual: el marino y el claro. «Contraste» y «Según el tema» los reparten al revés.
+  const esClara = (look.menuAbajo === 'tema') === (tema === 'claro')
+  const m = esClara ? claro(t.primary) : oscuro(MENU_MARINO, '#e6ecf4', t, t.accentOnNav)
+  const activo = esClara ? t.primary : ensureContrast(t.accentOnNav, MENU_MARINO, 4.5)
+  return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, activo, linea: m.linea, foco: m.foco }
+}
+
+export const varsBarra = (m: TonosBarra): Record<`--c-barra${string}`, string> => ({
+  '--c-barra': m.fondo,
+  '--c-barra-ink': m.tinta,
+  '--c-barra-strong': m.fuerte,
+  '--c-barra-activo': m.activo,
+  '--c-barra-line': m.linea,
+  '--c-barra-foco': m.foco,
+})
 
 /** Los tonos como variables CSS: las usa todo el menú (`bg-menu`, `text-menu-ink`…). */
 export const varsMenu = (m: TonosMenu): Record<`--c-menu${string}`, string> => ({
@@ -139,6 +177,6 @@ export const varsMenu = (m: TonosMenu): Record<`--c-menu${string}`, string> => (
 
 /** Los dos temas van juntos en la hoja: al cambiar de tema solo cambia la clase de <html> y no hay parpadeo. */
 export function menuCss(look: Appearance, b: Branding) {
-  const bloque = (tema: TemaMenu) => Object.entries(varsMenu(tonosMenu(look, tema, b))).map(([k, v]) => `${k}:${v}`).join(';')
+  const bloque = (tema: TemaMenu) => Object.entries({ ...varsMenu(tonosMenu(look, tema, b)), ...varsBarra(tonosBarra(look, tema, b)) }).map(([k, v]) => `${k}:${v}`).join(';')
   return `:root{${bloque('claro')}}\n.dark{${bloque('oscuro')}}`
 }

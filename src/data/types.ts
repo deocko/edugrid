@@ -599,7 +599,7 @@ export interface Meta {
   branding?: Branding
   /** Catálogo de lugares donde se escanean entradas y salidas. */
   checkinPlaces?: string[]
-  /** Colores de las tarjetas y del menú lateral. Lo guardado puede venir incompleto: leerlo con appearanceOf. */
+  /** Colores de las tarjetas y de los menús. Lo guardado puede venir incompleto: leerlo con appearanceOf. */
   appearance?: Partial<Appearance>
   /** Datos bancarios para que las familias paguen por transferencia. Sin ellos, la transferencia no se ofrece. */
   bank?: BankInfo
@@ -649,8 +649,12 @@ export interface Appearance {
   cards: 'seccion' | 'blanco' | SubjectColor
   /** Menú lateral (Mensaje 95): opuesto al tema, igual al tema o de un color de la escuela. */
   menuLateral: 'contraste' | 'tema' | 'propio'
-  /** Color del menú con «propio». Si falta, es el color principal de la marca. */
+  /** Color del menú lateral con «propio». Si falta, es el color principal de la marca. */
   menuColor?: string
+  /** Menú de abajo del celular (Mensaje 97): las mismas opciones, aparte del menú lateral. */
+  menuAbajo: 'contraste' | 'tema' | 'propio'
+  /** Color del menú de abajo con «propio». Si falta, es el color principal de la marca. */
+  menuAbajoColor?: string
 }
 
 /** Rol del personal creado por la escuela (Mensaje 22). Los permisos son por área de la matriz. */

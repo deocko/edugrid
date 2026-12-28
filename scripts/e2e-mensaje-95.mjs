@@ -7,7 +7,7 @@
 //   (c) la opción activa se distingue sin cambiar el fondo del menú;
 //   (d) al cambiar de tema con el menú abierto, todo cambia en el mismo cuadro: ningún color intermedio;
 //   (e) lo mismo con «Según el tema» y «Color propio» (oscuro, medio y claro) y con la marca de una escuela;
-//   (f) la barra de abajo no cambia con ninguna opción;
+//   (f) la barra de abajo no cambia con ninguna opción del menú lateral;
 //   (g) la dirección elige el color en Marca con vista previa, se guarda y lo ven los demás perfiles.
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
@@ -40,7 +40,8 @@ const OPCIONES = {
   'propio-medio': { look: { menuLateral: 'propio', menuColor: '#808080' }, claro: { fondo: 'rgb(128, 128, 128)' }, oscuro: { fondo: 'rgb(128, 128, 128)' } },
   'propio-claro': { look: { menuLateral: 'propio', menuColor: '#f2b632' }, claro: { fondo: 'rgb(242, 182, 50)' }, oscuro: { fondo: 'rgb(242, 182, 50)' } },
 }
-const BARRA = { claro: 'rgb(249, 251, 253)', oscuro: 'rgb(16, 29, 50)' }
+// Mensaje 97: la barra de abajo tiene su propia opción; aquí se queda en su «Contraste».
+const BARRA = { claro: 'rgb(16, 29, 50)', oscuro: 'rgb(249, 251, 253)' }
 const MARCA = { branding: { logo: null, primary: '#8c1d40', accent: '#f0a500' } }
 
 const fallas = new Set()
@@ -315,7 +316,7 @@ async function revisar(role, tema, ancho, sencillo, meta) {
   await ctx.close()
 }
 
-/** (g) Marca → «Color del menú»: vista previa, guardar y verlo en los demás perfiles. */
+/** (g) Marca → «Menú lateral»: vista previa, guardar y verlo en los demás perfiles. */
 async function configurar(ancho) {
   const et = `configuración ${ancho}`
   const { ctx, page } = await abrir('admin', 'claro', ancho, false)
@@ -325,7 +326,7 @@ async function configurar(ancho) {
   const debe = async (que, real, esperado) => (await real) !== esperado && falla(`${et}: ${que}: ${await real}, se esperaba ${esperado}`)
   try {
     await page.evaluate(() => (location.hash = '/admin/configuracion'))
-    const form = page.locator('[data-color-menu]')
+    const form = page.locator('[data-color-menu="lateral"]')
     await form.waitFor()
     if (!(await form.getByRole('radio', { name: 'Contraste' }).isChecked())) falla(`${et}: «Contraste» no es la opción de inicio`)
     await debe('vista previa clara de Contraste', previa('claro'), MARINO.fondo)
@@ -336,10 +337,10 @@ async function configurar(ancho) {
     await debe('el menú antes de guardar', fondoMenu(), MARINO.fondo)
     await form.getByRole('radio', { name: 'Color propio' }).check()
     await debe('el color propio parte del principal', previa('claro'), 'rgb(23, 105, 210)')
-    await form.getByLabel('Color del menú de tu escuela', { exact: true }).fill('#1f7a4d')
+    await form.getByLabel('Color propio del menú lateral', { exact: true }).fill('#1f7a4d')
     for (const t of ['claro', 'oscuro']) await debe(`vista previa ${t} del color propio`, previa(t), 'rgb(31, 122, 77)')
     await form.screenshot({ path: `${SALIDA}/configuracion-${ancho}.png` })
-    await form.getByRole('button', { name: 'Guardar menú' }).click()
+    await form.getByRole('button', { name: 'Guardar menú lateral' }).click()
     await form.getByText('Guardado: Color propio').waitFor()
     await debe('el menú al guardar', fondoMenu(), 'rgb(31, 122, 77)')
     // Las tarjetas se guardan aparte y no borran el color del menú.

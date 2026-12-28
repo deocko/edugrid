@@ -250,6 +250,12 @@ html.a11y-contraste {
   --c-menu-placa: #ffffff !important;
   --c-menu-placa-edugrid: transparent !important;
   --c-menu-esquema: dark !important;
+  --c-barra: #000000 !important;
+  --c-barra-ink: #ffffff !important;
+  --c-barra-strong: #ffffff !important;
+  --c-barra-activo: #ffd23f !important;
+  --c-barra-line: #9a9a9a !important;
+  --c-barra-foco: #ffd23f !important;
   --c-bg: #000000 !important;
   --c-surface: #0a0a0a !important;
   --c-surface-2: #1c1c1c !important;
@@ -327,6 +333,16 @@ html.a11y-sin-movimiento *::after {
 /* Contorno de la opción activa: solo se ve si su color casi no se separa del fondo del menú. */
 .zona-menu a[aria-current='page']:not(.rounded-full) {
   box-shadow: inset 0 0 0 2px var(--c-menu-contorno, transparent);
+}
+
+/* Mensaje 97: menú de abajo del celular y su vista previa. Mismo recurso, con sus propios tonos (--c-barra*). */
+.zona-barra {
+  --c-surface: var(--c-barra);
+  --c-muted: var(--c-barra-ink);
+  --c-heading: var(--c-barra-strong);
+  --c-link: var(--c-barra-activo);
+  --c-line: var(--c-barra-line);
+  --c-focus: var(--c-barra-foco);
 }
 
 /* Mensaje 90: al cambiar de tema, los colores cambian de golpe; solo la perilla del interruptor se desliza. */
