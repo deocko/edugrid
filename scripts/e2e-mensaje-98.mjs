@@ -228,6 +228,7 @@ async function perfil(role, tema, sencillo) {
     const todo = page.locator('#contenido').locator('[data-ver-todo], [data-ver-todo-inicio]').first()
     if (sencillo && (await todo.isVisible())) {
       await todo.click()
+      await page.mouse.move(0, 0) // el cursor no se queda sobre una tarjeta (su flecha se mueve al pasar encima)
       await cuadro(page)
       for (const b of await page.locator('[data-tarjeta-hijo] h2 button[aria-expanded=false]').all()) await b.click()
       await medirAnchos(page, `${et} «Ver todo»`, ruta)

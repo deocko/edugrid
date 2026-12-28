@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { FilaEnlace } from '../../components/FilaEnlace'
 import { rutaAviso, rutaTarea } from '../../lib/destinos'
@@ -5,7 +6,7 @@ import { ReportCardButton } from '../../components/ReportCardButton'
 import { ScheduleView } from '../../components/ScheduleView'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
 import { StatList } from '../../components/StatList'
-import { Badge, Card, EmptyState, PageHeader, Stat } from '../../components/ui'
+import { Badge, Card, EmptyState, Notice, PageHeader, Stat } from '../../components/ui'
 import { ATT_LABEL, attendanceSummary } from '../../lib/attendance'
 import { DAYS, demoDate, formatDate, formatMoney, todayISO } from '../../lib/format'
 import { averageFor, formatAverage, groupLabel, levelOfGroup, subjectName, userKey, visibleAnnouncements } from '../../lib/scope'
@@ -262,7 +263,7 @@ export function StudentHomework() {
   useDatosAlDia()
   return (
     <>
-      <PageHeader title="Mis tareas" subtitle="Entrega tus tareas en el formato que pidió tu maestra o tu maestro." />
+      <PageHeader title="Mis tareas" subtitle="Entrégalas en el formato que te pidieron." />
       <Card title="Por entregar">
         <HomeworkList />
       </Card>
@@ -275,10 +276,12 @@ export function StudentHomework() {
 
 export function StudentGrades() {
   const { db, me } = useMe()
+  const [fallo, setFallo] = useState('')
   if (!me) return null
   return (
     <>
-      <PageHeader title="Mis calificaciones" corto="Calificaciones" subtitle="Ciclo 2026-2027" actions={<ReportCardButton studentId={me.id} />} />
+      <PageHeader title="Mis calificaciones" corto="Calificaciones" subtitle="Ciclo 2026-2027" actions={<ReportCardButton studentId={me.id} alFallar={setFallo} />} />
+      {fallo && <div className="mb-4" role="status"><Notice tone="info">{fallo}</Notice></div>}
       <Card>
         <GradesTable db={db} studentId={me.id} />
       </Card>

@@ -27,6 +27,14 @@ function listaMetodos(metodos: MetodoCobro[]): string {
   return partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} o ${partes.at(-1)}`
 }
 
+/** Para la tarjeta principal, en dos renglones de celular: «Paga con tarjeta, SPEI, OXXO, depósito o en la escuela.» */
+function pagaCon(metodos: MetodoCobro[]): string {
+  const t: Partial<Record<MetodoCobro, string>> = { tarjeta: 'tarjeta', spei: 'SPEI', oxxo: 'OXXO', deposito: 'depósito' }
+  const con = metodos.flatMap((m) => t[m] ?? [])
+  const partes = metodos.includes('efectivo') ? [...con, 'en la escuela'] : con
+  return `Paga ${con.length ? 'con ' : ''}${partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} o ${partes.at(-1)}`}.`
+}
+
 type Resultado = { tipo: 'pago'; pago: Payment; recibo: PaymentReceipt | null } | { tipo: 'revision'; review: PaymentReview }
 
 /** Pasarela de la escuela: su cuenta Conekta si ya la conectó; si no, la demo (Mensaje 29). */
@@ -114,10 +122,10 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
   const recibos = db.paymentReceipts.filter((r) => ids.has(r.studentId)).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
   const subtitulo = esAlumno
     ? puedePagar
-      ? `Tus cargos. Puedes pagar ${listaMetodos(metodos.filter((m) => m !== 'tarjeta'))}.`
-      : 'Tus cargos y tu estado de cuenta. Los pagos los hace tu familia.'
+      ? pagaCon(metodos.filter((m) => m !== 'tarjeta'))
+      : 'Tus cargos. Los pagos los hace tu familia.'
     : metodos.length
-      ? `Consulta lo que falta y paga ${listaMetodos(metodos)}.`
+      ? pagaCon(metodos)
       : 'Consulta lo que falta. Para pagar, acude a la escuela.'
 
   const charge = (c: ChargeView, metodo?: MetodoCobro) => {

@@ -17,7 +17,7 @@ export function HeaderArt({ art }: { art: Art }) {
         {Array.from({ length: 4 }, (_, r) => Array.from({ length: 5 }, (_, c) => <circle key={`${r}-${c}`} cx={104 + c * 12} cy={18 + r * 12} r="2" fill="#fff" opacity="0.25" />))}
       </svg>
       <div className="absolute top-1/2 right-6 hidden -translate-y-1/2 sm:right-16 sm:block">
-        <div className="relative">
+        <div className="relative" data-icono-principal>
           <span className="flex size-24 rotate-[-8deg] items-center justify-center rounded-[28px] bg-white/15 text-white shadow-lg ring-1 ring-white/25 backdrop-blur-sm">
             <Icon name={art.icon} size={52} />
           </span>
@@ -26,7 +26,7 @@ export function HeaderArt({ art }: { art: Art }) {
           </span>
         </div>
       </div>
-      <div className="absolute top-4 right-4 sm:hidden">
+      <div className="absolute top-4 right-4 sm:hidden" data-icono-principal>
         <span className="flex size-14 rotate-[-8deg] items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
           <Icon name={art.icon} size={30} />
         </span>

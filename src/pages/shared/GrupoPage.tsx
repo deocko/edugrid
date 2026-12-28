@@ -24,7 +24,7 @@ export function GrupoPage() {
     <div data-grupo-detalle={grupo.id}>
       <PageHeader
         title={groupLabel(db, grupo)}
-        subtitle={`${plural(alumnado.length, 'estudiante', 'estudiantes')} · Titular: ${homeroomName(db, grupo)} · Salón: ${roomName(grupo)}`}
+        subtitle={`${plural(alumnado.length, 'estudiante', 'estudiantes')} · Titular: ${homeroomName(db, grupo)} · ${grupo.room?.trim() ? roomName(grupo) : 'Salón sin asignar'}`}
         actions={
           <>
             <LinkButton to={`/docente/asistencia?grupo=${grupo.id}`} icon="asistencia">Pasar lista</LinkButton>

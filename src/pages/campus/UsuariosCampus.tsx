@@ -92,7 +92,7 @@ export function UsuariosCampus() {
     <div data-usuarios-campus>
       <PageHeader
         title="Usuarios del campus"
-        subtitle="Da de alta a tu gente para usar el aula virtual: grupos, materias, docentes, alumnado y familias. Cada persona recibe una invitación por correo para entrar."
+        subtitle="Da de alta a tu gente. Entran con una invitación por correo."
         actions={<LinkButton to={RUTA_CAMPUS} variant="secundario" icon="campus">Ir al Campus</LinkButton>}
       />
       <ol className="mb-4 flex flex-wrap gap-2 text-sm text-muted" aria-label="Pasos para abrir el aula" data-pasos-campus>

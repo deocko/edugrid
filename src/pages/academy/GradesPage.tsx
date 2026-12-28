@@ -109,7 +109,7 @@ export function GradesPage() {
 
   return (
     <>
-      <PageHeader title="Calificaciones" subtitle="Captura por grupo y materia. Al cerrar el periodo, las calificaciones quedan definitivas." />
+      <PageHeader title="Calificaciones" subtitle="Al cerrar el periodo, las calificaciones son definitivas." />
       <Card className="mb-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Grupo">

@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Children, Fragment, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link, useLocation } from 'react-router'
 import { artFor } from '../layout/headerArt'
 import { HeaderArt } from './HeaderArt'
 import { Icon, type IconName } from './Icon'
+import type { Session } from '../data/types'
 import { useStore } from '../state/context'
 import { useIdioma } from '../lib/idioma'
 import { puedeIr } from '../lib/destinos'
@@ -82,11 +83,26 @@ export function Card({ children, className = '', title, action, as: As = 'sectio
   )
 }
 
+/** Acciones sueltas de un encabezado: sin fragmentos y sin las ligas que el perfil no puede abrir (no ocupan lugar). */
+const accionesDe = (session: Session | null, nodo: ReactNode): ReactNode[] =>
+  Children.toArray(nodo).flatMap((n) => {
+    if (!isValidElement<{ children?: ReactNode; to?: string }>(n)) return [n]
+    if (n.type === Fragment) return accionesDe(session, n.props.children)
+    return n.type === LinkButton && !puedeIr(session, n.props.to ?? '') ? [] : [n]
+  })
+
 /**
- * Encabezado de cada pantalla. Mensaje 88, en modo sencillo: `corto` es su nombre breve; el subtítulo solo queda si es un
- * `dato` (fecha, grupo) y no una explicación; de los botones queda el primero, y «Ver todo» muestra la pantalla completa.
+ * Tarjeta principal: el encabezado de cada pantalla. Mensaje 100: mide siempre `--alto-principal` (index.css), en todos
+ * los perfiles y rubros, para que al cambiar de pantalla no brinque. Dentro caben el título (dos renglones), el apoyo
+ * (dos renglones), el ícono de la sección y dos botones; sin botones, su espacio queda reservado. Un texto que no cabe
+ * se acorta donde se escribe; los nombres que captura la escuela se recortan con «…». Lo que pase de dos botones y
+ * `masAcciones` (por ejemplo, importar de Excel) va en un renglón debajo de la tarjeta.
+ *
+ * Mensaje 88, en modo sencillo: `corto` es su nombre breve; el subtítulo solo queda si es un `dato` (fecha, grupo) y no
+ * una explicación; de los botones queda el primero, y «Ver todo» muestra la pantalla completa. `sinVerTodo`: la pantalla
+ * trae su propio botón.
  */
-export function PageHeader({ title: completo, corto, subtitle, dato = false, actions }: { title: string; corto?: string; subtitle?: ReactNode; dato?: boolean; actions?: ReactNode }) {
+export function PageHeader({ title: completo, corto, subtitle, dato = false, actions, masAcciones, sinVerTodo = false }: { title: string; corto?: string; subtitle?: ReactNode; dato?: boolean; actions?: ReactNode; masAcciones?: ReactNode; sinVerTodo?: boolean }) {
   const { sencillo, esencial, alternar } = useVista()
   const { t } = useIdioma()
   const title = sencillo && corto ? corto : completo
@@ -97,25 +113,32 @@ export function PageHeader({ title: completo, corto, subtitle, dato = false, act
   useEffect(() => {
     if (!esInicio) nombrarPantalla(title)
   }, [title, key, esInicio])
+  const verTodo = sencillo && !sinVerTodo
+  const acciones = accionesDe(session, actions)
+  const dentro = acciones.slice(0, verTodo ? 1 : 2)
+  const debajo = [...acciones.slice(dentro.length), ...accionesDe(session, masAcciones)]
   return (
-    <header className={`relative isolate mb-6 rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 text-white shadow-md sm:px-8 ${sencillo ? 'py-4 sm:py-5' : 'py-6 sm:py-8'}`}>
-      {!sencillo && <HeaderArt art={artFor(pathname)} />}
-      <div className="relative min-w-0 sm:max-w-[calc(100%-15rem)]">
-        <div className={sencillo ? '' : 'max-w-[calc(100%-4.5rem)] sm:max-w-none'}>
-          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h1>
+    <>
+      <header className={`tarjeta-principal relative isolate flex flex-col overflow-hidden rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 text-white shadow-md sm:px-8 ${debajo.length ? 'mb-3' : 'mb-6'}`} data-tarjeta-principal>
+        {!sencillo && <HeaderArt art={artFor(pathname)} />}
+        <div className={`relative min-w-0 ${sencillo ? '' : 'max-w-[calc(100%-3.75rem)] sm:max-w-[calc(100%-15rem)]'}`}>
+          <h1 className={`tarjeta-titulo ${title.length > 34 ? 'tarjeta-titulo-largo' : ''} font-bold tracking-tight text-white`}>{title}</h1>
           {/* Mensaje 72: blanco pleno; al 85 % quedaba en 4.27:1 sobre el extremo azul eléctrico del degradado. */}
-          {subtitle && <p className="mt-1 text-white" data-extra={dato ? undefined : ''}>{subtitle}</p>}
+          {subtitle && <p className="tarjeta-apoyo mt-1 text-white" data-apoyo data-extra={dato ? undefined : ''}>{subtitle}</p>}
         </div>
-        <div className={sencillo ? 'flex flex-wrap items-end gap-2' : 'contents'}>
-        {actions && <div className={`${sencillo ? 'mt-3' : 'mt-4'} flex flex-wrap gap-2`} data-acciones>{actions}</div>}
-        {sencillo && (
-          <Button variant="secundario" className="mt-3" onClick={alternar} data-ver-todo>
-            {esencial ? t.panel.sencillo.verTodo : t.panel.sencillo.verMenos}
-          </Button>
+        {(dentro.length > 0 || verTodo) && (
+          <div className="tarjeta-botones relative mt-auto flex min-w-0 gap-2 sm:max-w-[calc(100%-13rem)]">
+            {dentro.length > 0 && <div className="flex min-w-0 gap-2" data-acciones>{dentro}</div>}
+            {verTodo && (
+              <Button variant="secundario" onClick={alternar} data-ver-todo>
+                {esencial ? t.panel.sencillo.verTodo : t.panel.sencillo.verMenos}
+              </Button>
+            )}
+          </div>
         )}
-        </div>
-      </div>
-    </header>
+      </header>
+      {debajo.length > 0 && <div className="mb-6 flex flex-wrap gap-2 no-print" data-mas-acciones data-extra="">{debajo}</div>}
+    </>
   )
 }
 

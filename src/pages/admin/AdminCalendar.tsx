@@ -49,7 +49,7 @@ export function AdminCalendar() {
 
   return (
     <>
-      <PageHeader title="Calendario" subtitle="Eventos de la escuela, trimestres y entregas de tareas de todos los grupos." actions={<Button icon="mas" onClick={() => { setCreated(null); setCreating(true) }}>Nuevo evento</Button>} />
+      <PageHeader title="Calendario" subtitle="Eventos, trimestres y tareas de todos los grupos." actions={<Button icon="mas" onClick={() => { setCreated(null); setCreating(true) }}>Nuevo evento</Button>} />
       {created && (
         <div className="mb-4" role="status">
           <Notice tone="exito" icon="check">Evento «{created.title}» agregado el {formatDate(created.date)}{created.time ? ` a las ${created.time} h` : ''} · {audienceLabel(db, created.audience)}. Ya lo ven las familias en su calendario.</Notice>

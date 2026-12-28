@@ -20,7 +20,7 @@ const MAX_LOGO_BYTES = 2 * 1024 * 1024
 export function SchoolSettings() {
   return (
     <>
-      <PageHeader title="Configuración de la escuela" subtitle="Tu escuela con su propio logo y colores. Todos los miembros la ven así." />
+      <PageHeader title="Configuración de la escuela" subtitle="El logo y los colores que ven todos los miembros." />
       <div className="space-y-4">
         <DireccionEscuela />
         <PresetPicker />

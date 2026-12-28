@@ -38,7 +38,7 @@ export function BankSettings() {
 
   return (
     <>
-      <PageHeader title="Datos bancarios" subtitle="La cuenta de la escuela donde las familias pagan por SPEI o depósito. El dinero va directo a la escuela." />
+      <PageHeader title="Datos bancarios" subtitle="La cuenta de la escuela para SPEI o depósito." />
       <div className="grid gap-4 medio:grid-cols-5">
         <Card title="Cuenta para transferencias" className="h-fit medio:col-span-3">
           <form onSubmit={(e) => void save(e)} className="space-y-3" noValidate data-form-banco>

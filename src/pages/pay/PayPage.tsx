@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BotonExportar } from '../../components/BotonExportar'
 import { Link, useSearchParams } from 'react-router'
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Stat, Table, Tabs, Textarea, TD, TH } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Modal, Notice, PageHeader, Select, Stat, Table, Tabs, Textarea, TD, TH } from '../../components/ui'
 import type { Charge, ConceptKind, Level, Payment, PaymentConcept, PaymentChannel, PaymentMethod, PaymentReceipt, PaymentReview, Reminder, TerminalProveedor } from '../../data/types'
 import { formatoTamano, useCobro } from '../../lib/cobroCliente'
 import { conektaConectada, formaDePago, MENSAJE_FALTA_FOLIO, nombreDe, TERMINALES } from '../../lib/cobro'
@@ -40,8 +40,13 @@ export function PayPage() {
       <PageHeader
         title="Pagos y cuotas"
         corto="Pagos"
-        actions={sencillo && view !== 'pago' ? <Button icon="mas" onClick={() => setParams({ vista: 'pago' })}>Registrar pago</Button> : undefined}
-        subtitle={<>Cargos, cobros y adeudos. Las familias pagan en la app (tarjeta, SPEI y OXXO{conektaConectada(db.meta) ? ' con la cuenta Conekta de la escuela' : ', hoy en modo demo'}), en la escuela o con depósito y comprobante; cada pago genera su recibo. {puedeIr(session, '/admin/cobro') && <Link to="/admin/cobro" className="font-semibold text-white underline">Formas de cobro</Link>}</>}
+        subtitle={conektaConectada(db.meta) ? 'Cargos, cobros y adeudos. Pago en línea con Conekta.' : 'Cargos, cobros y adeudos. Pago en línea en modo demo.'}
+        actions={
+          <>
+            {sencillo && view !== 'pago' && <Button icon="mas" onClick={() => setParams({ vista: 'pago' })}>Registrar pago</Button>}
+            {puedeIr(session, '/admin/cobro') && <span className="contents" data-extra=""><LinkButton to="/admin/cobro" variant="secundario" icon="cartera">Formas de cobro</LinkButton></span>}
+          </>
+        }
       />
       {/* Mensaje 88: en modo sencillo se ven los adeudos y «Registrar pago»; las demás secciones, con «Ver todo». */}
       <div data-extra={view === 'adeudos' || view === 'pago' ? '' : undefined}><Tabs

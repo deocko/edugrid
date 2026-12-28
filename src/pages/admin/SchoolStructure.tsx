@@ -24,7 +24,7 @@ export function SchoolStructure() {
   const actual = view === 'carreras' && !conUniversidad ? 'grupos' : view
   return (
     <>
-      <PageHeader title="Ciclos y grupos" corto="Grupos" subtitle="Organiza ciclos escolares, grados, grupos y materias." actions={<span className="contents" data-extra=""><ImportarExcel tipo="grupos" /></span>} />
+      <PageHeader title="Ciclos y grupos" corto="Grupos" subtitle="Ciclos escolares, grados, grupos y materias." masAcciones={<ImportarExcel tipo="grupos" />} />
       <div data-extra={actual === 'grupos' ? '' : undefined}><Tabs
         label="Secciones"
         value={actual}

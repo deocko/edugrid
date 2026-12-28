@@ -74,7 +74,13 @@ export function RespaldoPage() {
         <Notice tone="info" icon="respaldo">Esta versión de demostración guarda todo en este navegador. El respaldo funciona con el servidor de EDUGRID (vista previa o la app de la escuela).</Notice>
       </>
     )
-  if (!estado) return error ? <Notice tone="peligro">{error}</Notice> : <LoadingState label="Cargando respaldos…" />
+  if (!estado)
+    return (
+      <>
+        <PageHeader title="Respaldo y almacenamiento" subtitle="Dónde se guarda la copia de tu escuela." />
+        {error ? <Notice tone="peligro">{error}</Notice> : <LoadingState label="Cargando respaldos…" />}
+      </>
+    )
 
   const { config, historial } = estado
   const ultimo = historial.find((r) => r.tipo !== 'prueba' && r.estado !== 'fallo')
@@ -116,7 +122,7 @@ export function RespaldoPage() {
     <>
       <PageHeader
         title="Respaldo y almacenamiento"
-        subtitle="Una copia completa de tu escuela en un solo archivo, donde tú elijas."
+        subtitle="Una copia completa de tu escuela, donde tú elijas."
         actions={
           <>
             <Button variant="secundario" icon="nube" onClick={() => setAsistente(true)}>Cambiar destino</Button>

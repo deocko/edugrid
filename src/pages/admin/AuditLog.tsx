@@ -21,7 +21,7 @@ export function AuditLog() {
   const list = [...db.audit].filter((a) => kind === 'todos' || a.kind === kind).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200)
   return (
     <>
-      <PageHeader title="Bitácora" subtitle="Registro de accesos y cambios. Solo la dirección puede consultarlo." />
+      <PageHeader title="Bitácora" subtitle="Accesos y cambios. Solo la dirección la consulta." />
       <Tabs label="Filtrar bitácora" value={kind} onChange={setKind} options={[{ value: 'todos', label: 'Todo' }, { value: 'acceso', label: 'Accesos' }, { value: 'cambio', label: 'Cambios' }, { value: 'denegado', label: 'Denegados' }]} />
       <Card>
         {list.length === 0 ? (

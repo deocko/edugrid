@@ -19,7 +19,7 @@ export function Rooms() {
 
   return (
     <>
-      <PageHeader title="Aulas" subtitle="Salones y espacios de la escuela, su cupo y el grupo que los ocupa." actions={<Button icon="mas" onClick={() => setEditing('nueva')}>Agregar aula</Button>} />
+      <PageHeader title="Aulas" subtitle="Salones y espacios, su cupo y el grupo que los ocupa." actions={<Button icon="mas" onClick={() => setEditing('nueva')}>Agregar aula</Button>} />
       {freeGroups.length > 0 && <div className="mb-4"><Notice tone="aviso">{plural(freeGroups.length, 'grupo no tiene', 'grupos no tienen')} aula asignada: {freeGroups.map((g) => groupLabel(db, g)).join(', ')}.</Notice></div>}
       {rooms.length === 0 && (
         <EmptyState icon="aula" title="Aún no hay aulas registradas" action={<Button icon="mas" onClick={() => setEditing('nueva')}>Crear aula</Button>}>

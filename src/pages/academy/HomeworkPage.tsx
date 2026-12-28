@@ -172,7 +172,7 @@ export function HomeworkPage() {
   if (groups.length === 0) return <EmptyState icon="alumnos" title="No tienes grupos asignados">La dirección te asigna grupos en Ciclos y grupos → Materias y docentes. Cuando lo haga, podrás dejar tareas.</EmptyState>
   return (
     <>
-      <PageHeader title="Tareas" subtitle="Lo que dejes aquí lo ven el alumnado y sus familias. Aquí también revisas sus entregas." actions={sencillo && !creando ? <Button icon="mas" onClick={() => setCreando(true)}>Nueva tarea</Button> : undefined} />
+      <PageHeader title="Tareas" subtitle="Las ven tu alumnado y sus familias. Revisa sus entregas." actions={sencillo && !creando ? <Button icon="mas" onClick={() => setCreando(true)}>Nueva tarea</Button> : undefined} />
       <div className="grid gap-4 medio:grid-cols-3">
         <div data-extra={creando ? undefined : ''} className="medio:order-2"><Card title="Nueva tarea" className="h-fit">
           <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>

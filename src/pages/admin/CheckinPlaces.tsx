@@ -8,7 +8,7 @@ import { useApp } from '../../state/context'
 export function CheckinPlaces() {
   return (
     <>
-      <PageHeader title="Entradas con QR" subtitle="Configura dónde se leen las credenciales al entrar y salir de la escuela." actions={<LinkButton to="/admin/entradas" icon="qr">Ir a escanear</LinkButton>} />
+      <PageHeader title="Entradas con QR" subtitle="Dónde se leen las credenciales al entrar y salir." actions={<LinkButton to="/admin/entradas" icon="qr">Ir a escanear</LinkButton>} />
       <div className="space-y-4">
         <PlacesCatalog />
         <Card title="Cómo se usa">

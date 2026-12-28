@@ -21,7 +21,7 @@ export function Permissions() {
   const roles = db.staffRoles
   return (
     <>
-      <PageHeader title="Roles y permisos" subtitle="Quién puede ver qué dentro de EDUGRID: los 4 perfiles fijos y los roles de tu personal." />
+      <PageHeader title="Roles y permisos" subtitle="Quién ve qué: los 4 perfiles y los roles de tu personal." />
       <div className="mb-6">
         <RolesPersonal />
       </div>

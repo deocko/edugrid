@@ -13,7 +13,7 @@ export function FamilyCards() {
   const [adding, setAdding] = useState(mine.length === 0)
   return (
     <>
-      <PageHeader title="Mis tarjetas" subtitle="Guarda una tarjeta para pagar colegiaturas e inscripciones desde la app." />
+      <PageHeader title="Mis tarjetas" subtitle="Guarda una tarjeta para pagar desde la app." />
       <div className="mb-4">
         <Notice tone="aviso" icon="candado">
           Demostración: solo se aceptan tarjetas de prueba. No escribas los datos de una tarjeta real.
