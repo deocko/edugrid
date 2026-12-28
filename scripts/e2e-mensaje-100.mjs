@@ -158,6 +158,10 @@ async function perfil(role, tema, sencillo, idioma) {
   await llego(page)
   // El menú del modo sencillo es más corto: las pantallas se toman antes de activarlo, para medirlas todas.
   const ligas = () => page.evaluate(() => [...document.querySelectorAll('[data-marco] a[href^="#/"]')].map((a) => a.getAttribute('href').slice(1)).filter((h) => h !== '/'))
+  // Con «Campus virtual» encendido también se miden los cursos y sus tareas.
+  await ir(page, HUB[role])
+  await page.locator('[data-interruptor-campus-demo] [role=switch]').click()
+  await page.locator('[data-marco] a[href="#/modulo/campus"]').first().waitFor({ state: 'attached' })
   const delMenu = await ligas()
   if (sencillo) {
     await ir(page, HUB[role])

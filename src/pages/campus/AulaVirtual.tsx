@@ -264,10 +264,11 @@ function DetalleCurso() {
     <div data-campus data-curso-detalle={curso.id}>
       <PageHeader
         title={curso.name}
-        subtitle={`${subjectName(db, curso.subjectId)} · ${groupLabel(db, curso.groupId)} · ${teacherName(db, curso.teacherId)}`}
+        subtitle={`${groupLabel(db, curso.groupId)} · ${teacherName(db, curso.teacherId)}`}
       />
       <AvisoCampusDemo />
       <AvisoCampusSoloLectura />
+      {!curso.name.includes(subjectName(db, curso.subjectId)) && <p className="mb-2 text-sm font-semibold text-muted">Materia: {subjectName(db, curso.subjectId)}</p>}
       {tituloLargo(curso.name) && <p className="mb-2 font-bold text-heading">{curso.name}</p>}
       {curso.description && <p className="mb-4 whitespace-pre-wrap text-ink">{curso.description}</p>}
       {session.role === 'familia' && (
