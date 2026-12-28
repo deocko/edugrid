@@ -78,7 +78,7 @@ export function Families() {
                   <p className="font-semibold text-heading">{g.firstName} {g.lastName} <span className="font-normal text-muted">· {g.relation}</span></p>
                   <p className="text-sm wrap-anywhere text-muted">{g.phone}{g.email ? ` · ${g.email}` : ''}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-1">
-                    {kids.length === 0 ? <Badge tone="aviso">Sin hijas ni hijos vinculados</Badge> : kids.map((k) => <Link key={k.id} to={`/alumnos/${k.id}`} className="inline-flex min-h-11 items-center no-underline" aria-label={`Expediente de ${studentName(k)}`}><Badge tone="info">{k.firstName} · {groupLabel(db, k.groupId)}</Badge></Link>)}
+                    {kids.length === 0 ? <Badge tone="aviso">Sin hijas ni hijos vinculados</Badge> : kids.map((k) => <Link key={k.id} to={`/alumnos/${k.id}`} className="inline-flex min-h-11 items-center no-underline [&>span]:whitespace-normal" aria-label={`Expediente de ${studentName(k)}`}><Badge tone="info">{k.firstName} · {groupLabel(db, k.groupId)}</Badge></Link>)}
                     {!g.consentAt && <Badge tone="aviso">Falta consentimiento</Badge>}
                   </p>
                 </div>

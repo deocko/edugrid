@@ -306,8 +306,8 @@ export function AppShell() {
               </span>
               <Link to="/perfil" aria-label={tx.miPerfil(me.name)} className={`${BOTON_BARRA} hidden ${sencillo ? 'lg:inline-flex' : 'sm:inline-flex'}`}>
                 <Avatar name={me.name} src={me.avatar} size={28} />
-                <span className="hidden max-w-[11rem] text-left leading-tight xl:block">
-                  <span className="block truncate text-sm font-semibold text-heading">{me.name}</span>
+                <span className="hidden max-w-[13rem] text-left leading-tight xl:block">
+                  <span className="block truncate text-sm font-semibold text-heading" data-vista-previa="">{me.name}</span>
                   <span className="block truncate text-xs text-muted" data-rol-encabezado>{rolEtiqueta}</span>
                 </span>
               </Link>

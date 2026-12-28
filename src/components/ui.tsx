@@ -227,9 +227,9 @@ export function Stat({
   const body = (
     <>
       <div className="flex min-h-10 items-start justify-between gap-2">
-        <span className="text-sm leading-5 font-medium text-muted">{label}</span>
+        <span className="min-w-0 text-sm leading-5 font-medium text-muted max-[420px]:text-[0.8125rem]">{label}</span>
         {icon && (
-          <span className={`rounded-xl p-2 ${TONE[tone]}`}>
+          <span className={`shrink-0 rounded-xl p-2 max-[420px]:p-1.5 sencillo:max-[420px]:hidden ${TONE[tone]}`}>
             <Icon name={icon} size={18} />
           </span>
         )}
@@ -254,7 +254,7 @@ export function Stat({
       )}
     </>
   )
-  const box = 'card-tint group flex h-full min-w-0 flex-col rounded-2xl border p-4 text-left shadow-sm sm:p-5'
+  const box = 'card-tint group flex h-full min-w-0 flex-col rounded-2xl border p-4 text-left shadow-sm max-[420px]:p-3 sm:p-5'
   const hover = 'no-underline transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-visible:border-primary'
   if (liga) return <Link to={liga} className={`${box} ${hover}`}>{body}</Link>
   if (details)

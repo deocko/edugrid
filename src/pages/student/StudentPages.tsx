@@ -169,7 +169,7 @@ function TarjetasAlumno() {
   const fecha = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
   const avg = averageFor(db, me.id, 'p1')
   const evals = db.gradeRecords.filter((g) => g.studentId === me.id).length
-  const grande = 'block text-2xl leading-tight font-extrabold'
+  const grande = 'block text-2xl leading-tight font-extrabold max-[420px]:text-xl'
   return (
     <AccesosRapidos
       grande

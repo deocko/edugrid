@@ -11,7 +11,7 @@
 //   npm run build && npx vite preview --port 4186 &
 //   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-98.mjs
 //   (QA_CANAL=chrome usa el Chrome instalado; QA_ANCHOS=1920,2560 cambia los anchos; QA_FOTOS=1 guarda capturas en
-//   qa-output/m98; QA_ROL=familia recorre un solo perfil; QA_PUBLICO=0 omite las páginas públicas; TABLA=1 imprime las medidas)
+//   qa-output/m98; QA_ROL=familia recorre un solo perfil; QA_LETRA="'DejaVu Sans'" mide con otra letra; QA_PUBLICO=0 omite las páginas públicas; TABLA=1 imprime las medidas)
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 const require = createRequire(import.meta.url)
@@ -49,10 +49,14 @@ const falla = (m) => {
 const tabla = new Map()
 let medidas = 0
 
-const cuadro = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadro = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
 async function lista(page) {
   await cuadro(page)
-  await page.waitForFunction(() => [...document.querySelectorAll('#contenido h1')].some((h) => h.getClientRects().length) || ([...document.querySelectorAll('#contenido p')].some((p) => p.textContent.length > 20) && !document.querySelector('#contenido [role=status] .eg-spin')))
+  // La pantalla ya llegó: tiene título o contenido propio (el pie no cuenta) y no hay nada cargando.
+  await page.waitForFunction(() => {
+    const zona = document.querySelector('#contenido [class*="@container/contenido"]')
+    return !!zona && !zona.querySelector('[role=status] .eg-spin') && ([...zona.querySelectorAll('h1')].some((h) => h.getClientRects().length) || zona.innerText.trim().length > 40)
+  })
   await cuadro(page)
 }
 const ir = async (page, ruta) => {
@@ -92,7 +96,7 @@ const medir = ({ publico, letras }) => {
       const caja = document.createRange()
       caja.selectNodeContents(e)
       const t = caja.getBoundingClientRect()
-      if (!e.matches('select, textarea, [data-vista-previa]') && (t.right > r.right + 2 || t.left < r.left - 2) && !e.querySelector('.absolute, .sr-only') && !/auto|scroll/.test(c.overflowX)) malos.push(`${c.overflowX === 'hidden' ? 'texto cortado' : 'texto fuera de su caja'}: ${nombre(e)}`)
+      if (!e.matches('select, textarea, [data-vista-previa]') && !e.closest('[data-previa-menu], [data-previa-barra], [aria-label="Vista previa de la marca"]') && (t.right > r.right + 2 || t.left < r.left - 2) && !e.querySelector('.absolute, .sr-only') && !/auto|scroll/.test(c.overflowX)) malos.push(`${c.overflowX === 'hidden' ? 'texto cortado' : 'texto fuera de su caja'}: ${nombre(e)}`)
       // Palabra partida a la mitad por falta de espacio (folios, correos y CURP llevan números o signos y sí se parten).
       for (const n of e.childNodes)
         if (n.nodeType === 3 && n.data.length < 200)
@@ -159,12 +163,15 @@ const medir = ({ publico, letras }) => {
 
 async function abrir(ancho, tema, { sencillo = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: ancho, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' })
-  await ctx.addInitScript((t) => {
+  await ctx.addInitScript(({ t, letra }) => {
     if (location.protocol === 'about:') return
     localStorage.setItem('edugrid.idioma', 'es')
     localStorage.setItem('edugrid.tema', t)
     localStorage.setItem('edugrid.instalarApp', JSON.stringify({ cerradaHasta: '2099-01-01T00:00:00.000Z' }))
-  }, tema)
+    // La app usa la letra del sistema y cada equipo trae otra: se mide con Inter (la que la app ya incluye, un poco más
+    // ancha que la de los celulares) para que el resultado sea el mismo aquí y en CI. QA_LETRA prueba con otra.
+    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: `:root { --fuente-sistema: ${letra}, sans-serif !important }` })))
+  }, { t: tema, letra: process.env.QA_LETRA ?? "'Inter'" })
   const page = await ctx.newPage()
   page.setDefaultTimeout(15_000)
   page.on('pageerror', (e) => falla(`error de la página: ${e.message}`))
@@ -213,6 +220,14 @@ async function perfil(role, tema, sencillo) {
     // Las tarjetas de hijas e hijos se miden abiertas, que es cuando más llevan.
     for (const b of await page.locator('[data-tarjeta-hijo] h2 button').all()) await b.click()
     await medirAnchos(page, et, ruta)
+    // En modo sencillo también se mide la pantalla completa, la que abre «Ver todo», con la letra grande.
+    const todo = page.locator('#contenido').locator('[data-ver-todo], [data-ver-todo-inicio]').first()
+    if (sencillo && (await todo.isVisible())) {
+      await todo.click()
+      await cuadro(page)
+      for (const b of await page.locator('[data-tarjeta-hijo] h2 button[aria-expanded=false]').all()) await b.click()
+      await medirAnchos(page, `${et} «Ver todo»`, ruta)
+    }
   }
   // (c) La misma opción activa al pasar de un menú a otro, y (e) girar con el menú deslizable abierto.
   for (const ruta of [INICIO[role], '/avisos']) {

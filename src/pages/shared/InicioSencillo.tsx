@@ -72,7 +72,7 @@ function InicioSencillo() {
         <ul className={rejilla}>{sueltos.map(boton)}</ul>
         {/* Mensaje 91: la calificación y la asistencia de cada hija o hijo se abren desde su tarjeta, que empieza cerrada (Mensaje 92). */}
         {hijos.length > 0 && (
-          <ul className={`mt-5 grid gap-4 ${hijos.length > 1 ? 'items-start medio:grid-cols-2' : ''}`} aria-label={t.panel.accesos.familia.hijos}>
+          <ul className={`mt-5 grid grid-cols-1 gap-4 ${hijos.length > 1 ? 'items-start medio:grid-cols-2' : ''}`} aria-label={t.panel.accesos.familia.hijos}>
             {hijos.map((k, i) => (
               <li key={k.id}>
                 <TarjetaHijo alumno={k} indice={i} sencilla />

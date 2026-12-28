@@ -159,6 +159,12 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
+/* Una rejilla de una columna mide lo que la pantalla, no lo que su contenido más ancho (las utilidades grid-cols-* mandan). */
+@layer base {
+  :where(#contenido .grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (min-width: 640px) {
   :root {
     --margen: 24px;

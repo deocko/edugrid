@@ -62,7 +62,7 @@ export function ConnectPage() {
               : 'Aquí aparecerán los mensajes de sus maestras y maestros para el grupo de tu hija o hijo.'}
         </EmptyState>
       ) : (
-        <ul className="grid gap-3 ancho:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 ancho:grid-cols-2">
           {list.map((a) => {
             const read = isRead(a)
             const recipients = recipientsOf(db, a)
