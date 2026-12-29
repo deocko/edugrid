@@ -449,12 +449,13 @@ export function AppShell() {
           Mensaje 103: la opción activa va en una cápsula en contraste, sin mover la barra ni los demás íconos.
           Mensaje 97: ese color contrasta con el tema o es el que elige la escuela (`zona-barra`, menuColor.ts). */}
       <nav data-barra-inferior className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label={tx.navegacion}>
-        <ul className="zona-barra pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-full sm:max-w-xl border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
+        {/* En modo sencillo un nombre puede ocupar dos renglones (letra ancha del teléfono): todos los botones igualan su alto. */}
+        <ul className={`zona-barra pointer-events-auto mx-auto flex max-w-md ${sencillo ? 'items-stretch' : 'items-center'} justify-between gap-0.5 rounded-full sm:max-w-xl border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]`}>
           {primary.map((it) => {
             const n = contadores[it.to] ?? 0
             const contador = (active: boolean) => n > 0 && <NavCount n={n} active={active} sencillo={sencillo} />
             return (
-            <li key={it.to} className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center has-[[aria-current=page]]:min-w-0'}>
+            <li key={it.to} className={sencillo ? 'grid min-w-0 flex-1' : 'flex justify-center has-[[aria-current=page]]:min-w-0'}>
               <NavLink to={it.to} end={it.end} className={({ isActive }) => (sencillo ? botonSencillo(isActive) : pillClass(isActive))}>
                 {({ isActive }) => (
                   <>
@@ -479,7 +480,7 @@ export function AppShell() {
             const icono = hub.ajustes ? 'ajustes' : 'menu'
             const contador = session.role !== 'admin' && unread > 0 && !enBarraRuta('/avisos') && hub.items.some((i) => i.to === '/avisos') && <NavCount n={unread} active={active} sencillo={sencillo} />
             return (
-              <li className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center'}>
+              <li className={sencillo ? 'grid min-w-0 flex-1' : 'flex justify-center'}>
                 <Link to={hub.to} aria-current={active ? 'page' : undefined} className={sencillo ? botonSencillo(active) : pillClass(active)}>
                   {!sencillo && active ? (
                     <ActiveContent icon={icono} name={hubName} all={barLabels}>{contador}</ActiveContent>

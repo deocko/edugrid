@@ -147,8 +147,15 @@ async function pieLibre(page, et) {
   if (m[0] > m[1] + 1) falla(`${et}: la barra tapa el aviso del pie (${m.map(Math.round)})`)
 }
 
-async function abrir(role, tema, ancho, meta) {
+async function abrir(role, tema, ancho, meta, letraAncha) {
   const ctx = await browser.newContext({ viewport: { width: ancho, height: 844 }, deviceScaleFactor: process.env.QA_FOTOS ? 2 : 1, serviceWorkers: 'block', hasTouch: ancho < 1024 })
+  // Mensaje 103: la letra es la del sistema; con una más ancha hay nombres que ocupan dos renglones.
+  if (letraAncha)
+    await ctx.addInitScript(() => {
+      const hoja = new CSSStyleSheet()
+      hoja.replaceSync('[data-barra-inferior] [data-nombre] { letter-spacing: 0.16em }')
+      document.adoptedStyleSheets = [hoja]
+    })
   await ctx.addInitScript((t) => {
     if (sessionStorage.getItem('m97')) return
     sessionStorage.setItem('m97', '1')
@@ -236,9 +243,9 @@ async function medidas(page, et, donde, to, sencillo, vistas) {
 }
 
 /** (b) y (c): las tres opciones de la escuela en las dos vistas. */
-async function opciones(role, tema, sencillo) {
-  const et = `${role} ${tema} 390 ${sencillo ? 'sencillo' : 'completa'}`
-  const { ctx, page } = await abrir(role, tema, 390)
+async function opciones(role, tema, sencillo, letraAncha = false) {
+  const et = `${role} ${tema} 390 ${sencillo ? 'sencillo' : 'completa'}${letraAncha ? ' letra ancha' : ''}`
+  const { ctx, page } = await abrir(role, tema, 390, undefined, letraAncha)
   try {
     if (sencillo) {
       const inicio = await page.evaluate(() => location.hash)
@@ -248,7 +255,7 @@ async function opciones(role, tema, sencillo) {
       await page.evaluate((r) => (location.hash = r), inicio)
       await page.locator('[data-inicio-sencillo]').waitFor()
     }
-    const casos = [['contraste', { fondo: CONTRASTE }], ...Object.entries(OPCIONES)]
+    const casos = [['contraste', { fondo: CONTRASTE }], ...(letraAncha ? [] : Object.entries(OPCIONES))]
     const vistas = new Map()
     for (const [nombre, o] of casos) {
       if (o.look) await conMeta(page, { appearance: { cards: 'seccion', ...o.look } })
@@ -348,6 +355,7 @@ const tareas = [
   ...TEMAS.map((tema) => () => revisar('familia', tema, 390, MARCA, ' con marca')),
   () => revisar('admin', 'claro', 768),
   ...Object.keys(ENTRAR).flatMap((role) => TEMAS.flatMap((tema) => [false, true].map((sencillo) => () => opciones(role, tema, sencillo)))),
+  ...Object.keys(ENTRAR).map((role) => () => opciones(role, 'claro', true, true)),
   configurar,
   escritorio,
 ]
