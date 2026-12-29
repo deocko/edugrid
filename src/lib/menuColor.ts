@@ -127,32 +127,43 @@ export interface TonosBarra {
   tinta: string
   /** Opción bajo el cursor. */
   fuerte: string
-  /** Ícono y nombre de la opción activa; el fondo no cambia. */
+  /** Mensaje 103: cápsula que encierra la opción activa; al menos 3:1 contra la barra. */
+  capsula: string
+  /** Ícono y nombre sobre la cápsula: 4.5:1. */
   activo: string
   linea: string
   foco: string
 }
 
-/** El color de lo activo: el preferido si se lee sobre la barra; si no, la tinta (lo activo lleva además trazo grueso y su nombre). */
-const activoEn = (fondo: string, tinta: string, preferido: string) => (contrast(preferido, fondo) >= 4.5 ? preferido : tinta)
+/**
+ * Mensaje 103: la cápsula de la opción activa y lo que va encima. Sobre barra clara, marina con texto claro; sobre barra
+ * oscura, el acento de la escuela (cian de fábrica) con texto marino o, si no llega a 4.5:1 contra la barra o contra su
+ * texto, la clara del manual. Alcanza con cualquier color: si la barra lleva tinta blanca, el blanco ya da 4.5:1 sobre
+ * ella; si no, es tan clara que el marino se separa más de 3:1.
+ */
+function capsulaEn(fondo: string, barraOscura: boolean, acento: string): Pick<TonosBarra, 'capsula' | 'activo'> {
+  if (!barraOscura) return { capsula: MENU_MARINO, activo: MENU_CLARO }
+  const sirve = contrast(acento, fondo) >= 4.5 && contrast(acento, MENU_MARINO) >= 4.5
+  return { capsula: sirve ? acento : MENU_CLARO, activo: MENU_MARINO }
+}
 
 export function tonosBarra(look: Appearance, tema: TemaMenu, b: Branding): TonosBarra {
   const t = brandTokens(b)
   if (look.menuAbajo === 'propio') {
     const m = propio(colorPropio(look.menuAbajoColor, b), t.primary)
-    return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, activo: activoEn(m.fondo, m.tinta, m.esquema === 'dark' ? t.accentOnNav : t.primary), linea: m.linea, foco: m.foco }
+    return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, ...capsulaEn(m.fondo, m.esquema === 'dark', t.accentOnNav), linea: m.linea, foco: m.foco }
   }
   // Solo hay dos sólidos, los del manual: el marino y el claro. «Contraste» y «Según el tema» los reparten al revés.
   const esClara = (look.menuAbajo === 'tema') === (tema === 'claro')
   const m = esClara ? claro(t.primary) : oscuro(MENU_MARINO, '#e6ecf4', t, t.accentOnNav)
-  const activo = esClara ? t.primary : ensureContrast(t.accentOnNav, MENU_MARINO, 4.5)
-  return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, activo, linea: m.linea, foco: m.foco }
+  return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, ...capsulaEn(m.fondo, !esClara, ensureContrast(t.accentOnNav, MENU_MARINO, 4.5)), linea: m.linea, foco: m.foco }
 }
 
 export const varsBarra = (m: TonosBarra): Record<`--c-barra${string}`, string> => ({
   '--c-barra': m.fondo,
   '--c-barra-ink': m.tinta,
   '--c-barra-strong': m.fuerte,
+  '--c-barra-capsula': m.capsula,
   '--c-barra-activo': m.activo,
   '--c-barra-line': m.linea,
   '--c-barra-foco': m.foco,

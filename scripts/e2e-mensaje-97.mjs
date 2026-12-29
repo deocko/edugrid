@@ -2,8 +2,9 @@
 // demo, con cada perfil, vista completa y modo sencillo, claro y oscuro, a 390 px (y en tableta), comprueba que:
 //   (a) sin elegir nada, la barra es marina (#101D32) en claro y clara (#F9FBFD) en oscuro; en toda sección su fondo, borde,
 //       posición y tamaño son los mismos, cuadro por cuadro;
-//   (b) lo activo se marca solo en ícono y nombre (sin fondo propio), con 4.5:1 en nombres e íconos en cualquier opción, y
-//       se distingue sin depender solo del color; cada botón mide al menos 44 px;
+//   (b) Mensaje 103: lo activo, y solo lo activo, va en una cápsula que se separa 3:1 de la barra, con 4.5:1 en nombres e
+//       íconos en cualquier opción; cada botón mide al menos 44 px; el contador de avisos se lee dentro y fuera de ella;
+//       a 360, 390 y 768 px la barra mide lo mismo en toda sección y color, y ningún botón cambia de tamaño ni de renglón;
 //   (c) lo mismo con «Según el tema» y «Color propio» (principal, medio, claro, oscuro), y con la marca de una escuela;
 //   (d) la barra no tapa el aviso del pie; en escritorio no aparece;
 //   (e) la dirección elige el color en Marca con vista previa, se guarda, lo ven los demás perfiles y ni el menú lateral
@@ -43,6 +44,8 @@ const OPCIONES = {
   'propio-negro': { look: { menuAbajo: 'propio', menuAbajoColor: '#000000' }, fondo: igual('rgb(0, 0, 0)') },
 }
 let peor = Infinity
+let peorCapsula = Infinity
+const contadores = { dentro: 0, fuera: 0 }
 const fallas = new Set()
 const falla = (m) => {
   if (!fallas.has(m)) console.error(`✗ ${m}`)
@@ -73,11 +76,19 @@ const botones = () => {
   }
   const ul = document.querySelector('[data-barra-inferior] ul')
   const barra = getComputedStyle(ul).backgroundColor
+  const cr = (a, b) => ((x, y) => (x + 0.05) / (y + 0.05))(...[lum(a), lum(b)].sort((m, n) => n - m))
+  const NADA = 'rgba(0, 0, 0, 0)'
   return [...ul.querySelectorAll('a')].map((a) => {
     const [c, caja] = [getComputedStyle(a), a.getBoundingClientRect()]
-    const [x, y] = [lum(c.color), lum(barra)].sort((m, n) => n - m)
+    const piso = c.backgroundColor === NADA ? barra : c.backgroundColor
+    const cont = a.querySelector('.contador-barra')
+    const k = cont && getComputedStyle(cont)
+    const kr = cont?.getBoundingClientRect()
+    const texto = [...a.querySelectorAll('span')].filter((e) => !e.closest('.contador-barra, .invisible, .sr-only') && [...e.childNodes].some((h) => h.nodeType === 3) && e.getBoundingClientRect().width > 1).map((e) => e.getBoundingClientRect())
     const n = a.querySelector('[data-nombre]') ?? [...a.children].find((e) => e.matches('span.grid'))
-    return { conNombre: Boolean(n) && n.getBoundingClientRect().width > 10, subrayado: Boolean(n) && getComputedStyle(n).textDecorationLine === 'underline', to: a.getAttribute('href').slice(1), activo: a.getAttribute('aria-current') === 'page', nombre: a.textContent, color: c.color, trazo: getComputedStyle(a.querySelector('svg')).stroke, fondo: c.backgroundColor, sombra: c.boxShadow, transicion: c.transitionDuration, contraste: (x + 0.05) / (y + 0.05), alto: caja.height, ancho: caja.width }
+    return { conNombre: Boolean(n) && n.getBoundingClientRect().width > 10, to: a.getAttribute('href').slice(1), activo: a.getAttribute('aria-current') === 'page', nombre: a.textContent, color: c.color, trazo: getComputedStyle(a.querySelector('svg')).stroke, fondo: c.backgroundColor, transicion: c.transitionDuration, contraste: cr(c.color, piso), capsula: cr(piso, barra), radio: parseFloat(c.borderTopLeftRadius), alto: caja.height, ancho: caja.width, x: caja.x, y: caja.y,
+      seSale: texto.some((r) => r.left < caja.left + 3 || r.right > caja.right - 3 || r.top < caja.top || r.bottom > caja.bottom),
+      contador: cont && { n: cont.firstChild.textContent, numero: cr(k.color, k.backgroundColor), burbuja: cr(k.backgroundColor, piso), aro: k.boxShadow.includes(piso), seVe: kr.width >= 16 && kr.height >= 16 && kr.top >= 0 && cont.contains(document.elementFromPoint(kr.x + kr.width / 2, kr.y + kr.height / 2)) } }
   })
 }
 
@@ -101,14 +112,24 @@ async function cuidar(page, et, donde, to, sencillo) {
   if (to && (act.length !== 1 || act[0].to !== to)) falla(`${et}: ${donde}: ${to} no queda marcada en la barra`)
   if (act.length > 1) falla(`${et}: ${donde}: ${act.length} opciones activas`)
   for (const b of bs) {
-    if (b.fondo !== 'rgba(0, 0, 0, 0)') falla(`${et}: ${donde}: «${b.nombre}» trae fondo propio (${b.fondo})`)
+    if ((b.fondo !== 'rgba(0, 0, 0, 0)') !== b.activo) falla(`${et}: ${donde}: «${b.nombre}» ${b.activo ? 'no lleva cápsula' : `trae fondo propio (${b.fondo})`}`)
+    if (b.activo) {
+      peorCapsula = Math.min(peorCapsula, b.capsula)
+      if (b.capsula < 3) falla(`${et}: ${donde}: la cápsula se separa ${b.capsula.toFixed(2)}:1 de la barra`)
+      if (b.radio < 20) falla(`${et}: ${donde}: la cápsula no es redondeada (${b.radio} px)`)
+      if (b.seSale) falla(`${et}: ${donde}: «${b.nombre}» se sale de la cápsula`)
+    }
+    if (b.contador) {
+      contadores[b.activo ? 'dentro' : 'fuera']++
+      if (b.contador.numero < 4.5 || b.contador.burbuja < 3 || !b.contador.aro || !b.contador.seVe) falla(`${et}: ${donde}: el contador de avisos se pierde: ${JSON.stringify(b.contador)}`)
+    }
     if (b.transicion !== '0s') falla(`${et}: ${donde}: «${b.nombre}» cambia de color con transición`)
     if (b.trazo !== b.color) falla(`${et}: ${donde}: el ícono de «${b.nombre}» no lleva el color del nombre`)
     if (b.contraste < 4.5) falla(`${et}: ${donde}: «${b.nombre}» da ${b.contraste.toFixed(2)}:1`)
     peor = Math.min(peor, b.contraste)
     if (Math.min(b.alto, b.ancho) < 43.5) falla(`${et}: ${donde}: «${b.nombre}» mide ${b.ancho}×${b.alto}`)
-    // Vista completa: solo lo activo lleva nombre a la vista. Modo sencillo: todos lo llevan y lo activo va subrayado.
-    if (sencillo ? !b.conNombre || b.subrayado !== b.activo : b.conNombre !== b.activo) falla(`${et}: ${donde}: «${b.nombre}» no distingue bien si está activa`)
+    // Vista completa: solo lo activo lleva nombre a la vista. Modo sencillo: todos lo llevan y lo activo es el de la cápsula.
+    if (sencillo ? !b.conNombre : b.conNombre !== b.activo) falla(`${et}: ${donde}: «${b.nombre}» no distingue bien si está activa`)
   }
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) falla(`${et}: ${donde} se desborda a lo ancho`)
   return bs
@@ -126,8 +147,15 @@ async function pieLibre(page, et) {
   if (m[0] > m[1] + 1) falla(`${et}: la barra tapa el aviso del pie (${m.map(Math.round)})`)
 }
 
-async function abrir(role, tema, ancho, meta) {
+async function abrir(role, tema, ancho, meta, letraAncha) {
   const ctx = await browser.newContext({ viewport: { width: ancho, height: 844 }, deviceScaleFactor: process.env.QA_FOTOS ? 2 : 1, serviceWorkers: 'block', hasTouch: ancho < 1024 })
+  // Mensaje 103: la letra es la del sistema; con una más ancha hay nombres que ocupan dos renglones.
+  if (letraAncha)
+    await ctx.addInitScript(() => {
+      const hoja = new CSSStyleSheet()
+      hoja.replaceSync('[data-barra-inferior] [data-nombre] { letter-spacing: 0.16em }')
+      document.adoptedStyleSheets = [hoja]
+    })
   await ctx.addInitScript((t) => {
     if (sessionStorage.getItem('m97')) return
     sessionStorage.setItem('m97', '1')
@@ -193,10 +221,31 @@ async function revisar(role, tema, ancho, meta, nombre = '') {
   await ctx.close()
 }
 
-/** (b) y (c): modo sencillo con el predeterminado, y las demás opciones de la escuela en las dos vistas. */
-async function opciones(role, tema, sencillo) {
-  const et = `${role} ${tema} 390 ${sencillo ? 'sencillo' : 'completa'}`
-  const { ctx, page } = await abrir(role, tema, 390)
+/** Mensaje 103: a 360, 768 y 390 px, la barra y sus botones miden lo mismo con cualquier color y sección activa. */
+async function medidas(page, et, donde, to, sencillo, vistas) {
+  for (const w of [360, 768, 390]) {
+    await page.setViewportSize({ width: w, height: 844 })
+    await cuadros(page)
+    const bs = await cuidar(page, `${et} a ${w}`, donde, to, sencillo)
+    const caja = await page.locator('[data-barra-inferior] ul').evaluate((u) => ((r) => [r.x, r.y, r.width, r.height].map((v) => v.toFixed(1)).join())(u.getBoundingClientRect()))
+    const alto = parseFloat(caja.split(',')[3])
+    if (!sencillo && alto !== (w < 400 ? 58 : 62)) falla(`${et} a ${w}: ${donde}: la barra mide ${alto} px de alto`)
+    const talla = (b) => [b.ancho, b.alto, b.y].map((v) => v.toFixed(1)).join()
+    const igualA = (clave, valor) => {
+      if (!vistas.has(clave)) vistas.set(clave, valor)
+      else if (vistas.get(clave) !== valor) falla(`${et} a ${w}: ${donde}: cambia ${clave}: ${vistas.get(clave)} → ${valor}`)
+    }
+    igualA(`la barra a ${w}`, caja)
+    igualA(`el lugar de los botones con ${to} activo a ${w}`, bs.map((b) => b.x.toFixed(1)).join())
+    if (sencillo) igualA(`el lugar de los botones a ${w}`, bs.map((b) => b.x.toFixed(1)).join())
+    for (const b of bs) igualA(`el tamaño de un botón ${b.activo ? 'activo' : 'inactivo'} a ${w}`, talla(b))
+  }
+}
+
+/** (b) y (c): las tres opciones de la escuela en las dos vistas. */
+async function opciones(role, tema, sencillo, letraAncha = false) {
+  const et = `${role} ${tema} 390 ${sencillo ? 'sencillo' : 'completa'}${letraAncha ? ' letra ancha' : ''}`
+  const { ctx, page } = await abrir(role, tema, 390, undefined, letraAncha)
   try {
     if (sencillo) {
       const inicio = await page.evaluate(() => location.hash)
@@ -206,7 +255,8 @@ async function opciones(role, tema, sencillo) {
       await page.evaluate((r) => (location.hash = r), inicio)
       await page.locator('[data-inicio-sencillo]').waitFor()
     }
-    const casos = [...(sencillo ? [['contraste', { fondo: CONTRASTE }]] : []), ...Object.entries(OPCIONES)]
+    const casos = [['contraste', { fondo: CONTRASTE }], ...(letraAncha ? [] : Object.entries(OPCIONES))]
+    const vistas = new Map()
     for (const [nombre, o] of casos) {
       if (o.look) await conMeta(page, { appearance: { cards: 'seccion', ...o.look } })
       const rutas = await page.locator('[data-barra-inferior] a').evaluateAll((as) => as.map((a) => a.getAttribute('href').slice(1)))
@@ -218,7 +268,7 @@ async function opciones(role, tema, sencillo) {
         await page.locator('#contenido h1').first().waitFor()
         await page.mouse.move(5, 300)
         await cuadros(page)
-        await cuidar(page, et, `${nombre}: ${to}`, to, sencillo)
+        await medidas(page, et, `${nombre}: ${to}`, to, sencillo, vistas)
         const fondo = await page.locator('[data-barra-inferior] ul').evaluate((u) => getComputedStyle(u).backgroundColor)
         if (fondo !== o.fondo[tema]) falla(`${et}: ${nombre}: ${to}: barra ${fondo} (se espera ${o.fondo[tema]})`)
         if (i === rutas.length) await page.screenshot({ path: `${SALIDA}/${et.replaceAll(' ', '-')}-${nombre}.png` })
@@ -305,6 +355,7 @@ const tareas = [
   ...TEMAS.map((tema) => () => revisar('familia', tema, 390, MARCA, ' con marca')),
   () => revisar('admin', 'claro', 768),
   ...Object.keys(ENTRAR).flatMap((role) => TEMAS.flatMap((tema) => [false, true].map((sencillo) => () => opciones(role, tema, sencillo)))),
+  ...Object.keys(ENTRAR).map((role) => () => opciones(role, 'claro', true, true)),
   configurar,
   escritorio,
 ]
@@ -314,8 +365,9 @@ const trabajador = async () => {
 await Promise.all(Array.from({ length: 6 }, trabajador))
 await browser.close()
 console.log(`${Math.round((Date.now() - t0) / 1000)} s`)
+if (!contadores.dentro || !contadores.fuera) falla('no se midió el contador de avisos dentro y fuera de la cápsula')
 if (fallas.size) {
   console.error(`\n${fallas.size} fallas`)
   process.exit(1)
 }
-console.log(`✓ Mensaje 97: menú de abajo sólido y en contraste; lo más justo, ${peor.toFixed(2)}:1`)
+console.log(`✓ Mensaje 97: menú de abajo sólido y en contraste; lo más justo, texto e íconos ${peor.toFixed(2)}:1 y cápsula ${peorCapsula.toFixed(2)}:1; contador visto ${contadores.dentro} veces en la cápsula y ${contadores.fuera} fuera`)

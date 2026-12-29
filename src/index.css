@@ -300,7 +300,8 @@ html.a11y-contraste {
   --c-barra: #000000 !important;
   --c-barra-ink: #ffffff !important;
   --c-barra-strong: #ffffff !important;
-  --c-barra-activo: #ffd23f !important;
+  --c-barra-capsula: #ffd23f !important;
+  --c-barra-activo: #000000 !important;
   --c-barra-line: #9a9a9a !important;
   --c-barra-foco: #ffd23f !important;
   --c-bg: #000000 !important;
@@ -390,6 +391,29 @@ html.a11y-sin-movimiento *::after {
   --c-link: var(--c-barra-activo);
   --c-line: var(--c-barra-line);
   --c-focus: var(--c-barra-foco);
+}
+/* Mensaje 103: la opción activa va dentro de una cápsula en contraste. Es solo fondo: no cambia medidas ni posiciones. */
+.zona-barra .capsula-activa {
+  background-color: var(--c-barra-capsula);
+  color: var(--c-barra-activo);
+}
+/* Contador de avisos: sobre la barra, con los colores de la cápsula; sobre la cápsula, al revés. */
+.zona-barra .contador-barra {
+  background-color: var(--c-barra-capsula);
+  color: var(--c-barra-activo);
+  box-shadow: 0 0 0 2px var(--c-barra);
+}
+.zona-barra .capsula-activa .contador-barra {
+  background-color: var(--c-barra-activo);
+  color: var(--c-barra-capsula);
+  box-shadow: 0 0 0 2px var(--c-barra-capsula);
+}
+/* Sin colores de fondo (colores forzados del sistema), la cápsula se ve como contorno. */
+@media (forced-colors: active) {
+  .zona-barra .capsula-activa {
+    outline: 2px solid;
+    outline-offset: -2px;
+  }
 }
 
 /* Mensaje 90: al cambiar de tema, los colores cambian de golpe; solo la perilla del interruptor se desliza. */
