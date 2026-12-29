@@ -1,9 +1,9 @@
 import { BannerSuscripcion } from '../components/BannerSuscripcion'
 import { BannerCampusPrueba } from '../components/BannerCampusPrueba'
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cuentaApi } from '../data/cuenta'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { Icon } from '../components/Icon'
+import { Icon, type IconName } from '../components/Icon'
 import { Avatar, LoadingState } from '../components/ui'
 import { InstalarApp } from '../components/InstalarApp'
 import { ErrorPantalla } from '../components/ErrorPantalla'
@@ -40,18 +40,18 @@ import { appearanceOf, cardColorFor } from '../lib/appearance'
 const DialogoEntregaGlobal = perezosa(() => import('../components/EntregaTarea'), 'DialogoEntregaGlobal')
 
 /**
- * Botón de la barra inferior: solo ícono, o ícono y nombre en el color de acento si es la sección activa.
- * Mensaje 87: lo activo se marca solo en el ícono y el nombre, sin fondo propio y sin transición de color.
+ * Botón de la barra inferior: solo ícono, o ícono y nombre dentro de una cápsula en contraste si es la sección activa
+ * (Mensaje 103, `capsula-activa` en index.css). Sin transición de color.
  */
 const pillClass = (active: boolean) =>
   `relative flex h-11 items-center justify-center rounded-full no-underline [-webkit-tap-highlight-color:transparent] min-[400px]:h-12 ${
-    active ? 'gap-1.5 pr-3.5 pl-3 text-link min-[400px]:pr-4 [&_svg]:stroke-[2.5]' : 'w-11 text-muted hover:text-heading min-[400px]:w-12'
+    active ? 'pr-3.5 pl-3 capsula-activa min-[400px]:pr-4 [&_svg]:stroke-[2.5]' : 'w-11 text-muted hover:text-heading min-[400px]:w-12'
   }`
 
-/** Mensaje 88: botón de la barra en modo sencillo, con su nombre siempre a la vista. Lo activo, igual: solo ícono y nombre,
- *  que además va subrayado para que no dependa solo del color (Mensaje 97). */
+/** Mensaje 88: botón de la barra en modo sencillo, con su nombre siempre a la vista. Lo activo lleva la misma cápsula
+ *  (Mensaje 103), que lo distingue por forma y no solo por color. */
 const botonSencillo = (active: boolean) =>
-  `relative flex flex-col items-center justify-center rounded-2xl px-1 py-1 text-center text-sm leading-tight font-bold no-underline [-webkit-tap-highlight-color:transparent] ${active ? 'text-link [&_svg]:stroke-[2.5] [&_[data-nombre]]:underline [&_[data-nombre]]:decoration-2 [&_[data-nombre]]:underline-offset-4' : 'text-muted hover:text-heading'}`
+  `relative flex flex-col items-center justify-center rounded-3xl px-1 py-1 text-center text-sm leading-tight font-bold no-underline [-webkit-tap-highlight-color:transparent] ${active ? 'capsula-activa [&_svg]:stroke-[2.5]' : 'text-muted hover:text-heading'}`
 
 /** Nombre en la barra inferior; `narrow` es el que se ve en celulares angostos. */
 interface BarName {
@@ -74,19 +74,23 @@ function BarWord({ label, narrow }: BarName) {
 }
 
 /**
- * Nombre del botón activo. Todos los nombres de la barra se apilan en la misma celda (los demás,
- * invisibles), así el botón activo mide siempre lo que mide el nombre más largo.
+ * Ícono, nombre y contador del botón activo, centrados en su cápsula. Todos los nombres de la barra se apilan en la misma
+ * celda (los demás, invisibles y con el hueco del ícono), así la cápsula mide siempre lo que pide el nombre más largo.
  */
-function ActiveLabel({ name, all }: { name: BarName; all: BarName[] }) {
+function ActiveContent({ icon, name, all, children }: { icon: IconName; name: BarName; all: BarName[]; children?: ReactNode }) {
   return (
     <span className="grid text-[13px] font-bold whitespace-nowrap min-[400px]:text-sm">
       {all.map((l) => (
-        <span key={l.label} aria-hidden="true" className="invisible col-start-1 row-start-1">
+        <span key={l.label} aria-hidden="true" className="invisible col-start-1 row-start-1 pl-7">
           <BarWord {...l} />
         </span>
       ))}
-      <span className="col-start-1 row-start-1">
-        <BarWord {...name} />
+      <span className="relative col-start-1 row-start-1 flex items-center gap-1.5 justify-self-center">
+        <Icon name={icon} size={22} />
+        <span>
+          <BarWord {...name} />
+        </span>
+        {children}
       </span>
     </span>
   )
@@ -96,7 +100,7 @@ function ActiveLabel({ name, all }: { name: BarName; all: BarName[] }) {
 function NavCount({ n, active, sencillo }: { n: number; active: boolean; sencillo: boolean }) {
   const { t } = useIdioma()
   return (
-    <span className={`absolute min-w-4 rounded-full bg-cyan px-1 text-center text-[10px] leading-4 font-bold text-navy ring-2 ring-surface ${sencillo ? 'top-0 left-1/2 ml-2' : active ? '-top-0.5 left-7' : 'top-0.5 right-0.5'}`}><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
+    <span className={`absolute min-w-4 rounded-full contador-barra px-1 text-center text-[10px] leading-4 font-bold ${sencillo ? 'top-0 left-1/2 ml-2' : active ? '-top-3 left-4' : 'top-0.5 right-0.5'}`}><span aria-hidden="true">{n}</span><span className="sr-only">, {t.panel.sinLeer(n)}</span></span>
   )
 }
 
@@ -441,32 +445,51 @@ export function AppShell() {
       <InstalarApp />
 
       {/* Navegación inferior (móvil y tableta): barra flotante de íconos; la sección activa muestra su nombre.
-          Mensaje 87: un solo color opaco, igual en todas las secciones y perfiles; lo activo no cambia el fondo.
+          Mensaje 87: un solo color opaco, igual en todas las secciones y perfiles.
+          Mensaje 103: la opción activa va en una cápsula en contraste, sin mover la barra ni los demás íconos.
           Mensaje 97: ese color contrasta con el tema o es el que elige la escuela (`zona-barra`, menuColor.ts). */}
       <nav data-barra-inferior className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] min-[360px]:px-3 lg:hidden no-print" aria-label={tx.navegacion}>
         <ul className="zona-barra pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-full sm:max-w-xl border border-line bg-surface p-1.5 shadow-[0_8px_30px_rgb(16_29_50/0.18)] dark:shadow-[0_8px_30px_rgb(0_0_0/0.5)]">
-          {primary.map((it) => (
+          {primary.map((it) => {
+            const n = contadores[it.to] ?? 0
+            const contador = (active: boolean) => n > 0 && <NavCount n={n} active={active} sencillo={sencillo} />
+            return (
             <li key={it.to} className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center has-[[aria-current=page]]:min-w-0'}>
               <NavLink to={it.to} end={it.end} className={({ isActive }) => (sencillo ? botonSencillo(isActive) : pillClass(isActive))}>
                 {({ isActive }) => (
                   <>
-                    <Icon name={it.icon} size={sencillo ? 26 : 22} />
-                    {sencillo ? <span data-nombre>{it.short ?? it.label}</span> : isActive ? <ActiveLabel name={{ label: it.short ?? it.label }} all={barLabels} /> : <span className="sr-only">{it.short ?? it.label}</span>}
-                    {(contadores[it.to] ?? 0) > 0 && <NavCount n={contadores[it.to] ?? 0} active={isActive} sencillo={sencillo} />}
+                    {!sencillo && isActive ? (
+                      <ActiveContent icon={it.icon} name={{ label: it.short ?? it.label }} all={barLabels}>{contador(isActive)}</ActiveContent>
+                    ) : (
+                      <>
+                        <Icon name={it.icon} size={sencillo ? 26 : 22} />
+                        <span {...(sencillo ? { 'data-nombre': true } : { className: 'sr-only' })}>{it.short ?? it.label}</span>
+                        {contador(isActive)}
+                      </>
+                    )}
                   </>
                 )}
               </NavLink>
             </li>
-          ))}
+            )
+          })}
           {rest.length > 0 && (() => {
             // Si la página ya tiene su botón en la barra, «Más»/«Configuración» no se marca también.
             const active = sencillo ? location.pathname === hub.to : inHub(session, location.pathname) && !enBarra
+            const icono = hub.ajustes ? 'ajustes' : 'menu'
+            const contador = session.role !== 'admin' && unread > 0 && !enBarraRuta('/avisos') && hub.items.some((i) => i.to === '/avisos') && <NavCount n={unread} active={active} sencillo={sencillo} />
             return (
               <li className={sencillo ? 'min-w-0 flex-1' : 'flex justify-center'}>
                 <Link to={hub.to} aria-current={active ? 'page' : undefined} className={sencillo ? botonSencillo(active) : pillClass(active)}>
-                  <Icon name={hub.ajustes ? 'ajustes' : 'menu'} size={sencillo ? 26 : 22} />
-                  {sencillo ? <span data-nombre><BarWord {...hubName} /></span> : active ? <ActiveLabel name={hubName} all={barLabels} /> : <span className="sr-only">{hub.label}</span>}
-                  {session.role !== 'admin' && unread > 0 && !enBarraRuta('/avisos') && hub.items.some((i) => i.to === '/avisos') && <NavCount n={unread} active={active} sencillo={sencillo} />}
+                  {!sencillo && active ? (
+                    <ActiveContent icon={icono} name={hubName} all={barLabels}>{contador}</ActiveContent>
+                  ) : (
+                    <>
+                      <Icon name={icono} size={sencillo ? 26 : 22} />
+                      {sencillo ? <span data-nombre><BarWord {...hubName} /></span> : <span className="sr-only">{hub.label}</span>}
+                      {contador}
+                    </>
+                  )}
                 </Link>
               </li>
             )
