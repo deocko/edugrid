@@ -64,9 +64,11 @@ function InicioSencillo() {
   // Mensaje 101: docente y estudiante no repiten lo que ya está en la barra de abajo; en el menú sigue completo.
   const sinRepetir = session.role === 'docente' || session.role === 'alumno'
   const sueltos = lista.filter((e) => !deHijo(e) && !(sinRepetir && e.to && estaEnBarra(session, true, e.to)))
-  // Mensaje 98: con dos botones (familia) se reparten todo el ancho; con tres o cuatro, en web van en un solo renglón.
-  // En celular, el tercero ocupa el renglón completo.
-  const rejilla = `grid grid-cols-2 gap-3 sm:gap-4 ${sueltos.length === 3 ? '[&>:last-child]:col-span-2 amplio:grid-cols-3 amplio:[&>:last-child]:col-span-1' : sueltos.length > 2 ? 'amplio:grid-cols-4' : ''}`
+  // Mensaje 98: en web van en un solo renglón. En celular son dos por renglón y, si son nones, uno ocupa el renglón
+  // completo: el primero (Mensaje 104: el QR en familia y administración).
+  const columnas = ['', '', '', 'amplio:grid-cols-3', 'amplio:grid-cols-4', 'amplio:grid-cols-5'][sueltos.length] ?? 'amplio:grid-cols-4'
+  const nones = '[&>:first-child]:col-span-2 amplio:[&>:first-child]:col-span-1'
+  const rejilla = `grid grid-cols-2 gap-3 sm:gap-4 ${columnas} ${sueltos.length > 1 && sueltos.length % 2 ? nones : ''}`
 
   return (
     <div data-inicio-sencillo>

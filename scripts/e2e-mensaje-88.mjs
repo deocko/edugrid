@@ -29,10 +29,10 @@ const ENTRAR = { admin: 'Ingresar como administración.', docente: 'Ingresar com
 const OPCIONES = { admin: '/admin/ajustes', docente: '/mas', familia: '/mas', alumno: '/mas' }
 /** Botón del inicio → título de la pantalla que abre y su ruta. Docente y estudiante abren Avisos desde la barra (Mensaje 101). */
 const ESENCIAL = {
-  admin: [['Alumnado', 'Alumnado', /^\/admin\/alumnos$/], ['Pagos', 'Pagos', /^\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/], ['Grupos', 'Grupos', /^\/admin\/escuela$/]],
-  docente: [['Mis grupos', null, /^\/grupos\/./], ['Asistencia', 'Asistencia', /^\/docente\/asistencia$/], ['Tareas', 'Tareas', /^\/docente\/tareas$/]],
-  familia: [['Pagos', 'Pagos', /^\/familia\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/]], // Calificaciones y asistencia: en la tarjeta de cada hija o hijo (e2e-mensaje-91).
-  alumno: [['Mis tareas', 'Mis tareas', /^\/alumno\/tareas$/], ['Mis clases', 'Mis clases', /^\/alumno\/horario$/], ['Calificaciones', 'Calificaciones', /^\/alumno\/calificaciones$/]],
+  admin: [['Escanear QR', 'Entradas y salidas', /^\/admin\/entradas$/], ['Alumnado', 'Alumnado', /^\/admin\/alumnos$/], ['Pagos', 'Pagos', /^\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/], ['Grupos', 'Grupos', /^\/admin\/escuela$/]],
+  docente: [['Mis grupos', null, /^\/grupos\/./], ['Asistencia', 'Asistencia', /^\/docente\/asistencia$/], ['Tareas', 'Tareas', /^\/docente\/tareas$/], ['Escanear QR', 'Entradas y salidas', /^\/docente\/entradas$/]],
+  familia: [['Credencial QR', 'Credencial QR', /^\/familia\/qr$/], ['Pagos', 'Pagos', /^\/familia\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/]], // Calificaciones y asistencia: en la tarjeta de cada hija o hijo (e2e-mensaje-91).
+  alumno: [['Mis tareas', 'Mis tareas', /^\/alumno\/tareas$/], ['Mis clases', 'Mis clases', /^\/alumno\/horario$/], ['Calificaciones', 'Calificaciones', /^\/alumno\/calificaciones$/], ['Mi credencial QR', 'Mi credencial QR', /^\/alumno\/qr$/]],
 }
 const BARRA = { claro: 'rgb(16, 29, 50)', oscuro: 'rgb(249, 251, 253)' } // en contraste con el tema (Mensaje 97)
 const FONDO = { claro: 'rgb(230, 244, 247)', oscuro: 'rgb(10, 19, 34)' }
@@ -50,8 +50,12 @@ async function lista(page) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 }
 const ir = async (page, ruta) => {
-  await page.evaluate((r) => (location.hash = r), ruta)
-  await page.waitForFunction((r) => location.hash === `#${r}`, ruta)
+  // La pantalla anterior se queda a la vista mientras baja la nueva: se marca, y se espera a que ya no esté.
+  await page.evaluate((r) => {
+    if (location.hash.slice(1).split('?')[0] !== r.split('?')[0]) document.querySelector('#contenido').dataset.anterior = ''
+    location.hash = r
+  }, ruta)
+  await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior])'), ruta)
   await lista(page)
 }
 
@@ -219,7 +223,7 @@ async function recorrido(role, ancho, tema) {
     if (await sencillo()) falla(`${et}: apagado no se recuerda`)
     await ir(page, OPCIONES[role])
     const final = await page.evaluate(ofrece)
-    if (JSON.stringify(final) !== JSON.stringify(completas.get(OPCIONES[role]))) falla(`${et}: al salir, las opciones no quedan como antes`)
+    if (JSON.stringify(final) !== JSON.stringify(completas.get(OPCIONES[role]))) falla(`${et}: al salir, las opciones no quedan como antes: ${final.length} de ${completas.get(OPCIONES[role]).length}`)
     console.log(`✓ ${et}: ${rutas.length} pantallas`)
   } catch (e) {
     falla(`${et}: ${String(e.message).split('\n').slice(0, 3).join(' ')} ${String(e.stack).match(/e2e-mensaje-88\.mjs:\d+/g)?.slice(0, 2).join(' ') ?? ''} en ${await rutaDe(page).catch(() => '?')}`)

@@ -31,8 +31,8 @@ delete semilla.muestraCampus
 const ENTRAR = { docente: 'Ingresar como docente.', familia: 'Ingresar como familia.', alumno: 'Ingresar como estudiante.' }
 /** Accesos del inicio en cada vista. «todo» = modo sencillo con «Ver todo»: su barra solo tiene Inicio, Avisos y Más. */
 const ACCESOS = {
-  docente: { completa: ['/docente/calificaciones', '/docente/chat'], sencilla: ['/docente/asistencia', '/docente/tareas'], todo: ['/docente/horario', '/docente/asistencia', '/docente/calificaciones', '/docente/chat'] },
-  alumno: { completa: ['/alumno/calificaciones', '/alumno/qr'], sencilla: ['/alumno/tareas', '/alumno/horario', '/alumno/calificaciones'], todo: ['/alumno/horario', '/alumno/tareas', '/alumno/calificaciones', '/alumno/qr'] },
+  docente: { completa: ['/docente/calificaciones', '/docente/chat'], sencilla: ['/docente/asistencia', '/docente/tareas', '/docente/entradas'], todo: ['/docente/horario', '/docente/asistencia', '/docente/calificaciones', '/docente/chat'] },
+  alumno: { completa: ['/alumno/calificaciones', '/alumno/qr'], sencilla: ['/alumno/tareas', '/alumno/horario', '/alumno/calificaciones', '/alumno/qr'], todo: ['/alumno/horario', '/alumno/tareas', '/alumno/calificaciones', '/alumno/qr'] },
 }
 /** Lo retirado: tiene que seguir en la barra (celular) y en el menú lateral (escritorio). */
 const RETIRADO = {

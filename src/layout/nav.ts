@@ -331,10 +331,10 @@ export const barFor = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
  * vuelve a preguntar los permisos. La lista con nombres y botones está en src/lib/esenciales.ts.
  */
 export const RUTAS_ESENCIALES: Record<Role, string[]> = {
-  admin: ['/admin/alumnos', '/pagos', '/avisos', '/admin/escuela'],
-  docente: ['/docente/asistencia', '/docente/tareas', '/avisos'],
-  familia: ['/familia/pagos', '/avisos'],
-  alumno: ['/alumno/tareas', '/alumno/horario', '/avisos', '/alumno/calificaciones'],
+  admin: ['/admin/entradas', '/admin/alumnos', '/pagos', '/avisos', '/admin/escuela'],
+  docente: ['/docente/asistencia', '/docente/tareas', '/avisos', '/docente/entradas'],
+  familia: ['/familia/qr', '/familia/pagos', '/avisos'],
+  alumno: ['/alumno/tareas', '/alumno/horario', '/avisos', '/alumno/calificaciones', '/alumno/qr'],
 }
 
 /**

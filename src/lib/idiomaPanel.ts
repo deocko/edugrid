@@ -370,7 +370,7 @@ export const panelEs = {
     verMenos: 'Ver menos',
     hola: (nombre: string) => `Hola, ${nombre}`,
     esencial: 'Lo esencial',
-    botones: { alumnado: 'Alumnado', pagos: 'Pagos', avisos: 'Avisos', grupos: 'Grupos', misGrupos: 'Mis grupos', asistencia: 'Asistencia', tareas: 'Tareas', calificaciones: 'Calificaciones', misTareas: 'Mis tareas', misClases: 'Mis clases' },
+    botones: { alumnado: 'Alumnado', pagos: 'Pagos', avisos: 'Avisos', grupos: 'Grupos', misGrupos: 'Mis grupos', asistencia: 'Asistencia', tareas: 'Tareas', calificaciones: 'Calificaciones', misTareas: 'Mis tareas', misClases: 'Mis clases', credencialQr: 'Credencial QR', miCredencialQr: 'Mi credencial QR', escanearQr: 'Escanear QR' },
     sinGrupos: 'Aún no tienes grupos.',
   },
   hub: {
@@ -520,7 +520,7 @@ export const panelEn: typeof panelEs = {
     verMenos: 'See less',
     hola: (nombre) => `Hello, ${nombre}`,
     esencial: 'The essentials',
-    botones: { alumnado: 'Students', pagos: 'Payments', avisos: 'Announcements', grupos: 'Groups', misGrupos: 'My groups', asistencia: 'Attendance', tareas: 'Homework', calificaciones: 'Grades', misTareas: 'My homework', misClases: 'My classes' },
+    botones: { alumnado: 'Students', pagos: 'Payments', avisos: 'Announcements', grupos: 'Groups', misGrupos: 'My groups', asistencia: 'Attendance', tareas: 'Homework', calificaciones: 'Grades', misTareas: 'My homework', misClases: 'My classes', credencialQr: 'QR ID card', miCredencialQr: 'My QR ID card', escanearQr: 'Scan QR' },
     sinGrupos: 'You don’t have any groups yet.',
   },
   hub: {

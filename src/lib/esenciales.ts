@@ -22,6 +22,8 @@ export function esencialesDe(db: Database, session: Session): Esencial[] {
     switch (session.role) {
       case 'admin':
         return [
+          // Mensaje 104: en la puerta urge escanear, así que va primero y se ve sin desplazarse.
+          { id: 'escanearQr', icon: 'qr', to: '/admin/entradas' },
           { id: 'alumnado', icon: 'alumnos', to: '/admin/alumnos' },
           { id: 'pagos', icon: 'pagos', to: '/pagos' },
           { id: 'avisos', icon: 'avisos', to: '/avisos' },
@@ -34,11 +36,14 @@ export function esencialesDe(db: Database, session: Session): Esencial[] {
           { id: 'asistencia', icon: 'asistencia', to: '/docente/asistencia' },
           { id: 'tareas', icon: 'tareas', to: '/docente/tareas' },
           { id: 'avisos', icon: 'avisos', to: '/avisos' },
+          { id: 'escanearQr', icon: 'qr', to: '/docente/entradas' },
         ]
       }
       case 'familia': {
         const hijos = visibleStudents(db, session)
         return [
+          // Mensaje 104: la credencial registra la entrada y la salida en la puerta, así que va primero.
+          { id: 'credencialQr', icon: 'qr', to: '/familia/qr' },
           { id: 'pagos', icon: 'pagos', to: '/familia/pagos' },
           { id: 'avisos', icon: 'avisos', to: '/avisos' },
           // Calificaciones y asistencia son de cada hija o hijo: con varios, cada quien tiene sus dos botones.
@@ -57,6 +62,7 @@ export function esencialesDe(db: Database, session: Session): Esencial[] {
           { id: 'misClases', icon: 'horario', to: '/alumno/horario' },
           { id: 'avisos', icon: 'avisos', to: '/avisos' },
           { id: 'calificaciones', icon: 'calificaciones', to: '/alumno/calificaciones' },
+          { id: 'miCredencialQr', icon: 'qr', to: '/alumno/qr' },
         ]
     }
   }
