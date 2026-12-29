@@ -40,7 +40,7 @@ jobs:
         run: npm run prueba:marca-google
       - name: Presupuesto de carga, cuánto baja cada pantalla para abrir (Mensaje 96)
         run: npm run prueba:carga
-      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px y altura única de la tarjeta principal (Mensajes 86 a 100)
+      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px y altura única de la tarjeta principal (Mensajes 86 a 101)
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1
           npx vite preview --port 4186 --strictPort &
@@ -51,6 +51,7 @@ jobs:
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:campus-demo
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:menu
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:hijos
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:duplicados
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:etiquetas
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:ancho
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome TABLA=1 npm run prueba:tarjeta-principal

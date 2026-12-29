@@ -27,12 +27,12 @@ const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.
 
 const ENTRAR = { admin: 'Ingresar como administración.', docente: 'Ingresar como docente.', familia: 'Ingresar como familia.', alumno: 'Ingresar como estudiante.' }
 const OPCIONES = { admin: '/admin/ajustes', docente: '/mas', familia: '/mas', alumno: '/mas' }
-/** Botón del inicio → título de la pantalla que abre y su ruta. */
+/** Botón del inicio → título de la pantalla que abre y su ruta. Docente y estudiante abren Avisos desde la barra (Mensaje 101). */
 const ESENCIAL = {
   admin: [['Alumnado', 'Alumnado', /^\/admin\/alumnos$/], ['Pagos', 'Pagos', /^\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/], ['Grupos', 'Grupos', /^\/admin\/escuela$/]],
-  docente: [['Mis grupos', null, /^\/grupos\/./], ['Asistencia', 'Asistencia', /^\/docente\/asistencia$/], ['Tareas', 'Tareas', /^\/docente\/tareas$/], ['Avisos', 'Avisos', /^\/avisos$/]],
+  docente: [['Mis grupos', null, /^\/grupos\/./], ['Asistencia', 'Asistencia', /^\/docente\/asistencia$/], ['Tareas', 'Tareas', /^\/docente\/tareas$/]],
   familia: [['Pagos', 'Pagos', /^\/familia\/pagos$/], ['Avisos', 'Avisos', /^\/avisos$/]], // Calificaciones y asistencia: en la tarjeta de cada hija o hijo (e2e-mensaje-91).
-  alumno: [['Mis tareas', 'Mis tareas', /^\/alumno\/tareas$/], ['Mis clases', 'Mis clases', /^\/alumno\/horario$/], ['Avisos', 'Avisos', /^\/avisos$/], ['Calificaciones', 'Calificaciones', /^\/alumno\/calificaciones$/]],
+  alumno: [['Mis tareas', 'Mis tareas', /^\/alumno\/tareas$/], ['Mis clases', 'Mis clases', /^\/alumno\/horario$/], ['Calificaciones', 'Calificaciones', /^\/alumno\/calificaciones$/]],
 }
 const BARRA = { claro: 'rgb(16, 29, 50)', oscuro: 'rgb(249, 251, 253)' } // en contraste con el tema (Mensaje 97)
 const FONDO = { claro: 'rgb(230, 244, 247)', oscuro: 'rgb(10, 19, 34)' }

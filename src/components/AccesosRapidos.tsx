@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { SubjectColor } from '../data/types'
+import { estaEnBarra } from '../layout/nav'
+import { useVista } from '../lib/modoSencillo'
+import { useApp } from '../state/context'
 import { Icon, type IconName } from './Icon'
 
 export interface AccesoRapido {
@@ -21,13 +24,18 @@ export interface AccesoRapido {
 /**
  * Mensaje 32: accesos rápidos de los tableros de docente y alumno. Cada tarjeta enlaza a una ruta que ya existe.
  * Familia no los lleva (Mensaje 93): los mismos destinos ya están en la barra de abajo y en el menú.
+ * Mensaje 101: lo que ya está en la barra de abajo de la vista actual (completa o sencilla) no se repite aquí.
  * `grande`: tarjetas grandes y coloridas del alumno, con un dato destacado.
  */
-export function AccesosRapidos({ titulo, items, grande = false, className = '' }: { titulo: string; items: AccesoRapido[]; grande?: boolean; className?: string }) {
+export function AccesosRapidos({ titulo, items: todos, grande = false, className = '' }: { titulo: string; items: AccesoRapido[]; grande?: boolean; className?: string }) {
+  const { session } = useApp()
+  const { sencillo } = useVista()
+  const items = todos.filter((it) => !estaEnBarra(session, sencillo, it.to))
+  if (items.length === 0) return null
   return (
     <section aria-label={titulo} className={className} data-accesos-rapidos>
       <h2 className="mb-2 text-sm font-bold text-muted">{titulo}</h2>
-      <ul className="grid grid-cols-2 gap-3 amplio:grid-cols-4">
+      <ul className={`grid grid-cols-2 gap-3 ${items.length > 2 ? 'amplio:grid-cols-4' : ''}`}>
         {items.map((it) => {
           const clase = `subj-${it.color} group relative isolate flex h-full overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--s)_24%,var(--c-line))] bg-[var(--s-card)] text-left no-underline shadow-sm transition hover:shadow-md hover:ring-1 hover:ring-[var(--s)] ${
             grande ? 'min-h-44 flex-col p-3 min-[421px]:p-4 sm:p-5' : 'flex-col items-start gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4 amplio:gap-2 amplio:p-3 ancho:gap-3 ancho:p-4'
