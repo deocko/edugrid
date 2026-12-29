@@ -267,7 +267,7 @@ const MENUS: Record<CualMenu, { titulo: string; nombre: string; ayuda: string; o
   abajo: {
     titulo: 'Menú de abajo',
     nombre: 'menú de abajo',
-    ayuda: 'Es la barra con íconos que se ve abajo en el celular y la tableta. Se aplica a toda la escuela, también en modo sencillo.',
+    ayuda: 'Es la barra con íconos que se ve abajo en el celular y la tableta. Se aplica a toda la escuela, también en modo sencillo. La opción activa va en una cápsula que siempre contrasta con el color que elijas.',
     opcion: 'menuAbajo',
     color: 'menuAbajoColor',
   },
@@ -383,7 +383,7 @@ function PreviaBarra({ tema, look }: { tema: TemaMenu; look: Appearance }) {
           ))}
         </div>
         <div className="zona-barra mt-3 flex items-center justify-between rounded-full border border-line bg-surface px-2.5 py-2 text-muted" style={varsBarra(tonosBarra(look, tema, brandingOf(db.meta))) as CSSProperties}>
-          <span className="flex items-center gap-1 text-xs font-bold text-link [&_svg]:stroke-[2.5]"><Icon name="inicio" size={16} />Inicio</span>
+          <span className="capsula-activa -my-1 -ml-1.5 flex items-center gap-1 rounded-full px-1.5 py-1 text-xs font-bold [&_svg]:stroke-[2.5]"><Icon name="inicio" size={16} />Inicio</span>
           <Icon name="avisos" size={16} />
           <Icon name="chat" size={16} />
           <Icon name="menu" size={16} />
