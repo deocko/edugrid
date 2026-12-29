@@ -16,7 +16,7 @@ import { PERFIL_DE_ROL } from '../data/cuentaTipos'
 import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
-import { barFor, barraSencilla, esRutaActiva, homeFor, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
+import { barraDe, esRutaActiva, homeFor, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
 import { BotonVolver } from './BotonVolver'
 import { rutaSuperior } from '../lib/destinos'
 import { fijarNavegacion, lugarActual, recordarPara, useAtrasCierra, useDesplazamiento } from '../lib/regreso'
@@ -160,7 +160,7 @@ export function AppShell() {
   // Mensaje 32: accesos rápidos de la barra inferior por perfil; lo demás, en «Más»/«Configuración» y en el menú deslizable.
   // Mensaje 88: en modo sencillo, la barra y los menús se quedan con lo esencial (mismas rutas y permisos).
   const { sencillo } = useModoSencillo()
-  const primary = sencillo ? barraSencilla(session, tx) : barFor(session, tx)
+  const primary = barraDe(session, sencillo, tx)
   const Menu = sencillo ? MenuSencillo : MenuAgrupado
   // La letra y el alto de los botones crecen con esta clase (index.css); fuera de la app no existe.
   useLayoutEffect(() => {

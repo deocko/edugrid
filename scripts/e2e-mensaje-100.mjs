@@ -44,7 +44,7 @@ const HUB = { admin: '/admin/ajustes', docente: '/mas', familia: '/mas', alumno:
 const DESTINOS = {
   admin: [['/admin', 'Escanear entradas', '/admin/entradas'], ['/admin', 'Inscribir alumna o alumno', '/admin/alumnos?alta=1']],
   docente: [['/docente', 'Escanear QR', '/docente/entradas'], ['/docente', 'Enviar novedad', '/docente/novedades'], ['/docente/chat', 'Nueva conversación', null]],
-  familia: [['/familia', 'Mostrar QR', '/familia/qr'], ['/familia', 'Chat con maestras', '/familia/chat'], ['/familia/chat', 'Nueva conversación', null]],
+  familia: [['/familia/chat', 'Nueva conversación', null]],
   alumno: [],
 }
 const ROLES = lista('QA_ROL', 'admin,docente,familia,alumno')
