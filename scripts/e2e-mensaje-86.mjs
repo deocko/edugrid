@@ -172,11 +172,13 @@ async function abrirYVolver({ page, et }, origen, selector, destino, { titulo = 
     const antes = await page.evaluate(() => scrollY)
     const ruta = await rutaDe(page)
     const texto = await tarjeta.evaluate((a) => (a.closest('.tarjeta-tocable') ?? a).innerText)
+    // Una marca en el marco actual: cada pantalla crea el suyo, y así no se lee el título de la que se va.
+    await page.evaluate(() => (document.querySelector('#contenido').dataset.anterior = ''))
     if (forma === 'teclado') {
       await tarjeta.focus()
       await page.keyboard.press('Enter')
     } else await tarjeta.click()
-    await page.waitForFunction((r) => location.hash !== `#${r}`, ruta)
+    await page.waitForFunction((r) => location.hash !== `#${r}` && (location.hash.slice(1).split('?')[0] === r.split('?')[0] || !!document.querySelector('#contenido:not([data-anterior])')), ruta)
     await lista(page)
     const llego = await rutaDe(page)
     if (!destino.test(llego)) falla(`${et}: ${origen} ${selector} abre ${llego}`)

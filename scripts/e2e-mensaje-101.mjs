@@ -116,7 +116,7 @@ async function inicio(role, ancho, tema, sencillo) {
   const revisar = async (cual) => {
     const barra = await siguen(page, `${et} ${cual}`, ancho, role, vista)
     if (role === 'familia') {
-      const enc = await ligas(page, '#contenido [data-tarjeta-principal]')
+      const enc = await ligas(page, '#contenido :is([data-tarjeta-principal], [data-accesos])')
       if (enc.length) falla(`${et} ${cual}: el encabezado lleva ${enc}`)
       if (cual !== 'sencilla' && !(await page.getByRole('region', { name: 'Avisos sin leer' }).count())) falla(`${et} ${cual}: falta «Avisos sin leer»`)
     } else {
@@ -133,6 +133,8 @@ async function inicio(role, ancho, tema, sencillo) {
     if (!/Siguiente clase: .+\d\d:\d\d – \d\d:\d\d|Primera clase del .+: .+\d\d:\d\d/.test((await page.locator('[data-siguiente-clase]').allInnerTexts()).join())) falla(`${et}: no dice la siguiente clase`)
     const dice = Number.parseInt(await page.locator('[data-tareas-pendientes]').innerText())
     await ir(page, '/alumno/tareas')
+    // La pantalla carga aparte: se cuenta cuando ya es «Mis tareas» y no el inicio que se va.
+    await page.locator('#contenido h1', { hasText: 'Mis tareas' }).waitFor()
     const hay = await page.locator('#contenido section').filter({ hasText: 'Por entregar' }).first().locator('ul').first().locator(':scope > li').count()
     if (dice !== hay) falla(`${et}: dice ${dice} tareas pendientes y hay ${hay}`)
   }
