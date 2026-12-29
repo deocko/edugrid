@@ -2,17 +2,19 @@
 // demo, con cada perfil, vista completa y modo sencillo, claro y oscuro, español e inglés, abre todas las pantallas (menú,
 // opciones y un detalle de cada tipo) y en cada ancho comprueba que:
 //   (a) la tarjeta mide exactamente --alto-principal y empieza en el mismo punto: al cambiar de rubro no brinca un píxel;
-//   (b) título, apoyo y botones quedan completos dentro: nada se sale, se corta ni se encima, y lleva a lo más dos botones;
-//   (c) el texto y los botones contrastan (4.5:1) y los botones miden al menos 44 px (56 en modo sencillo);
+//   (b) título y apoyo quedan completos dentro: nada se sale, se corta ni se encima; el título mide 20/26 (Mensaje 102);
+//   (c) los accesos directos van todos en un solo bloque pegado abajo de la tarjeta (Mensaje 102): ninguno dentro de ella,
+//       todos del mismo alto (48 px; 56 en modo sencillo), completos, sin encimarse ni repetirse; en móvil llenan su renglón;
+//       el texto y los botones contrastan (4.5:1);
 //   (d) la altura aguanta títulos larguísimos: se recortan con «…», la tarjeta no crece;
-//   (e) los botones del inicio y del chat abren lo de siempre.
+//   (e) cada pantalla conserva exactamente sus accesos (ACCESOS) y los botones que no son liga abren lo de siempre.
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
 //   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-100.mjs
 //   (QA_COMPLETO=1 recorre también inglés en oscuro; QA_CANAL=chrome usa el Chrome instalado; QA_ANCHOS, QA_ROL, QA_TEMAS, QA_IDIOMAS y QA_LETRA acotan o cambian el
 //   recorrido; QA_FOTOS=1 guarda capturas en qa-output/m100; TABLA=1 imprime las medidas)
 import { createRequire } from 'node:module'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { medir as medirContraste } from './contraste-medir.mjs'
 const require = createRequire(import.meta.url)
 const cargar = (n) => {
@@ -32,6 +34,8 @@ const ANCHOS = lista('QA_ANCHOS', '360,390,768,1024,1280').map(Number)
 const COMPLETO = process.env.QA_COMPLETO === '1'
 /** La altura estándar, la misma de index.css (--alto-principal), con la letra normal. */
 const ALTO = 208
+/** «Título 2» del manual de identidad: 20/26, la misma medida en todos los anchos, perfiles y vistas. */
+const TITULO = '20px/26px'
 mkdirSync(SALIDA, { recursive: true })
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
 
@@ -40,11 +44,13 @@ const ENTRAR = {
 }
 const INICIO = { admin: '/admin', docente: '/docente', familia: '/familia', alumno: '/alumno' }
 const HUB = { admin: '/admin/ajustes', docente: '/mas', familia: '/mas', alumno: '/mas' }
-/** Botón de la tarjeta → lo que abre. */
+/** Accesos de cada tipo de pantalla en la vista completa: nombre, y a dónde lleva si es liga. */
+const ACCESOS = JSON.parse(readFileSync(new URL('./accesos-directos.json', import.meta.url), 'utf8'))
+/** Botones que no son liga → la dirección o la ventana (null) que abren. */
 const DESTINOS = {
-  admin: [['/admin', 'Escanear entradas', '/admin/entradas'], ['/admin', 'Inscribir alumna o alumno', '/admin/alumnos?alta=1']],
-  docente: [['/docente', 'Escanear QR', '/docente/entradas'], ['/docente', 'Enviar novedad', '/docente/novedades'], ['/docente/chat', 'Nueva conversación', null]],
-  familia: [['/familia', 'Mostrar QR', '/familia/qr'], ['/familia', 'Chat con maestras', '/familia/chat'], ['/familia/chat', 'Nueva conversación', null]],
+  admin: [['/admin', 'Registrar pago', '/pagos?registrar=1'], ['/admin', 'Inscribir alumna o alumno', '/admin/alumnos?alta=1'], ['/admin/docentes', 'Registrar docente', null], ['/admin/familias', 'Dar de alta familia', null], ['/facturacion', 'Facturar un pago', null]],
+  docente: [['/docente/chat', 'Nueva conversación', null]],
+  familia: [['/familia/chat', 'Nueva conversación', null]],
   alumno: [],
 }
 const ROLES = lista('QA_ROL', 'admin,docente,familia,alumno')
@@ -57,6 +63,7 @@ const falla = (m) => {
 /** ancho → vista → alturas y posiciones vistas, y las pantallas medidas. */
 const alturas = new Map()
 const filas = []
+const vistos = {}
 let medidas = 0
 
 const cuadro = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
@@ -105,9 +112,46 @@ const medir = () => {
       const [b, y] = cajas[j]
       if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) malos.push(`se enciman ${nombre(a)} y ${nombre(b)}`)
     }
-  const botones = [...t.querySelectorAll('[data-acciones] :is(a, button)')].filter(visible).length
-  if (botones > 2) malos.push(`lleva ${botones} botones; caben dos`)
-  return { alto: r.height, y: r.top, botones, titulo: t.querySelector('h1').textContent, malos: [...new Set(malos)] }
+  const sencillo = document.documentElement.classList.contains('modo-sencillo')
+  if ([...t.querySelectorAll('a, button')].some((e) => visible(e) && !e.closest('[data-apoyo]'))) malos.push('lleva botones dentro; van en el bloque de abajo')
+  const letra = getComputedStyle(t.querySelector('h1'))
+  const titulo = `${Math.round(parseFloat(letra.fontSize) * 100) / 100}px/${Math.round(parseFloat(letra.lineHeight) * 100) / 100}px`
+  // El bloque de accesos directos.
+  const bloque = document.querySelector('#contenido [data-accesos]')
+  const accesos = bloque && bloque.getClientRects().length ? [...bloque.querySelectorAll('a, button, label')].filter((e) => visible(e) && !e.closest('dialog')) : []
+  if (bloque && bloque.getClientRects().length) {
+    const b = bloque.getBoundingClientRect()
+    if (!accesos.length) malos.push('el bloque de accesos está vacío y deja un hueco')
+    if (Math.abs(b.top - r.bottom - 0.75 * parseFloat(getComputedStyle(document.documentElement).fontSize)) > 1) malos.push(`los accesos empiezan a ${Math.round(b.top - r.bottom)} px de la tarjeta`)
+    const q = accesos.map((e) => [e, e.getBoundingClientRect()])
+    const min = sencillo ? 56 : 48
+    const renglones = new Map()
+    for (const [e, x] of q) {
+      if (x.height < min - 0.5) malos.push(`${nombre(e)} mide ${Math.round(x.height)} px de alto`)
+      if (Math.abs(x.height - q[0][1].height) > 0.5) malos.push(`${nombre(e)} mide ${x.height} px de alto y ${nombre(q[0][0])}, ${q[0][1].height}`)
+      if (x.left < r.left - 0.5 || x.right > r.right + 0.5) malos.push(`${nombre(e)} se sale del ancho de la tarjeta`)
+      if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) malos.push(`${nombre(e)} no cabe en su botón`)
+      const texto = document.createRange()
+      texto.selectNodeContents(e)
+      for (const c of texto.getClientRects()) if (c.width > 1 && (c.left < x.left + 3 || c.right > x.right - 3 || c.top < x.top || c.bottom > x.bottom)) malos.push(`el texto de ${nombre(e)} toca la orilla`)
+      renglones.set(Math.round(x.top), [...(renglones.get(Math.round(x.top)) ?? []), x])
+    }
+    for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) if (Math.min(q[i][1].right, q[j][1].right) - Math.max(q[i][1].left, q[j][1].left) > 1 && Math.min(q[i][1].bottom, q[j][1].bottom) - Math.max(q[i][1].top, q[j][1].top) > 1) malos.push(`se enciman ${nombre(q[i][0])} y ${nombre(q[j][0])}`)
+    if (innerWidth < 640) for (const xs of renglones.values()) {
+      if (Math.abs(xs.at(-1).right - r.right) > 1 || Math.abs(xs[0].left - r.left) > 1) malos.push('un renglón de accesos no llena el ancho')
+      if (xs.some((x) => Math.abs(x.width - xs[0].width) > 1)) malos.push('los accesos de un renglón miden distinto de ancho')
+    }
+    else if (accesos.length < 5 && q.some(([, x]) => Math.abs(x.width - q[0][1].width) > 1)) malos.push('los accesos miden distinto de ancho')
+    else if (renglones.size > (accesos.length > 4 && innerWidth < 1280 ? 2 : 1)) malos.push(`los accesos van en ${renglones.size} renglones`)
+    const nombres = accesos.map((e) => e.textContent.trim())
+    if (new Set(nombres).size !== nombres.length) malos.push(`hay accesos repetidos: ${nombres.join(' | ')}`)
+  }
+  const botones = accesos.filter((e) => !e.matches('[data-ver-todo]')).map((e) => [e.textContent.replace(/\s+/g, ' ').trim(), ...(e.matches('a') ? [e.getAttribute('href').slice(1)] : [])])
+  const h1 = t.querySelector('h1').getBoundingClientRect()
+  const apoyo = t.querySelector('[data-apoyo]')?.getBoundingClientRect().height ?? 0
+  // El título de un renglón empieza en el mismo punto en todas las pantallas (salvo que el apoyo pase de lo reservado).
+  const yTitulo = h1.height < 30 && apoyo < (innerWidth < 640 ? 50 : 28) ? Math.round(h1.top - r.top) : null
+  return { alto: r.height, yTitulo, y: r.top, botones, letra: titulo, titulo: t.querySelector('h1').textContent, malos: [...new Set(malos)] }
 }
 
 async function medirAnchos(page, et, vista, ruta) {
@@ -123,10 +167,18 @@ async function medirAnchos(page, et, vista, ruta) {
     medidas++
     filas.push({ perfil: et, ancho, ruta, titulo: m.titulo, alto: m.alto, y: m.y, botones: m.botones })
     if (Math.abs(m.alto - ALTO) > 0.05) falla(`${donde}: la tarjeta mide ${m.alto} px; el estándar es ${ALTO}`)
+    if (m.letra !== TITULO) falla(`${donde}: el título mide ${m.letra}; el estándar es ${TITULO}`)
     for (const x of m.malos) falla(`${donde}: ${x}`)
+    if (vista === 'completa' && et.endsWith(' es')) {
+      const deben = ACCESOS[et.split(' ')[0]][tipo(ruta)] ?? []
+      const hay = m.botones.map(([n, h]) => (h ? [n, tipo(h) + (h.includes('?') ? `?${h.split('?')[1].replace(/=(?!1\b)[^&]*\d[^&]*/g, '=:id')}` : '')] : [n]))
+      vistos[et.split(' ')[0]] = { ...vistos[et.split(' ')[0]], ...(hay.length ? { [tipo(ruta)]: hay } : {}) }
+      if (JSON.stringify(hay) !== JSON.stringify(deben)) falla(`${donde}: tiene los accesos ${JSON.stringify(hay)}; deben ser ${JSON.stringify(deben)}`)
+    }
     const clave = `${ancho} ${vista}`
-    const a = alturas.get(clave) ?? { alto: new Set(), y: new Set(), pantallas: 0 }
+    const a = alturas.get(clave) ?? { alto: new Set(), y: new Set(), titulo: null, pantallas: 0 }
     a.alto.add(m.alto)
+    if (m.yTitulo !== null && Math.abs(m.yTitulo - (a.titulo ??= m.yTitulo)) > 1) falla(`${donde}: el título empieza a ${m.yTitulo} px del borde de la tarjeta; en las demás pantallas, a ${a.titulo}`)
     if (!a.y.has(m.y) && a.y.size) falla(`${donde}: la tarjeta empieza en ${m.y} px; en las demás pantallas, en ${[...a.y].join(', ')}`)
     a.y.add(m.y)
     a.pantallas++
@@ -182,8 +234,8 @@ async function perfil(role, tema, sencillo, idioma) {
     await ir(page, ruta)
     agregar(await ligas())
     await medirAnchos(page, et, vista, ruta)
-    const texto = (await page.locator('[data-tarjeta-principal]').allTextContents()).join(' ')
-    for (const x of (await medirContraste(page, { estricto: '[data-tarjeta-principal]' })).filter((v) => v.min === 4.5 && v.texto && texto.includes(v.texto))) falla(`${et} ${ruta}: contraste ${x.contraste}:1 «${x.texto}»`)
+    const texto = (await page.locator('[data-tarjeta-principal]').allTextContents()).concat(await page.locator('[data-accesos]').allTextContents()).join(' ')
+    for (const x of (await medirContraste(page, { estricto: ':is([data-tarjeta-principal], [data-accesos])' })).filter((v) => v.min === 4.5 && v.texto && texto.includes(v.texto))) falla(`${et} ${ruta}: contraste ${x.contraste}:1 «${x.texto}»`)
     const todo = page.locator('#contenido').locator('[data-ver-todo], [data-ver-todo-inicio]').first()
     if (sencillo && (await todo.isVisible())) {
       // Desde que se toca hasta que llega la pantalla completa, la tarjeta sigue a la vista (un cuadro sin ella parpadea).
@@ -241,7 +293,7 @@ async function perfil(role, tema, sencillo, idioma) {
   if (!sencillo && idioma === 'es')
     for (const [ruta, boton, destino] of DESTINOS[role]) {
       await ir(page, ruta)
-      await page.locator('[data-tarjeta-principal] [data-acciones]').getByText(boton, { exact: true }).click()
+      await page.locator('[data-accesos]').getByText(boton, { exact: true }).click()
       if (destino) await page.waitForFunction((d) => location.hash === `#${d}`, destino, { timeout: 5000 }).catch(() => falla(`${et}: «${boton}» no abre ${destino}`))
       else await page.locator('dialog[open]').waitFor({ timeout: 5000 }).then(() => page.keyboard.press('Escape'), () => falla(`${et}: «${boton}» no abre su ventana`))
       await llego(page)
@@ -257,6 +309,7 @@ const turno = async () => {
 await Promise.all(Array.from({ length: Number(process.env.QA_TURNOS ?? 4) }, turno))
 await browser.close()
 writeFileSync(`${SALIDA}/medidas.json`, JSON.stringify(filas))
+writeFileSync(`${SALIDA}/accesos.json`, JSON.stringify(vistos, null, 1))
 if (process.env.TABLA) console.table([...alturas].sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([k, a]) => ({ vista: k, pantallas: a.pantallas, alto: [...a.alto].join(', '), empieza: [...a.y].join(', ') })))
 if (fallas.size) {
   console.error(`\n✗ ${fallas.size} fallas en ${medidas} medidas`)

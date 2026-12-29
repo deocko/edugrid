@@ -1,0 +1,35 @@
+{
+  "admin": {
+    "/admin": [["Escanear entradas","/admin/entradas"],["Inscribir alumna o alumno","/admin/alumnos?alta=1"],["Registrar pago","/pagos?registrar=1"]],
+    "/admin/alumnos": [["Inscribir alumna o alumno"],["Descargar plantilla"],["Importar Excel"],["Exportar"]],
+    "/admin/familias": [["Dar de alta familia"],["Descargar plantilla"],["Importar Excel"],["Exportar"]],
+    "/admin/docentes": [["Registrar docente"],["Descargar plantilla"],["Importar Excel"],["Exportar"]],
+    "/admin/escuela": [["Descargar plantilla"],["Importar Excel"]],
+    "/admin/clases": [["Agregar clase"]],
+    "/admin/aulas": [["Agregar aula"]],
+    "/avisos": [["Publicar aviso"]],
+    "/admin/calendario": [["Nuevo evento"]],
+    "/pagos": [["Formas de cobro","/admin/cobro"]],
+    "/facturacion": [["Facturar un pago"],["Configuración","/facturacion/configuracion"]],
+    "/admin/lugares-qr": [["Ir a escanear","/admin/entradas"]],
+    "/alumnos/:id": [["Estado de cuenta","/pagos/estado/:id"],["Editar datos"],["Dar de baja"]],
+    "/grupos/:id": [["Pasar lista","/docente/asistencia?grupo=:id"],["Calificaciones","/admin/calificaciones?grupo=:id"]],
+    "/pagos/estado/:id": [["Registrar pago","/pagos?registrar=1&alumno=:id"],["Imprimir"]]
+  },
+  "docente": {
+    "/docente": [["Escanear QR","/docente/entradas"],["Enviar novedad","/docente/novedades"]],
+    "/docente/chat": [["Nueva conversación"]],
+    "/avisos": [["Enviar mensaje al grupo"]],
+    "/grupos/:id": [["Pasar lista","/docente/asistencia?grupo=:id"],["Calificaciones","/docente/calificaciones?grupo=:id"]]
+  },
+  "familia": {
+    "/familia": [["Mostrar QR","/familia/qr"],["Chat con maestras","/familia/chat"]],
+    "/notificaciones": [["Marcar todas como leídas"]],
+    "/familia/chat": [["Nueva conversación"]],
+    "/pagos/estado/:id": [["Imprimir"]]
+  },
+  "alumno": {
+    "/alumno/calificaciones": [["Descargar boleta (PDF)"]],
+    "/pagos/estado/:id": [["Imprimir"]]
+  }
+}

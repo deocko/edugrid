@@ -93,10 +93,9 @@ const accionesDe = (session: Session | null, nodo: ReactNode): ReactNode[] =>
 
 /**
  * Tarjeta principal: el encabezado de cada pantalla. Mensaje 100: mide siempre `--alto-principal` (index.css), en todos
- * los perfiles y rubros, para que al cambiar de pantalla no brinque. Dentro caben el título (dos renglones), el apoyo
- * (dos renglones), el ícono de la sección y dos botones; sin botones, su espacio queda reservado. Un texto que no cabe
- * se acorta donde se escribe; los nombres que captura la escuela se recortan con «…». Lo que pase de dos botones y
- * `masAcciones` (por ejemplo, importar de Excel) va en un renglón debajo de la tarjeta.
+ * los perfiles y rubros, para que al cambiar de pantalla no brinque. Mensaje 102: lleva solo el ícono de la sección, el
+ * título y el apoyo (dos renglones); un texto que no cabe se acorta donde se escribe y los nombres que captura la escuela
+ * se recortan con «…». Todos los botones (`actions` y luego `masAcciones`) van juntos en un bloque debajo de la tarjeta.
  *
  * Mensaje 88, en modo sencillo: `corto` es su nombre breve; el subtítulo solo queda si es un `dato` (fecha, grupo) y no
  * una explicación; de los botones queda el primero, y «Ver todo» muestra la pantalla completa. `sinVerTodo`: la pantalla
@@ -115,29 +114,32 @@ export function PageHeader({ title: completo, corto, subtitle, dato = false, act
   }, [title, key, esInicio])
   const verTodo = sencillo && !sinVerTodo
   const acciones = accionesDe(session, actions)
-  const dentro = acciones.slice(0, verTodo ? 1 : 2)
-  const debajo = [...acciones.slice(dentro.length), ...accionesDe(session, masAcciones)]
+  const mas = accionesDe(session, masAcciones)
+  const hayAccesos = acciones.length + mas.length > 0
+  // En el celular van de dos en dos; si son nones, el primero (el principal) ocupa su propio renglón.
+  const nones = mas.length === 0 && !esencial && (acciones.length + (verTodo ? 1 : 0)) % 2 === 1
+  const cinco = verTodo && !esencial && acciones.length > 0 && mas.length > 0
   return (
     <>
-      <header className={`tarjeta-principal relative isolate flex flex-col overflow-hidden rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 text-white shadow-md sm:px-8 ${debajo.length ? 'mb-3' : 'mb-6'}`} data-tarjeta-principal>
-        {!sencillo && <HeaderArt art={artFor(pathname)} />}
-        <div className={`relative min-w-0 ${sencillo ? '' : 'max-w-[calc(100%-3.75rem)] sm:max-w-[calc(100%-15rem)]'}`}>
-          <h1 className={`tarjeta-titulo ${title.length > 34 ? 'tarjeta-titulo-largo' : ''} font-bold tracking-tight text-white`}>{title}</h1>
+      <header className="tarjeta-principal relative isolate mb-6 flex flex-col justify-end overflow-hidden rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 text-white shadow-md sm:justify-center sm:px-8" data-tarjeta-principal>
+        <HeaderArt art={artFor(pathname)} sencilla={sencillo} />
+        <div className="tarjeta-texto relative min-w-0 sm:max-w-[calc(100%-15rem)]">
+          <h1 className="tarjeta-titulo font-bold tracking-tight text-white">{title}</h1>
           {/* Mensaje 72: blanco pleno; al 85 % quedaba en 4.27:1 sobre el extremo azul eléctrico del degradado. */}
           {subtitle && <p className="tarjeta-apoyo mt-1 text-white" data-apoyo data-extra={dato ? undefined : ''}>{subtitle}</p>}
         </div>
-        {(dentro.length > 0 || verTodo) && (
-          <div className="tarjeta-botones relative mt-auto flex min-w-0 gap-2 sm:max-w-[calc(100%-13rem)]">
-            {dentro.length > 0 && <div className="flex min-w-0 gap-2" data-acciones>{dentro}</div>}
-            {verTodo && (
-              <Button variant="secundario" onClick={alternar} data-ver-todo>
-                {esencial ? t.panel.sencillo.verTodo : t.panel.sencillo.verMenos}
-              </Button>
-            )}
-          </div>
-        )}
       </header>
-      {debajo.length > 0 && <div className="mb-6 flex flex-wrap gap-2 no-print" data-mas-acciones data-extra="">{debajo}</div>}
+      {(hayAccesos || verTodo) && (
+        <div className="accesos no-print" data-accesos data-nones={nones || undefined} data-cinco={cinco || undefined} data-solo-ver-todo={hayAccesos ? undefined : ''}>
+          {acciones.length > 0 && <div className="contents" data-acciones>{acciones}</div>}
+          {mas.length > 0 && <div className="contents" data-mas-acciones data-extra="">{mas}</div>}
+          {verTodo && (
+            <Button variant="secundario" onClick={alternar} data-ver-todo>
+              {esencial ? t.panel.sencillo.verTodo : t.panel.sencillo.verMenos}
+            </Button>
+          )}
+        </div>
+      )}
     </>
   )
 }
