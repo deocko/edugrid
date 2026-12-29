@@ -18,6 +18,7 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { enEscuela, insertarFilas, leerTodo } from '../api/_lib/servicio'
 import { NOMBRES_TABLAS } from '../api/_lib/tablas'
+import { filtrarPerfil } from '../api/_lib/perfiles'
 import { filtrarCampus, sinCampus, TABLAS_CAMPUS_PRODUCTO } from '../api/_lib/campus'
 import type { Course, CourseMaterial, Database, Homework, HomeworkSubmission, TableName } from '../src/data/types'
 import type { ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos'
@@ -138,7 +139,9 @@ for (const [quien, s] of [['dirección', C], ['docente', ana], ['alumna', regina
   assert.equal(db.homeworkSubmissions[0]!.score, 9)
   assert.deepEqual(db.courses.map((c) => c.id), [curso.id])
   assert.equal(db.courseMaterials.length, 2)
-  for (const t of ['groups', 'grades', 'subjects', 'teachers', 'assignments', 'students', 'guardians', 'staff'] as const) assert.ok(db[t].length > 0, `${quien}: ${t} (referencia del aula)`)
+  for (const t of ['groups', 'grades', 'subjects', 'teachers', 'assignments', 'students', 'guardians'] as const) assert.ok(db[t].length > 0, `${quien}: ${t} (referencia del aula)`)
+  // El personal es de la pantalla «Usuarios y roles» de la dirección: los demás perfiles no lo reciben (perfiles.ts).
+  assert.equal(db.staff.length > 0, quien === 'dirección', `${quien}: personal`)
   assert.equal(db.meta.bank, undefined, `${quien}: sin datos bancarios`)
   assert.equal(db.meta.cobro, undefined)
   assert.equal(db.meta.cfdiConfig?.rfcEmisor ?? '', '')
@@ -195,8 +198,8 @@ for (const s of [A, B]) {
     assert.equal((await datos(s.token, op)).status, 200, `${s.escuela.producto}: ${JSON.stringify(op).slice(0, 60)}`)
 }
 const anaA = await invitar(A, 'docente', 't-ana', 'ana@m51-ambos.example.com')
-assert.deepEqual(sinMetricas((await datos(anaA.token)).body), sinMetricas(filtrarCampus(await leerTodo(ejecutor, A.escuela.id), anaA)), 'docente de ambos: igual que antes')
-ok('«ambos» y «base»: la dirección y la docente reciben exactamente lo de antes (todas las tablas, banco) y escriben cargos y tareas sin curso como siempre')
+assert.deepEqual(sinMetricas((await datos(anaA.token)).body), sinMetricas(filtrarPerfil(filtrarCampus(await leerTodo(ejecutor, A.escuela.id), anaA), anaA)), 'docente de ambos: lo de su perfil')
+ok('«ambos» y «base»: la dirección recibe exactamente lo de antes (todas las tablas, banco), la docente lo de su perfil, y la dirección escribe cargos y tareas sin curso como siempre')
 
 // ── 5. Demo pública sin sesión: sinCampus, como hoy.
 const publica = (await datos()).body
