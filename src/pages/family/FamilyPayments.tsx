@@ -10,7 +10,7 @@ import { bankOf, formatClabe } from '../../lib/banco'
 import { alumnoPuedePagar, conektaConectada, formatoOxxo, METODO_COBRO_LABEL, metodosDisponibles } from '../../lib/cobro'
 import { formatoTamano, prepararComprobante, useCobro, type Comprobante } from '../../lib/cobroCliente'
 import { ahoraReal, formatDate, formatMoney, hoyReal, todayISO, uid } from '../../lib/format'
-import { studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
+import { combinedBalance, studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { pasarelaDeEscuela, type PasarelaCobro, type ResultadoCobro } from '../../cobro/pasarela'
 import { hayServidor } from '../../data/cuenta'
@@ -128,6 +128,8 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
       ? pagaCon(metodos)
       : 'Consulta lo que falta. Para pagar, acude a la escuela.'
 
+  const total = combinedBalance(db, kids.map((k) => k.id))
+
   const charge = (c: ChargeView, metodo?: MetodoCobro) => {
     setHecho(null)
     setPaying({ charge: c, metodo })
@@ -207,6 +209,17 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
         </Card>
       )}
       {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnado vinculado">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijas e hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
+      {/* Mensaje 101: la suma de todas las hijas e hijos. Con una sola persona sería la misma cifra de su tarjeta. */}
+      {kids.length > 1 && (
+        <Card title="Por pagar" className="mb-4">
+          <p className={`text-2xl font-extrabold tabular-nums ${total.overdue ? 'text-danger' : 'text-heading'}`} data-total-por-pagar>{formatMoney(total.balance)}</p>
+          {total.balance > 0 ? (
+            <p className="text-sm text-muted">Suma de lo pendiente de tus hijas e hijos.</p>
+          ) : (
+            <p className="text-sm font-semibold text-success">No hay nada pendiente de tus hijas e hijos.</p>
+          )}
+        </Card>
+      )}
       <div className="grid gap-4 medio:grid-cols-2">
         {kids.map((k) => {
           const bal = studentBalance(db, k.id)
@@ -214,7 +227,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
           return (
             <Card key={k.id} title={studentName(k)} action={<span className="text-sm text-muted">{groupLabel(db, k.groupId)}</span>}>
               <p className="text-sm text-muted">Por pagar</p>
-              <p className={`text-2xl font-extrabold ${bal.overdue ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance)}</p>
+              <p data-por-pagar-de={k.id} className={`text-2xl font-extrabold ${bal.overdue ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance)}</p>
               {pending.length === 0 ? (
                 <p className="mt-3 text-sm font-semibold text-success">Estás al corriente. ¡Gracias!</p>
               ) : (

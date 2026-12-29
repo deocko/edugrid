@@ -348,6 +348,10 @@ export const barraSencilla = (who: QuienNavega, tx: TextosPanel = ES): NavItem[]
   return rutas.map((r) => items.find((i) => i.to === r)).filter((i): i is NavItem => !!i).slice(0, 3)
 }
 
+/** La barra de abajo de la vista actual: el marco la pinta y los inicios la consultan para no repetir accesos (Mensaje 101). */
+export const barraDe = (who: QuienNavega, sencillo: boolean, tx: TextosPanel = ES): NavItem[] => (sencillo ? barraSencilla(who, tx) : barFor(who, tx))
+export const estaEnBarra = (who: QuienNavega, sencillo: boolean, ruta: string): boolean => barraDe(who, sencillo).some((i) => i.to === ruta)
+
 /** Inicio de cada sesión: el personal con rol entra a la primera sección que puede abrir. */
 export const homeFor = (who: QuienNavega): string =>
   // Mensaje 48: con solo campus, todos los perfiles entran al Campus.

@@ -302,7 +302,7 @@ async function sinAccesos(ancho, tema, sencillo) {
   // Lo pendiente de cada hija o hijo: la misma cifra en Pagos y en su tarjeta desplegada.
   await ir('/familia/pagos')
   await page.getByText('Por pagar').first().waitFor()
-  const enPagos = await page.getByText('Por pagar', { exact: true }).evaluateAll((l) => l.map((p) => p.nextElementSibling.textContent.replace(/\.00$/, '')))
+  const enPagos = await page.locator('[data-por-pagar-de]').evaluateAll((l) => l.map((p) => p.textContent.replace(/\.00$/, '')))
   if (enPagos.length !== HIJOS.length || !enPagos.some((m) => /[1-9]/.test(m))) falla(`${et}: Pagos no dice lo pendiente: ${enPagos}`)
   if (!sencillo) {
     await ir('/familia')
