@@ -50,8 +50,12 @@ async function lista(page) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 }
 const ir = async (page, ruta) => {
-  await page.evaluate((r) => (location.hash = r), ruta)
-  await page.waitForFunction((r) => location.hash === `#${r}`, ruta)
+  // La pantalla anterior se queda a la vista mientras baja la nueva: se marca, y se espera a que ya no esté.
+  await page.evaluate((r) => {
+    if (location.hash.slice(1).split('?')[0] !== r.split('?')[0]) document.querySelector('#contenido').dataset.anterior = ''
+    location.hash = r
+  }, ruta)
+  await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior])'), ruta)
   await lista(page)
 }
 
@@ -219,7 +223,7 @@ async function recorrido(role, ancho, tema) {
     if (await sencillo()) falla(`${et}: apagado no se recuerda`)
     await ir(page, OPCIONES[role])
     const final = await page.evaluate(ofrece)
-    if (JSON.stringify(final) !== JSON.stringify(completas.get(OPCIONES[role]))) falla(`${et}: al salir, las opciones no quedan como antes`)
+    if (JSON.stringify(final) !== JSON.stringify(completas.get(OPCIONES[role]))) falla(`${et}: al salir, las opciones no quedan como antes: ${final.length} de ${completas.get(OPCIONES[role]).length}`)
     console.log(`✓ ${et}: ${rutas.length} pantallas`)
   } catch (e) {
     falla(`${et}: ${String(e.message).split('\n').slice(0, 3).join(' ')} ${String(e.stack).match(/e2e-mensaje-88\.mjs:\d+/g)?.slice(0, 2).join(' ') ?? ''} en ${await rutaDe(page).catch(() => '?')}`)
