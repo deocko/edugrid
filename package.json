@@ -27,6 +27,7 @@
     "prueba:ancho": "node scripts/e2e-mensaje-98.mjs",
     "prueba:tarjeta-principal": "node scripts/e2e-mensaje-100.mjs",
     "prueba:duplicados": "node scripts/e2e-mensaje-101.mjs",
+    "prueba:qr": "node scripts/e2e-mensaje-104.mjs",
     "prueba:colores": "esbuild scripts/prueba-mensaje-83.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-83.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-83.mjs && esbuild scripts/prueba-mensaje-95.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-95.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-95.mjs",
     "prueba:carga": "node scripts/prueba-mensaje-96.mjs",
     "medir:carga": "node scripts/medir-carga.mjs",

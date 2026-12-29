@@ -32,10 +32,10 @@ const sesion = (role: Role, extra: Partial<Session> = {}) => ({ role, personId: 
 
 // ── 1. Botones esenciales.
 const ACORDADOS: Record<Role, string[]> = {
-  admin: ['alumnado', 'pagos', 'avisos', 'grupos'],
-  docente: ['misGrupos', 'asistencia', 'tareas', 'avisos'],
-  familia: ['pagos', 'avisos', 'calificaciones', 'asistencia'],
-  alumno: ['misTareas', 'misClases', 'avisos', 'calificaciones'],
+  admin: ['escanearQr', 'alumnado', 'pagos', 'avisos', 'grupos'],
+  docente: ['misGrupos', 'asistencia', 'tareas', 'avisos', 'escanearQr'],
+  familia: ['credencialQr', 'pagos', 'avisos', 'calificaciones', 'asistencia'],
+  alumno: ['misTareas', 'misClases', 'avisos', 'calificaciones', 'miCredencialQr'],
 }
 for (const role of Object.keys(QUIEN) as Role[]) {
   const s = sesion(role)
