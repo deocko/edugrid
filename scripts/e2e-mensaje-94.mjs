@@ -72,7 +72,12 @@ async function recorrido(role, ancho, tema) {
   page.on('pageerror', (e) => falla(`${role} ${ancho} ${tema}: error de la página: ${e.message}`))
   const lista = () => page.waitForFunction(() => [...document.querySelectorAll('#contenido h1')].some((h) => h.getClientRects().length))
   const ir = async (r) => {
-    await page.evaluate((x) => (location.hash = x), r)
+    await page.evaluate((x) => {
+      // Una marca en el marco actual: al cambiar de pantalla se crea otro, y solo entonces se busca el título.
+      if (location.hash.slice(1).split('?')[0] !== x.split('?')[0]) document.querySelector('#contenido').dataset.anterior = ''
+      location.hash = x
+    }, r)
+    await page.waitForFunction(() => !!document.querySelector('#contenido:not([data-anterior])'))
     await page.waitForFunction((x) => location.hash === `#${x}`, r)
     // Dos cuadros: el marco cambia de pantalla antes de buscar su título.
     await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))))

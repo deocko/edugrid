@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon'
 import { StatList } from '../../components/StatList'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
 import { Button, Modal, PageHeader } from '../../components/ui'
+import { estaEnBarra } from '../../layout/nav'
 import { rutaGrupo } from '../../lib/destinos'
 import { esencialesDe, type Esencial } from '../../lib/esenciales'
 import { useIdioma } from '../../lib/idioma'
@@ -60,9 +61,12 @@ function InicioSencillo() {
       </li>
     )
   }
-  const sueltos = lista.filter((e) => !deHijo(e))
-  // Mensaje 98: con dos botones (familia) se reparten todo el ancho; con cuatro, en web van en un solo renglón.
-  const rejilla = `grid grid-cols-2 gap-3 sm:gap-4 ${sueltos.length > 2 ? 'amplio:grid-cols-4' : ''}`
+  // Mensaje 101: docente y estudiante no repiten lo que ya está en la barra de abajo; en el menú sigue completo.
+  const sinRepetir = session.role === 'docente' || session.role === 'alumno'
+  const sueltos = lista.filter((e) => !deHijo(e) && !(sinRepetir && e.to && estaEnBarra(session, true, e.to)))
+  // Mensaje 98: con dos botones (familia) se reparten todo el ancho; con tres o cuatro, en web van en un solo renglón.
+  // En celular, el tercero ocupa el renglón completo.
+  const rejilla = `grid grid-cols-2 gap-3 sm:gap-4 ${sueltos.length === 3 ? '[&>:last-child]:col-span-2 amplio:grid-cols-3 amplio:[&>:last-child]:col-span-1' : sueltos.length > 2 ? 'amplio:grid-cols-4' : ''}`
 
   return (
     <div data-inicio-sencillo>

@@ -23,7 +23,6 @@
     "/grupos/:id": [["Pasar lista","/docente/asistencia?grupo=:id"],["Calificaciones","/docente/calificaciones?grupo=:id"]]
   },
   "familia": {
-    "/familia": [["Mostrar QR","/familia/qr"],["Chat con maestras","/familia/chat"]],
     "/notificaciones": [["Marcar todas como leídas"]],
     "/familia/chat": [["Nueva conversación"]],
     "/pagos/estado/:id": [["Imprimir"]]

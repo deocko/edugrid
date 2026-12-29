@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { rutaAviso } from '../../lib/destinos'
 import { Icon, type IconName } from '../../components/Icon'
-import { Badge, EmptyState, LinkButton, PageHeader } from '../../components/ui'
+import { Badge, EmptyState, PageHeader } from '../../components/ui'
 import { attendanceSummary } from '../../lib/attendance'
 import { formatDate, formatMoney, todayISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
@@ -23,7 +23,8 @@ export function FamilyHome() {
 
   return (
     <>
-      <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Aquí ves todo lo de tus hijas e hijos en la escuela." actions={kids.length > 0 ? <><LinkButton to="/familia/qr" icon="qr">Mostrar QR</LinkButton><LinkButton to="/familia/chat" variant="secundario" icon="chat">Chat con maestras</LinkButton></> : undefined} />
+      {/* Mensaje 101: Credencial QR y Chat están en la barra de abajo y en el menú; el encabezado no los repite. */}
+      <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Aquí ves todo lo de tus hijas e hijos en la escuela." />
       <ConsentimientoFamilia />
       {kids.length === 0 ? (
         <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>

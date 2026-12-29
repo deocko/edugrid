@@ -51,6 +51,7 @@ jobs:
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:campus-demo
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:menu
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:hijos
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:duplicados
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:etiquetas
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:ancho
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome TABLA=1 npm run prueba:tarjeta-principal
