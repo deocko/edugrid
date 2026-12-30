@@ -169,7 +169,8 @@ ok('Título o destinatario cambiados, notificaciones que no existen o de un tipo
 
 // 9. Chat: la familia escribe a la dirección y le llega a su computadora
 const chat = nota('nt-chat-1', { userKey: ukAdmin, kind: 'chat', title: 'Mensaje de Rosa Prueba', body: 'Hola, ¿mañana hay clases?', link: '/docente/chat?c=ct-1' })
-await datos(familia.token, { op: 'insert', tabla: 'notifications', filas: [chat] })
+// La fila la deja la escuela: el chat con la dirección no existe en la app, aquí solo se prueba a quién llega el push.
+await datos(a.token, { op: 'insert', tabla: 'notifications', filas: [chat] })
 enviados.length = 0
 r = await push('enviar', { notificaciones: [chat] }, familia.token)
 assert.equal(r.body.enviados, 1)

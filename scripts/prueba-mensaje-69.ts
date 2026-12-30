@@ -240,7 +240,8 @@ let r = await push('enviar', { notificaciones: [nFam, nAlu] }, esc.token)
 assert.deepEqual([r.body.enviados, r.body.fallidos], [2, 0])
 assert.deepEqual(enviados.map((x) => x.endpoint).sort(), [sub('alumno-2').endpoint, sub('familia-2').endpoint])
 const nDoc = nota('nt-m69-chat', `admin:${perfiles.admin.perfil!.referencia}`, 'chat')
-await datos(perfiles.docente.token, { op: 'insert', tabla: 'notifications', filas: [nDoc] })
+// La fila la deja la escuela: el chat con la dirección no existe en la app, aquí solo se prueba a quién llega el push.
+await datos(esc.token, { op: 'insert', tabla: 'notifications', filas: [nDoc] })
 enviados.length = 0
 r = await push('enviar', { notificaciones: [nDoc] }, perfiles.docente.token)
 assert.deepEqual([r.body.enviados, enviados[0]?.endpoint], [1, sub('admin-2').endpoint])
