@@ -105,7 +105,7 @@ const restos = () => {
   const DE_EDUGRID = ['1769d2', '35c5d9', '101d32', '1258b3', '243247', '4b5b72', 'e6f4f7', 'e2f0f3', 'd5e3e7', 'eaf2fd', '0a1322', '172742', '22344f', '7fb5f5', '8cc0f7', '12304f', '144b92', '1e5d71', '90b7e9', '257b90', '4d6a8f', '1f4579', '0d1829', '2071da'].map((h) => `rgb(${[0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`)
   const malos = new Set()
   for (const e of document.querySelectorAll('body, #root *')) {
-    if (e.closest('svg[aria-label="EDUGRID"], [data-paletas], [data-escuelas-ejemplo], [aria-label="Vista previa de la marca"], [data-previa-menu], [data-previa-barra], [class*="subj-"], [aria-label^="Código QR"], [aria-label^="Tarjeta "], .bg-white')) continue
+    if (e.closest('svg[aria-label="EDUGRID"], [data-paletas], [data-color-tarjeta], [data-escuelas-ejemplo], [aria-label="Vista previa de la marca"], [data-previa-menu], [data-previa-barra], [class*="subj-"], [aria-label^="Código QR"], [aria-label^="Tarjeta "], .bg-white')) continue
     const r = e.getBoundingClientRect()
     if (r.width < 1 || r.height < 1) continue
     const c = getComputedStyle(e)
@@ -194,7 +194,7 @@ async function marca() {
   }
   debe('EDUGRID vuelve a quedar como estaba', JSON.stringify(await leer()), estadoInicial)
 
-  // Convivencia: menú «Color propio» y tarjetas fijas de antes no se quedan; la opción del menú sí.
+  // Convivencia: el color de un menú propio de antes no se queda; la opción del menú sí. (Las tarjetas: e2e-mensaje-111.)
   const roja = PALETA.find((p) => p.id === 'rojo')
   const lateral = page.locator('[data-color-menu=lateral]')
   await lateral.getByRole('radio', { name: 'Color propio' }).check()

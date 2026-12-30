@@ -6,12 +6,12 @@ import { CampoSubdominio } from '../../components/CampoSubdominio'
 import { Badge, Button, Card, Field, FilePickButton, Input, Notice, PageHeader } from '../../components/ui'
 import { cuentaApi } from '../../data/cuenta'
 import { direccionDe, errorSubdominio, limpiarSubdominio } from '../../data/subdominio'
-import type { Appearance, Branding, SubjectColor } from '../../data/types'
+import type { Appearance, Branding } from '../../data/types'
 import { Icon } from '../../components/Icon'
-import { appearanceOf, DEFAULT_APPEARANCE } from '../../lib/appearance'
-import { SUBJECT_COLORS } from '../../lib/subjects'
+import { appearanceOf } from '../../lib/appearance'
 import { DEFAULT_BRANDING, SCHOOL_PRESETS, brandTokens, brandingOf, contrast, isHex, logoToPng, type SchoolPreset } from '../../lib/branding'
 import { colorPropio, superficiesDe, tonosBarra, tonosMenu, varsBarra, varsMenu, type TemaMenu } from '../../lib/menuColor'
+import { ColoresTarjetas } from './ColoresTarjetas'
 import { PaletasMarca } from './PaletasMarca'
 import { useApp, useStore } from '../../state/context'
 
@@ -29,7 +29,7 @@ export function SchoolSettings() {
         <IdentityForm />
         <MenuForm cual="abajo" />
         <MenuForm cual="lateral" />
-        <AppearanceForm />
+        <ColoresTarjetas />
       </div>
     </>
   )
@@ -424,81 +424,6 @@ function PreviaMenu({ tema, look }: { tema: TemaMenu; look: Appearance }) {
       </div>
       <figcaption className="mt-1 text-center text-xs text-muted">Modo {tema}</figcaption>
     </figure>
-  )
-}
-
-/** Colores de las tarjetas, para toda la escuela. Los menús se eligen aparte (MenuForm). */
-function AppearanceForm() {
-  const { db, act } = useApp()
-  const look = appearanceOf(db.meta)
-  const [saved, setSaved] = useState('')
-  const set = async (patch: Partial<Appearance>, label: string) => {
-    const next = { ...look, ...patch }
-    await act((repo) => repo.updateMeta({ appearance: next }), { action: 'Cambió los colores de tarjetas', detail: label })
-    setSaved(label)
-  }
-  const colorName = (c: SubjectColor) => SUBJECT_COLORS.find((x) => x.value === c)?.label ?? c
-  return (
-    <Card title="Colores de tarjetas">
-      <p className="mb-4 text-sm text-muted">Elige el color de las tarjetas. Se aplica al momento para toda la escuela, en modo claro y oscuro.</p>
-      <div className="space-y-5">
-        <SwatchGroup
-          legend="Fondo de las tarjetas"
-          value={look.cards}
-          special={[
-            { value: 'seccion', label: 'Color de cada sección' },
-            { value: 'blanco', label: 'Sin color' },
-          ]}
-          onChange={(v) => void set({ cards: v as Appearance['cards'] }, `Tarjetas: ${v === 'seccion' ? 'color de cada sección' : v === 'blanco' ? 'sin color' : colorName(v as SubjectColor)}`)}
-        />
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button variant="secundario" onClick={() => void set({ cards: DEFAULT_APPEARANCE.cards }, 'Colores originales')}>Volver a los colores originales</Button>
-        <span role="status" aria-live="polite">{saved && <Badge tone="exito">Guardado: {saved}</Badge>}</span>
-      </div>
-    </Card>
-  )
-}
-
-function SwatchGroup({ legend, value, special, onChange }: { legend: string; value: string; special: { value: string; label: string }[]; onChange: (v: string) => void }) {
-  const chip = (on: boolean) => `inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-3 text-sm font-semibold transition ${on ? 'border-heading text-heading' : 'border-line text-heading hover:border-muted'}`
-  return (
-    <fieldset>
-      <legend className="mb-2 block text-sm font-semibold text-heading">{legend}</legend>
-      <div role="radiogroup" aria-label={legend} className="flex flex-wrap gap-2">
-        {special.map((o) => {
-          const on = value === o.value
-          return (
-            <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)} className={`${chip(on)} bg-surface`}>
-              {o.value === 'blanco' ? (
-                <span aria-hidden="true" className="size-5 rounded-full border border-line bg-white dark:bg-surface" />
-              ) : (
-                <span aria-hidden="true" className="size-5 rounded-full bg-[conic-gradient(var(--c-primary)_0_25%,var(--c-brand-accent,#35c5d9)_0_50%,var(--c-brand-navy,#101d32)_0_75%,var(--c-link)_0)]" />
-              )}
-              {o.label}
-              {on && <Icon name="check" size={16} />}
-            </button>
-          )
-        })}
-        {SUBJECT_COLORS.map((c) => {
-          const on = value === c.value
-          return (
-            <button
-              key={c.value}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              aria-label={c.label}
-              title={c.label}
-              onClick={() => onChange(c.value)}
-              className={`subj-${c.value} inline-flex size-11 items-center justify-center rounded-full border-2 transition ${on ? 'border-heading' : 'border-transparent hover:border-line'}`}
-            >
-              <span className="inline-flex size-8 items-center justify-center rounded-full bg-[var(--r)] text-[var(--r-on)]">{on && <Icon name="check" size={16} />}</span>
-            </button>
-          )
-        })}
-      </div>
-    </fieldset>
   )
 }
 

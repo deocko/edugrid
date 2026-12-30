@@ -1,6 +1,7 @@
 import type { Appearance, Meta } from '../data/types'
 import { rubroDe } from '../layout/headerArt'
 import { isHex } from './branding'
+import { colorTarjetaGuardado } from './tarjetas'
 
 export const DEFAULT_APPEARANCE: Appearance = { cards: 'seccion', menuLateral: 'contraste', menuAbajo: 'contraste' }
 
@@ -14,7 +15,7 @@ const MENUS: Appearance['menuLateral'][] = ['contraste', 'tema', 'propio']
 export function appearanceOf(meta: Meta): Appearance {
   const a = meta.appearance
   return {
-    cards: a?.cards ?? DEFAULT_APPEARANCE.cards,
+    cards: colorTarjetaGuardado(a?.cards) ?? DEFAULT_APPEARANCE.cards,
     menuLateral: MENUS.find((m) => m === a?.menuLateral) ?? DEFAULT_APPEARANCE.menuLateral,
     ...(typeof a?.menuColor === 'string' && isHex(a.menuColor) ? { menuColor: a.menuColor } : {}),
     menuAbajo: MENUS.find((m) => m === a?.menuAbajo) ?? DEFAULT_APPEARANCE.menuAbajo,
@@ -24,20 +25,20 @@ export function appearanceOf(meta: Meta): Appearance {
 
 /**
  * Clase de color de las tarjetas en una ruta. Mensaje 108: el rubro de la sección siempre da el color sólido; si la escuela
- * eligió un color fijo, manda en las tarjetas de contenido, y con «Sin color» quedan blancas.
+ * eligió un color fijo, `tarjetasCss` pone ese color en todos los rubros (Mensaje 111), y con «Sin color» quedan blancas.
  */
 export function claseTarjetas(a: Appearance, pathname: string): string {
-  if (a.cards === 'seccion') return rubroDe(pathname)
-  return a.cards === 'blanco' ? `${rubroDe(pathname)} tarjetas-blancas` : `subj-${a.cards}`
+  return a.cards === 'blanco' ? `${rubroDe(pathname)} tarjetas-blancas` : rubroDe(pathname)
 }
 
 /**
- * Mensaje 110: lo que queda de las opciones de color al elegir una paleta. Los menús conservan su opción y las tarjetas «Sin color» también, pero los colores elegidos a mano para la marca anterior
- * se quitan: así nada se queda con el color de antes. Después se pueden volver a elegir y mandan sobre la paleta.
+ * Mensaje 110: lo que queda de las opciones de color al elegir una paleta. Los menús conservan su opción, pero sus colores
+ * elegidos a mano para la marca anterior se quitan; después se pueden volver a elegir y mandan sobre la paleta.
+ * Mensaje 111: lo elegido en «Colores de tarjetas» se conserva siempre: es aparte de la paleta.
  */
-export function sinColoresFijos(look: Appearance): Appearance {
+export function sinColoresDeMenu(look: Appearance): Appearance {
   const { menuColor: _lateral, menuAbajoColor: _abajo, ...resto } = look
   void _lateral
   void _abajo
-  return { ...resto, cards: look.cards === 'blanco' ? 'blanco' : 'seccion' }
+  return resto
 }

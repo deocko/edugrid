@@ -645,8 +645,8 @@ export interface BankInfo {
 }
 
 export interface Appearance {
-  /** Color de las tarjetas: el de cada sección, uno fijo de la paleta o blanco. */
-  cards: 'seccion' | 'blanco' | SubjectColor
+  /** Color de las tarjetas: el de cada sección, sin color o uno de la paleta de tarjetas (Mensaje 111, lib/tarjetas.ts). */
+  cards: 'seccion' | 'blanco' | `#${string}`
   /** Menú lateral (Mensaje 95): opuesto al tema, igual al tema o de un color de la escuela. */
   menuLateral: 'contraste' | 'tema' | 'propio'
   /** Color del menú lateral con «propio». Si falta, es el color principal de la marca. */
