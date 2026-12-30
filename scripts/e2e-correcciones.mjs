@@ -361,6 +361,7 @@ await as('familia', '/avisos', { reset: true })
 const barBg = () => page.getByRole('navigation', { name: 'Navegación principal' }).last().locator('ul').evaluate((e) => getComputedStyle(e).backgroundColor)
 const before = await barBg()
 await as('admin', '/admin/configuracion')
+await page.locator('[data-colores-tarjetas] [data-abrir-familia=verde]').click()
 await page.getByRole('radiogroup', { name: 'Fondo de las tarjetas' }).getByRole('radio', { name: 'Verde bandera, de Verde' }).click()
 await page.getByText('Guardado: Tarjetas: Verde bandera (Verde)').waitFor()
 const look = (await db()).meta.appearance

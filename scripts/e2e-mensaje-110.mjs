@@ -1,6 +1,6 @@
 // Mensaje 110 — paletas de color preestablecidas, en el navegador. Comprueba que:
-//   (a) en Marca están EDUGRID y las diez familias, cada una con seis muestras y su vista previa; se eligen con un toque,
-//       quedan guardadas y en la bitácora, y las ven los otros perfiles;
+//   (a) en Marca están EDUGRID y las diez familias, cada una con sus seis muestras (contraídas y con vista previa desde el
+//       Mensaje 112: e2e-mensaje-112); al elegirlas quedan guardadas y en la bitácora, y las ven los otros perfiles;
 //   (b) conviven con lo demás: los menús conservan su opción, el color propio elegido después manda, y EDUGRID vuelve a
 //       quedar como estaba;
 //   (c) con las once, en los cuatro perfiles, claro y oscuro, vista completa y sencilla, todo texto contrasta 4.5:1 (3:1 los
@@ -105,7 +105,7 @@ const restos = () => {
   const DE_EDUGRID = ['1769d2', '35c5d9', '101d32', '1258b3', '243247', '4b5b72', 'e6f4f7', 'e2f0f3', 'd5e3e7', 'eaf2fd', '0a1322', '172742', '22344f', '7fb5f5', '8cc0f7', '12304f', '144b92', '1e5d71', '90b7e9', '257b90', '4d6a8f', '1f4579', '0d1829', '2071da'].map((h) => `rgb(${[0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`)
   const malos = new Set()
   for (const e of document.querySelectorAll('body, #root *')) {
-    if (e.closest('svg[aria-label="EDUGRID"], [data-paletas], [data-color-tarjeta], [data-escuelas-ejemplo], [aria-label="Vista previa de la marca"], [data-previa-menu], [data-previa-barra], [class*="subj-"], [aria-label^="Código QR"], [aria-label^="Tarjeta "], .bg-white')) continue
+    if (e.closest('svg[aria-label="EDUGRID"], [data-paletas], [data-colores-tarjetas], [data-previa-color], [data-escuelas-ejemplo], [aria-label="Vista previa de la marca"], [data-previa-menu], [data-previa-barra], [class*="subj-"], [aria-label^="Código QR"], [aria-label^="Tarjeta "], .bg-white')) continue
     const r = e.getBoundingClientRect()
     if (r.width < 1 || r.height < 1) continue
     const c = getComputedStyle(e)
@@ -165,18 +165,20 @@ async function marca() {
   const page = await abrir('admin', 1280)
   await ir(page, '/admin/configuracion')
   await page.addStyleTag({ content: '*, *::before, *::after { transition-duration: 0s !important }' })
-  const tarjetas = page.locator('[data-paletas] [data-paleta]')
-  debe('paletas en Marca', await tarjetas.count(), 11)
-  for (const t of await tarjetas.all()) {
-    debe('muestras de cada paleta', await t.locator('[data-muestra]').count(), 6)
-    debe('vistas previas de cada paleta', await t.locator('[data-previa-paleta]').count(), 2)
-  }
-  const enUso = () => page.locator('[data-paletas] [aria-pressed=true]').evaluateAll((l) => l.map((e) => e.dataset.paleta).join())
+  const paletas = page.locator('[data-paletas]')
+  debe('familias en Marca', await paletas.locator('[data-familia]').count(), 10)
+  for (const t of await paletas.locator('[data-familia]').all()) debe('muestras de cada familia', await t.locator('[data-muestra]').count(), 6)
+  const enUso = () => paletas.evaluate((e) => (e.querySelector('[data-en-uso]')?.dataset.familia ?? (e.querySelector('[role=radio][aria-checked=true]')?.textContent.trim().toLowerCase() || '')))
   debe('paleta al empezar', await enUso(), 'edugrid')
   const leer = () => page.evaluate(() => ({ marca: document.querySelector('style[data-marca-escuela]')?.textContent ?? '', menu: document.querySelector('style[data-menu-escuela]').textContent }))
   const estadoInicial = JSON.stringify(await leer())
   const elegir = async (p) => {
-    await page.locator(`[data-paleta="${p.id}"]`).click()
+    if (p.id === 'edugrid') await paletas.getByRole('radio', { name: 'EDUGRID, la predeterminada' }).click()
+    else {
+      const boton = paletas.locator(`[data-abrir-familia=${p.id}]`)
+      if ((await boton.getAttribute('aria-expanded')) !== 'true') await boton.click()
+      await paletas.locator(`[data-familia=${p.id}] [role=radio]`).first().click()
+    }
     await page.getByText(`Guardada: ${p.nombre}`, { exact: true }).waitFor()
     debe(`${p.nombre}: en uso`, await enUso(), p.id)
   }

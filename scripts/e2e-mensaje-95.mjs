@@ -344,6 +344,7 @@ async function configurar(ancho) {
     await form.getByText('Guardado: Color propio').waitFor()
     await debe('el menú al guardar', fondoMenu(), 'rgb(31, 122, 77)')
     // Las tarjetas se guardan aparte y no borran el color del menú.
+    await page.locator('[data-colores-tarjetas] [data-abrir-familia=verde]').click()
     await page.getByRole('radiogroup', { name: 'Fondo de las tarjetas' }).getByRole('radio', { name: 'Verde bandera, de Verde' }).click()
     await page.getByText('Guardado: Tarjetas: Verde').waitFor()
     await page.getByRole('button', { name: 'Volver a los colores originales' }).click()

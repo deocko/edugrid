@@ -3,7 +3,7 @@
 import type { Branding } from '../data/types'
 import { contrast, ensureContrast, isHex, mix } from './color.js'
 import { paletaDe, rubrosDePaleta, tonosPaleta, varsPaleta } from './paletas.js'
-import { cssRubros, tonosDeRubros } from './rubros.js'
+import { cssRubros, tonosDeRubros, type Rubro, type TonoRubro } from './rubros.js'
 
 export { contrast, ensureContrast, isHex, mix }
 
@@ -108,13 +108,22 @@ export const isDefaultBranding = (b: Branding) => b.primary.toLowerCase() === ED
 /** Bandas marinas (y menú «Según el tema») en modo oscuro, con el tono de la escuela. */
 export const navOscuro = (nav: string) => mix(nav, '#000000', 0.25)
 
+/** Los tonos de las tarjetas de una marca por rubro: los mismos en la app y en las vistas previas de Marca. */
+export function rubrosDeMarca(b: Branding): Record<Rubro, TonoRubro> {
+  const p = paletaDe(b)
+  if (p) return rubrosDePaleta(p)
+  if (isDefaultBranding(b)) return tonosDeRubros()
+  const t = brandTokens(b)
+  return tonosDeRubros(t.primary, t.accentOnNav, t.nav)
+}
+
 /** Hoja de estilos que reemplaza los tokens de color con los de la escuela. Vacía si usa los de EDUGRID. */
 export function brandCss(b: Branding) {
   if (isDefaultBranding(b)) return ''
   const paleta = paletaDe(b)
   if (paleta) {
     const bloque = (tema: 'claro' | 'oscuro') => Object.entries(varsPaleta(paleta, tema)).map(([k, v]) => `${k}:${v}`).join(';')
-    return `:root{${bloque('claro')}}\n.dark{${bloque('oscuro')}}\n${cssRubros(rubrosDePaleta(paleta))}`
+    return `:root{${bloque('claro')}}\n.dark{${bloque('oscuro')}}\n${cssRubros(rubrosDeMarca(b))}`
   }
   const t = brandTokens(b)
   const infoBg = mix(t.primary, '#ffffff', 0.9)
@@ -122,7 +131,7 @@ export function brandCss(b: Branding) {
   const navDark = navOscuro(t.nav)
   return `:root{--c-primary:${t.primary};--c-primary-hover:${t.primaryHover};--c-link:${t.primary};--c-info:${t.primary};--c-info-bg:${infoBg};--c-focus:${t.primary};--c-nav:${t.nav};--c-accent:${t.accentOnNav};--c-brand-navy:${t.nav};--c-brand-accent:${t.accentOnNav};--c-acento-publico:${t.accentOnLight}}
 .dark{--c-acento-publico:${t.accentOnHero};--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${navDark}}
-${cssRubros(tonosDeRubros(t.primary, t.accentOnNav, t.nav))}`
+${cssRubros(rubrosDeMarca(b))}`
 }
 
 /** Convierte cualquier imagen (PNG, JPG, SVG) en PNG de máximo 480×240 px, conservando transparencia. */

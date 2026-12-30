@@ -31,9 +31,20 @@ const fallas: string[] = []
 const filas: string[] = []
 let total = 0
 let justo = Infinity
-for (const p of PALETAS) {
-  const marca: Branding = { logo: null, ...coloresDeMarca(p) }
-  assert.equal(paletaDe(marca), p, `${p.nombre}: se reconoce por la marca guardada`)
+// Mensaje 112: cada familia, con cualquiera de sus seis colores al frente.
+assert.equal(new Set(PALETAS.map((p) => p.colores[5]![1])).size, PALETAS.length, 'el acento distingue a cada familia')
+const VARIANTES = PALETAS.flatMap((f) => f.colores.map(([nombre], i) => ({ f, i, nombre })))
+for (const { f: familia, i, nombre } of VARIANTES) {
+  const marca: Branding = { logo: null, ...coloresDeMarca(familia, i) }
+  const p = paletaDe(marca)!
+  assert.ok(p, `${familia.nombre} con ${nombre}: se reconoce por la marca guardada`)
+  if (i === 0) assert.equal(p, familia, `${familia.nombre}: con su color base es la paleta de siempre`)
+  else {
+    assert.equal(p.id, familia.id)
+    assert.equal(rubrosDePaleta(p).inicio.solido, familia.colores[i]![1], `${p.nombre}: ${nombre} va en la tarjeta de inicio`)
+    assert.equal(tonosPaleta(p, 'claro').boton, familia.colores[i]![1], `${p.nombre}: ${nombre} va en los botones`)
+    assert.equal(tonosPaleta(p, 'claro').fondo, tonosPaleta(familia, 'claro').fondo, `${p.nombre}: los fondos no cambian`)
+  }
   assert.equal(paletaDe({ ...marca, primary: '#123456' }), null, `${p.nombre}: con otro principal manda el color propio`)
   assert.equal(p.colores.length, 6, `${p.nombre}: un color base y cinco compatibles`)
   assert.equal(new Set(p.colores.map(([, h]) => h)).size, 6, `${p.nombre}: seis colores distintos`)
@@ -47,7 +58,7 @@ for (const p of PALETAS) {
     const c = contrast(a, b)
     total++
     if (m === 4.5) peor[tema] = Math.min(peor[tema], c)
-    if (c < m) fallas.push(`${p.nombre} ${tema}, ${que}: ${a} sobre ${b} da ${c.toFixed(2)}:1 (mínimo ${m})`)
+    if (c < m) fallas.push(`${p.nombre} (${nombre}) ${tema}, ${que}: ${a} sobre ${b} da ${c.toFixed(2)}:1 (mínimo ${m})`)
   }
   for (const tema of TEMAS) {
     const t = tonosPaleta(p, tema)
@@ -97,11 +108,11 @@ for (const p of PALETAS) {
   assert.match(brandCss(marca), /^:root\{--c-bg:#\w{6};.*\}\n\.dark\{--c-bg:#\w{6};.*\}\n:root, \.rubro-inicio \{ --r: #/, `${p.nombre}: los dos temas en la misma hoja`)
   justo = Math.min(justo, peor.claro, peor.oscuro)
   const f = (n: number) => `${(Math.floor(n * 100) / 100).toFixed(2)}:1`
-  filas.push(`| ${p.nombre} | ${p.colores.map(([n, h]) => `${n} \`${h.toUpperCase()}\``).join(' · ')} | ${f(peor.claro)} | ${f(peor.oscuro)} |`)
+  if (i === 0) filas.push(`| ${p.nombre} | ${p.colores.map(([n, h]) => `${n} \`${h.toUpperCase()}\``).join(' · ')} | ${f(peor.claro)} | ${f(peor.oscuro)} |`)
 }
 if (process.env.TABLA) console.log(filas.join('\n'))
 if (fallas.length) {
   console.error(fallas.map((x) => `✗ ${x}`).join('\n'))
   process.exit(1)
 }
-console.log(`✓ Mensaje 110: 10 paletas de 6 colores, ${total} pares medidos en claro y oscuro (el texto más justo: ${justo.toFixed(2)}:1)`)
+console.log(`✓ Mensaje 110: 10 paletas, cada una con cualquiera de sus 6 colores al frente, ${total} pares medidos en claro y oscuro (el texto más justo: ${justo.toFixed(2)}:1)`)

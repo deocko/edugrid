@@ -160,11 +160,18 @@ async function marca() {
   await ir(page, '/admin/configuracion')
   await sinTransiciones(page)
   const paleta = page.getByRole('radiogroup', { name: 'Fondo de las tarjetas' })
+  // Mensaje 112: las familias van contraídas; se expande la que se toca.
+  const abrirFamilia = async (id) => {
+    const boton = paleta.locator(`[data-abrir-familia=${id}]`)
+    if ((await boton.getAttribute('aria-expanded')) !== 'true') await boton.click()
+  }
+  debe('familias', await paleta.locator('[data-familia]').count(), FAMILIAS_TARJETAS.length)
+  debe('muestras', await paleta.locator('[data-muestra]').count(), FAMILIAS_TARJETAS.length * 6)
   for (const f of FAMILIAS_TARJETAS) {
+    await abrirFamilia(f.id)
     const grupo = paleta.getByRole('group', { name: f.nombre, exact: true })
     debe(`${f.nombre}: nombres a la vista`, (await grupo.getByRole('radio').allInnerTexts()).map((t) => t.trim()).join(), f.colores.map(([n]) => n).join())
   }
-  debe('muestras', await paleta.getByRole('radio').count(), FAMILIAS_TARJETAS.length * 6 + 2)
   for (const ancho of ANCHOS) {
     await page.setViewportSize({ width: ancho, height: 844 })
     await cuadro(page)
@@ -175,9 +182,14 @@ async function marca() {
     if (FOTOS && [390, 1280].includes(ancho)) await page.locator('[data-colores-tarjetas]').screenshot({ path: `qa-output/m111/paleta-${ancho}.png` })
   }
   const hojas = () => page.evaluate(() => ['marca', 'menu', 'tarjetas'].map((h) => document.querySelector(`style[data-${h}-escuela]`)?.textContent ?? ''))
-  const enUso = () => page.locator('[data-paletas] [aria-pressed=true]').evaluateAll((l) => l.map((e) => e.dataset.paleta).join())
-  const elegido = () => paleta.locator('[aria-checked=true]').evaluateAll((l) => l.map((e) => e.dataset.colorTarjeta ?? e.textContent).join())
+  const enUso = () => page.locator('[data-paletas] [data-en-uso]').evaluateAll((l) => l.map((e) => e.dataset.familia).join())
+  /** El color marcado, también con su familia contraída (el anillo de la muestra chica). */
+  const elegido = () => paleta.evaluate((e) => {
+    const marcadas = [...e.querySelectorAll('[data-en-uso] [data-muestra].ring-2')].map((m) => m.dataset.muestra)
+    return marcadas.length ? marcadas.join() : [...e.querySelectorAll('[aria-checked=true]')].map((m) => m.textContent).join()
+  })
   const elegir = async (o) => {
+    await abrirFamilia(FAMILIAS_TARJETAS.find((f) => f.nombre === o.familia).id)
     await paleta.getByRole('radio', { name: `${o.nombre}, de ${o.familia}`, exact: true }).click()
     await page.getByText(`Guardado: Tarjetas: ${o.nombre} (${o.familia})`, { exact: true }).waitFor()
     debe(`${o.nombre}: elegido`, await elegido(), o.hex)
@@ -202,14 +214,15 @@ async function marca() {
   await page.keyboard.press('ArrowRight')
   debe('la flecha no elige', await elegido(), elegidoAntes)
   await page.keyboard.press('Enter')
-  await page.waitForFunction((a) => document.querySelector('[data-colores-tarjetas] [aria-checked=true]')?.dataset.colorTarjeta !== a, elegidoAntes)
+  await page.waitForFunction((a) => ![a, undefined].includes(document.querySelector('[data-colores-tarjetas] [aria-checked=true]')?.dataset.color), elegidoAntes)
 
   // Convivencia con las paletas y con el color propio.
   const roja = PALETAS.find((p) => p.id === 'rojo')
   const conRoja = { logo: null, ...coloresDeMarca(roja) }
   const rosa = FAMILIAS_TARJETAS.find((f) => f.id === 'rosa')
   await elegir(opcion(rosa, 0))
-  await page.locator('[data-paleta=rojo]').click()
+  await page.locator('[data-paletas] [data-abrir-familia=rojo]').click()
+  await page.locator('[data-paletas] [data-familia=rojo] [role=radio]').first().click()
   await page.getByText('Guardada: Rojo', { exact: true }).waitFor()
   debe('elegir una paleta conserva el color de las tarjetas', await elegido(), '#c93a82')
   debe('y su hoja se ajusta a la paleta', (await hojas())[2], opcion(rosa, 0, conRoja).css)
