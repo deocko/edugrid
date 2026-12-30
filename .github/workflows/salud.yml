@@ -2,6 +2,8 @@
 # Cada 15 minutos revisa /api/salud de producción desde fuera de Vercel. Si no responde, tarda más
 # de 5 s (dos veces seguidas), dice ok=false o reporta alertas críticas (un respaldo automático que falló o no corrió),
 # el job falla y GitHub manda un correo a quien tiene activadas las notificaciones de Actions.
+# Mensaje 109: además corre en cuanto Vercel termina un despliegue de main (GitHub atrasa mucho el horario de cada 15 minutos)
+# y revisa que las otras funciones de /api respondan sin error 500.
 # Cada hora, si existe el secreto EDUGRID_CRON_SECRET, además dispara los respaldos automáticos
 # pendientes (en Hobby, el cron de Vercel solo corre una vez al día).
 #
@@ -16,16 +18,20 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
+  # Vercel publica el estado «Vercel» en cada commit; el «if» del trabajo deja pasar solo los despliegues terminados de main.
+  status:
 
 permissions:
   contents: read
 
 concurrency:
-  group: salud
+  # Los avisos de Vercel van cada uno en su grupo, para que uno que se omite no cancele una revisión en curso.
+  group: salud-${{ github.event_name == 'status' && github.run_id || 'horario' }}
   cancel-in-progress: true
 
 jobs:
   salud:
+    if: github.event_name != 'status' || (github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'main'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -33,6 +39,10 @@ jobs:
       TOKEN_SALUD: ${{ secrets.EDUGRID_TOKEN_SALUD }}
       CRON_SECRET: ${{ secrets.EDUGRID_CRON_SECRET }}
     steps:
+      - name: Dar tiempo a que el dominio apunte al despliegue nuevo
+        if: github.event_name == 'status'
+        run: sleep 30
+
       - name: Revisar /api/salud
         run: |
           if [ -z "$URL_SALUD" ]; then
@@ -66,8 +76,25 @@ jobs:
           if [ "$criticas" != "0" ]; then echo "::error::$criticas alertas críticas"; jq -r '.alertas[] | select(.nivel == "critica") | "- " + ((.escuela // "") + " " + .texto)' salud.json; exit 1; fi
           if [ "$(jq -r '.migracion' salud.json)" != "$(jq -r '.migracionEsperada' salud.json)" ]; then echo "::warning::La base no está en la migración esperada"; fi
 
-      - name: Respaldos automáticos pendientes (cada hora)
+      - name: Las demás funciones de /api responden sin error 500 (Mensaje 109)
         if: always()
+        run: |
+          if [ -z "$URL_SALUD" ]; then exit 0; fi
+          base="${URL_SALUD%/api/salud*}"
+          # Sin sesión, 200, 400, 401, 404, 405 o 429 son respuestas normales de la función: solo cuenta como caída un 5xx o que no responda.
+          estado() { curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$base$1" || true; }
+          caida() { [[ "$1" == 5* || "$1" == 000* || -z "$1" ]]; }
+          mal=0
+          for ruta in /api/visitas /api/datos /api/cuenta/sesion /api/push/estado; do
+            codigo="$(estado "$ruta")"
+            if caida "$codigo"; then echo "$ruta: primer intento $codigo; se reintenta en 20 s."; sleep 20; codigo="$(estado "$ruta")"; fi
+            echo "$ruta: HTTP $codigo"
+            if caida "$codigo"; then echo "::error::$ruta respondió $codigo dos veces seguidas"; mal=1; fi
+          done
+          exit "$mal"
+
+      - name: Respaldos automáticos pendientes (cada hora)
+        if: always() && github.event_name != 'status'
         run: |
           if [ -z "$CRON_SECRET" ] || [ -z "$URL_SALUD" ]; then exit 0; fi
           minuto=$(date -u +%M)

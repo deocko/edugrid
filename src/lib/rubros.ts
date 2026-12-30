@@ -1,7 +1,7 @@
 // Mensaje 108: sistema de color de las tarjetas. Cada familia de secciones (rubro) tiene un color sólido de la paleta del
 // manual, el mismo en todos los perfiles. Los tonos de EDUGRID están también en index.css (`.rubro-*`); con la marca de
 // una escuela se derivan de sus colores (brandCss) y el texto encima siempre llega a 4.5:1.
-import { contrast, ensureContrast, mix } from './color'
+import { contrast, ensureContrast, mix } from './color.js'
 
 export type Rubro = 'inicio' | 'personas' | 'academico' | 'agenda' | 'comunicacion' | 'pagos' | 'acceso' | 'sistema'
 

@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint
+      - name: Las funciones de /api arrancan en Node como las publica Vercel (Mensaje 109)
+        run: npm run prueba:arranque
       - name: API y base de datos (Postgres en memoria con PGlite)
         run: npm run prueba:api
       - name: Seguridad, límites, sesión, escape de texto y aislamiento entre escuelas (Mensaje 107)
