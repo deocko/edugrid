@@ -16,7 +16,7 @@ export function PrecioPlan({ alumnos, plan, fundadora = false, conEscala = false
   // solo se omite la línea de referencia; el precio no depende de la banda.
   const banda = BANDAS.find((b) => b.id === p.banda)
   const fund = fundadora ? { mensual: cotizar(p.alumnos, 'mensual', true, tarifas).total, anual: cotizar(p.alumnos, 'anual', true, tarifas).total } : null
-  const tarjeta = (activa: boolean) => `grid content-start gap-0.5 rounded-xl border p-3 ${activa ? 'border-primary bg-info-bg' : 'border-line'}`
+  const tarjeta = (activa: boolean) => `grid content-start gap-0.5 rounded-xl border p-3 ${activa ? 'border-trazo bg-info-bg' : 'border-line'}`
   return (
     <div className="grid gap-2" data-precio-plan data-version-tarifas={tarifas.version} data-alumnos={p.alumnos} data-mensual={p.precioMensual} data-anual={p.precioAnual} data-por-alumno={p.porAlumno}>
       <p className="font-semibold text-heading">{C.lema}</p>

@@ -49,7 +49,7 @@ export function NotificationsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 font-semibold text-heading">
                       {n.title}
-                      {!n.readAt && <span className="size-2 shrink-0 rounded-full bg-primary" role="img" aria-label="Sin leer" />}
+                      {!n.readAt && <span className="size-2 shrink-0 rounded-full bg-trazo" role="img" aria-label="Sin leer" />}
                     </span>
                     <span className="block text-sm">{n.body}</span>
                     <span className="block text-xs text-muted">{formatDateTime(n.at)}</span>

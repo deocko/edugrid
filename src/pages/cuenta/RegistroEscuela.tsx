@@ -32,7 +32,7 @@ function Avance({ paso, R }: { paso: number; R: Textos['registro'] }) {
     <ol className="mb-5 grid grid-cols-4 gap-2" aria-label={R.avance}>
       {R.pasos.map((p, i) => (
         <li key={p} className="min-w-0" aria-current={i === paso ? 'step' : undefined}>
-          <span className={`block h-1.5 rounded-full ${i <= paso ? 'bg-primary' : 'bg-line'}`} />
+          <span className={`block h-1.5 rounded-full ${i <= paso ? 'bg-trazo' : 'bg-line'}`} />
           <span className={`mt-1 block truncate text-xs ${i === paso ? 'font-bold text-heading' : 'text-muted'}`}>
             {i + 1}
             {/* En el celular solo el paso actual lleva nombre, para que no se corte. */}
@@ -212,8 +212,8 @@ export function RegistroEscuela() {
               <legend className="mb-1 text-sm font-semibold text-heading">{C.productoTitulo}</legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {PRODUCTOS.map((p) => (
-                  <label key={p} className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border p-3 ${producto === p ? 'border-primary bg-info-bg' : 'border-line'}`}>
-                    <input type="radio" name="producto" className="mt-1 size-5 accent-[var(--c-primary)]" checked={producto === p} onChange={() => setProducto(p)} data-producto={p} />
+                  <label key={p} className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border p-3 ${producto === p ? 'border-trazo bg-info-bg' : 'border-line'}`}>
+                    <input type="radio" name="producto" className="mt-1 size-5 accent-trazo" checked={producto === p} onChange={() => setProducto(p)} data-producto={p} />
                     <span className="grid">
                       <span className="font-semibold text-heading">{C.productos[p].nombre}</span>
                       <span className="text-xs text-muted" data-registro-precio={p}>{C.registroPrecio[p]}</span>
@@ -231,7 +231,7 @@ export function RegistroEscuela() {
                   <label key={l} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
                     <input
                       type="checkbox"
-                      className="size-5 accent-[var(--c-primary)]"
+                      className="size-5 accent-trazo"
                       checked={escuela.niveles.includes(l)}
                       onChange={(e) => setEscuela({ ...escuela, niveles: e.target.checked ? [...escuela.niveles, l] : escuela.niveles.filter((x) => x !== l) })}
                     />
@@ -262,7 +262,7 @@ export function RegistroEscuela() {
               <div className="flex flex-wrap gap-2">
                 {TIPOS.map((ti) => (
                   <label key={ti} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
-                    <input type="radio" name="tipo" className="size-5 accent-[var(--c-primary)]" checked={tipo === ti} onChange={() => { setTipo(ti); setLectura(null) }} />
+                    <input type="radio" name="tipo" className="size-5 accent-trazo" checked={tipo === ti} onChange={() => { setTipo(ti); setLectura(null) }} />
                     {R.tipos[ti][1][0]!.toUpperCase() + R.tipos[ti][1].slice(1)}
                   </label>
                 ))}
@@ -309,7 +309,7 @@ export function RegistroEscuela() {
                 <legend className="mb-1 text-sm font-semibold text-heading">{C.frecuencia}</legend>
                 {(['mensual', 'anual'] as const).map((f) => (
                   <label key={f} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
-                    <input type="radio" name="frecuencia" className="size-5 accent-[var(--c-primary)]" checked={frecuencia === f} onChange={() => setFrecuencia(f)} data-registro-frecuencia={f} />
+                    <input type="radio" name="frecuencia" className="size-5 accent-trazo" checked={frecuencia === f} onChange={() => setFrecuencia(f)} data-registro-frecuencia={f} />
                     {f === 'mensual' ? C.mensual : C.anual}
                   </label>
                 ))}

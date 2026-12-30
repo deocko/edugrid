@@ -70,7 +70,7 @@ export function LecturaObligatoria({
         role="region"
         aria-labelledby={idTitulo}
         aria-describedby={idEstado}
-        className="grid h-72 gap-4 overflow-y-auto overscroll-contain rounded-xl border border-line bg-bg p-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-80"
+        className="grid h-72 gap-4 overflow-y-auto overscroll-contain rounded-xl border border-line bg-bg p-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trazo sm:h-80"
         lang="es-MX"
         data-caja-lectura
       >
@@ -79,7 +79,7 @@ export function LecturaObligatoria({
       </div>
       <div className="grid gap-1">
         <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={leido ? 100 : avance} aria-label={C.avance(leido ? 100 : avance)}>
-          <div className={`h-full rounded-full transition-[width] ${leido ? 'bg-success' : 'bg-primary'}`} style={{ width: `${leido ? 100 : avance}%` }} />
+          <div className={`h-full rounded-full transition-[width] ${leido ? 'bg-success' : 'bg-trazo'}`} style={{ width: `${leido ? 100 : avance}%` }} />
         </div>
         <p id={idEstado} className="text-sm text-muted" aria-live="polite" data-estado-lectura>
           {leido ? C.leido : avance >= 70 ? C.faltaPoco : C.faltaLeer}

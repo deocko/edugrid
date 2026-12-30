@@ -2,6 +2,7 @@
 // Los colores que elige la escuela se ajustan solos para que el texto se lea bien (WCAG AA).
 import type { Branding } from '../data/types'
 import { contrast, ensureContrast, isHex, mix } from './color.js'
+import { paletaDe, rubrosDePaleta, tonosPaleta, varsPaleta } from './paletas.js'
 import { cssRubros, tonosDeRubros } from './rubros.js'
 
 export { contrast, ensureContrast, isHex, mix }
@@ -14,6 +15,10 @@ export const DEFAULT_PLACES = ['Puerta principal', 'Puerta de preescolar', 'SalÃ
 export interface BrandTokens {
   primary: string
   primaryHover: string
+  /** Texto sobre el color principal: blanco, u oscuro en las paletas claras (Mensaje 110). */
+  onPrimary: string
+  /** El principal como texto o enlace sobre fondo claro. */
+  link: string
   nav: string
   accentOnNav: string
   /**
@@ -61,6 +66,22 @@ function contrasteGarantizado(color: string, bg: string, min: number) {
 }
 
 export function brandTokens(b: Branding): BrandTokens {
+  const paleta = paletaDe(b)
+  if (paleta) {
+    const [claro, oscuro] = [tonosPaleta(paleta, 'claro'), tonosPaleta(paleta, 'oscuro')]
+    return {
+      primary: claro.boton,
+      primaryHover: claro.botonHover,
+      onPrimary: claro.sobreBoton,
+      link: claro.enlace,
+      nav: claro.nav,
+      accentOnNav: claro.resalte,
+      accentOnHero: oscuro.acentoPublico,
+      accentOnLight: claro.acentoPublico,
+      linkDark: oscuro.enlace,
+      adjusted: false,
+    }
+  }
   const base = isHex(b.primary) ? b.primary : EDUGRID_PRIMARY
   const accent = isHex(b.accent) ? b.accent : EDUGRID_ACCENT
   // Texto blanco sobre el principal (botones) a 4.6:1, y el principal como enlace sobre el fondo de la app
@@ -71,6 +92,8 @@ export function brandTokens(b: Branding): BrandTokens {
   return {
     primary,
     primaryHover: mix(primary, '#000000', 0.15),
+    onPrimary: '#ffffff',
+    link: primary,
     nav,
     accentOnNav: ensureContrast(accent, nav, 4.6),
     accentOnHero: contrasteGarantizado(accent, nav, 7),
@@ -88,6 +111,11 @@ export const navOscuro = (nav: string) => mix(nav, '#000000', 0.25)
 /** Hoja de estilos que reemplaza los tokens de color con los de la escuela. VacÃ­a si usa los de EDUGRID. */
 export function brandCss(b: Branding) {
   if (isDefaultBranding(b)) return ''
+  const paleta = paletaDe(b)
+  if (paleta) {
+    const bloque = (tema: 'claro' | 'oscuro') => Object.entries(varsPaleta(paleta, tema)).map(([k, v]) => `${k}:${v}`).join(';')
+    return `:root{${bloque('claro')}}\n.dark{${bloque('oscuro')}}\n${cssRubros(rubrosDePaleta(paleta))}`
+  }
   const t = brandTokens(b)
   const infoBg = mix(t.primary, '#ffffff', 0.9)
   const infoBgDark = mix(t.primary, SURFACE_DARK, 0.75)

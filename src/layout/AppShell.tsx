@@ -290,7 +290,7 @@ export function AppShell() {
               data-abrir-menu
             >
               <Icon name="menu" />
-              {pendientesFuera > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-primary ring-2 ring-surface" />}
+              {pendientesFuera > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-trazo ring-2 ring-surface" />}
             </button>
             <span className="shrink-0 lg:hidden">
               <Link to="/" aria-label={tx.irAlInicio} className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={28} /></Link>

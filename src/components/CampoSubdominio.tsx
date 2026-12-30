@@ -56,7 +56,7 @@ export function CampoSubdominio({
     <div className="grid gap-2" data-campo-subdominio>
       <Field label={label} hint={ayuda}>
         {(id) => (
-          <div className="flex min-w-0 items-stretch overflow-hidden rounded-xl border border-line bg-surface focus-within:border-primary">
+          <div className="flex min-w-0 items-stretch overflow-hidden rounded-xl border border-line bg-surface focus-within:border-trazo">
             <span className="flex shrink-0 items-center bg-bg px-2 text-sm text-muted sm:px-3">https://</span>
             <input
               id={id}

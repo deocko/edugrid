@@ -182,7 +182,7 @@ function FamilyForm({ guardian, onDone }: { guardian: Guardian | null; onDone: (
           {options.map((s) => (
             <li key={s.id}>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-surface-2">
-                <input type="checkbox" checked={kids.includes(s.id)} onChange={() => toggle(s.id)} className="size-5 accent-[var(--c-primary)]" />
+                <input type="checkbox" checked={kids.includes(s.id)} onChange={() => toggle(s.id)} className="size-5 accent-trazo" />
                 <span className="min-w-0"><span className="font-semibold text-heading">{studentName(s)}</span> <span className="text-sm text-muted">· {groupLabel(db, s.groupId)}</span></span>
               </label>
             </li>
@@ -191,7 +191,7 @@ function FamilyForm({ guardian, onDone }: { guardian: Guardian | null; onDone: (
         </ul>
       </fieldset>
       <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
-        <input type="checkbox" checked={form.consent} disabled={!!guardian?.consentAt} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 accent-[var(--c-primary)]" />
+        <input type="checkbox" checked={form.consent} disabled={!!guardian?.consentAt} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 accent-trazo" />
         <span>La madre, padre, tutora o tutor leyó el <Link to="/privacidad" className="font-semibold text-link underline" target="_blank">aviso de privacidad</Link> y da su consentimiento.</span>
       </label>
       {error && <Notice tone="peligro">{error}</Notice>}

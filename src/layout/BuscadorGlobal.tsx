@@ -231,7 +231,7 @@ function PanelBusqueda({ modo, campo, alCerrar }: { modo: 'barra' | 'hoja'; camp
         onFocus={() => setEnfocado(true)}
         onBlur={() => modo === 'barra' && setEnfocado(false)}
         onKeyDown={teclas}
-        className="h-11 w-full rounded-xl border border-line bg-surface-2 pr-3 pl-10 text-sm text-heading placeholder:text-muted focus:border-primary focus:bg-surface focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--c-focus)]"
+        className="h-11 w-full rounded-xl border border-line bg-surface-2 pr-3 pl-10 text-sm text-heading placeholder:text-muted focus:border-trazo focus:bg-surface focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--c-focus)]"
       />
     </div>
   )

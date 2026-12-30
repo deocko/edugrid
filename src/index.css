@@ -117,6 +117,8 @@
   --color-cyan: var(--c-brand-accent, #35c5d9);
   /* Acento de texto en los héroes de las páginas públicas: 7:1 contra su fondo en claro y en oscuro (ver brandTokens). */
   --color-acento-publico: var(--c-acento-publico, #35c5d9);
+  /* Mensaje 110: el principal en controles y barras sin texto encima. En las paletas claras (amarillo, blanco) es más profundo. */
+  --color-trazo: var(--c-trazo, var(--c-primary));
   --color-cloud: #f3f6fa;
   --color-brand-text: #243247;
 
@@ -314,12 +316,17 @@ body {
   --c-muted: var(--r-on);
   --c-link: var(--r-on);
   --c-line: color-mix(in srgb, var(--r-on) 32%, var(--r));
-  --c-surface-2: color-mix(in srgb, var(--r-on) 20%, var(--r));
+  --c-surface-2: var(--r-tenue, color-mix(in srgb, var(--r-on) 20%, var(--r)));
   --i2: var(--r-ac);
   --i3: var(--r);
   background-color: var(--r);
   color: var(--r-on);
   border-color: transparent;
+}
+/* Mensaje 110: línea de las tarjetas casi del color del fondo. Sin especificidad, para que el foco del teclado la sustituya. */
+:where(.solido, .mosaico, .caja-solida) {
+  outline: 1px solid var(--r-borde, transparent);
+  outline-offset: -1px;
 }
 :is(.solido, .banda) :focus-visible {
   outline-color: var(--r-on);
@@ -335,7 +342,7 @@ body {
   background-color: #ffffff;
 }
 :is(.solido, .banda) .liga-solida:hover {
-  background-color: color-mix(in srgb, var(--r-on) 18%, var(--r));
+  background-color: var(--r-tenue, color-mix(in srgb, var(--r-on) 18%, var(--r)));
 }
 /*
   Diseño «Mosaico» (lo eligió Diego el 30 de diciembre de 2026): cada tarjeta es una pieza de color completo, con esquinas
@@ -414,17 +421,17 @@ body {
 }
 .tarjetas-blancas .mosaico:not(.solido) {
   --r: #ffffff;
-  --r-on: #101d32;
-  --r-ac: #35c5d9;
+  --r-on: var(--c-tinta-clara, #101d32);
+  --r-ac: var(--c-brand-accent, #35c5d9);
 }
 .dark .tarjetas-blancas .mosaico:not(.solido) {
-  --r: #101d32;
+  --r: var(--c-surface);
   --r-on: #ffffff;
 }
 
 /* Ícono enorme de una pieza del mosaico, a todo color y recortado en la orilla. Ocupa su lugar: el texto nunca va encima. */
 .icono-gigante {
-  --i4: #1769d2;
+  --i4: var(--c-sombra-icono, #1769d2);
   --i1: var(--r-on);
   --i2: var(--r-ac);
   --i3: var(--r);
@@ -559,6 +566,7 @@ html.a11y-contraste {
   --c-menu-control: #d0d0d0 !important;
   --c-menu-aviso: #ffd23f !important;
   --c-menu-foco: #ffd23f !important;
+  --c-menu-trazo: #ffd23f !important;
   --c-menu-contorno: transparent !important;
   --c-menu-logo: #ffffff !important;
   --c-menu-placa: #ffffff !important;
@@ -579,6 +587,11 @@ html.a11y-contraste {
   --c-muted: #e6e6e6 !important;
   --c-line: #9a9a9a !important;
   --c-primary: #ffd23f !important;
+  --c-trazo: #ffd23f !important;
+  --c-brand-navy: #101d32 !important;
+  --c-brand-accent: #35c5d9 !important;
+  --c-tinta-clara: #101d32 !important;
+  --c-sombra-icono: #1769d2 !important;
   --c-primary-hover: #ffe27a !important;
   --c-on-primary: #000000 !important;
   --c-link: #ffe066 !important;
@@ -609,6 +622,9 @@ html.a11y-contraste :is([class*='subj-'], [class*='rubro-'], .caja-icono) {
   --r-on: #ffffff !important;
   --r-ink: #000000 !important;
   --r-ac: #ffd23f !important;
+  --r-borde: transparent !important;
+  --r-tenue: #3b3b3b !important;
+  --s-bg: #0a0a0a !important;
 }
 html.a11y-contraste :is(.solido, .banda) {
   border-color: var(--c-line);
@@ -656,6 +672,7 @@ html.a11y-sin-movimiento *::after {
   --c-line: var(--c-menu-line);
   --c-control: var(--c-menu-control);
   --c-focus: var(--c-menu-foco);
+  --c-trazo: var(--c-menu-trazo, var(--c-primary));
   color-scheme: var(--c-menu-esquema);
 }
 /* Contorno de la opción activa: solo se ve si su color casi no se separa del fondo del menú. */

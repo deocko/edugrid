@@ -30,3 +30,14 @@ export function claseTarjetas(a: Appearance, pathname: string): string {
   if (a.cards === 'seccion') return rubroDe(pathname)
   return a.cards === 'blanco' ? `${rubroDe(pathname)} tarjetas-blancas` : `subj-${a.cards}`
 }
+
+/**
+ * Mensaje 110: lo que queda de las opciones de color al elegir una paleta. Los menús conservan su opción y las tarjetas «Sin color» también, pero los colores elegidos a mano para la marca anterior
+ * se quitan: así nada se queda con el color de antes. Después se pueden volver a elegir y mandan sobre la paleta.
+ */
+export function sinColoresFijos(look: Appearance): Appearance {
+  const { menuColor: _lateral, menuAbajoColor: _abajo, ...resto } = look
+  void _lateral
+  void _abajo
+  return { ...resto, cards: look.cards === 'blanco' ? 'blanco' : 'seccion' }
+}

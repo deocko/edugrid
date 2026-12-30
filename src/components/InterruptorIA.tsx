@@ -68,7 +68,7 @@ function UsoIA({ admin, guardando, guardar }: { admin: NonNullable<EstadoIA['adm
         <p className="text-sm font-semibold text-heading">Uso de este mes</p>
         <p className="text-heading"><span className="text-xl font-bold" data-gasto-ia>{formatMoney(admin.gasto)}</span> de {formatMoney(admin.tope)}</p>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-          <div className={`h-full rounded-full ${parte >= 0.9 ? 'bg-warning' : 'bg-primary'}`} style={{ width: `${parte * 100}%` }} />
+          <div className={`h-full rounded-full ${parte >= 0.9 ? 'bg-warning' : 'bg-trazo'}`} style={{ width: `${parte * 100}%` }} />
         </div>
         <p className="mt-1 text-xs text-muted">{plural(admin.peticiones, 'petición', 'peticiones')}. Es un costo estimado: EDUGRID no te cobra nada por esto.</p>
       </div>

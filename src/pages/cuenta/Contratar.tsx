@@ -242,7 +242,7 @@ export function Contratar() {
             {(['mensual', 'anual'] as const).map((p) => {
               const c = precioDe(p)
               return (
-                <label key={p} className={`flex min-h-16 cursor-pointer items-start gap-3 rounded-xl border p-3 ${plan === p ? 'border-primary bg-info-bg' : 'border-line'}`}>
+                <label key={p} className={`flex min-h-16 cursor-pointer items-start gap-3 rounded-xl border p-3 ${plan === p ? 'border-trazo bg-info-bg' : 'border-line'}`}>
                   <input type="radio" name="plan" value={p} checked={plan === p} onChange={() => setPlan(p)} className="mt-1 size-4" data-plan={p} />
                   <span className="grid">
                     <span className="font-bold text-heading">{p === 'mensual' ? C.mensual : C.anual}</span>

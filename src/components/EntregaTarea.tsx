@@ -270,7 +270,7 @@ function DialogoEntrega({ tarea, studentId, nombreAlumno, open, onClose }: { tar
               <legend className="mb-2 text-sm font-semibold text-heading">¿Cómo la vas a entregar?</legend>
               <div className="flex flex-wrap gap-2">
                 {formatos.map((f) => (
-                  <label key={f} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${formato === f ? 'border-primary bg-info-bg text-link' : 'border-line'}`}>
+                  <label key={f} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${formato === f ? 'border-trazo bg-info-bg text-link' : 'border-line'}`}>
                     <input type="radio" name={`formato-${tarea.id}`} value={f} checked={formato === f} onChange={() => cambiarFormato(f)} className="sr-only" />
                     <Icon name={ICONO_FORMATO[f]} size={18} />
                     {NOMBRE_FORMATO[f]}
@@ -323,7 +323,7 @@ function DialogoEntrega({ tarea, studentId, nombreAlumno, open, onClose }: { tar
           {progreso !== null && (
             <div role="status" aria-live="polite" className="text-sm text-muted">
               Enviando… {Math.round(progreso * 100)}%
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true"><div className="h-full bg-primary" style={{ width: `${Math.round(progreso * 100)}%` }} /></div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true"><div className="h-full bg-trazo" style={{ width: `${Math.round(progreso * 100)}%` }} /></div>
             </div>
           )}
           <Button icon="enviar" className="w-full" disabled={progreso !== null || preparando} onClick={() => void enviar()} data-enviar-entrega>

@@ -371,7 +371,7 @@ function Asistente({ actual, escuela, token, onListo }: { actual: DestinoId; esc
             <legend className="mb-2 text-sm font-semibold text-heading">¿Dónde se guarda la copia?</legend>
             <div className="grid gap-2">
               {DESTINOS.map((d) => (
-                <label key={d.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${destino === d.id ? 'border-primary bg-surface-2' : 'border-line'}`}>
+                <label key={d.id} className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${destino === d.id ? 'border-trazo bg-surface-2' : 'border-line'}`}>
                   <input type="radio" name="destino" value={d.id} checked={destino === d.id} onChange={() => setDestino(d.id)} className="mt-1" />
                   <Icon name={d.icono} size={20} className="mt-0.5 text-info" />
                   <span>

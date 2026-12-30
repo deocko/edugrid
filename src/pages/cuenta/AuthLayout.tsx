@@ -109,7 +109,7 @@ export function CampoIcono({ id, icon, ...rest }: { id: string; icon: 'correo' |
   return (
     <div className="relative">
       <Icon name={icon} size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
-      <input id={id} {...rest} className="block min-h-12 w-full min-w-0 rounded-2xl border border-[var(--c-control)] bg-surface py-2.5 pr-3 pl-11 text-ink placeholder:text-muted focus:border-primary focus:outline-2 focus:outline-offset-1 focus:outline-primary" />
+      <input id={id} {...rest} className="block min-h-12 w-full min-w-0 rounded-2xl border border-[var(--c-control)] bg-surface py-2.5 pr-3 pl-11 text-ink placeholder:text-muted focus:border-trazo focus:outline-2 focus:outline-offset-1 focus:outline-trazo" />
     </div>
   )
 }
@@ -126,7 +126,7 @@ export function PasswordInput({ id, value, onChange, autoComplete, show, onToggl
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete={autoComplete}
-        className="block min-h-12 w-full min-w-0 rounded-2xl border border-[var(--c-control)] bg-surface py-2.5 pr-24 pl-11 text-ink placeholder:text-muted focus:border-primary focus:outline-2 focus:outline-offset-1 focus:outline-primary"
+        className="block min-h-12 w-full min-w-0 rounded-2xl border border-[var(--c-control)] bg-surface py-2.5 pr-24 pl-11 text-ink placeholder:text-muted focus:border-trazo focus:outline-2 focus:outline-offset-1 focus:outline-trazo"
       />
       <button
         type="button"

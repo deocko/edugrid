@@ -63,7 +63,7 @@ export function BannerPrueba() {
         )}
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface" aria-hidden="true">
-        <div className="h-full rounded-full bg-primary" style={{ width: `${progreso * 100}%` }} />
+        <div className="h-full rounded-full bg-trazo" style={{ width: `${progreso * 100}%` }} />
       </div>
     </div>
   )

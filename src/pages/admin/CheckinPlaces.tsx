@@ -45,7 +45,7 @@ function PlacesCatalog() {
         {places.map((p) => (
           <li key={p} className="flex items-center justify-between gap-2 py-2">
             <span className="flex items-center gap-2 font-semibold text-heading">
-              <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+              <span aria-hidden="true" className="size-2 rounded-full bg-trazo" />
               {p}
             </span>
             <Button
