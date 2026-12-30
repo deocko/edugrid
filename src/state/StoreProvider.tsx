@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { contrasteAlto, suscribirAccesibilidad } from '../lib/accesibilidad'
 import { ApiRepository, apiUrl } from '../data/apiAdapter'
-import { cuentaApi, ErrorApi, guardarSesion, leerSesionGuardada, SESION_TERMINADA } from '../data/cuenta'
+import { anotarPorCerrar } from '../data/llaveSesion'
+import { cerrarPendientes, cuentaApi, ErrorApi, guardarSesion, leerSesionGuardada, SESION_TERMINADA } from '../data/cuenta'
 import { ROL_DE_PERFIL, type SesionPublica } from '../data/cuentaTipos'
 import { LocalStorageRepository } from '../data/localAdapter'
 import type { EdugridRepository } from '../data/repository'
@@ -97,6 +98,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   }, [repository, token])
 
   useEffect(() => usarFechaReal(!!token), [token])
+
+  // Mensaje 107: si alguien cerró su sesión sin internet, se termina de cerrar en el servidor en cuanto se pueda.
+  useEffect(() => {
+    cerrarPendientes()
+    window.addEventListener('online', cerrarPendientes)
+    return () => window.removeEventListener('online', cerrarPendientes)
+  }, [])
 
   const salirLocal = useCallback(() => {
     guardarSesion(null)
@@ -271,6 +279,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       },
       pedirDemo,
       login: async (s) => {
+        if (cuenta) void cuentaApi.cerrar(cuenta.token).catch(() => undefined)
         guardarSesion(null)
         setCuenta(null)
         setDemoSession(s)
@@ -292,6 +301,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       },
       logout: () => {
         if (cuenta) {
+          anotarPorCerrar(cuenta.token, true)
           void writeAudit(session, { action: 'Cerró sesión', detail: '', kind: 'acceso' })
             .then(() => repo.confirmar?.())
             .catch(() => undefined)

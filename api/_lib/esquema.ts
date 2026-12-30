@@ -849,6 +849,25 @@ end $$`,
       ...rls('"ia_borradores"'),
     ],
   },
+  {
+    version: 25,
+    nombre: 'Mensaje 107: conteo de intentos para el límite de peticiones (acceso, contraseña, registro y ligas)',
+    sql: [
+      // De la plataforma, no de una escuela (por eso sin school_id): se cuenta antes de saber quién es. La clave es una
+      // huella; nunca la IP ni el correo. Sin «edugrid.limites» en la transacción, nadie la lee ni la cambia.
+      `create table if not exists "limites_uso" (
+  clave text primary key,
+  cuenta integer not null default 0,
+  vence timestamptz not null
+)`,
+      `create index if not exists "limites_uso_vence" on "limites_uso" (vence)`,
+      `alter table "limites_uso" enable row level security`,
+      `alter table "limites_uso" force row level security`,
+      `drop policy if exists contar on "limites_uso"`,
+      `create policy contar on "limites_uso" for all
+  using (current_setting('edugrid.limites', true) = 'si') with check (current_setting('edugrid.limites', true) = 'si')`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (
