@@ -3,7 +3,7 @@
 //   (a) cerrada (así empieza) es solo el encabezado; al tocarlo se despliega ahí mismo, sin cambiar de pantalla ni mover
 //       la página, y las demás tarjetas no cambian. Desplegada trae, en orden, asistencia de hoy, próxima actividad,
 //       observación y cifras (vista completa) y «Ver información académica», y ningún otro acceso;
-//   (b) cada enlace abre justo lo de esa hija o hijo, y «Volver» regresa al mismo punto con la tarjeta como estaba;
+//   (b) cada enlace abre justo lo de esa hija o hijo, y el atrás del navegador regresa al mismo punto con la tarjeta como estaba;
 //       tareas y horario siguen en su ficha, y los mensajes, en el menú;
 //   (c) la asistencia dice el estado del día (Presente, Retardo, Falta, Justificada, Sin registro) con su color;
 //   (d) lo que se toca mide 44 px (56 en modo sencillo), su nombre incluye el de la hija o hijo, el foco se ve, el texto
@@ -98,7 +98,7 @@ async function cuidar(page, et, tema, minimo) {
   if (fondo !== FONDO_TARJETA[tema]) falla(`${et}: la tarjeta es ${fondo} y no ${FONDO_TARJETA[tema]}`)
 }
 
-/** Toca un enlace de la tarjeta, comprueba a dónde llega y de quién es, y regresa con «Volver». */
+/** Toca un enlace de la tarjeta, comprueba a dónde llega y de quién es, y regresa con el atrás del navegador. */
 async function destino(page, et, hijo, selector, ruta, titulo) {
   const enlace = page.locator(`[data-tarjeta-hijo="${hijo.id}"] ${selector}`)
   if ((await enlace.count()) !== 1) return falla(`${et}: ${hijo.nombre}: hay ${await enlace.count()} «${selector}»`)
@@ -112,7 +112,7 @@ async function destino(page, et, hijo, selector, ruta, titulo) {
   if (llego !== ruta) falla(`${et}: ${hijo.nombre}: «${selector}» abre ${llego} y no ${ruta}`)
   // La pantalla se descarga al abrirla: se espera su contenido, no solo el encabezado.
   await page.waitForFunction((x) => document.querySelector('#contenido')?.innerText.replace(/\s+/g, ' ').includes(x), titulo).catch(() => falla(`${et}: ${hijo.nombre}: ${llego} no muestra «${titulo}»`))
-  await page.locator('[data-volver]').click()
+  await page.goBack()
   await page.waitForFunction(() => location.hash === '#/familia')
   await lista(page)
   await page.waitForFunction((y) => Math.abs(scrollY - y) <= 4, antes, { timeout: 4000 }).catch(() => falla(`${et}: ${hijo.nombre}: al volver de ${llego} no conserva la posición`))

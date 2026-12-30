@@ -26,9 +26,9 @@ export function HeaderArt({ art, sencilla = false }: { art: Art; sencilla?: bool
           </span>
         </div>
       </div>
-      <div className="absolute top-4 left-5 sm:hidden" data-icono-principal>
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
-          <Icon name={art.icon} size={26} />
+      <div className="absolute top-1/2 left-4 -translate-y-1/2 sm:hidden" data-icono-principal>
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25">
+          <Icon name={art.icon} size={24} />
         </span>
       </div>
     </div>

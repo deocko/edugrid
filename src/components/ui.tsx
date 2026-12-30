@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Children, Fragment, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link, useLocation } from 'react-router'
 import { artFor } from '../layout/headerArt'
 import { HeaderArt } from './HeaderArt'
@@ -7,8 +7,7 @@ import type { Session } from '../data/types'
 import { useStore } from '../state/context'
 import { useIdioma } from '../lib/idioma'
 import { puedeIr } from '../lib/destinos'
-import { nombrarPantalla, useAtrasCierra, useEstadoPantalla } from '../lib/regreso'
-import { homeFor } from '../layout/nav'
+import { useAtrasCierra, useEstadoPantalla } from '../lib/regreso'
 import { useVista } from '../lib/modoSencillo'
 
 type Variant = 'primario' | 'secundario' | 'fantasma' | 'peligro'
@@ -105,13 +104,8 @@ export function PageHeader({ title: completo, corto, subtitle, dato = false, act
   const { sencillo, esencial, alternar } = useVista()
   const { t } = useIdioma()
   const title = sencillo && corto ? corto : completo
-  const { pathname, key } = useLocation()
+  const { pathname } = useLocation()
   const { session } = useStore()
-  const esInicio = !!session && pathname === homeFor(session)
-  // Mensaje 86: así se llama esta pantalla en el «Volver a …» de la siguiente.
-  useEffect(() => {
-    if (!esInicio) nombrarPantalla(title)
-  }, [title, key, esInicio])
   const verTodo = sencillo && !sinVerTodo
   const acciones = accionesDe(session, actions)
   const mas = accionesDe(session, masAcciones)
@@ -121,12 +115,12 @@ export function PageHeader({ title: completo, corto, subtitle, dato = false, act
   const cinco = verTodo && !esencial && acciones.length > 0 && mas.length > 0
   return (
     <>
-      <header className="tarjeta-principal relative isolate mb-6 flex flex-col justify-end overflow-hidden rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-5 text-white shadow-md sm:justify-center sm:px-8" data-tarjeta-principal>
+      <header className="tarjeta-principal relative isolate mb-6 flex flex-col justify-center overflow-hidden rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-4 text-white shadow-md sm:px-8" data-tarjeta-principal>
         <HeaderArt art={artFor(pathname)} sencilla={sencillo} />
-        <div className="tarjeta-texto relative min-w-0 sm:max-w-[calc(100%-15rem)]">
+        <div className="tarjeta-texto relative min-w-0 max-sm:pl-14 sm:max-w-[calc(100%-15rem)]">
           <h1 className="tarjeta-titulo font-bold tracking-tight text-white">{title}</h1>
           {/* Mensaje 72: blanco pleno; al 85 % quedaba en 4.27:1 sobre el extremo azul eléctrico del degradado. */}
-          {subtitle && <p className="tarjeta-apoyo mt-1 text-white" data-apoyo data-extra={dato ? undefined : ''}>{subtitle}</p>}
+          {subtitle && <p className="tarjeta-apoyo text-white sm:mt-1" data-apoyo data-extra={dato ? undefined : ''}>{subtitle}</p>}
         </div>
       </header>
       {(hayAccesos || verTodo) && (
@@ -142,6 +136,29 @@ export function PageHeader({ title: completo, corto, subtitle, dato = false, act
       )}
     </>
   )
+}
+
+/**
+ * El nombre completo debajo de la tarjeta, solo cuando ella lo recorta con «…» (Mensajes 100 y 106): depende del ancho y
+ * de la letra que eligió cada persona, así que se mide.
+ */
+export function TituloCompleto({ children: nombre }: { children: string }) {
+  const [recortado, setRecortado] = useState(false)
+  useLayoutEffect(() => {
+    const h1 = document.querySelector('#contenido [data-tarjeta-principal] h1')
+    if (!h1) return
+    const medir = () => setRecortado(h1.scrollHeight > h1.clientHeight + 1)
+    medir()
+    let viva = true
+    void document.fonts?.ready.then(() => viva && medir())
+    const observador = new ResizeObserver(medir)
+    observador.observe(h1)
+    return () => {
+      viva = false
+      observador.disconnect()
+    }
+  }, [nombre])
+  return recortado && <p className="mb-3 font-bold break-words text-heading" data-titulo-completo>{nombre}</p>
 }
 
 export type Tone = 'neutro' | 'exito' | 'aviso' | 'peligro' | 'info'

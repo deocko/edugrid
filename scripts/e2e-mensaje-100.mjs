@@ -1,12 +1,13 @@
 // Mensaje 100 — la tarjeta principal (la del título de cada pantalla) mide lo mismo en todos los perfiles y rubros. En la
 // demo, con cada perfil, vista completa y modo sencillo, claro y oscuro, español e inglés, abre todas las pantallas (menú,
 // opciones y un detalle de cada tipo) y en cada ancho comprueba que:
-//   (a) la tarjeta mide exactamente --alto-principal y empieza en el mismo punto: al cambiar de rubro no brinca un píxel;
+//   (a) la tarjeta mide exactamente --alto-principal (104 px en celular, 208 desde 640: Mensaje 106) y empieza en el mismo punto: al cambiar de rubro no brinca un píxel;
 //   (b) título y apoyo quedan completos dentro: nada se sale, se corta ni se encima; el título mide 20/26 (Mensaje 102);
 //   (c) los accesos directos van todos en un solo bloque pegado abajo de la tarjeta (Mensaje 102): ninguno dentro de ella,
 //       todos del mismo alto (48 px; 56 en modo sencillo), completos, sin encimarse ni repetirse; en móvil llenan su renglón;
 //       el texto y los botones contrastan (4.5:1);
-//   (d) la altura aguanta títulos larguísimos: se recortan con «…», la tarjeta no crece;
+//   (d) la altura aguanta títulos larguísimos: se recortan con «…» y se repiten completos abajo, la tarjeta no crece;
+//   (f) no hay renglón ni botón «Volver a…» arriba de la tarjeta y el contenido sube a 16 px del encabezado (Mensaje 106);
 //   (e) cada pantalla conserva exactamente sus accesos (ACCESOS) y los botones que no son liga abren lo de siempre.
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
@@ -33,7 +34,7 @@ const ANCHOS = lista('QA_ANCHOS', '360,390,768,1024,1280').map(Number)
 /** El tema no cambia medidas: en inglés basta el claro, salvo con QA_COMPLETO=1. */
 const COMPLETO = process.env.QA_COMPLETO === '1'
 /** La altura estándar, la misma de index.css (--alto-principal), con la letra normal. */
-const ALTO = 208
+const alto = (ancho) => (ancho < 640 ? 104 : 208)
 /** «Título 2» del manual de identidad: 20/26, la misma medida en todos los anchos, perfiles y vistas. */
 const TITULO = '20px/26px'
 mkdirSync(SALIDA, { recursive: true })
@@ -98,7 +99,9 @@ const medir = () => {
     if (!visible(e)) continue
     const q = e.getBoundingClientRect()
     if (q.top < r.top + 7 || q.bottom > r.bottom - 7 || q.left < r.left + 7 || q.right > r.right - 7) malos.push(`${nombre(e)} se sale de la tarjeta`)
-    if (e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).display !== 'inline') malos.push(`${nombre(e)} no cabe y se recorta (${e.scrollHeight} px en ${e.clientHeight})`)
+    // Un nombre largo de la escuela sí se recorta, si se repite completo debajo de la tarjeta.
+    const repetido = e.matches('h1') && [...document.querySelectorAll('#contenido [data-titulo-completo]')].some((p) => visible(p) && p.textContent === e.textContent)
+    if (!repetido && e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).display !== 'inline') malos.push(`${nombre(e)} no cabe y se recorta (${e.scrollHeight} px en ${e.clientHeight})`)
     if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') malos.push(`${nombre(e)} es más ancho que su espacio`)
     const min = document.documentElement.classList.contains('modo-sencillo') ? 56 : 44
     if (e.matches('a, button') && !e.closest('[data-apoyo]') && q.height < min - 0.5) malos.push(`${nombre(e)} mide ${Math.round(q.height)} px de alto`)
@@ -149,8 +152,18 @@ const medir = () => {
   const botones = accesos.filter((e) => !e.matches('[data-ver-todo]')).map((e) => [e.textContent.replace(/\s+/g, ' ').trim(), ...(e.matches('a') ? [e.getAttribute('href').slice(1)] : [])])
   const h1 = t.querySelector('h1').getBoundingClientRect()
   const apoyo = t.querySelector('[data-apoyo]')?.getBoundingClientRect().height ?? 0
-  // El título de un renglón empieza en el mismo punto en todas las pantallas (salvo que el apoyo pase de lo reservado).
-  const yTitulo = h1.height < 30 && apoyo < (innerWidth < 640 ? 50 : 28) ? Math.round(h1.top - r.top) : null
+  // En el celular (Mensaje 106) el texto va centrado en la tarjeta, junto a su ícono.
+  const abajo = apoyo ? t.querySelector('[data-apoyo]').getBoundingClientRect().bottom : h1.bottom
+  if (innerWidth < 640 && Math.abs(h1.top - r.top - (r.bottom - abajo)) > 2) malos.push('el texto no queda centrado')
+  // Desde 640 px, el título de un renglón empieza en el mismo punto en todas las pantallas (salvo que el apoyo pase de lo reservado).
+  const yTitulo = innerWidth >= 640 && h1.height < 30 && apoyo < 28 ? Math.round(h1.top - r.top) : null
+  // Mensaje 106: nada entre el encabezado de la app y el contenido, y ningún «Volver a…».
+  const main = document.querySelector('#contenido')
+  const volver = [...main.querySelectorAll('a, button')].filter((e) => visible(e) && (e.matches('[data-volver]') || (/^(Volver|Back)\b/.test(e.textContent.trim()) && e.getBoundingClientRect().top < r.bottom)))
+  if (volver.length || document.querySelector('[data-renglon-volver]')) malos.push(`sigue el renglón «Volver»: ${volver.map(nombre).join(', ')}`)
+  const margen = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const zona = main.querySelector('[class*="@container/contenido"]').getBoundingClientRect().top - main.getBoundingClientRect().top
+  if (Math.abs(zona - margen) > 0.5) malos.push(`el contenido empieza a ${zona} px del encabezado`)
   return { alto: r.height, yTitulo, y: r.top, botones, letra: titulo, titulo: t.querySelector('h1').textContent, malos: [...new Set(malos)] }
 }
 
@@ -166,7 +179,7 @@ async function medirAnchos(page, et, vista, ruta) {
     }
     medidas++
     filas.push({ perfil: et, ancho, ruta, titulo: m.titulo, alto: m.alto, y: m.y, botones: m.botones })
-    if (Math.abs(m.alto - ALTO) > 0.05) falla(`${donde}: la tarjeta mide ${m.alto} px; el estándar es ${ALTO}`)
+    if (Math.abs(m.alto - alto(ancho)) > 0.05) falla(`${donde}: la tarjeta mide ${m.alto} px; el estándar es ${alto(ancho)}`)
     if (m.letra !== TITULO) falla(`${donde}: el título mide ${m.letra}; el estándar es ${TITULO}`)
     for (const x of m.malos) falla(`${donde}: ${x}`)
     if (vista === 'completa' && et.endsWith(' es')) {
@@ -258,7 +271,7 @@ async function perfil(role, tema, sencillo, idioma) {
   // (d) Un título y un apoyo larguísimos (el nombre de una tarea o de una persona) no estiran la tarjeta.
   for (const ancho of ANCHOS) {
     await page.setViewportSize({ width: ancho, height: 900 })
-    const alto = await page.evaluate(() => {
+    const mide = await page.evaluate(() => {
       const t = document.querySelector('#contenido [data-tarjeta-principal]')
       const h = t.querySelector('h1')
       const antes = h.textContent
@@ -268,25 +281,25 @@ async function perfil(role, tema, sencillo, idioma) {
       h.textContent = antes
       return cabe ? alto : -1
     })
-    if (alto !== ALTO) falla(`${et} ${ancho} px: con un título muy largo la tarjeta mide ${alto} px`)
+    if (Math.abs(mide - alto(ancho)) > 0.05) falla(`${et} ${ancho} px: con un título muy largo la tarjeta mide ${mide} px`)
   }
   // Con la letra más grande de accesibilidad la tarjeta crece igual en todas las pantallas y tampoco corta el texto.
   if (tema === 'claro' && idioma === 'es')
     for (const letra of ['a11y-letra-grande', 'a11y-letra-muy-grande']) {
       await page.evaluate((c) => document.documentElement.classList.add(c), letra)
-      const vistas = new Set()
+      const vistas = { 360: new Set(), 1280: new Set() }
       for (const [t, ruta] of rutas) {
-        if (/:id|contratar/.test(t)) continue // los nombres que captura la escuela sí se recortan con «…»
+        if (/contratar/.test(t)) continue
         await ir(page, ruta)
         for (const ancho of [360, 1280]) {
           await page.setViewportSize({ width: ancho, height: 900 })
           await cuadro(page)
           const m = await page.evaluate(medir)
-          vistas.add(Math.round(m.alto * 10) / 10)
+          vistas[ancho].add(Math.round(m.alto * 10) / 10)
           for (const x of m.malos) falla(`${et} ${letra} ${ancho} px ${ruta}: ${x}`)
         }
       }
-      if (vistas.size !== 1) falla(`${et} ${letra}: la tarjeta mide ${[...vistas].join(', ')} px`)
+      for (const [ancho, v] of Object.entries(vistas)) if (v.size !== 1 || [...v][0] <= alto(+ancho)) falla(`${et} ${letra} ${ancho} px: la tarjeta mide ${[...v].join(', ')} px`)
       await page.evaluate((c) => document.documentElement.classList.remove(c), letra)
     }
   // (e) Destinos de los botones, una vez por perfil.
@@ -315,4 +328,4 @@ if (fallas.size) {
   console.error(`\n✗ ${fallas.size} fallas en ${medidas} medidas`)
   process.exit(1)
 }
-console.log(`\n✓ ${medidas} tarjetas principales medidas en ${ANCHOS.join(', ')} px: todas de ${ALTO} px y en el mismo lugar`)
+console.log(`\n✓ ${medidas} tarjetas principales medidas en ${ANCHOS.join(', ')} px: todas de 104 px en celular y 208 desde 640, y en el mismo lugar`)

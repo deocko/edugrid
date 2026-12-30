@@ -17,7 +17,6 @@ import { ROLE_LABEL } from '../lib/permissions'
 import { userKey, visibleAnnouncements } from '../lib/scope'
 import { useApp } from '../state/context'
 import { barraDe, esRutaActiva, homeFor, hubFor, inHub, moduleForPath, navFor, navGroupsFor } from './nav'
-import { BotonVolver } from './BotonVolver'
 import { rutaSuperior } from '../lib/destinos'
 import { fijarNavegacion, lugarActual, recordarPara, useAtrasCierra, useDesplazamiento } from '../lib/regreso'
 import { useTituloPagina } from '../lib/titulo'
@@ -127,7 +126,7 @@ export function AppShell() {
   recordarPara(userKey(session))
   const inicio = homeFor(session)
   // Al abrir una pantalla se empieza arriba; al regresar, donde estaba.
-  useDesplazamiento(location.pathname === inicio ? tx.nombreInicio : null)
+  useDesplazamiento()
   const navigate = useNavigate()
   // Las notificaciones push abren su liga con el enrutador, para poder regresar.
   useEffect(() => {
@@ -252,6 +251,7 @@ export function AppShell() {
           </div>
         ) : (
         <div className="border-t border-menu-line p-3">
+          <SalirModoSencillo enMenu className="mb-2 flex w-full" />
           <Link
             to="/perfil"
             aria-current={onProfile ? 'page' : undefined}
@@ -299,6 +299,7 @@ export function AppShell() {
             {/* Mensaje 48: con solo campus no hay nada de gestión que buscar. */}
             {session.producto !== 'campus' ? <BuscadorGlobal /> : <span className="flex-1" aria-hidden="true" />}
             <div className="ml-auto flex items-center gap-0 min-[400px]:gap-1 sm:gap-1.5">
+              <SalirModoSencillo className="hidden sm:inline-flex lg:hidden" />
               <Link to="/notificaciones" className={`${BOTON_BARRA} relative inline-flex`} aria-label={notes > 0 ? tx.notificacionesSinLeer(notes) : tx.notificaciones}>
                 <Icon name="campana" />
                 {notes > 0 && <span className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-on-primary">{notes}</span>}
@@ -328,11 +329,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="contenido" tabIndex={-1} className={`outline-none ${sencillo ? '' : cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full tope-contenido flex-1 margen-lateral pt-2 pb-28 lg:pb-10`} key={location.pathname}>
-          <div className="renglon-volver" data-renglon-volver>
-            <BotonVolver />
-            <SalirModoSencillo />
-          </div>
+        <main id="contenido" tabIndex={-1} className={`outline-none ${sencillo ? '' : cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full tope-contenido flex-1 margen-lateral pt-4 pb-28 lg:pb-10`} key={location.pathname}>
           <p role="status" className="sr-only">{modoAntes.anuncio}</p>
           {/* Mensaje 94: el módulo ya no se ve, porque la tarjeta de abajo dice dónde está; se queda para el lector de pantalla. */}
           {moduleName && (
@@ -350,6 +347,8 @@ export function AppShell() {
             </Suspense>
           </ErrorPantalla>
           </VistaSeccion>
+          {/* Mensaje 106: ya no hay renglón arriba de la tarjeta; en el celular la salida va al terminar la pantalla (y en el menú). */}
+          <SalirModoSencillo className="mt-6 flex w-full justify-center sm:hidden" />
           <p className="mt-8 text-center text-sm text-muted lg:hidden" data-aviso-pie>
             {esDemo ? tx.pieDemo : ''}
             <Link to="/privacidad" className="font-semibold whitespace-nowrap text-link underline">
@@ -405,6 +404,7 @@ export function AppShell() {
             <Menu groups={groups} usuario={usuario} idBase="cajon" contadores={contadores} alNavegar={cerrarCajon} />
           </nav>
           <div className="space-y-2 border-t border-menu-line p-3">
+            <SalirModoSencillo enMenu className="flex w-full" alSalir={cerrarCajon} />
             <Link to="/perfil" onClick={cerrarCajon} aria-current={onProfile ? 'page' : undefined} className={`flex items-center gap-3 rounded-2xl p-2 no-underline ${onProfile ? 'bg-primary text-nav-active' : 'text-menu-strong hover:bg-menu-hover'}`}>
               <Avatar name={me.name} src={me.avatar} size={38} />
               <span className="min-w-0 flex-1 leading-tight">

@@ -40,7 +40,7 @@ jobs:
         run: npm run prueba:marca-google
       - name: Presupuesto de carga, cuánto baja cada pantalla para abrir (Mensaje 96)
         run: npm run prueba:carga
-      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px, altura y título únicos de la tarjeta principal y accesos directos abajo, y opción QR en modo sencillo (Mensajes 86 a 104)
+      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px, altura (104 px en celular, 208 desde 640) y título únicos de la tarjeta principal, sin «Volver a…» y accesos directos abajo, y opción QR en modo sencillo (Mensajes 86 a 104)
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1
           npx vite preview --port 4186 --strictPort &

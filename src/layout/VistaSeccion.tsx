@@ -36,8 +36,11 @@ export function VistaSeccion({ children }: { children: ReactNode }) {
   )
 }
 
-/** Salida siempre a la vista, arriba de cada pantalla, sin pasar por los ajustes. */
-export function SalirModoSencillo() {
+/**
+ * Salida del modo sencillo desde cualquier pantalla, sin pasar por los ajustes. Mensaje 106: no ocupa un renglón arriba
+ * de la tarjeta; va en el menú, en el encabezado de la tableta y, en el celular, al terminar la pantalla.
+ */
+export function SalirModoSencillo({ className, enMenu = false, alSalir }: { className: string; enMenu?: boolean; alSalir?: () => void }) {
   const { sencillo, cambiar } = useModoSencillo()
   const { t } = useIdioma()
   if (!sencillo) return null
@@ -45,10 +48,11 @@ export function SalirModoSencillo() {
     <button
       type="button"
       onClick={() => {
+        alSalir?.()
         cambiar(false)
         cuidarFoco()
       }}
-      className="no-print -mr-2 ml-auto inline-flex min-w-0 items-center gap-1.5 text-left leading-tight rounded-xl px-2 text-sm font-semibold text-muted underline underline-offset-4 hover:bg-surface-2 hover:text-heading"
+      className={`no-print min-w-0 items-center gap-1.5 rounded-xl px-2 text-left text-sm leading-tight font-semibold underline underline-offset-4 ${enMenu ? 'text-menu-strong hover:bg-menu-hover' : 'text-muted hover:bg-surface-2 hover:text-heading'} ${className}`}
       data-salir-sencillo
     >
       <Icon name="cerrar" size={16} className="shrink-0" />

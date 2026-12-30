@@ -1,11 +1,11 @@
 // Mensaje 104 — la opción QR en el modo sencillo. En la demo, con los cuatro perfiles, vista completa y modo sencillo,
 // a 360, 390, 768 y 1280 px, claro y oscuro, comprueba que:
 //   (a) en modo sencillo el inicio tiene un solo botón QR, a la vista sin desplazarse, grande (56 px o más),
-//       con su nombre completo, que abre la pantalla de siempre; «Volver» regresa al inicio y el menú también lo tiene;
+//       con su nombre completo, que abre la pantalla de siempre; el atrás del navegador regresa al inicio y el menú también lo tiene;
 //   (b) no se repite: ningún otro botón lleva al mismo lugar ni está en la barra de abajo;
 //   (c) en la vista completa el QR sigue donde estaba: la barra, el inicio o el menú;
 //   (d) la pantalla que abre funciona (la credencial se dibuja o el lector acepta un código), la tarjeta principal mide
-//       208 px, nada se desborda y todo contrasta.
+//       208 px (104 en celular), nada se desborda y todo contrasta.
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
 //   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-104.mjs            (QA_CANAL=chrome usa el Chrome instalado)
@@ -53,7 +53,8 @@ const cuantos = (page, zona, ruta) => page.locator(`${zona} a[href="#${ruta}"]`)
 
 async function cuidar(page, et) {
   const alto = await page.locator('#contenido [data-tarjeta-principal]').evaluate((e) => e.getBoundingClientRect().height)
-  if (alto !== 208) falla(`${et}: la tarjeta principal mide ${alto} px y no 208`)
+  const debe = page.viewportSize().width < 640 ? 104 : 208
+  if (Math.abs(alto - debe) > 0.05) falla(`${et}: la tarjeta principal mide ${alto} px y no ${debe}`)
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   if (sobra > 0) falla(`${et}: se desborda ${sobra} px a lo ancho`)
   for (const x of await medir(page)) falla(`${et}: contraste ${x.contraste}:1 en ${x.tipo} «${x.texto}» (${x.fg} sobre ${x.bg})`)
@@ -122,7 +123,7 @@ async function recorrido(role, ancho, tema, sencillo) {
       await funciona(page, et, role)
       await cuidar(page, `${et} QR`)
       await foto('qr')
-      await cambiar(page, `/${role}`, () => page.locator('[data-volver]').click())
+      await cambiar(page, `/${role}`, () => page.goBack())
       await inicio.waitFor()
       // El menú del modo sencillo también lo lleva, sin abrir «Ver todo».
       if (celular) await page.locator('[data-abrir-menu]').click()

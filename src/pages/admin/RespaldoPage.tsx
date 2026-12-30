@@ -70,14 +70,14 @@ export function RespaldoPage() {
   if (!hayServidor())
     return (
       <>
-        <PageHeader title="Respaldo y almacenamiento" subtitle="Dónde se guarda la copia de tu escuela." />
+        <PageHeader title="Respaldo y almacenamiento" corto="Respaldo" subtitle="Dónde se guarda la copia de tu escuela." />
         <Notice tone="info" icon="respaldo">Esta versión de demostración guarda todo en este navegador. El respaldo funciona con el servidor de EDUGRID (vista previa o la app de la escuela).</Notice>
       </>
     )
   if (!estado)
     return (
       <>
-        <PageHeader title="Respaldo y almacenamiento" subtitle="Dónde se guarda la copia de tu escuela." />
+        <PageHeader title="Respaldo y almacenamiento" corto="Respaldo" subtitle="Dónde se guarda la copia de tu escuela." />
         {error ? <Notice tone="peligro">{error}</Notice> : <LoadingState label="Cargando respaldos…" />}
       </>
     )
@@ -122,6 +122,7 @@ export function RespaldoPage() {
     <>
       <PageHeader
         title="Respaldo y almacenamiento"
+        corto="Respaldo"
         subtitle="Una copia completa de tu escuela, donde tú elijas."
         actions={
           <>
