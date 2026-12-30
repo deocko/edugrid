@@ -165,7 +165,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
         </div>
       )}
       {!esAlumno && metodos.includes('tarjeta') && !hasCards && pasarela.demo && (
-        <div data-extra="" className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint rounded-2xl border p-4 shadow-sm">
+        <div data-extra="" className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint sombra-tarjeta rounded-[1.25rem] border p-4">
           <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso.</p>
           <LinkButton to="/familia/tarjetas" icon="tarjeta">Agregar tarjeta</LinkButton>
         </div>

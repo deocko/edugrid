@@ -3,6 +3,7 @@ import { Navigate, useSearchParams } from 'react-router'
 import { TituloEnlace } from '../../components/FilaEnlace'
 import { rutaAviso } from '../../lib/destinos'
 import { useEstadoPantalla } from '../../lib/regreso'
+import { IconoCaja } from '../../components/Icon'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Tabs, Switch, Textarea } from '../../components/ui'
 import type { Announcement, AppNotification, Audience, Level } from '../../data/types'
 import { formatDateTime, nowISO, uid, plural } from '../../lib/format'
@@ -71,8 +72,9 @@ export function ConnectPage() {
             return (
               <li key={a.id}>
                 <Card as="article" className={`tarjeta-tocable h-full ${!read && !canWrite ? 'border-l-4 border-l-primary' : ''}`}>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                    <IconoCaja name={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} size={30} medida="size-12" />
+                    <div className="min-w-0 flex-1 basis-40">
                       <h2 className="text-lg font-bold text-heading"><TituloEnlace to={rutaAviso(a.id)}>{a.title}</TituloEnlace></h2>
                       <p className="text-xs text-muted" data-extra="">{a.authorName} · {formatDateTime(a.createdAt)} · {audienceLabel(db, a.audience)}</p>
                     </div>

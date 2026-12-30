@@ -46,8 +46,8 @@ export function WeekAgenda({ items, inicio }: { items: AgendaItem[]; /** Día co
   }
 
   return (
-    <section aria-label="Agenda de la semana" className="card-tint mb-5 rounded-3xl border p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label="Agenda de la semana" className="card-tint sombra-tarjeta mb-5 rounded-[1.25rem] border p-4 [--relleno:1rem] sm:p-5 sm:[--relleno:1.25rem]">
+      <div className="banda flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="text-4xl leading-none font-extrabold tabular-nums text-heading sm:text-5xl">{Number(selected.slice(8, 10))}</span>
           <span className="leading-tight">
@@ -62,7 +62,7 @@ export function WeekAgenda({ items, inicio }: { items: AgendaItem[]; /** Día co
           <button
             type="button"
             onClick={goToday}
-            className={`min-h-11 rounded-xl px-4 text-sm font-bold ${selected === today && week === monday(today) ? 'bg-info-bg text-link' : 'bg-primary text-on-primary hover:bg-primary-hover'}`}
+            className={`min-h-11 rounded-xl px-4 text-sm font-bold ${selected === today && week === monday(today) ? 'bg-surface-2 text-heading' : 'boton-claro bg-surface text-link'}`}
           >
             Hoy
           </button>

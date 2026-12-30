@@ -3,20 +3,20 @@ import { useNavigate } from 'react-router'
 import { Icon, type IconName } from '../components/Icon'
 import { buscar, indiceBusqueda, tiposPara, type Resultado, type TipoBusqueda } from '../lib/buscador'
 import { useIdioma } from '../lib/idioma'
-import type { SubjectColor } from '../data/types'
+import type { Rubro } from '../lib/rubros'
 import { useApp } from '../state/context'
 import { useAtrasCierra } from '../lib/regreso'
 import { useCierraDesde } from '../lib/useCierraDesde'
 import { BOTON_BARRA } from './botonBarra'
 
-/** Ícono y tono pastel (paleta accesible de materias) de cada tipo de resultado. */
-const ESTILO: Record<TipoBusqueda, { icon: IconName; color: SubjectColor }> = {
-  alumnos: { icon: 'alumnos', color: 'azul' },
-  familias: { icon: 'hijo', color: 'rosa' },
-  docentes: { icon: 'docente', color: 'morado' },
-  pagos: { icon: 'pagos', color: 'ambar' },
-  avisos: { icon: 'avisos', color: 'naranja' },
-  clases: { icon: 'horario', color: 'turquesa' },
+/** Ícono y color de sección de cada tipo de resultado. */
+const ESTILO: Record<TipoBusqueda, { icon: IconName; rubro: Rubro }> = {
+  alumnos: { icon: 'alumnos', rubro: 'personas' },
+  familias: { icon: 'hijo', rubro: 'personas' },
+  docentes: { icon: 'docente', rubro: 'personas' },
+  pagos: { icon: 'pagos', rubro: 'pagos' },
+  avisos: { icon: 'avisos', rubro: 'comunicacion' },
+  clases: { icon: 'horario', rubro: 'agenda' },
 }
 
 /** Sin filtro se ven los primeros de cada tipo; con filtro, más de ese tipo. */
@@ -189,8 +189,8 @@ function PanelBusqueda({ modo, campo, alCerrar }: { modo: 'barra' | 'hoja'; camp
                     className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${i === sel ? 'bg-surface-2' : ''}`}
                     data-resultado={r.tipo}
                   >
-                    <span aria-hidden="true" className={`subj-${est.color} inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--s-bg)] text-[var(--s-ink)]`}>
-                      <Icon name={est.icon} size={18} />
+                    <span aria-hidden="true" className={`rubro-${est.rubro} caja-icono caja-solida size-10`}>
+                      <Icon name={est.icon} size={24} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-heading">{r.titulo}</span>

@@ -36,10 +36,10 @@ export function ScheduleView({ db, slots, show }: { db: Database; slots: Schedul
       {[1, 2, 3, 4, 5].map((d) => {
         const list = slots.filter((s) => s.day === d).sort((a, b) => a.start.localeCompare(b.start))
         return (
-          <section key={d} data-extra={hoyHabil && d !== today ? '' : undefined} className={`min-w-0 rounded-2xl border p-3 ${d === today ? 'border-primary bg-info-bg/40' : 'card-tint'}`}>
-            <h3 className="mb-2 flex items-center justify-between text-sm font-bold text-heading">
+          <section key={d} data-extra={hoyHabil && d !== today ? '' : undefined} className={`min-w-0 card-tint sombra-tarjeta rounded-[1.25rem] border p-3 [--relleno:0.75rem] ${d === today ? 'ring-2 ring-[var(--r)]' : ''}`}>
+            <h3 className="banda flex items-center justify-between text-sm font-bold text-heading">
               {DAYS[d]}
-              {d === today && <span className="rounded-full bg-primary px-2 text-xs text-on-primary">Hoy</span>}
+              {d === today && <span className="rounded-full bg-[var(--r-on)] px-2 text-xs text-[var(--r)]">Hoy</span>}
             </h3>
             {list.length === 0 ? (
               <p className="text-sm text-muted">Sin clases</p>

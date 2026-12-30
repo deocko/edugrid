@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
-import { Icon } from '../../components/Icon'
+import { IconoCaja } from '../../components/Icon'
 import { StatList } from '../../components/StatList'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
 import { Button, Modal, PageHeader } from '../../components/ui'
+import { rubroDe } from '../../layout/headerArt'
 import { estaEnBarra } from '../../layout/nav'
 import { rutaGrupo } from '../../lib/destinos'
 import { esencialesDe, type Esencial } from '../../lib/esenciales'
@@ -20,7 +21,7 @@ export function InicioSegunModo({ children }: { children: ReactNode }) {
   return useVista().esencial ? <InicioSencillo /> : children
 }
 
-const BOTON = 'flex h-full min-h-36 w-full flex-col items-center justify-center gap-3 rounded-3xl border border-line bg-surface p-2 text-center text-[1.05rem] leading-tight font-bold text-heading no-underline shadow-sm transition hover:border-primary hover:shadow-md min-[400px]:text-xl'
+const BOTON = 'solido sombra-tarjeta tarjeta-viva flex h-full min-h-36 w-full flex-col items-center justify-center gap-3 rounded-3xl p-3 text-center text-[1.05rem] leading-tight font-bold no-underline min-[400px]:text-xl'
 
 /** Mensaje 88: botones grandes con lo esencial del perfil. Cada uno abre la misma pantalla de la vista completa. */
 function InicioSencillo() {
@@ -39,11 +40,13 @@ function InicioSencillo() {
 
   const boton = (e: Esencial) => {
     const n = e.id === 'avisos' ? sinLeer : 0
+    // «Mis grupos» sin ruta abre una lista: su color es el de los grupos.
+    const clase = `${rubroDe(e.to ?? '/grupos')} ${BOTON}`
     const contenido = (
       <>
-        <span aria-hidden="true" className="relative inline-flex size-16 items-center justify-center rounded-2xl bg-primary text-on-primary">
-          <Icon name={e.icon} size={36} />
-          {n > 0 && <span className="absolute -top-2 -right-4 min-w-8 rounded-full bg-cyan px-2 text-base leading-8 font-bold text-navy ring-2 ring-surface">{n}</span>}
+        <span aria-hidden="true" className="relative inline-flex">
+          <IconoCaja tipo="clara" name={e.icon} size={48} medida="size-18" />
+          {n > 0 && <span className="absolute -top-2 -right-4 min-w-8 rounded-full bg-[var(--r-on)] px-2 text-base leading-8 font-bold text-[var(--r)] ring-2 ring-[var(--r)]">{n}</span>}
         </span>
         <span>
           {tx.botones[e.id]}
@@ -54,9 +57,9 @@ function InicioSencillo() {
     return (
       <li key={e.id} data-esencial-boton={e.id}>
         {e.to ? (
-          <Link to={e.to} className={BOTON}>{contenido}</Link>
+          <Link to={e.to} className={clase}>{contenido}</Link>
         ) : (
-          <button type="button" onClick={() => setEligiendo(true)} aria-haspopup="dialog" className={BOTON}>{contenido}</button>
+          <button type="button" onClick={() => setEligiendo(true)} aria-haspopup="dialog" className={clase}>{contenido}</button>
         )}
       </li>
     )

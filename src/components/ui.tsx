@@ -1,8 +1,9 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link, useLocation } from 'react-router'
-import { artFor } from '../layout/headerArt'
+import { artFor, rubroDe } from '../layout/headerArt'
+import { appearanceOf } from '../lib/appearance'
 import { HeaderArt } from './HeaderArt'
-import { Icon, type IconName } from './Icon'
+import { Icon, IconoCaja, type IconName } from './Icon'
 import type { Session } from '../data/types'
 import { useStore } from '../state/context'
 import { useIdioma } from '../lib/idioma'
@@ -13,8 +14,8 @@ import { useVista } from '../lib/modoSencillo'
 type Variant = 'primario' | 'secundario' | 'fantasma' | 'peligro'
 
 const VARIANT: Record<Variant, string> = {
-  primario: 'bg-primary text-on-primary hover:bg-primary-hover border border-transparent',
-  secundario: 'bg-surface text-link border border-link/40 hover:bg-info-bg hover:border-link',
+  primario: '[--i3:var(--c-primary)] bg-primary text-on-primary hover:bg-primary-hover border border-transparent',
+  secundario: 'boton-claro bg-surface text-link border border-link/40 hover:bg-info-bg hover:border-link',
   fantasma: 'bg-transparent text-link border border-transparent hover:bg-info-bg',
   peligro: 'bg-danger-bg text-danger border border-danger/40 hover:brightness-95',
 }
@@ -68,12 +69,26 @@ export function LinkButton({ to, variant = 'primario', icon, children, className
   )
 }
 
-export function Card({ children, className = '', title, action, as: As = 'section' }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode; as?: 'section' | 'div' | 'article' }) {
+/** Cómo van las tarjetas de contenido según lo que la escuela eligió en Marca: color de la sección, uno fijo o sin color. */
+function useTarjetas() {
+  const { session, db } = useStore()
+  return session && db ? appearanceOf(db.meta).cards : 'seccion'
+}
+
+/** Mensaje 108: tarjeta de contenido. El título va en una franja del color sólido de la sección; el cuerpo, en la
+ * superficie clara. `seccion`: la ruta de la que habla, si no es la de la pantalla; pone su color y su ícono. */
+export function Card({ children, className = '', title, action, seccion, as: As = 'section' }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode; seccion?: string; as?: 'section' | 'div' | 'article' }) {
+  const propio = useTarjetas() === 'seccion' && seccion ? rubroDe(seccion) : ''
   return (
-    <As className={`card-tint min-w-0 rounded-2xl border p-4 shadow-sm sm:p-6 ${className}`}>
+    <As className={`${propio} card-tint sombra-tarjeta min-w-0 rounded-[1.25rem] border p-4 [--relleno:1rem] sm:p-6 sm:[--relleno:1.5rem] ${className}`} data-tarjeta-contenido>
       {(title || action) && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="text-base font-bold text-heading">{title}</h2>}
+        <div className="banda flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {title && (
+            <h2 className="flex min-w-0 items-center gap-2.5 text-base font-bold text-heading">
+              {seccion && <IconoCaja tipo="clara" name={artFor(seccion).icon} size={24} medida="size-9" />}
+              <span className="min-w-0">{title}</span>
+            </h2>
+          )}
           {action}
         </div>
       )}
@@ -115,12 +130,11 @@ export function PageHeader({ title: completo, corto, subtitle, dato = false, act
   const cinco = verTodo && !esencial && acciones.length > 0 && mas.length > 0
   return (
     <>
-      <header className="tarjeta-principal relative isolate mb-6 flex flex-col justify-center overflow-hidden rounded-3xl bg-linear-to-br from-navy via-navy to-primary px-4 text-white shadow-md sm:px-8" data-tarjeta-principal>
+      <header className={`tarjeta-principal solido sombra-tarjeta relative isolate mb-6 flex flex-col justify-center overflow-hidden rounded-3xl px-4 sm:px-8 ${rubroDe(pathname)}`} data-tarjeta-principal>
         <HeaderArt art={artFor(pathname)} sencilla={sencillo} />
         <div className="tarjeta-texto relative min-w-0 max-sm:pl-14 sm:max-w-[calc(100%-15rem)]">
-          <h1 className="tarjeta-titulo font-bold tracking-tight text-white">{title}</h1>
-          {/* Mensaje 72: blanco pleno; al 85 % quedaba en 4.27:1 sobre el extremo azul eléctrico del degradado. */}
-          {subtitle && <p className="tarjeta-apoyo text-white sm:mt-1" data-apoyo data-extra={dato ? undefined : ''}>{subtitle}</p>}
+          <h1 className="tarjeta-titulo font-bold tracking-tight">{title}</h1>
+          {subtitle && <p className="tarjeta-apoyo sm:mt-1" data-apoyo data-extra={dato ? undefined : ''}>{subtitle}</p>}
         </div>
       </header>
       {(hayAccesos || verTodo) && (
@@ -187,9 +201,10 @@ export function DemoBadge({ label }: { label?: string }) {
 
 export function EmptyState({ icon = 'libro', title, children, action }: { icon?: IconName; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line px-4 py-10 text-center">
-      <span className="rounded-full bg-surface-2 p-3 text-muted">
-        <Icon name={icon} size={26} />
+    <div className="flex flex-col items-center gap-2 rounded-2xl bg-surface-2 px-4 py-8 text-center" data-estado-vacio>
+      <span aria-hidden="true" className="relative mb-2 inline-flex p-3">
+        <span className="absolute inset-0 rotate-12 rounded-[34%] bg-[var(--r)] opacity-15" />
+        <IconoCaja name={icon} size={44} medida="size-18" className="relative" />
       </span>
       <p className="font-semibold text-heading">{title}</p>
       {children && <p className="max-w-md text-sm text-muted" data-extra="">{children}</p>}
@@ -248,6 +263,7 @@ export function Stat({
   action,
   progress,
   details,
+  seccion = to,
 }: {
   label: string
   value: ReactNode
@@ -258,6 +274,8 @@ export function Stat({
   action?: string
   progress?: number
   details?: ReactNode
+  /** Ruta de la sección que da el color, cuando el indicador abre una lista y no una pantalla. */
+  seccion?: string
 }) {
   const [open, setOpen] = useEstadoPantalla(`lista:${label}`, false)
   const { t } = useIdioma()
@@ -266,20 +284,29 @@ export function Stat({
   // Mensaje 86: sin permiso para abrir su destino, el indicador queda informativo.
   const liga = to && puedeIr(session, to) ? to : undefined
   const interactive = !!(liga || details)
+  // Mensaje 108: el indicador va en el color sólido de la sección que abre (sin liga, en el de su pantalla).
+  const tarjetas = useTarjetas()
+  const solido = tarjetas !== 'blanco'
+  const urgente = tone === 'aviso' || tone === 'peligro'
+  const acento = solido ? 'text-heading' : TONE_TEXT[tone]
   const body = (
     <>
       <div className="flex min-h-10 items-start justify-between gap-2">
         <span className="min-w-0 text-sm leading-5 font-medium text-muted max-[420px]:text-[0.8125rem]">{label}</span>
         {icon && (
-          <span className={`shrink-0 rounded-xl p-2 max-[420px]:p-1.5 sencillo:max-[420px]:hidden ${TONE[tone]}`}>
-            <Icon name={icon} size={18} />
-          </span>
+          <IconoCaja
+            name={icon}
+            size={28}
+            tipo={solido ? 'clara' : 'solida'}
+            medida="size-11 max-[420px]:size-10"
+            className={`sencillo:max-[420px]:hidden ${urgente ? `caja-${tone}` : ''}`}
+          />
         )}
       </div>
       <span className="mt-2 block text-base font-bold tabular-nums break-words text-heading min-[360px]:text-lg min-[400px]:text-xl sm:text-2xl">{value}</span>
       {pct !== null && (
         <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${label}: ${pct}%`}>
-          <span className={`block h-full rounded-full bg-current ${TONE_TEXT[tone]}`} style={{ width: `${pct}%` }} />
+          <span className={`block h-full rounded-full bg-current ${acento}`} style={{ width: `${pct}%` }} />
         </span>
       )}
       {(hint || interactive) && <span className={`block flex-1 ${interactive ? 'min-h-3' : 'min-h-1'}`} aria-hidden="true" />}
@@ -287,7 +314,7 @@ export function Stat({
         <span className={`flex flex-wrap items-end justify-between gap-x-2 gap-y-1 text-xs ${interactive ? 'border-t border-line pt-2' : ''}`}>
           {hint ? <span className="text-muted" data-extra="">{hint}</span> : <span />}
           {interactive && (
-            <span className={`inline-flex items-center gap-0.5 font-semibold ${TONE_TEXT[tone]}`}>
+            <span className={`inline-flex items-center gap-0.5 font-semibold ${acento}`}>
               {action ?? (details ? t.panel.comunes.verLista : t.panel.comunes.ver)}
               <Icon name="derecha" size={14} className="transition group-hover:translate-x-0.5" />
             </span>
@@ -296,8 +323,8 @@ export function Stat({
       )}
     </>
   )
-  const box = 'card-tint group flex h-full min-w-0 flex-col rounded-2xl border p-4 text-left shadow-sm max-[420px]:p-3 sm:p-5'
-  const hover = 'no-underline transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md focus-visible:border-primary'
+  const box = `${solido ? 'solido' : 'card-tint border'} ${tarjetas === 'seccion' && seccion ? rubroDe(seccion) : ''} sombra-tarjeta group flex h-full min-w-0 flex-col rounded-[1.25rem] p-4 text-left max-[420px]:p-3 sm:p-5`
+  const hover = 'tarjeta-viva no-underline'
   if (liga) return <Link to={liga} className={`${box} ${hover}`}>{body}</Link>
   if (details)
     return (
@@ -392,7 +419,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
       // Al cerrarse por código, el navegador avisa después: ya está cerrada y no se repite (movería la pantalla siguiente).
       onClose={open ? onClose : undefined}
       aria-label={title}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-navy/60"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-3xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-navy/60"
     >
       <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
         <h2 className="text-lg font-bold text-heading">{title}</h2>

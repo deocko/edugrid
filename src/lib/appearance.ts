@@ -1,5 +1,5 @@
-import type { Appearance, Meta, SubjectColor } from '../data/types'
-import { artFor } from '../layout/headerArt'
+import type { Appearance, Meta } from '../data/types'
+import { rubroDe } from '../layout/headerArt'
 import { isHex } from './branding'
 
 export const DEFAULT_APPEARANCE: Appearance = { cards: 'seccion', menuLateral: 'contraste', menuAbajo: 'contraste' }
@@ -22,8 +22,11 @@ export function appearanceOf(meta: Meta): Appearance {
   }
 }
 
-/** Color de las tarjetas en una ruta (null = blanco). */
-export function cardColorFor(a: Appearance, pathname: string): SubjectColor | null {
-  if (a.cards === 'blanco') return null
-  return a.cards === 'seccion' ? artFor(pathname).color : a.cards
+/**
+ * Clase de color de las tarjetas en una ruta. Mensaje 108: el rubro de la sección siempre da el color sólido; si la escuela
+ * eligió un color fijo, manda en las tarjetas de contenido, y con «Sin color» quedan blancas.
+ */
+export function claseTarjetas(a: Appearance, pathname: string): string {
+  if (a.cards === 'seccion') return rubroDe(pathname)
+  return a.cards === 'blanco' ? `${rubroDe(pathname)} tarjetas-blancas` : `subj-${a.cards}`
 }

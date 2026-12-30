@@ -1,5 +1,6 @@
 // Iconografía de la app: Lucide (licencia ISC), empaquetada con la app (sin CDN).
-// Trazo fino de 1.75 y puntas redondeadas para un estilo limpio y moderno.
+// Mensaje 108: los íconos de cada sección tienen diseño propio, llenos y de dos tonos (iconosDiseno.ts); Lucide queda para
+// las señales chicas de la interfaz (flechas, cerrar, buscar…) y para tamaños muy pequeños.
 // Los nombres en español se mantienen para que el resto del código no dependa de la librería.
 import {
   ArrowRight,
@@ -72,6 +73,7 @@ import {
   Video,
   createLucideIcon,
 } from 'lucide-react'
+import { ICONOS_DISENO } from './iconosDiseno'
 
 // Mensaje 42: símbolo universal de accesibilidad (personita con los brazos abiertos), dibujado aquí porque el
 // glifo «Accessibility» de Lucide es abstracto y a 26 px no se lee como una persona. Igual a la referencia de
@@ -160,17 +162,35 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS
 
-export function Icon({ name, size = 20, className = '', label }: { name: IconName; size?: number; className?: string; label?: string }) {
+/** Desde este tamaño se distinguen los dos tonos. */
+const MINIMO_DISENO = 18
+/** Son señales de la interfaz (una palomita, el botón del menú, mostrar la contraseña): su dibujo con diseño solo se usa en `IconoCaja`. */
+const SENALES: IconName[] = ['check', 'menu', 'ojo']
+const TONO = { 1: 'var(--i1, currentColor)', 2: 'var(--i2, color-mix(in srgb, currentColor 55%, var(--i3, var(--c-surface))))', 3: 'var(--i3, var(--c-surface))', 4: '#101d32' } as const
+
+export function Icon({ name, size = 20, className = '', label, diseno }: { name: IconName; size?: number; className?: string; label?: string; diseno?: boolean }) {
+  const a11y = { role: label ? 'img' : undefined, 'aria-hidden': label ? undefined : true, 'aria-label': label } as const
+  const piezas = (diseno ?? (size >= MINIMO_DISENO && !SENALES.includes(name))) ? ICONOS_DISENO[name] : undefined
+  if (piezas)
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`} data-icono={name} {...a11y}>
+        {piezas.map(([tono, d, grosor], i) => (
+          <path key={i} d={d} style={grosor ? { stroke: TONO[tono], strokeWidth: grosor } : { fill: TONO[tono], opacity: tono === 4 ? 0.2 : undefined }} />
+        ))}
+      </svg>
+    )
   const Svg = ICONS[name]
+  return <Svg size={size} strokeWidth={1.75} absoluteStrokeWidth={size < 18} className={`shrink-0 ${className}`} {...a11y} />
+}
+
+/**
+ * Mensaje 108: ícono con diseño dentro de su contenedor. `clara` va sobre una tarjeta de color sólido y `solida`, sobre una
+ * superficie clara, con el color del rubro. `medida` son las clases de tamaño del contenedor.
+ */
+export function IconoCaja({ name, size, medida, tipo = 'solida', className = '' }: { name: IconName; size: number; medida: string; tipo?: 'clara' | 'solida'; className?: string }) {
   return (
-    <Svg
-      size={size}
-      strokeWidth={1.75}
-      absoluteStrokeWidth={size < 18}
-      className={`shrink-0 ${className}`}
-      role={label ? 'img' : undefined}
-      aria-hidden={label ? undefined : true}
-      aria-label={label}
-    />
+    <span aria-hidden="true" className={`caja-icono ${tipo === 'clara' ? 'caja-clara' : 'caja-solida'} ${medida} ${className}`} data-caja-icono>
+      <Icon name={name} size={size} diseno />
+    </span>
   )
 }

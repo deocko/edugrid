@@ -118,9 +118,9 @@ function Conversation({ thread, title, onBack }: { thread: ChatThread; title: { 
   }
 
   return (
-    <section className="flex min-h-[28rem] min-w-0 flex-col rounded-2xl border border-line bg-surface" aria-label={`Conversación con ${title.name}`}>
-      <header className="flex items-center gap-3 border-b border-line p-3 sm:p-4">
-        <Button variant="fantasma" icon="izquierda" onClick={onBack} className="medio:hidden" aria-label="Volver a conversaciones" />
+    <section className="sombra-tarjeta flex min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-[1.25rem] border border-line bg-surface" aria-label={`Conversación con ${title.name}`}>
+      <header className="solido flex items-center gap-3 p-3 sm:p-4">
+        <Button variant="fantasma" icon="izquierda" onClick={onBack} className="liga-solida medio:hidden" aria-label="Volver a conversaciones" />
         <Avatar name={title.name} size={40} />
         <div className="min-w-0">
           <h2 className="truncate font-bold text-heading">{title.name}</h2>

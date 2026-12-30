@@ -33,7 +33,7 @@ import { Logo } from '../brand/Logo'
 import { ByEdugrid, LogoMenu, SchoolLogo } from '../brand/SchoolBrand'
 import { brandingOf } from '../lib/branding'
 import { profileOf } from '../lib/profile'
-import { appearanceOf, cardColorFor } from '../lib/appearance'
+import { appearanceOf, claseTarjetas } from '../lib/appearance'
 
 // Mensaje 96: la ventana de entrega llega después del panel; si una tarea ya la pidió, se abre al llegar.
 const DialogoEntregaGlobal = perezosa(() => import('../components/EntregaTarea'), 'DialogoEntregaGlobal')
@@ -203,7 +203,7 @@ export function AppShell() {
   const rolEtiqueta = me.roleLabel !== ROLE_LABEL[session.role] ? me.roleLabel : session.role === 'admin' ? tx.rolDireccion : t.perfiles.nombre[PERFIL_DE_ROL[session.role]]
   const onProfile = location.pathname === '/perfil'
   const marcaMenu = { logo: brandingOf(db.meta).logo, nombre: db.meta.school.name }
-  const cardColor = cardColorFor(appearanceOf(db.meta), location.pathname)
+  const colorTarjetas = claseTarjetas(appearanceOf(db.meta), location.pathname)
 
   return (
     <div data-marco className={`min-h-dvh lg:grid ${compacto ? 'lg:grid-cols-[76px_1fr]' : 'lg:grid-cols-[264px_1fr]'}`} data-menu-compacto={compacto ? '' : undefined}>
@@ -329,7 +329,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="contenido" tabIndex={-1} className={`outline-none ${sencillo ? '' : cardColor ? `subj-${cardColor}` : 'tarjetas-blancas'} mx-auto w-full tope-contenido flex-1 margen-lateral pt-4 pb-28 lg:pb-10`} key={location.pathname}>
+        <main id="contenido" tabIndex={-1} className={`outline-none ${colorTarjetas} mx-auto w-full tope-contenido flex-1 margen-lateral pt-4 pb-28 lg:pb-10`} key={location.pathname}>
           <p role="status" className="sr-only">{modoAntes.anuncio}</p>
           {/* Mensaje 94: el módulo ya no se ve, porque la tarjeta de abajo dice dónde está; se queda para el lector de pantalla. */}
           {moduleName && (
