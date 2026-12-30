@@ -19,6 +19,7 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { enEscuela, insertarFilas, leerTodo } from '../api/_lib/servicio'
 import { NOMBRES_TABLAS } from '../api/_lib/tablas'
+import { filtrarPerfil } from '../api/_lib/perfiles'
 import { filtrarCampus, sinCampus, soloProductoBase, TABLAS_CAMPUS_PRODUCTO } from '../api/_lib/campus'
 import type { Course, CourseMaterial, Database, Homework, TableName } from '../src/data/types'
 import type { ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos'
@@ -130,8 +131,8 @@ for (const [quien, s] of [['dirección', B], ['docente', anaB], ['alumna', regin
   assert.deepEqual(db.homework.map((h) => h.id), [tareaGestion.id], `base ${quien}: solo la tarea de gestión`)
   assert.ok(db.homeworkSubmissions.every((e) => e.homeworkId === tareaGestion.id), `base ${quien}: sin entregas de tareas de curso`)
   assert.equal(db.meta.cicloCampus, undefined)
-  const esperado = limpio(soloProductoBase(filtrarCampus(await leerTodo(ejecutor, B.escuela.id), s)))
-  assert.deepEqual(limpio(db), esperado, `base ${quien}: lo mismo que antes, menos lo del campus`)
+  const esperado = limpio(soloProductoBase(filtrarPerfil(filtrarCampus(await leerTodo(ejecutor, B.escuela.id), s), s)))
+  assert.deepEqual(limpio(db), esperado, `base ${quien}: lo de su perfil, menos lo del campus`)
 }
 const dirB = (await datos(B.token)).body
 for (const t of GESTION.filter((t) => t !== 'cycles' && t !== 'periods')) assert.ok((dirB[t] as unknown[]).length > 0, `base: ${t} (gestión) sí llega`)
@@ -142,12 +143,12 @@ assert.deepEqual(dirC.courses.map((c) => c.id), [curso.id])
 assert.deepEqual(dirC.homework.map((h) => h.id), [tareaCurso.id])
 for (const s of [A, anaA, reginaA]) {
   const db = limpio((await datos(s.token)).body)
-  assert.deepEqual(db, limpio(filtrarCampus(await leerTodo(ejecutor, A.escuela.id), s)), `ambos: exactamente lo de antes (${s.perfil?.tipo})`)
+  assert.deepEqual(db, limpio(filtrarPerfil(filtrarCampus(await leerTodo(ejecutor, A.escuela.id), s), s)), `ambos: todo lo de su perfil (${s.perfil?.tipo})`)
   assert.deepEqual(db.courses.map((c) => c.id), [curso.id])
   assert.equal(db.homework.length, 2)
 }
 assert.equal((await datos(A.token)).body.meta.bank?.banco, 'Banco DEMO')
-ok('lectura /api/datos: base (dirección, docente, alumna, familia) sin cursos, materiales ni tareas/entregas de curso y con toda su gestión; campus sin gestión; ambos idéntico a antes')
+ok('lectura /api/datos: base (dirección, docente, alumna, familia) sin cursos, materiales ni tareas/entregas de curso y con toda su gestión; campus sin gestión; ambos, todo lo de cada perfil')
 
 // ── 2. Escritura /api/datos con «base», directo por API
 const antesB = await denegados(B.escuela.id)

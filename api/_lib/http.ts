@@ -55,6 +55,7 @@ import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permi
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import type { CatalogoTarifas } from '../../src/lib/planes.js'
 import { asignarCicloCampus, borrarMaterial, errorProducto, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, productoDeSesion, revisarCampus, revisarCampusVencido, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
+import { filtrarPerfil, revisarPerfil } from './perfiles.js'
 import { incluyeCampus, incluyeGestion } from '../../src/lib/productos.js'
 import { bloqueoTotal, campusSoloLectura, MENSAJE_CAMPUS_VENCIDO } from '../../src/lib/campusPrueba.js'
 import { cancelar as cancelarPush, diagnosticoPush, enviar as enviarPush, estado as estadoPush, pushDe, suscribir as suscribirPush, textoPush, type EnviadorPush } from './push.js'
@@ -557,7 +558,8 @@ async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<
         // Mensaje 47: del campus, cada perfil recibe solo los cursos que le tocan.
         // Mensaje 51: después, por producto (con solo el campus, solo la lista TABLAS_CAMPUS_PRODUCTO).
         // Mensaje 59: con solo la gestión («base»), sin cursos, materiales ni tareas de curso; «ambos», igual que siempre.
-        const todo = filtrarProducto(filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion), sesion)
+        // Docente, familia y alumnado reciben solo lo de su perfil (perfiles.ts); el personal con rol, sus áreas (roles.ts).
+        const todo = filtrarProducto(filtrarPerfil(filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion), sesion), sesion)
         return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
       }
       // Mensaje 54: con la prueba del campus vencida, el campus es de solo lectura (también para la dirección).
@@ -573,7 +575,7 @@ async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<
         await anotarDenegado(db, sesion, fueraDelProducto, (entorno.ahora ?? (() => new Date()))())
         return responder(h, 403, { error: errorProducto(sesion) })
       }
-      const motivo = (await revisarOperacion(db, sesion, operacion)) ?? (await revisarCampus(db, sesion, operacion))
+      const motivo = (await revisarOperacion(db, sesion, operacion)) ?? (await revisarPerfil(db, sesion, operacion)) ?? (await revisarCampus(db, sesion, operacion))
       if (motivo) {
         await anotarDenegado(db, sesion, motivo, (entorno.ahora ?? (() => new Date()))())
         return responder(h, 403, { error: 'Tu rol no permite este cambio. El intento quedó en la bitácora.' })
