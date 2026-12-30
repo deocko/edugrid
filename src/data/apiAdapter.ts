@@ -2,6 +2,7 @@ import type { EdugridRepository, EventoRepositorio } from './repository'
 import type { Database, Meta, TableName, Tables } from './types'
 import { conFolio } from '../lib/folio'
 import { pedirConAdelanto } from './adelanto'
+import { encabezadosSesion } from './llaveSesion'
 
 const clone = <T,>(value: T): T => structuredClone(value)
 
@@ -85,8 +86,7 @@ export class ApiRepository implements EdugridRepository {
   private async pedir<T>(init?: RequestInit): Promise<T> {
     let res: Response
     try {
-      const headers: Record<string, string> = { 'content-type': 'application/json' }
-      if (this.token) headers.authorization = `Bearer ${this.token}`
+      const headers: Record<string, string> = { 'content-type': 'application/json', ...encabezadosSesion(this.token) }
       const pedir = () => fetch(`${this.base}/datos`, { ...init, headers })
       res = await (init ? pedir() : pedirConAdelanto('datos', this.token, pedir))
     } catch {

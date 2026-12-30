@@ -18,6 +18,7 @@ import type { Ejecutor } from './db.js'
 import { FaltaConfiguracion } from './db.js'
 import { enContexto, enEscuela } from './servicio.js'
 import { ErrorCuenta, escuelaDelToken, huella } from './cuentas.js'
+import { tokenDe } from './sesionCookie.js'
 import { TABLAS } from './tablas.js'
 import { TABLAS_CUENTAS } from './esquema.js'
 
@@ -231,7 +232,7 @@ export async function purgarLogs(db: Ejecutor, ahora: Date): Promise<void> {
 }
 
 async function escuelaDeSesion(db: Ejecutor, req: Request, ahora: Date): Promise<string | null> {
-  const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1]
+  const token = tokenDe(req)
   const escuela = token ? escuelaDelToken(token) : null
   if (!token || !escuela) return null
   try {

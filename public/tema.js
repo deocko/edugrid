@@ -64,7 +64,12 @@ try {
   var enDemo = !cuenta && (localStorage.getItem('edugrid.demo.sesion') || location.hash.split('?')[0] === '#/demo')
   if (api && (enDemo || (cuenta && cuenta.token && cuenta.perfil && !(cuenta.escuela && cuenta.escuela.pruebaVencida)))) {
     var opciones = { headers: { 'content-type': 'application/json' } }
-    if (cuenta) opciones.headers.authorization = 'Bearer ' + cuenta.token
+    // Mensaje 107: la llave va en una cookie protegida; aquí solo se dice cuál (misma regla que src/data/llaveSesion.ts).
+    if (cuenta && cuenta.token.indexOf('en-cookie.') === 0) opciones.headers['x-edugrid-sesion'] = cuenta.token.slice(10)
+    else if (cuenta) {
+      opciones.headers.authorization = 'Bearer ' + cuenta.token
+      if (window.isSecureContext && /^\/(?!\/)/.test(api.getAttribute('content'))) opciones.headers['x-edugrid-sesion'] = 'nueva'
+    }
     var adelantar = function (r) {
       var p = fetch(api.getAttribute('content') + '/' + r, opciones)
       p.catch(function () {})

@@ -37,6 +37,7 @@ import {
   leerRegistro,
   leerSesion,
   listarInvitaciones,
+  normalizarCorreo,
   recuperar,
   reenviarInvitacion,
   registrarEscuela,
@@ -103,6 +104,9 @@ import { aprobarBorrador, configurarIA, descartarBorrador, estadoIA, generarBorr
 import { proveedorIADe, type ProveedorIA } from './iaProveedor.js'
 import { IA_NO_DISPONIBLE } from '../../src/lib/ia.js'
 import { contarVisita, delSitio, esRobot, leerVisitas } from './visitas.js'
+import { contandoFallos, ipDe, limiteGeneral, limitesActivos, mismoSecreto, reservar, type NombreTope, type TopesGenerales } from './limites.js'
+import { conSesionEnCookie, tokenDe } from './sesionCookie.js'
+import { idValido, revisarValor } from './entradas.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -131,6 +135,8 @@ export interface Entorno {
   ia?: ProveedorIA
   /** Mensaje 99 — solo pruebas: cuánto se espera al proveedor de IA. */
   iaEsperaMs?: number
+  /** Mensaje 107 — solo pruebas: topes generales más chicos. */
+  topes?: TopesGenerales
 }
 
 /**
@@ -161,11 +167,17 @@ export function leerOperacion(cuerpo: unknown): Operacion {
   return leerCambio(cuerpo)
 }
 
+function exigirValido(valor: unknown): void {
+  const motivo = revisarValor(valor)
+  if (motivo) throw new Invalida(motivo)
+}
+
 function leerCambio(cuerpo: unknown): Cambio {
   if (!esObjeto(cuerpo)) throw new Invalida('Se esperaba un objeto JSON.')
   const { op } = cuerpo
   if (op === 'meta') {
     if (!esObjeto(cuerpo.cambios)) throw new Invalida('Faltan los cambios.')
+    exigirValido(cuerpo.cambios)
     return { op, cambios: cuerpo.cambios, quitar: listaDeTexto(cuerpo.quitar) }
   }
   if (!esTabla(cuerpo.tabla)) throw new Invalida('Tabla desconocida.')
@@ -174,6 +186,8 @@ function leerCambio(cuerpo: unknown): Cambio {
     const filas = cuerpo.filas
     if (!Array.isArray(filas) || !filas.every((f) => esObjeto(f) && typeof f.id === 'string' && f.id !== ''))
       throw new Invalida('Cada fila necesita un «id».')
+    if (!filas.every((f) => idValido((f as { id: string }).id))) throw new Invalida('Un «id» trae caracteres que no se admiten.')
+    filas.forEach(exigirValido)
     return { op, tabla, filas: filas as { id: string }[] }
   }
   if (typeof cuerpo.id !== 'string' || cuerpo.id === '') throw new Invalida('Falta el «id».')
@@ -181,6 +195,7 @@ function leerCambio(cuerpo: unknown): Cambio {
   if (op === 'update') {
     if (!esObjeto(cuerpo.cambios)) throw new Invalida('Faltan los cambios.')
     if ('id' in cuerpo.cambios && cuerpo.cambios.id !== cuerpo.id) throw new Invalida('No se puede cambiar el «id».')
+    exigirValido(cuerpo.cambios)
     return { op, tabla, id: cuerpo.id, cambios: cuerpo.cambios, quitar: listaDeTexto(cuerpo.quitar) }
   }
   throw new Invalida('Operación desconocida.')
@@ -203,16 +218,20 @@ function encabezados(req: Request, variables: Entorno['variables']): Headers {
 
 const responder = (h: Headers, estado: number, cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status: estado, headers: h })
 
-function fallo(h: Headers, e: unknown): Response {
+/** Mensaje 107: en producción, un ajuste que falta en el servidor no se nombra en pantalla (queda en el registro con su folio). */
+export const MENSAJE_SIN_SERVICIO = 'Este servicio no está disponible por ahora. Intenta de nuevo en un momento; si sigue igual, comparte el folio con soporte.'
+
+function fallo(h: Headers, e: unknown, v: Entorno['variables']): Response {
   // Mensaje 49: el error original queda en el registro (clasificado y limpio, con folio); aquí solo la respuesta.
   anotarError(e)
+  if (e instanceof ErrorCuenta && typeof e.extra?.esperaS === 'number') h.set('retry-after', String(e.extra.esperaS))
   if (e instanceof ErrorCuenta) return responder(h, e.estado, { error: e.message, ...(e.extra ?? {}) })
   if (e instanceof Invalida) return responder(h, 400, { error: e.message })
   if (e instanceof NoEncontrado) return responder(h, 404, { error: e.message })
   // edugrid_exigir: un registro del lote no existe; Postgres ya deshizo todo el lote.
   if (typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P0002')
     return responder(h, 404, { error: (e as { message?: string }).message ?? 'No se encontró el registro.' })
-  if (e instanceof FaltaConfiguracion) return responder(h, 503, { error: e.message })
+  if (e instanceof FaltaConfiguracion) return responder(h, 503, { error: v.VERCEL_ENV === 'production' ? MENSAJE_SIN_SERVICIO : e.message })
   return responder(h, 500, { error: 'No se pudo conectar con la base de datos. Intenta de nuevo en un momento.' })
 }
 
@@ -241,12 +260,6 @@ export const escuelaDe = (v: Entorno['variables']): string => {
   const e = (v.EDUGRID_ESCUELA ?? '').trim() || 'demo'
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(e)) throw new FaltaConfiguracion('EDUGRID_ESCUELA solo admite minúsculas, números y guiones.')
   return e
-}
-
-/** Token de sesión que manda el navegador en «Authorization: Bearer …». */
-const tokenDe = (req: Request): string | null => {
-  const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')
-  return m?.[1] ?? null
 }
 
 const opcionesDe = (v: Entorno['variables'], entorno: Entorno): Opciones => ({
@@ -439,7 +452,7 @@ const conPlataforma = <T,>(r: T, v: Entorno['variables']): T => {
  */
 function cronAutorizado(req: Request, v: Entorno['variables']): boolean {
   const secreto = (v.CRON_SECRET ?? '').trim()
-  if (secreto) return tokenDe(req) === secreto
+  if (secreto) return mismoSecreto(tokenDe(req), secreto)
   return v.VERCEL_ENV !== 'production'
 }
 
@@ -583,7 +596,7 @@ async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<
     await aplicar(db, escuela, operacion, entorno.semilla)
     return responder(h, 200, { ok: true })
   } catch (e) {
-    return fallo(h, e)
+    return fallo(h, e, entorno.variables)
   }
 }
 
@@ -738,6 +751,12 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     const ligas: Ligas = { app: urlApp(req, v), correo, mostrar: v.VERCEL_ENV !== 'production' && (correo.demo || v.VERCEL_ENV === 'preview' || v.VERCEL_ENV === 'development') }
     const metodo = req.method
     const post = metodo === 'POST'
+    // Mensaje 107: topes reforzados (acceso, contraseña, registro, ligas y segundo factor).
+    const ip = ipDe(req)
+    const apartar = (...pedidos: [NombreTope, string][]) => reservar(db, v, op.ahora(), pedidos)
+    /** Solo cuenta si la liga no sirvió (401, 404 o 410). */
+    const conLiga = async <T,>(token: unknown, fn: () => Promise<T>): Promise<T> =>
+      contandoFallos([await apartar(['ligaIp', ip], ['ligaToken', typeof token === 'string' ? token.slice(0, 200) : ''])], (e) => e === 401 || e === 404 || e === 410, fn)
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, conPlataforma(await sesionDe(req, db, op), v))
     const conekta = (): ContextoConekta => ({ variables: v, cliente: clienteDe(v, entorno.conekta), ahora: op.ahora(), app: ligas.app })
     if (accion.startsWith('conekta') || accion.startsWith('plataforma-')) await asegurarEsquema(db)
@@ -777,8 +796,10 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
       if (post) {
         const c = await leerCuerpo(req)
         if (accion === 'plataforma-2fa-alta') return responder(h, 200, await altaFactor(ctx))
-        if (accion === 'plataforma-2fa-activar') return responder(h, 200, await activarFactor(ctx, c.codigo))
-        if (accion === 'plataforma-2fa-entrar') return responder(h, 200, await entrarFactor(ctx, c.codigo))
+        if (accion === 'plataforma-2fa-activar' || accion === 'plataforma-2fa-entrar') {
+          const tope = await apartar(['factor', `${ctx.sesion.escuela.id}|${ctx.sesion.usuario.id}`])
+          return responder(h, 200, await contandoFallos([tope], (e) => e === 400 || e === 429, () => (accion === 'plataforma-2fa-activar' ? activarFactor(ctx, c.codigo) : entrarFactor(ctx, c.codigo))))
+        }
         if (accion === 'plataforma-salir') return responder(h, 200, await salirPanel(ctx))
         if (accion === 'plataforma-factura-reintentar' || accion === 'plataforma-factura-cancelar') {
           const admin = await exigirPanel(ctx)
@@ -878,7 +899,10 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     }
     if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
-    if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
+    if (metodo === 'GET' && accion === 'invitacion') {
+      const token = url.searchParams.get('token')
+      return responder(h, 200, await conLiga(token, () => verInvitacion(db, token, op)))
+    }
     if (metodo === 'GET' && accion === 'tarea-archivo') {
       const como = { rol: url.searchParams.get('rol'), persona: url.searchParams.get('persona'), nombre: url.searchParams.get('nombre') }
       return responder(h, 200, await leerArchivoEntrega(db, await quienEntrega(req, db, op, entorno, como), url.searchParams.get('id'), Number(url.searchParams.get('parte') ?? 0)))
@@ -933,10 +957,23 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
     if (accion === 'registro' || accion === 'aceptar') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
     switch (accion) {
-      case 'registro':
-        return responder(h, 201, await registrarEscuela(db, leerRegistro(cuerpo), op, escuelaDe(v)))
-      case 'iniciar':
-        return responder(h, 200, conPlataforma(await iniciarSesion(db, cuerpo, op), v))
+      case 'registro': {
+        const datos = leerRegistro(cuerpo)
+        const tope = await apartar(['registroIp', ip])
+        // Solo cuentan las escuelas que sí se crean: corregir un dato o elegir otra dirección no gasta el tope.
+        const nueva = await registrarEscuela(db, datos, op, escuelaDe(v)).catch(async (e: unknown) => {
+          await tope.devolver()
+          throw e
+        })
+        return responder(h, 201, nueva)
+      }
+      case 'iniciar': {
+        const quien = normalizarCorreo(cuerpo.correo).slice(0, 254)
+        // Primero lo de esta IP: si ya se pasó, sus intentos dejan de contar para el correo y no bloquean a su dueño en otro lugar.
+        const reservas = [await apartar(['iniciarIp', ip], ['iniciarCorreoIp', ip && quien && `${quien}|${ip}`])]
+        reservas.push(await apartar(['iniciarCorreo', quien]))
+        return responder(h, 200, conPlataforma(await contandoFallos(reservas, (e) => e === 401, () => iniciarSesion(db, cuerpo, op)), v))
+      }
       case 'cerrar': {
         const t = tokenDe(req)
         if (t) await cerrarSesion(db, t, op)
@@ -947,6 +984,8 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
       case 'recuperar': {
         // Misma respuesta exista o no el correo, salga o no el correo, y nunca con la liga (solo viaja por correo).
         // Mensaje 65: si el correo no salió, el motivo queda en el registro de errores (con folio, sin datos personales).
+        // Mensaje 107: el tope cuenta por correo escrito, exista o no la cuenta; tampoco revela quién está registrado.
+        await apartar(['recuperarIp', ip], ['recuperarCorreo', normalizarCorreo(cuerpo.correo).slice(0, 254)])
         const inicio = Date.now()
         const envios = await recuperar(db, cuerpo.correo, ligas, op)
         const fallos = envios.flatMap((e) => (!e.enviado && e.error ? [e.error] : []))
@@ -956,7 +995,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         return responder(h, 200, { ok: true, demo: correo.demo, mensaje: 'Si el correo existe, recibirás una liga para restablecer tu contraseña.' })
       }
       case 'restablecer':
-        return responder(h, 200, await restablecer(db, cuerpo, op))
+        return responder(h, 200, await conLiga(cuerpo.token, () => restablecer(db, cuerpo, op)))
       case 'invitar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
@@ -976,7 +1015,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultado: await reenviarInvitacion(db, sesion, cuerpo.id, ligas, op) })
       }
       case 'aceptar':
-        return responder(h, 200, await aceptarInvitacion(db, cuerpo, op))
+        return responder(h, 200, await conLiga(cuerpo.token, () => aceptarInvitacion(db, cuerpo, op)))
       case 'subdominio': {
         const sesion = await sesionDe(req, db, op)
         await exigirAdministrador(db, sesion, 'cambiar la dirección de la escuela', op.ahora())
@@ -1083,7 +1122,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         return responder(h, 404, { error: 'Acción desconocida.' })
     }
   } catch (e) {
-    return fallo(h, e)
+    return fallo(h, e, entorno.variables)
   }
 }
 
@@ -1133,7 +1172,7 @@ function saludCopiaExterna(copia: CopiaExterna, filas: FilaMonitoreo[], ahora: D
 function saludConDetalle(req: Request, v: Entorno['variables']): boolean {
   const token = (v.EDUGRID_TOKEN_SALUD ?? '').trim()
   if (token.length < 16) return false
-  return tokenDe(req) === token || new URL(req.url).searchParams.get('token') === token
+  return mismoSecreto(tokenDe(req), token) || mismoSecreto(new URL(req.url).searchParams.get('token'), token)
 }
 
 /**
@@ -1222,7 +1261,7 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       msRespuesta: Date.now() - inicio,
     })
   } catch (e) {
-    const r = fallo(h, e)
+    const r = fallo(h, e, v)
     const cuerpo = (await r.json()) as { error: string }
     return responder(h, r.status, { ok: false, ...cuerpo, version: versionDe(v), msRespuesta: Date.now() - inicio })
   }
@@ -1267,7 +1306,7 @@ async function manejarPushSinRegistro(req: Request, entorno: Entorno): Promise<R
         return responder(h, 200, await enviarPush(db, escuela, rol, cuerpo, enviador, op.ahora()))
     }
   } catch (e) {
-    return fallo(h, e)
+    return fallo(h, e, entorno.variables)
   }
 }
 
@@ -1290,7 +1329,7 @@ async function manejarVisitasSinRegistro(req: Request, entorno: Entorno): Promis
     h.set('cache-control', 'public, max-age=0, s-maxage=60')
     return responder(h, 200, { total })
   } catch (e) {
-    return fallo(h, e)
+    return fallo(h, e, entorno.variables)
   }
 }
 
@@ -1299,8 +1338,24 @@ async function manejarVisitasSinRegistro(req: Request, entorno: Entorno): Promis
  * de error salen con su folio («folio» en el cuerpo y «x-edugrid-folio»); el error queda clasificado por capa,
  * por escuela (si la sesión era válida) y sin datos personales.
  */
-export const manejarDatos = conRegistro(manejarDatosSinRegistro)
-export const manejarCuenta = conRegistro(manejarCuentaSinRegistro)
-export const manejarSalud = conRegistro(manejarSaludSinRegistro)
-export const manejarPush = conRegistro(manejarPushSinRegistro)
-export const manejarVisitas = conRegistro(manejarVisitasSinRegistro)
+type Manejador = (req: Request, entorno: Entorno) => Promise<Response>
+/**
+ * Mensaje 107: el límite general va por fuera del registro, así una ráfaga no escribe en la base. La respuesta 429 conserva
+ * los encabezados de CORS para que la app pueda leerla.
+ */
+const conLimite =
+  (manejador: Manejador): Manejador =>
+  async (req, entorno) => {
+    const r = limitesActivos(entorno.variables) ? limiteGeneral(req, tokenDe(req), entorno.topes) : null
+    if (!r) return manejador(req, entorno)
+    const h = encabezados(req, entorno.variables)
+    h.set('retry-after', r.headers.get('retry-after') ?? '60')
+    return new Response(r.body, { status: r.status, headers: h })
+  }
+const registrada = conRegistro(manejarCuentaSinRegistro)
+
+export const manejarDatos = conLimite(conRegistro(manejarDatosSinRegistro))
+export const manejarCuenta = conLimite(async (req, entorno) => conSesionEnCookie(req, await registrada(req, entorno), (entorno.ahora ?? (() => new Date()))(), entorno.variables))
+export const manejarSalud = conLimite(conRegistro(manejarSaludSinRegistro))
+export const manejarPush = conLimite(conRegistro(manejarPushSinRegistro))
+export const manejarVisitas = conLimite(conRegistro(manejarVisitasSinRegistro))
