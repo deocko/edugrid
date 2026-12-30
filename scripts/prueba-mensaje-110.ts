@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import type { Appearance, Branding } from '../src/data/types'
-import { DEFAULT_APPEARANCE, sinColoresFijos } from '../src/lib/appearance'
+import { DEFAULT_APPEARANCE, sinColoresDeMenu } from '../src/lib/appearance'
 import { brandCss, brandTokens, contrast, DEFAULT_BRANDING, mix, SCHOOL_PRESETS } from '../src/lib/branding'
 import { tonosBarra, tonosMenu, type TemaMenu } from '../src/lib/menuColor'
 import { coloresDeMarca, paletaDe, PALETAS, rubrosDePaleta, tonosPaleta, varsPaleta } from '../src/lib/paletas'
@@ -21,11 +21,11 @@ assert.equal(brandCss(DEFAULT_BRANDING), '', 'EDUGRID queda como hoy: solo index
 for (const p of [DEFAULT_BRANDING, ...SCHOOL_PRESETS]) assert.equal(paletaDe(p), null, 'EDUGRID y las escuelas de ejemplo no son una paleta')
 
 assert.deepEqual(
-  sinColoresFijos({ cards: 'verde', menuLateral: 'propio', menuColor: '#1f7a4d', menuAbajo: 'tema', menuAbajoColor: '#ffffff' }),
-  { cards: 'seccion', menuLateral: 'propio', menuAbajo: 'tema' },
-  'elegir una paleta conserva las opciones de los menús y quita los colores puestos a mano',
+  sinColoresDeMenu({ cards: '#1b7f4b', menuLateral: 'propio', menuColor: '#1f7a4d', menuAbajo: 'tema', menuAbajoColor: '#ffffff' }),
+  { cards: '#1b7f4b', menuLateral: 'propio', menuAbajo: 'tema' },
+  'elegir una paleta conserva las opciones de los menús y el color de las tarjetas (Mensaje 111), y quita los colores de menú puestos a mano',
 )
-assert.equal(sinColoresFijos({ ...DEFAULT_APPEARANCE, cards: 'blanco' }).cards, 'blanco', '«Sin color» se conserva')
+assert.equal(sinColoresDeMenu({ ...DEFAULT_APPEARANCE, cards: 'blanco' }).cards, 'blanco', '«Sin color» se conserva')
 
 const fallas: string[] = []
 const filas: string[] = []

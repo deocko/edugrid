@@ -159,22 +159,32 @@ export function tonosPaleta(p: Paleta, tema: 'claro' | 'oscuro'): TonosPaleta {
   return t
 }
 
+type Superficies = Pick<TonosPaleta, 'fondo' | 'superficie' | 'titulo'>
+
+/** Una tarjeta de un color sólido cualquiera, con todo lo que va encima, sobre los fondos de la escuela en cada tema. */
+export function tonoSolido(solido: string, claro: Superficies, oscuro: Superficies, acentoDe: (sobreOscuro: boolean) => string): TonoRubro & { borde: string; tenueOscuro: string } {
+  const texto = contrast(BLANCO, solido) >= 4.5 ? BLANCO : claro.titulo
+  // En oscuro la tarjeta se tiene que separar del fondo, sin que el texto pierda contraste.
+  const enOscuro = legible(solido, [oscuro.fondo], BLANCO, 1.7)
+  const forma = [solido, enOscuro].every((f) => contrast(texto, mix(f, texto, 0.2)) >= 4.5) ? texto : texto === BLANCO ? oscuro.fondo : BLANCO
+  // Una tarjeta casi del color del fondo (blanco, perla, vainilla) lleva una línea que la delimita.
+  const borde = contrast(solido, claro.fondo) < 1.35 ? mix(solido, texto, 0.22) : 'transparent'
+  const tenue = mix(oscuro.superficie, enOscuro, 0.3)
+  const tenueOscuro = luminancia(tenue) > LUZ_TENUE ? conLuz(tenue, LUZ_TENUE) : tenue
+  return { solido, oscuro: enOscuro, texto, tinta: contrast(solido, claro.superficie) >= 3 ? solido : claro.titulo, acento: acentoDe(texto === BLANCO), forma, borde, tenueOscuro }
+}
+
+/** Fondo tenue de las etiquetas en claro: el 10 % del color sobre blanco, sin bajar de la luz en que se leen los enlaces. */
+export function tenueClaro(solido: string): string {
+  const c = mix(solido, BLANCO, 0.9)
+  return luminancia(c) < 0.86 ? conLuz(c, 0.86) : c
+}
+
 /** Tarjetas por rubro: los seis colores tal cual y dos mezclas de ellos. */
 export function rubrosDePaleta(p: Paleta): Record<Rubro, TonoRubro> {
   const c = (i: number) => p.colores[i]![1]
   const [claro, oscuro] = [tonosPaleta(p, 'claro'), tonosPaleta(p, 'oscuro')]
-  const t = (solido: string): TonoRubro => {
-    const texto = contrast(BLANCO, solido) >= 4.5 ? BLANCO : claro.titulo
-    // En oscuro la tarjeta se tiene que separar del fondo, sin que el texto pierda contraste.
-    const enOscuro = legible(solido, [oscuro.fondo], BLANCO, 1.7)
-    const forma = [solido, enOscuro].every((f) => contrast(texto, mix(f, texto, 0.2)) >= 4.5) ? texto : texto === BLANCO ? oscuro.fondo : BLANCO
-    // Una tarjeta casi del color del fondo (blanco, perla, vainilla) lleva una línea que la delimita.
-    const borde = contrast(solido, claro.fondo) < 1.35 ? mix(solido, texto, 0.22) : 'transparent'
-    const acento = texto === BLANCO ? c(p.resalte === BASE ? BASE : ACENTO) : c(MEDIO)
-    const tenue = mix(oscuro.superficie, enOscuro, 0.3)
-    const tenueOscuro = luminancia(tenue) > LUZ_TENUE ? conLuz(tenue, LUZ_TENUE) : tenue
-    return { solido, oscuro: enOscuro, texto, tinta: contrast(solido, claro.superficie) >= 3 ? solido : claro.titulo, acento, forma, borde, tenueOscuro }
-  }
+  const t = (solido: string) => tonoSolido(solido, claro, oscuro, (sobreOscuro) => (sobreOscuro ? c(p.resalte === BASE ? BASE : ACENTO) : c(MEDIO)))
   return {
     inicio: t(c(BASE)),
     personas: t(c(MEDIO)),

@@ -2,11 +2,12 @@ import { useState, type CSSProperties } from 'react'
 import { Icon } from '../../components/Icon'
 import { Badge, Card, Notice } from '../../components/ui'
 import type { Appearance, Branding } from '../../data/types'
-import { appearanceOf, sinColoresFijos } from '../../lib/appearance'
+import { appearanceOf, sinColoresDeMenu } from '../../lib/appearance'
 import { brandingOf, brandTokens, DEFAULT_BRANDING, isDefaultBranding } from '../../lib/branding'
 import { superficiesDe, tonosBarra, tonosMenu, varsBarra, type TemaMenu } from '../../lib/menuColor'
 import { coloresDeMarca, paletaDe, PALETAS, rubrosDePaleta, tonosPaleta } from '../../lib/paletas'
 import { tonosDeRubros } from '../../lib/rubros'
+import { colorDeTarjeta, tonoDeTarjetas } from '../../lib/tarjetas'
 import { useApp } from '../../state/context'
 
 interface Opcion {
@@ -34,11 +35,12 @@ export function PaletasMarca() {
   const [ocupada, setOcupada] = useState('')
   const [guardada, setGuardada] = useState('')
   const actual = isDefaultBranding(marca) ? EDUGRID.id : paletaDe(marca)?.id
+  const fijo = colorDeTarjeta(look.cards)
   const elegir = async (o: Opcion) => {
     setOcupada(o.id)
     setGuardada('')
     try {
-      await act((repo) => repo.updateMeta({ branding: { ...marca, ...o.marca }, appearance: sinColoresFijos(look) }), {
+      await act((repo) => repo.updateMeta({ branding: { ...marca, ...o.marca }, appearance: sinColoresDeMenu(look) }), {
         action: 'Cambió la paleta de colores',
         detail: `Paleta: ${o.nombre}`,
       })
@@ -56,6 +58,11 @@ export function PaletasMarca() {
         {!actual && (
           <Notice tone="info">
             Ahora usas colores propios ({marca.primary.toUpperCase()} y {marca.accent.toUpperCase()}). Si eliges una paleta, los sustituye.
+          </Notice>
+        )}
+        {fijo && (
+          <Notice tone="info">
+            Las tarjetas conservan el color que elegiste para ellas ({fijo.nombre}). Para que sigan la paleta, elige «Color de cada sección» en «Colores de tarjetas».
           </Notice>
         )}
         <p role="status" aria-live="polite">{guardada && <Badge tone="exito">Guardada: {guardada}</Badge>}</p>
@@ -85,8 +92,8 @@ export function PaletasMarca() {
                 </span>
                 <span className="text-xs text-muted">{o.colores.map(([n]) => n).join(', ')}</span>
                 <span className="mt-auto grid w-full grid-cols-2 gap-2" aria-hidden="true">
-                  <Previa marca={{ ...marca, ...o.marca }} look={sinColoresFijos(look)} tema="claro" />
-                  <Previa marca={{ ...marca, ...o.marca }} look={sinColoresFijos(look)} tema="oscuro" />
+                  <Previa marca={{ ...marca, ...o.marca }} look={sinColoresDeMenu(look)} tema="claro" />
+                  <Previa marca={{ ...marca, ...o.marca }} look={sinColoresDeMenu(look)} tema="oscuro" />
                 </span>
               </button>
             </li>
@@ -105,7 +112,11 @@ function Previa({ marca, look, tema }: { marca: Branding; look: Appearance; tema
   const rubros = p ? rubrosDePaleta(p) : RUBROS
   const claros = brandTokens(marca)
   const boton = p ? tonosPaleta(p, tema) : { boton: claros.primary, sobreBoton: claros.onPrimary }
-  const pieza = (r: keyof typeof rubros): CSSProperties => ({ background: tema === 'claro' ? rubros[r].solido : rubros[r].oscuro, color: rubros[r].texto, boxShadow: `inset 0 0 0 1px ${rubros[r].borde ?? 'transparent'}` })
+  const fijo = tonoDeTarjetas(look, marca)
+  const pieza = (r: keyof typeof rubros): CSSProperties => {
+    const t = fijo ?? rubros[r]
+    return { background: tema === 'claro' ? t.solido : t.oscuro, color: t.texto, boxShadow: `inset 0 0 0 1px ${t.borde ?? 'transparent'}` }
+  }
   return (
     <span className="flex min-w-0 overflow-hidden rounded-xl border border-line text-[0.625rem] leading-tight font-bold" style={{ background: s.fondo }} data-previa-paleta={tema}>
       <span className="flex w-6 shrink-0 flex-col items-center gap-1.5 py-2" style={{ background: menu.fondo, color: menu.tinta }}>

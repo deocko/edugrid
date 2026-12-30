@@ -269,7 +269,7 @@ body {
 .dark .rubro-pagos { --r: #1f4579; }
 .rubro-acceso { --r: #257b90; --r-on: #ffffff; --r-ink: #257b90; --r-ac: #35c5d9; --r-forma: #0a1322; }
 .rubro-sistema { --r: #4d6a8f; --r-on: #ffffff; --r-ink: #4d6a8f; --r-ac: #35c5d9; --r-forma: #0a1322; }
-/* Si la escuela eligió en Marca un color fijo para sus tarjetas, las franjas van en el tono oscuro de ese color. */
+/* Lo sólido dentro de una materia, en el tono oscuro de su color. El color fijo de las tarjetas (Marca) sale de lib/tarjetas.ts. */
 .subj-azul { --r: #0f4f9e; --r-on: #ffffff; --r-ink: #0f4f9e; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
 .subj-rojo { --r: #9b1c22; --r-on: #ffffff; --r-ink: #9b1c22; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
 .subj-verde { --r: #146b3c; --r-on: #ffffff; --r-ink: #146b3c; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
