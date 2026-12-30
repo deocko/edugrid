@@ -1,8 +1,8 @@
 // Marca de cada escuela: logo y colores. EDUGRID queda como «by EDUGRID».
 // Los colores que elige la escuela se ajustan solos para que el texto se lea bien (WCAG AA).
 import type { Branding } from '../data/types'
-import { contrast, ensureContrast, isHex, mix } from './color'
-import { cssRubros, tonosDeRubros } from './rubros'
+import { contrast, ensureContrast, isHex, mix } from './color.js'
+import { cssRubros, tonosDeRubros } from './rubros.js'
 
 export { contrast, ensureContrast, isHex, mix }
 
