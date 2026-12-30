@@ -304,10 +304,10 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
         <legend className="mb-2 text-sm font-bold text-heading">Madre, padre, tutora o tutor</legend>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="inline-flex min-h-11 items-center gap-2">
-            <input type="radio" name="gmode" checked={form.guardianMode === 'nuevo'} onChange={() => set('guardianMode', 'nuevo')} className="size-5 accent-[var(--c-primary)]" /> Registrar nuevo
+            <input type="radio" name="gmode" checked={form.guardianMode === 'nuevo'} onChange={() => set('guardianMode', 'nuevo')} className="size-5 accent-trazo" /> Registrar nuevo
           </label>
           <label className="inline-flex min-h-11 items-center gap-2">
-            <input type="radio" name="gmode" checked={form.guardianMode === 'existente'} onChange={() => set('guardianMode', 'existente')} className="size-5 accent-[var(--c-primary)]" /> Ya tiene registro (hermanas o hermanos)
+            <input type="radio" name="gmode" checked={form.guardianMode === 'existente'} onChange={() => set('guardianMode', 'existente')} className="size-5 accent-trazo" /> Ya tiene registro (hermanas o hermanos)
           </label>
         </div>
         {form.guardianMode === 'existente' ? (
@@ -335,7 +335,7 @@ function EnrollForm({ onDone }: { onDone: (s: Student, invitadas: ResultadoInvit
       </fieldset>
 
       <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
-        <input type="checkbox" checked={form.consent} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[var(--c-primary)]" />
+        <input type="checkbox" checked={form.consent} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-trazo" />
         <span>
           La madre, padre, tutora o tutor leyó el{' '}
           <Link to="/privacidad" className="font-semibold text-link underline" target="_blank">

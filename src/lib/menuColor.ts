@@ -5,6 +5,7 @@
 // Mensaje 97: el menú de abajo del celular tiene las mismas opciones, guardadas aparte (`menuAbajo`), y sus propios tonos.
 import { LOGO_CYAN, LOGO_NAVY } from '../brand/logoPaths'
 import type { Appearance, Branding } from '../data/types'
+import { paletaDe, tonosPaleta, type TonosPaleta } from './paletas'
 import { brandTokens, contrast, ensureContrast, isDefaultBranding, isHex, mix, navOscuro } from './branding'
 
 export type TemaMenu = 'claro' | 'oscuro'
@@ -32,10 +33,21 @@ export interface TonosMenu {
   placa: string
   placaEdugrid: string
   esquema: 'light' | 'dark'
+  /** Interruptores encendidos dentro del menú. Solo con una paleta (Mensaje 110); si no, van en el color principal. */
+  trazo?: string
 }
 
 const BLANCO = '#ffffff'
 const NADA = 'transparent'
+
+/** Fondo, tarjeta y texto con los que se ve una marca en cada tema (los de index.css si no usa una paleta). */
+export function superficiesDe(b: Branding, tema: TemaMenu) {
+  const p = paletaDe(b)
+  if (p) return tonosPaleta(p, tema)
+  return tema === 'claro'
+    ? { fondo: '#e6f4f7', superficie: '#f9fbfd', linea: '#d5e3e7', titulo: '#101d32', tinta: '#243247', apoyo: '#4b5b72' }
+    : { fondo: '#0a1322', superficie: '#101d32', linea: '#22344f', titulo: '#ffffff', tinta: '#e3e9f2', apoyo: '#a9b7ca' }
+}
 
 /** El color que aplica con la opción «Color propio»: el elegido o, si no hay, el principal de la escuela. */
 export function colorPropio(elegido: string | undefined, b: Branding): string {
@@ -43,21 +55,28 @@ export function colorPropio(elegido: string | undefined, b: Branding): string {
   return c.toLowerCase()
 }
 
-/** Avanza de `fondo` hacia `tinta` hasta separarse `min`:1 del fondo. */
-function borde(fondo: string, tinta: string, min = 3) {
-  let c = fondo
-  for (let i = 1; i <= 20 && contrast(c, fondo) < min; i++) c = mix(fondo, tinta, i * 0.05)
+/** Avanza de `desde` (el fondo, si no se dice otro color) hacia `tinta` hasta separarse `min`:1 del fondo. */
+function borde(fondo: string, tinta: string, min = 3, desde = fondo) {
+  let c = desde
+  for (let i = 1; i <= 20 && contrast(c, fondo) < min; i++) c = mix(desde, tinta, i * 0.05)
   return c
 }
 
-function claro(primario: string): TonosMenu {
+/** Mensaje 110: con una paleta, los dos sólidos de los menús (el oscuro y el claro) son los suyos. */
+const tonosClaros = (b: Branding): TonosPaleta | null => {
+  const p = paletaDe(b)
+  return p && tonosPaleta(p, 'claro')
+}
+const solidoOscuro = (b: Branding) => tonosClaros(b)?.nav ?? MENU_MARINO
+
+function claro(primario: string, p: TonosPaleta | null): TonosMenu {
   return {
-    fondo: MENU_CLARO,
-    tinta: '#243247',
-    fuerte: MENU_MARINO,
-    hover: '#e2f0f3',
-    linea: '#d5e3e7',
-    control: '#7b8798',
+    fondo: p?.superficie ?? MENU_CLARO,
+    tinta: p?.tinta ?? '#243247',
+    fuerte: p?.titulo ?? MENU_MARINO,
+    hover: p?.superficie2 ?? '#e2f0f3',
+    linea: p?.linea ?? '#d5e3e7',
+    control: p?.control ?? '#7b8798',
     aviso: primario,
     foco: primario,
     contorno: NADA,
@@ -86,9 +105,9 @@ function oscuro(fondo: string, tinta: string, marca: { primary: string; linkDark
   }
 }
 
-function propio(fondo: string, primario: string): TonosMenu {
+function propio(fondo: string, primario: string, marino = MENU_MARINO): TonosMenu {
   // El blanco o, si no llega a 4.5:1, el marino; en tonos medios, negro: uno de los dos extremos siempre alcanza.
-  const tinta = [BLANCO, MENU_MARINO].find((c) => contrast(c, fondo) >= 4.5) ?? '#000000'
+  const tinta = [BLANCO, marino].find((c) => contrast(c, fondo) >= 4.5) ?? '#000000'
   const clara = tinta === BLANCO
   // Bajo el cursor el fondo se aleja de la tinta (el texto gana contraste); en los extremos no hay a dónde y se acerca.
   const lejos = mix(fondo, clara ? '#000000' : BLANCO, 0.25)
@@ -113,11 +132,20 @@ function propio(fondo: string, primario: string): TonosMenu {
 }
 
 export function tonosMenu(look: Appearance, tema: TemaMenu, b: Branding): TonosMenu {
+  const m = tonosDelMenu(look, tema, b)
+  const p = paletaDe(b)
+  if (!p) return m
+  // En una paleta clara el botón casi no se separa del menú claro: la opción activa lleva contorno, como en los oscuros.
+  const contorno = contrast(tonosPaleta(p, tema).boton, m.fondo) < 3 ? m.fuerte : NADA
+  return { ...m, contorno, trazo: borde(m.fondo, m.esquema === 'dark' ? BLANCO : '#000000', 3.1, brandTokens(b).link) }
+}
+
+function tonosDelMenu(look: Appearance, tema: TemaMenu, b: Branding): TonosMenu {
   const t = brandTokens(b)
-  if (look.menuLateral === 'propio') return propio(colorPropio(look.menuColor, b), t.primary)
-  if ((look.menuLateral === 'tema') === (tema === 'claro')) return claro(t.primary)
+  if (look.menuLateral === 'propio') return propio(colorPropio(look.menuColor, b), t.primary, tonosClaros(b)?.titulo)
+  if ((look.menuLateral === 'tema') === (tema === 'claro')) return claro(t.link, tonosClaros(b))
   if (look.menuLateral === 'tema') return oscuro(isDefaultBranding(b) ? '#0d1829' : navOscuro(t.nav), '#dbe3ee', t, t.accentOnNav)
-  return oscuro(MENU_MARINO, '#e6ecf4', t, t.accentOnNav)
+  return oscuro(solidoOscuro(b), '#e6ecf4', t, t.accentOnNav)
 }
 
 /** Tonos del menú de abajo del celular (Mensaje 97). */
@@ -141,22 +169,23 @@ export interface TonosBarra {
  * texto, la clara del manual. Alcanza con cualquier color: si la barra lleva tinta blanca, el blanco ya da 4.5:1 sobre
  * ella; si no, es tan clara que el marino se separa más de 3:1.
  */
-function capsulaEn(fondo: string, barraOscura: boolean, acento: string): Pick<TonosBarra, 'capsula' | 'activo'> {
-  if (!barraOscura) return { capsula: MENU_MARINO, activo: MENU_CLARO }
-  const sirve = contrast(acento, fondo) >= 4.5 && contrast(acento, MENU_MARINO) >= 4.5
-  return { capsula: sirve ? acento : MENU_CLARO, activo: MENU_MARINO }
+function capsulaEn(fondo: string, barraOscura: boolean, acento: string, p: TonosPaleta | null): Pick<TonosBarra, 'capsula' | 'activo'> {
+  const [marino, claro] = [p?.titulo ?? MENU_MARINO, p?.superficie ?? MENU_CLARO]
+  if (!barraOscura) return { capsula: p && contrast(p.nav, fondo) >= 3 ? p.nav : marino, activo: claro }
+  const sirve = contrast(acento, fondo) >= 4.5 && contrast(acento, marino) >= 4.5
+  return { capsula: sirve ? acento : claro, activo: marino }
 }
 
 export function tonosBarra(look: Appearance, tema: TemaMenu, b: Branding): TonosBarra {
   const t = brandTokens(b)
   if (look.menuAbajo === 'propio') {
-    const m = propio(colorPropio(look.menuAbajoColor, b), t.primary)
-    return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, ...capsulaEn(m.fondo, m.esquema === 'dark', t.accentOnNav), linea: m.linea, foco: m.foco }
+    const m = propio(colorPropio(look.menuAbajoColor, b), t.primary, tonosClaros(b)?.titulo)
+    return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, ...capsulaEn(m.fondo, m.esquema === 'dark', t.accentOnNav, tonosClaros(b)), linea: m.linea, foco: m.foco }
   }
   // Solo hay dos sólidos, los del manual: el marino y el claro. «Contraste» y «Según el tema» los reparten al revés.
   const esClara = (look.menuAbajo === 'tema') === (tema === 'claro')
-  const m = esClara ? claro(t.primary) : oscuro(MENU_MARINO, '#e6ecf4', t, t.accentOnNav)
-  return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, ...capsulaEn(m.fondo, !esClara, ensureContrast(t.accentOnNav, MENU_MARINO, 4.5)), linea: m.linea, foco: m.foco }
+  const m = esClara ? claro(t.link, tonosClaros(b)) : oscuro(solidoOscuro(b), '#e6ecf4', t, t.accentOnNav)
+  return { fondo: m.fondo, tinta: m.tinta, fuerte: m.fuerte, ...capsulaEn(m.fondo, !esClara, ensureContrast(t.accentOnNav, solidoOscuro(b), 4.5), tonosClaros(b)), linea: m.linea, foco: m.foco }
 }
 
 export const varsBarra = (m: TonosBarra): Record<`--c-barra${string}`, string> => ({
@@ -184,6 +213,7 @@ export const varsMenu = (m: TonosMenu): Record<`--c-menu${string}`, string> => (
   '--c-menu-placa': m.placa,
   '--c-menu-placa-edugrid': m.placaEdugrid,
   '--c-menu-esquema': m.esquema,
+  ...(m.trazo ? { '--c-menu-trazo': m.trazo } : {}),
 })
 
 /** Los dos temas van juntos en la hoja: al cambiar de tema solo cambia la clase de <html> y no hay parpadeo. */

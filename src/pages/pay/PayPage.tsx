@@ -449,8 +449,8 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
               <ul className="space-y-2">
                 {pending.map((c) => (
                   <li key={c.id}>
-                    <label className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm ${charge?.id === c.id ? 'border-primary bg-info-bg/50' : 'border-line'}`}>
-                      <input type="radio" name="cargo" checked={charge?.id === c.id} onChange={() => setChargeId(c.id)} className="size-5 accent-[var(--c-primary)]" />
+                    <label className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm ${charge?.id === c.id ? 'border-trazo bg-info-bg/50' : 'border-line'}`}>
+                      <input type="radio" name="cargo" checked={charge?.id === c.id} onChange={() => setChargeId(c.id)} className="size-5 accent-trazo" />
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold text-heading">{c.description}</span>
                         <span className="text-xs text-muted">Vence {formatDate(c.dueDate)}{c.status === 'vencido' ? ' · vencido' : ''}</span>
@@ -478,8 +478,8 @@ function RegisterPayment({ initialStudent }: { initialStudent: string }) {
                 <legend className="mb-1 text-sm font-semibold text-heading">¿Cómo se cobró la tarjeta?</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {([['terminal', 'En terminal física', 'Clip, Mercado Pago Point u otra terminal de la escuela.'], ['en-linea', 'En línea (Conekta)', 'La familia pagó en la app con Conekta.']] as const).map(([v, t, d]) => (
-                    <label key={v} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2 text-sm ${canalTarjeta === v ? 'border-primary bg-info-bg/50' : 'border-line'}`}>
-                      <input type="radio" name="canal-tarjeta" value={v} checked={canalTarjeta === v} onChange={() => setCanalTarjeta(v)} className="mt-0.5 size-5 accent-[var(--c-primary)]" />
+                    <label key={v} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2 text-sm ${canalTarjeta === v ? 'border-trazo bg-info-bg/50' : 'border-line'}`}>
+                      <input type="radio" name="canal-tarjeta" value={v} checked={canalTarjeta === v} onChange={() => setCanalTarjeta(v)} className="mt-0.5 size-5 accent-trazo" />
                       <span><span className="block font-semibold text-heading">{t}</span><span className="text-xs text-muted">{d}</span></span>
                     </label>
                   ))}

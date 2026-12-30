@@ -9,7 +9,8 @@ const hexToRgb = (hex: string): RGB => {
 const rgbToHex = ([r, g, b]: RGB) => `#${[r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`
 export const isHex = (s: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s.trim())
 
-const lum = (hex: string) => {
+/** Luminancia relativa (WCAG), de 0 a 1. */
+export const luminancia = (hex: string) => {
   const [r, g, b] = hexToRgb(hex).map((v) => {
     const c = v / 255
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
@@ -17,7 +18,7 @@ const lum = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 export const contrast = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m) as [number, number]
+  const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m) as [number, number]
   return (x + 0.05) / (y + 0.05)
 }
 /** Mezcla a con b: t=0 deja a, t=1 da b. */
@@ -28,7 +29,7 @@ export const mix = (a: string, b: string, t: number) => {
 }
 /** Oscurece (o aclara) poco a poco hasta llegar al contraste pedido contra el fondo. */
 export function ensureContrast(color: string, bg: string, min: number) {
-  const toward = lum(bg) > 0.4 ? '#000000' : '#ffffff'
+  const toward = luminancia(bg) > 0.4 ? '#000000' : '#ffffff'
   let c = color
   for (let i = 1; i <= 20 && contrast(c, bg) < min; i++) c = mix(color, toward, i * 0.05)
   return c

@@ -17,6 +17,11 @@ export interface TonoRubro {
   acento: string
   /** Formas decorativas del fondo (al 16 %): nunca acercan el sólido al color del texto si eso lo baja de 4.5:1. */
   forma: string
+  /** Mensaje 110: línea de las tarjetas casi del color del fondo (solo con una paleta, que además pone
+   * el fondo de las etiquetas dentro de la tarjeta, `--r-tenue`, del lado que no le quita contraste al texto). */
+  borde?: string
+  /** Fondo tenue de sus etiquetas en modo oscuro; sin él, el 30 % del sólido (index.css). */
+  tenueOscuro?: string
 }
 
 const MARINO = '#101d32'
@@ -55,8 +60,8 @@ export function cssRubros(tonos: Record<Rubro, TonoRubro>): string {
   return Object.entries(tonos)
     .map(([r, t]) => {
       const de = r === 'inicio' ? [':root', '.dark'] : []
-      const cuerpo = `--r-on: ${t.texto}; --r-ink: ${t.tinta}; --r-ac: ${t.acento}; --r-forma: ${t.forma};`
-      return `${[...de.slice(0, 1), `.rubro-${r}`].join(', ')} { --r: ${t.solido}; ${cuerpo} }${t.oscuro === t.solido ? '' : `\n${[...de.slice(1), `.dark .rubro-${r}`].join(', ')} { --r: ${t.oscuro}; }`}`
+      const cuerpo = `--r-on: ${t.texto}; --r-ink: ${t.tinta}; --r-ac: ${t.acento}; --r-forma: ${t.forma};${t.borde ? ` --r-borde: ${t.borde}; --r-tenue: color-mix(in srgb, var(--r-forma) 20%, var(--r));` : ''}`
+      return `${[...de.slice(0, 1), `.rubro-${r}`].join(', ')} { --r: ${t.solido}; ${cuerpo} }${t.oscuro === t.solido && !t.tenueOscuro ? '' : `\n${[...de.slice(1), `.dark .rubro-${r}`].join(', ')} { --r: ${t.oscuro};${t.tenueOscuro ? ` --s-bg: ${t.tenueOscuro};` : ''} }`}`
     })
     .join('\n')
 }

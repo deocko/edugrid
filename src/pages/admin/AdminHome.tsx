@@ -82,7 +82,7 @@ export function AdminHome() {
                 <span className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-3">
                 <span className="font-semibold text-heading">{LEVEL_LABEL[b.level]}</span>
                 <span className="h-3 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-                  <span className="block h-full rounded-full bg-primary" style={{ width: `${(b.count / max) * 100}%` }} />
+                  <span className="block h-full rounded-full bg-trazo" style={{ width: `${(b.count / max) * 100}%` }} />
                 </span>
                 <span className="text-right font-bold text-heading">{b.count}</span>
                 </span>

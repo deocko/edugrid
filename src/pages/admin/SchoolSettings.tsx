@@ -11,7 +11,8 @@ import { Icon } from '../../components/Icon'
 import { appearanceOf, DEFAULT_APPEARANCE } from '../../lib/appearance'
 import { SUBJECT_COLORS } from '../../lib/subjects'
 import { DEFAULT_BRANDING, SCHOOL_PRESETS, brandTokens, brandingOf, contrast, isHex, logoToPng, type SchoolPreset } from '../../lib/branding'
-import { colorPropio, tonosBarra, tonosMenu, varsBarra, varsMenu, type TemaMenu } from '../../lib/menuColor'
+import { colorPropio, superficiesDe, tonosBarra, tonosMenu, varsBarra, varsMenu, type TemaMenu } from '../../lib/menuColor'
+import { PaletasMarca } from './PaletasMarca'
 import { useApp, useStore } from '../../state/context'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
@@ -23,6 +24,7 @@ export function SchoolSettings() {
       <PageHeader title="Configuración de la escuela" subtitle="El logo y los colores que ven todos los miembros." />
       <div className="space-y-4">
         <DireccionEscuela />
+        <PaletasMarca />
         <PresetPicker />
         <IdentityForm />
         <MenuForm cual="abajo" />
@@ -117,7 +119,7 @@ function PresetPicker() {
   return (
     <Card title="Prueba con otra escuela de ejemplo">
       <p className="mb-3 text-sm text-muted">EDUGRID se adapta a cada escuela que lo contrata. Elige una escuela ficticia para ver cómo cambia el encabezado, los colores y los documentos para toda la comunidad escolar.</p>
-      <ul className="grid gap-3 sm:grid-cols-3">
+      <ul className="grid gap-3 sm:grid-cols-3" data-escuelas-ejemplo>
         {SCHOOL_PRESETS.map((p) => (
           <li key={p.id}>
             <button
@@ -125,7 +127,7 @@ function PresetPicker() {
               onClick={() => void apply(p)}
               disabled={busy !== ''}
               aria-pressed={active(p)}
-              className={`flex h-full w-full flex-col items-start gap-3 rounded-2xl border-2 bg-surface p-4 text-left transition hover:border-link disabled:opacity-60 ${active(p) ? 'border-primary' : 'border-line'}`}
+              className={`flex h-full w-full flex-col items-start gap-3 rounded-2xl border-2 bg-surface p-4 text-left transition hover:border-link disabled:opacity-60 ${active(p) ? 'border-trazo' : 'border-line'}`}
             >
               <span className="flex h-12 items-center rounded-lg bg-white px-2">
                 {p.logoSvg ? <img src={p.logoSvg} alt="" className="h-10 max-w-[11rem] object-contain" /> : <Logo height={26} tone="color" />}
@@ -163,6 +165,7 @@ function IdentityForm() {
   }
 
   const t = brandTokens(draft)
+  const s = superficiesDe(draft, 'claro')
   const pick = async (f?: File) => {
     if (!f) return
     setError('')
@@ -213,25 +216,25 @@ function IdentityForm() {
 
         <div>
           <p className="mb-2 text-sm font-semibold text-heading">Así lo verán todos</p>
-          <div className="overflow-hidden rounded-2xl border border-line bg-[#e6f4f7] text-[#243247]" aria-label="Vista previa de la marca">
-            <div className="flex items-center gap-3 border-b border-[#d5e3e7] bg-[#f9fbfd] px-4 py-3">
+          <div className="overflow-hidden rounded-2xl border border-line" style={{ background: s.fondo, color: s.tinta }} aria-label="Vista previa de la marca">
+            <div className="flex items-center gap-3 border-b px-4 py-3" style={{ background: s.superficie, borderColor: s.linea }}>
               {draft.logo ? (
                 <span className="py-1"><img src={draft.logo} alt="" className="h-7 max-w-[9rem] object-contain" /></span>
               ) : (
                 <Logo height={22} tone="color" />
               )}
-              <span className="truncate text-sm font-semibold text-[#101d32]">{name || 'Tu escuela'}</span>
+              <span className="truncate text-sm font-semibold" style={{ color: s.titulo }}>{name || 'Tu escuela'}</span>
             </div>
             <div className="space-y-3 p-4">
-              <p className="text-sm font-bold" style={{ color: t.primary }}>Avisos</p>
-              <p className="text-lg font-bold text-[#101d32]">Junta de familias el viernes</p>
+              <p className="text-sm font-bold" style={{ color: t.link }}>Avisos</p>
+              <p className="text-lg font-bold" style={{ color: s.titulo }}>Junta de familias el viernes</p>
               <div className="flex flex-wrap gap-2">
-                <span className="rounded-xl px-4 py-2 text-sm font-semibold text-white" style={{ background: t.primary }}>Confirmar lectura</span>
-                <span className="rounded-xl border px-4 py-2 text-sm font-semibold" style={{ color: t.primary, borderColor: t.primary }}>Ver más</span>
+                <span className="rounded-xl px-4 py-2 text-sm font-semibold" style={{ background: t.primary, color: t.onPrimary }}>Confirmar lectura</span>
+                <span className="rounded-xl border px-4 py-2 text-sm font-semibold" style={{ color: t.link, borderColor: t.link }}>Ver más</span>
               </div>
               <span className="inline-block rounded-full px-2 py-0.5 text-xs font-bold text-[#101d32]" style={{ background: draft.accent }}>Nuevo</span>
             </div>
-            <div className="flex items-center justify-center gap-1.5 border-t border-[#d5e3e7] bg-[#f9fbfd] py-2 text-xs text-[#4b5b72]">
+            <div className="flex items-center justify-center gap-1.5 border-t py-2 text-xs" style={{ background: s.superficie, borderColor: s.linea, color: s.apoyo }}>
               {draft.logo ? (
                 <>
                   by <Logo height={12} tone="color" />
@@ -255,7 +258,7 @@ function IdentityForm() {
 }
 
 const OPCIONES_MENU: { value: Appearance['menuLateral']; label: string; detalle: string }[] = [
-  { value: 'contraste', label: 'Contraste', detalle: 'Azul marino en modo claro y claro en modo oscuro.' },
+  { value: 'contraste', label: 'Contraste', detalle: 'Oscuro en modo claro (azul marino en EDUGRID) y claro en modo oscuro.' },
   { value: 'tema', label: 'Según el tema', detalle: 'Claro en modo claro y oscuro en modo oscuro.' },
   { value: 'propio', label: 'Color propio', detalle: 'El color de tu escuela, igual en los dos modos.' },
 ]
@@ -373,13 +376,13 @@ function MenuForm({ cual }: { cual: CualMenu }) {
 /** Un celular en pequeño con el menú de abajo, con los mismos tonos que el de verdad, en el tema indicado. */
 function PreviaBarra({ tema, look }: { tema: TemaMenu; look: Appearance }) {
   const { db } = useApp()
-  const oscuro = tema === 'oscuro'
+  const s = superficiesDe(brandingOf(db.meta), tema)
   return (
     <figure className="m-0 min-w-0">
-      <div role="img" aria-label={`Menú de abajo en modo ${tema}`} data-previa-barra={tema} className={`rounded-2xl border border-line p-1.5 ${oscuro ? 'bg-[#0a1322]' : 'bg-[#e6f4f7]'}`}>
+      <div role="img" aria-label={`Menú de abajo en modo ${tema}`} data-previa-barra={tema} className="rounded-2xl border border-line p-1.5" style={{ background: s.fondo }}>
         <div className="space-y-1.5">
           {[0, 1, 2].map((i) => (
-            <span key={i} className={`block h-8 rounded-lg ${oscuro ? 'bg-[#101d32]' : 'bg-[#f9fbfd]'}`} />
+            <span key={i} className="block h-8 rounded-lg" style={{ background: s.superficie }} />
           ))}
         </div>
         <div className="zona-barra mt-3 flex items-center justify-between rounded-full border border-line bg-surface px-2.5 py-2 text-muted" style={varsBarra(tonosBarra(look, tema, brandingOf(db.meta))) as CSSProperties}>
@@ -399,10 +402,10 @@ function PreviaMenu({ tema, look }: { tema: TemaMenu; look: Appearance }) {
   const { db } = useApp()
   const marca = brandingOf(db.meta)
   const m = tonosMenu(look, tema, marca)
-  const oscuro = tema === 'oscuro'
+  const s = superficiesDe(marca, tema)
   return (
     <figure className="m-0 min-w-0">
-      <div role="img" aria-label={`Menú en modo ${tema}`} data-previa-menu={tema} className={`flex overflow-hidden rounded-2xl border border-line ${oscuro ? 'bg-[#0a1322]' : 'bg-[#e6f4f7]'}`}>
+      <div role="img" aria-label={`Menú en modo ${tema}`} data-previa-menu={tema} className="flex overflow-hidden rounded-2xl border border-line" style={{ background: s.fondo }}>
         <div className="zona-menu w-4/5 bg-menu p-2 text-menu-ink" style={varsMenu(m) as CSSProperties}>
           <LogoMenu height={16} logo={marca.logo} nombre="" />
           <p className="mt-1 truncate text-xs font-semibold text-menu-strong">{db.meta.school.shortName}</p>
@@ -415,7 +418,7 @@ function PreviaMenu({ tema, look }: { tema: TemaMenu; look: Appearance }) {
         </div>
         <div className="flex-1 space-y-1.5 p-1.5" aria-hidden="true">
           {[0, 1, 2].map((i) => (
-            <span key={i} className={`block h-6 rounded ${oscuro ? 'bg-[#101d32]' : 'bg-[#f9fbfd]'}`} />
+            <span key={i} className="block h-6 rounded" style={{ background: s.superficie }} />
           ))}
         </div>
       </div>
@@ -470,7 +473,7 @@ function SwatchGroup({ legend, value, special, onChange }: { legend: string; val
               {o.value === 'blanco' ? (
                 <span aria-hidden="true" className="size-5 rounded-full border border-line bg-white dark:bg-surface" />
               ) : (
-                <span aria-hidden="true" className="size-5 rounded-full bg-[conic-gradient(#1769d2_0_25%,#35c5d9_0_50%,#101d32_0_75%,#1e5d71_0)]" />
+                <span aria-hidden="true" className="size-5 rounded-full bg-[conic-gradient(var(--c-primary)_0_25%,var(--c-brand-accent,#35c5d9)_0_50%,var(--c-brand-navy,#101d32)_0_75%,var(--c-link)_0)]" />
               )}
               {o.label}
               {on && <Icon name="check" size={16} />}

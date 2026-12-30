@@ -222,7 +222,7 @@ function EditorRol({ rol, onListo }: { rol: StaffRole | null; onListo: (mensaje:
         <legend className="mb-2 text-sm font-semibold text-heading">Plantilla</legend>
         <div className="grid gap-2">
           {PLANTILLAS_ORDEN.map((p) => (
-            <label key={p} className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${plantilla === p ? 'border-primary bg-surface-2' : 'border-line'}`}>
+            <label key={p} className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${plantilla === p ? 'border-trazo bg-surface-2' : 'border-line'}`}>
               <input type="radio" name="plantilla" value={p} checked={plantilla === p} onChange={() => elegir(p)} className="mt-1" />
               <span>
                 <span className="block font-semibold text-heading">{PLANTILLAS[p].nombre}</span>

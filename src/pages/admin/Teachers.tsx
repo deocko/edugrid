@@ -214,7 +214,7 @@ function TeacherForm({ teacher, onDone }: { teacher: Teacher | null; onDone: (in
                       return (
                         <li key={m.id}>
                           <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-surface-2">
-                            <input type="checkbox" checked={elegida} onChange={() => toggleMateria(m.id)} className="size-5 shrink-0 accent-[var(--c-primary)]" />
+                            <input type="checkbox" checked={elegida} onChange={() => toggleMateria(m.id)} className="size-5 shrink-0 accent-trazo" />
                             <span className="min-w-0">
                               <span className="font-semibold text-heading">{m.name}</span>
                               {nueva && <span className="block text-xs text-muted">{libres ? `Se asignará en ${plural(libres, 'grupo', 'grupos')} sin docente de ${m.name}.` : 'Todos los grupos ya tienen docente de esta materia: queda en su ficha y la asignas por grupo.'}</span>}

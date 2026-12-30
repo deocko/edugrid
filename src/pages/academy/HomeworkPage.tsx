@@ -31,7 +31,7 @@ export function FormatosEntrega({ value, onChange }: { value: FormatoEntrega[]; 
       <div className="grid grid-cols-2 gap-1">
         {FORMATOS.map((f) => (
           <label key={f} className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" className="size-5 accent-primary" checked={value.includes(f)} onChange={(e) => onChange(e.target.checked ? [...value, f] : value.filter((x) => x !== f))} />
+            <input type="checkbox" className="size-5 accent-trazo" checked={value.includes(f)} onChange={(e) => onChange(e.target.checked ? [...value, f] : value.filter((x) => x !== f))} />
             {NOMBRE_FORMATO[f]}
           </label>
         ))}

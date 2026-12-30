@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { brandCss, brandingOf, brandTokens } from '../lib/branding'
+import { paletaDe } from '../lib/paletas'
 import { appearanceOf } from '../lib/appearance'
 import { menuCss } from '../lib/menuColor'
 import { useStore } from '../state/context'
@@ -14,8 +15,12 @@ const useMeta = (): Meta | null => useStore().db?.meta ?? null
 export function BrandStyle() {
   const meta = useMeta()
   // La administración de la plataforma (Mensaje 29) no es de ninguna escuela: siempre con la paleta de EDUGRID.
-  const plataforma = useLocation().pathname.startsWith('/plataforma')
-  const b = brandingOf(plataforma ? {} : (meta ?? {}))
+  // Mensaje 110: el sitio público tampoco toma la paleta que alguien probó en la demo; sus pantallas de acceso, sí.
+  const { session } = useStore()
+  const { pathname } = useLocation()
+  const guardada = brandingOf(meta ?? {})
+  const ajena = pathname.startsWith('/plataforma') || (!session && pathname !== '/demo' && !!paletaDe(guardada))
+  const b = ajena ? brandingOf({}) : guardada
   const css = brandCss(b)
   const shortName = meta?.school.shortName ?? ''
   const logo = !!b.logo

@@ -38,7 +38,7 @@ export function Button({ variant = 'primario', icon, children, className = '', .
  */
 export function FilePickButton({ variant = 'secundario', icon, children, accept, capture, disabled, onFile, className = '' }: { variant?: Variant; icon?: IconName; children: ReactNode; accept: string; capture?: 'user' | 'environment'; disabled?: boolean; onFile: (file: File) => void; className?: string }) {
   return (
-    <label className={`${BASE} ${VARIANT[variant]} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${disabled ? 'pointer-events-none opacity-60' : ''} ${className}`}>
+    <label className={`${BASE} ${VARIANT[variant]} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-trazo ${disabled ? 'pointer-events-none opacity-60' : ''} ${className}`}>
       {icon && <Icon name={icon} size={18} />}
       {children}
       <input
@@ -343,7 +343,7 @@ export function Stat({
   return <div {...pieza} className={box}>{body}</div>
 }
 
-const FIELD = 'block w-full min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted focus:border-primary'
+const FIELD = 'block w-full min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-ink placeholder:text-muted focus:border-trazo'
 
 export function Field({ label, hint, children, id }: { label: string; hint?: string; children: (id: string) => ReactNode; id?: string }) {
   const auto = useId()
@@ -494,13 +494,13 @@ export function Switch({
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={`group relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
-          checked ? 'border-primary bg-primary' : 'border-muted bg-surface-2'
+          checked ? 'border-trazo bg-trazo' : 'border-muted bg-surface-2'
         }`}
       >
         <span
           aria-hidden="true"
           className={`inline-flex items-center justify-center rounded-full shadow-sm transition-all duration-200 motion-reduce:transition-none ${
-            checked ? 'size-5 translate-x-[1.375rem] bg-white text-primary' : `translate-x-1 ${icons || knob ? 'size-5 bg-muted text-surface' : 'size-4 bg-muted'}`
+            checked ? 'size-5 translate-x-[1.375rem] bg-white text-trazo' : `translate-x-1 ${icons || knob ? 'size-5 bg-muted text-surface' : 'size-4 bg-muted'}`
           }`}
         >
           {icons && <Icon name={checked ? icons.on : icons.off} size={13} />}

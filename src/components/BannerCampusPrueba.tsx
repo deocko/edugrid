@@ -52,7 +52,7 @@ export function BannerCampusPrueba({ siempre = false }: { siempre?: boolean }) {
         )}
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface" aria-hidden="true">
-        <div className={`h-full rounded-full ${vencida ? 'bg-danger' : 'bg-primary'}`} style={{ width: `${progreso * 100}%` }} />
+        <div className={`h-full rounded-full ${vencida ? 'bg-danger' : 'bg-trazo'}`} style={{ width: `${progreso * 100}%` }} />
       </div>
     </div>
   )

@@ -78,7 +78,7 @@ export function InstalarApp() {
           type="button"
           onClick={() => cerrar()}
           aria-label="Cerrar: no mostrar en 7 días"
-          className="-mt-1 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-bg hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="-mt-1 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-bg hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trazo"
         >
           <X size={20} aria-hidden />
         </button>
@@ -89,7 +89,7 @@ export function InstalarApp() {
           onClick={() => void tocarInstalar()}
           disabled={instalando}
           aria-label="Instalar EDUGRID"
-          className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+          className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trazo disabled:opacity-60"
         >
           {instalando ? 'Abriendo…' : 'Instalar'}
         </button>

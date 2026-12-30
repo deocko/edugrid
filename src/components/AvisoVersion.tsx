@@ -24,7 +24,7 @@ export function AvisoVersion() {
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="shrink-0 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="shrink-0 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trazo"
       >
         {en ? 'Reload' : 'Recargar'}
       </button>

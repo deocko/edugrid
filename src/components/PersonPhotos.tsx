@@ -129,7 +129,7 @@ export function PersonPhotos({ table, id, name, photo = null, profilePhoto = nul
       </div>
       <div className="mt-2 flex justify-center gap-1.5" aria-hidden="true">
         {slides.map((s, i) => (
-          <span key={s.key} className={`h-1.5 rounded-full transition-all ${slide === i ? 'w-5 bg-primary' : 'w-1.5 bg-line'}`} />
+          <span key={s.key} className={`h-1.5 rounded-full transition-all ${slide === i ? 'w-5 bg-trazo' : 'w-1.5 bg-line'}`} />
         ))}
       </div>
       {slide === 0 && <p className="mt-1 text-center text-xs text-muted">Desliza para ver la foto institucional.</p>}

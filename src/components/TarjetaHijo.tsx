@@ -25,7 +25,7 @@ const ESTADO: Record<AttendanceStatus | 'sinRegistro', { caja: string; texto: st
 }
 
 const INTERIOR = 'flex h-full items-center gap-3 rounded-2xl border p-3 text-ink no-underline transition'
-const TOCABLE = 'hover:border-primary hover:shadow-sm'
+const TOCABLE = 'hover:border-trazo hover:shadow-sm'
 
 interface Props {
   alumno: Student

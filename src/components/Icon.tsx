@@ -166,7 +166,7 @@ export type IconName = keyof typeof ICONS
 const MINIMO_DISENO = 18
 /** Son señales de la interfaz (una palomita, el botón del menú, mostrar la contraseña): su dibujo con diseño solo se usa en `IconoCaja`. */
 const SENALES: IconName[] = ['check', 'menu', 'ojo']
-const TONO = { 1: 'var(--i1, currentColor)', 2: 'var(--i2, color-mix(in srgb, currentColor 55%, var(--i3, var(--c-surface))))', 3: 'var(--i3, var(--c-surface))', 4: 'var(--i4, #101d32)' } as const
+const TONO = { 1: 'var(--i1, currentColor)', 2: 'var(--i2, color-mix(in srgb, currentColor 55%, var(--i3, var(--c-surface))))', 3: 'var(--i3, var(--c-surface))', 4: 'var(--i4, var(--c-tinta-clara, #101d32))' } as const
 
 export function Icon({ name, size = 20, className = '', label, diseno }: { name: IconName; size?: number; className?: string; label?: string; diseno?: boolean }) {
   const a11y = { role: label ? 'img' : undefined, 'aria-hidden': label ? undefined : true, 'aria-label': label } as const
