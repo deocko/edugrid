@@ -4,7 +4,7 @@
 //       se toca mide al menos 44 px y tiene nombre, el texto cumple 4.5:1 y no hay desbordes a lo ancho;
 //   (b) cada enlace de la pantalla abre algo que el perfil sí puede ver (nunca «No encontramos…», sin acceso ni en blanco);
 //   (c) las tarjetas de tareas, avisos, grupos, pagos, alumnado y cursos abren justo eso (el título está en la tarjeta) y
-//       «Volver», el atrás del navegador y el teclado regresan al mismo punto;
+//       el atrás del navegador y el teclado regresan al mismo punto;
 //   (d) filtros, pestañas y ventanas: se conservan al volver, y «atrás» con una ventana abierta solo la cierra.
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
@@ -159,12 +159,12 @@ async function recorrer({ page, et, role }) {
 }
 
 const NORMAL = (s) => s.replace(/\s+/g, ' ').trim()
-/** (c): toca la tarjeta, comprueba el destino y regresa de las tres formas al mismo punto. */
+/** (c): toca la tarjeta, comprueba el destino y regresa con el atrás del navegador al mismo punto, con ratón y con teclado. */
 async function abrirYVolver({ page, et }, origen, selector, destino, { titulo = true } = {}) {
   await ir(page, origen)
   const tarjeta = page.locator(`#contenido ${selector}`).first()
   await tarjeta.waitFor()
-  const formas = ['volver', 'atrás', 'teclado']
+  const formas = ['atrás', 'teclado']
   for (const forma of formas) {
     await tarjeta.scrollIntoViewIfNeeded()
     await page.evaluate((s) => document.querySelector(`#contenido ${s}`).scrollIntoView({ block: 'center' }), selector)
@@ -185,12 +185,8 @@ async function abrirYVolver({ page, et }, origen, selector, destino, { titulo = 
     const h1 = NORMAL(await page.locator('#contenido h1').first().innerText())
     if (titulo && !NORMAL(texto).includes(h1)) falla(`${et}: ${origen}: la tarjeta «${NORMAL(texto).slice(0, 60)}» abre «${h1}»`)
     if ((await page.evaluate(() => scrollY)) > 2) falla(`${et}: ${llego} no empieza arriba`)
-    if (forma === 'atrás') await page.goBack()
-    else if (forma === 'volver') await page.locator('[data-volver]').click()
-    else {
-      await page.locator('[data-volver]').focus()
-      await page.keyboard.press('Enter')
-    }
+    if (await page.locator('[data-volver]').count()) falla(`${et}: ${llego} tiene «Volver» (Mensaje 106)`)
+    await page.goBack()
     await page.waitForFunction((r) => location.hash === `#${r}`, ruta).catch(async () => falla(`${et}: «${forma}» desde ${llego} no regresa a ${ruta} sino a ${await rutaDe(page)}`))
     await lista(page)
     await page.waitForFunction((y) => Math.abs(scrollY - y) <= 4, antes, { timeout: 4000 }).catch(async () => falla(`${et}: ${ruta} no conserva la posición con «${forma}» (${antes} → ${await page.evaluate(() => scrollY)})`))
@@ -259,7 +255,6 @@ async function contexto(s) {
     await page.locator('#contenido tbody a').nth(3).click()
     await page.waitForFunction(() => location.hash.startsWith('#/alumnos/'))
     await lista(page)
-    if (!/Volver a Alumnado/.test(await page.locator('[data-volver]').innerText())) falla(`${et}: el expediente no dice «Volver a Alumnado»`)
     await page.goBack()
     await lista(page)
     if ((await page.locator('#contenido').getByLabel('Buscar', { exact: true }).inputValue()) !== 'a' || (await page.getByLabel('Nivel').inputValue()) !== nivel || (await page.locator('#contenido tbody tr').count()) !== n) falla(`${et}: Alumnado no conserva los filtros al volver`)
@@ -304,14 +299,14 @@ async function contexto(s) {
       await page.waitForFunction(() => !document.querySelector('[data-menu-cajon][open]')).catch(() => falla(`${et}: «atrás» no cierra el menú`))
       if ((await rutaDe(page)) !== '/alumno/horario') falla(`${et}: «atrás» con el menú abierto salió de la pantalla`)
     }
-    // Abierta por una liga, sin pantalla anterior: «Volver» lleva a su sección.
+    // Abierta por una liga, sin pantalla anterior: el menú lleva a su sección.
     await ir(page, '/alumno/tareas')
     const liga = await page.locator('#contenido [data-tarjeta*="/tarea"]').first().getAttribute('data-tarjeta')
     const otra = await s.ctx.newPage()
     await otra.goto(`${BASE}#${liga}`)
     await lista(otra)
-    await otra.locator('[data-volver]').click()
-    await otra.waitForFunction(() => !location.hash.includes('/tarea/') && !/\/tareas\/./.test(location.hash)).catch(() => falla(`${et}: «Volver» sin pantalla anterior no lleva a su sección`))
+    await otra.locator('a[href="#/alumno/tareas"]:visible').first().click()
+    await otra.waitForFunction(() => location.hash === '#/alumno/tareas').catch(() => falla(`${et}: el menú no lleva a la sección de una tarea abierta por su liga`))
     await lista(otra)
     await otra.close()
   }

@@ -1,12 +1,12 @@
 import { useParams, useSearchParams } from 'react-router'
 import { TareaConEntrega } from '../../components/EntregaTarea'
 import { SubjectTag } from '../../components/Subject'
-import { Badge, Card, EmptyState, LinkButton, PageHeader } from '../../components/ui'
+import { Badge, Card, EmptyState, LinkButton, PageHeader, TituloCompleto } from '../../components/ui'
 import type { Homework, Student } from '../../data/types'
 import { alumnosDeLaSesion, cursosVisibles, docenteDelCurso, estadoCampus, rutaCurso } from '../../lib/campus'
 import { rutaSuperior } from '../../lib/destinos'
 import { entregasDe, formatosDe, NOMBRE_FORMATO } from '../../lib/entregas'
-import { tituloLargo, formatDate, todayISO } from '../../lib/format'
+import { formatDate, todayISO } from '../../lib/format'
 import { puedeVer } from '../../lib/roles'
 import { formatScore, groupLabel, levelOfGroup, teacherName } from '../../lib/scope'
 import { useApp } from '../../state/context'
@@ -48,8 +48,8 @@ export function TareaPage() {
   return (
     <div data-tarea-detalle={tarea.id}>
       <PageHeader title={tarea.title} subtitle={`${hermanos ? `Tarea de ${alumno.firstName} · ` : ''}Entregar el ${formatDate(tarea.dueDate)}`} dato />
+      <TituloCompleto>{tarea.title}</TituloCompleto>
       <div className="space-y-4">
-        {tituloLargo(tarea.title) && <p className="font-bold text-heading">{tarea.title}</p>}
         <Card title={personal ? 'De qué trata' : undefined}>
           {personal || !alumno ? <DatosDeLaTarea tarea={tarea} conEntregas={!permisos || puedeVer(permisos, 'tareas')} /> : <TareaDelAlumno tarea={tarea} alumno={alumno} />}
           {curso && (

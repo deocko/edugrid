@@ -1,7 +1,7 @@
 // Mensaje 86 — volver siempre a donde estabas.
 // Cada entrada del historial (location.key) recuerda, solo en memoria de esta pestaña, la posición de
-// desplazamiento, los filtros y pestañas de la pantalla, y la tarjeta que se tocó. Al regresar (botón «Volver»,
-// atrás del navegador o gesto del celular) la pantalla vuelve igual. Nada se guarda en el dispositivo.
+// desplazamiento, los filtros y pestañas de la pantalla, y la tarjeta que se tocó. Al regresar (atrás del
+// navegador o gesto del celular) la pantalla vuelve igual. Nada se guarda en el dispositivo.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 
@@ -14,8 +14,6 @@ interface Recuerdo {
 
 const MAXIMO = 60
 const memoria = new Map<string, Recuerdo>()
-/** Nombre de la pantalla en cada lugar del historial, para decir «Volver a …». */
-const nombres = new Map<number, string>()
 let duenio = ''
 
 export function recuerdoDe(key: string): Recuerdo {
@@ -33,22 +31,12 @@ export function recordarPara(usuario: string) {
   if (duenio === usuario) return
   duenio = usuario
   memoria.clear()
-  nombres.clear()
 }
 
 /** Lugar de la pantalla actual en el historial de la app (null si se llegó escribiendo la dirección). */
 export const lugarActual = (): number | null => {
   const idx = (window.history.state as { idx?: unknown } | null)?.idx
   return typeof idx === 'number' ? idx : null
-}
-
-export const nombrarPantalla = (nombre: string) => {
-  const i = lugarActual()
-  if (i !== null) nombres.set(i, nombre)
-}
-export const nombreAnterior = (): string | undefined => {
-  const i = lugarActual()
-  return i ? nombres.get(i - 1) : undefined
 }
 
 /**
@@ -115,7 +103,7 @@ if (typeof window !== 'undefined')
     'popstate',
     (e) => {
       // Dirección escrita a mano o liga «#/…»: el navegador agrega el paso sin numerarlo; se numera antes de que el
-      // enrutador lo lea, para que «Volver» y lo recordado funcionen igual.
+      // enrutador lo lea, para que el atrás y lo recordado funcionen igual.
       if (lugarActual() === null)
         window.history.replaceState({ usr: null, key: Math.random().toString(36).slice(2, 10), idx: (lugar ?? 0) + 1 }, '')
       if (regresando) {
@@ -158,18 +146,13 @@ const ESPERA_ALTO = 3000
  * Para el marco de la app: al abrir una pantalla se empieza arriba; al regresar, en el punto donde se quedó. Cambiar
  * una pestaña o un filtro de la misma pantalla no mueve la página.
  */
-export function useDesplazamiento(nombreInicio: string | null) {
+export function useDesplazamiento() {
   const { key, pathname } = useLocation()
   const tipo = useNavigationType()
   const rutaAntes = useRef<string | null>(null)
   useLayoutEffect(() => {
-    const i = lugarActual()
-    fijarLugar(i)
-    if (i !== null) {
-      if (nombreInicio) nombres.set(i, nombreInicio)
-      else if (tipo !== 'POP') nombres.delete(i)
-    }
-  }, [key, tipo, nombreInicio])
+    fijarLugar(lugarActual())
+  }, [key])
   useEffect(() => () => fijarLugar(null), [])
   useLayoutEffect(() => {
     const mismaPantalla = rutaAntes.current === pathname

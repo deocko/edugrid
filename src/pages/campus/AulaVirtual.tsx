@@ -3,7 +3,7 @@
 // Acceso cerrado: solo con la cuenta de EDUGRID de la escuela; en la demo pública no hay campus.
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { Badge, Button, Card, EmptyState, Field, FilePickButton, Input, LinkButton, Notice, PageHeader, Select, Tabs, Textarea, type Tone } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, FilePickButton, Input, LinkButton, Notice, PageHeader, Select, Tabs, Textarea, type Tone, TituloCompleto } from '../../components/ui'
 import { Icon } from '../../components/Icon'
 import { SubjectTag } from '../../components/Subject'
 import { DateInput } from '../../components/DateInput'
@@ -35,7 +35,7 @@ import {
 import { useCampus } from '../../lib/campusCliente'
 import { entregasDe, FORMATOS, NOMBRE_FORMATO } from '../../lib/entregas'
 import { formatoTamano } from '../../lib/entregasCliente'
-import { tituloLargo, formatDate, nowISO, plural, todayISO, uid } from '../../lib/format'
+import { formatDate, nowISO, plural, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, levelOfGroup, studentName, subjectName, teacherName } from '../../lib/scope'
 import { useApp, useStore } from '../../state/context'
 import { BannerIA } from '../../components/BannerIA'
@@ -276,7 +276,7 @@ function DetalleCurso() {
       <AvisoCampusDemo />
       <AvisoCampusSoloLectura />
       {!curso.name.includes(subjectName(db, curso.subjectId)) && <p className="mb-2 text-sm font-semibold text-muted">Materia: {subjectName(db, curso.subjectId)}</p>}
-      {tituloLargo(curso.name) && <p className="mb-2 font-bold text-heading">{curso.name}</p>}
+      <TituloCompleto>{curso.name}</TituloCompleto>
       {curso.description && <p className="mb-4 whitespace-pre-wrap text-ink">{curso.description}</p>}
       {session.role === 'familia' && (
         <div className="mb-4 grid gap-3">

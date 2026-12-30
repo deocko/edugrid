@@ -575,10 +575,10 @@ html.modo-sencillo [data-marco] .tarjeta-tocable {
 }
 /*
   Mensaje 100 — tarjeta principal (PageHeader): una sola altura, 208 px, en móvil, tableta y web, en todos los perfiles y
-  rubros, vista completa y modo sencillo. Va en rem para crecer con la letra que cada persona elige en accesibilidad: ahí
+  rubros, vista completa y modo sencillo (Mensaje 106: en el celular, 104 px). Va en rem para crecer con la letra que cada persona elige en accesibilidad: ahí
   sube igual en todas las pantallas y el apoyo gana un renglón. En modo sencillo la raíz es 12.5 % mayor y se compensa.
   Mensaje 102 — el título usa una sola medida, «Título 2» del manual de identidad (20/26, negrita), en todos los anchos y
-  en las dos vistas. En móvil, ícono arriba y texto abajo; desde 640 px, texto e ícono centrados.
+  en las dos vistas. En móvil, ícono a la izquierda del texto; desde 640 px, a la derecha.
 */
 :root {
   --alto-principal: 13rem;
@@ -601,15 +601,9 @@ html.modo-sencillo:is(.a11y-letra-grande, .a11y-letra-muy-grande) {
   height: var(--alto-principal);
   padding-block: 16px;
 }
-/* Reserva el lugar del apoyo (dos renglones en móvil, uno desde 640 px): el título empieza siempre en el mismo punto. */
+/* Desde 640 px reserva un renglón de apoyo (en el celular, el texto va centrado con su ícono): el título empieza en el mismo punto aunque la pantalla no lleve apoyo. */
 .tarjeta-texto {
-  --reserva-apoyo: 2;
-  min-height: calc(var(--titulo-principal) * 1.3 + 0.25rem + var(--reserva-apoyo) * 1.25rem);
-}
-@media (min-width: 640px) {
-  .tarjeta-texto {
-    --reserva-apoyo: 1;
-  }
+  min-height: calc(var(--titulo-principal) * 1.3 + 1.5rem);
 }
 .tarjeta-titulo,
 .tarjeta-apoyo {
@@ -627,6 +621,44 @@ html.modo-sencillo:is(.a11y-letra-grande, .a11y-letra-muy-grande) {
   -webkit-line-clamp: var(--renglones-apoyo);
   font-size: 0.875rem;
   line-height: 1.4286;
+}
+/*
+  Mensaje 106 — en el celular la tarjeta mide la mitad: 104 px. Caben siempre dos renglones de título y dos de apoyo;
+  los nombres más largos se recortan con «…» y se repiten completos abajo. Con la letra grande crece igual en todas.
+*/
+@media (max-width: 639.98px) {
+  :root {
+    --alto-principal: 6.5rem;
+  }
+  html:is(.a11y-letra-grande, .a11y-letra-muy-grande) {
+    --alto-principal: 8.5rem;
+  }
+  html.modo-sencillo {
+    --alto-principal: calc(6.5rem / 1.125);
+  }
+  html.modo-sencillo:is(.a11y-letra-grande, .a11y-letra-muy-grande) {
+    --alto-principal: 8.5rem;
+  }
+  .tarjeta-principal {
+    padding-block: 8px;
+  }
+  .tarjeta-texto {
+    min-height: 0;
+  }
+  .tarjeta-titulo {
+    -webkit-line-clamp: 2;
+  }
+  .tarjeta-apoyo {
+    margin-top: 0;
+    line-height: 1.2857;
+  }
+  .tarjeta-apoyo > * {
+    line-height: 1;
+  }
+  /* Mismo tamaño real que en la vista completa (14/18): así caben los dos renglones. */
+  html.modo-sencillo:not(.a11y-letra-grande, .a11y-letra-muy-grande) .tarjeta-apoyo {
+    font-size: calc(0.875rem / 1.125);
+  }
 }
 /* Una etiqueta dentro del apoyo (DEMO, el estado de un cargo) no estira su renglón. */
 .tarjeta-apoyo > * {
@@ -697,25 +729,6 @@ html.modo-sencillo .accesos :is(a, button, label):is(.accesos > *, .accesos > .c
   .accesos[data-cinco] :is(a, button, label):is(.accesos > *, .accesos > .contents > *, .accesos > .contents > .contents > *) {
     flex-basis: 30%;
     max-width: none;
-  }
-}
-/* Renglón de «Volver»: mide lo mismo en todas las pantallas (en el inicio queda reservado), así la tarjeta principal
-   empieza siempre en el mismo punto. */
-.renglon-volver {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  height: 44px;
-  margin-bottom: 4px;
-}
-html.modo-sencillo .renglon-volver {
-  height: 56px;
-  margin-bottom: 8px;
-}
-@media print {
-  .renglon-volver {
-    display: none;
   }
 }
 html.modo-sencillo [data-logo-inicio] {

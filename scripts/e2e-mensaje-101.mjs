@@ -84,7 +84,8 @@ const igual = (a, b) => [...a].sort().join() === [...b].sort().join()
 
 async function cuidar(page, et, foto) {
   const alto = await page.locator('#contenido [data-tarjeta-principal]').evaluate((e) => e.getBoundingClientRect().height)
-  if (alto !== 208) falla(`${et}: la tarjeta principal mide ${alto} px y no 208`)
+  const debe = page.viewportSize().width < 640 ? 104 : 208
+  if (Math.abs(alto - debe) > 0.05) falla(`${et}: la tarjeta principal mide ${alto} px y no ${debe}`)
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   if (sobra > 0) falla(`${et}: se desborda ${sobra} px a lo ancho`)
   for (const x of await medir(page)) falla(`${et}: contraste ${x.contraste}:1 en ${x.tipo} «${x.texto}» (${x.fg} sobre ${x.bg})`)

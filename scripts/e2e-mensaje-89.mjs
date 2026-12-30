@@ -4,7 +4,7 @@
 //       de la demo está solo al pie, con su liga, legible y sin que lo tape la barra de abajo;
 //   (b) «Campus virtual» en «Más»/«Configuración» (y «Mi perfil») activa y desactiva sin cambiar de pantalla, con mouse y
 //       teclado, el lector de pantalla recibe su estado, se recuerda al recargar y con otro perfil;
-//   (c) «Abrir el campus» solo existe con el campus activado, abre el aula y «Volver» regresa a las opciones;
+//   (c) «Abrir el campus» solo existe con el campus activado, abre el aula y el atrás del navegador regresa a las opciones;
 //   (d) el encabezado y la barra de abajo no se mueven ni cambian mientras carga la página.
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
@@ -191,7 +191,7 @@ async function recorrido(role, ancho, tema) {
       await abrirCampus.click()
       await page.locator('[data-aula-virtual] [data-curso]').first().waitFor()
       if ((await rutaDe(page)) !== AULA) falla(`${e}: «Abrir el campus» abre ${await rutaDe(page)}`)
-      await page.locator('[data-volver]').click()
+      await page.goBack()
       await page.waitForFunction((r) => location.hash === `#${r}`, OPCIONES[role])
       await lista(page)
 

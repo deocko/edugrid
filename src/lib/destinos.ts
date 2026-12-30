@@ -67,7 +67,7 @@ export function rutaPago(db: Pick<Database, 'paymentReceipts'>, pago: Pick<Payme
   return recibo ? `/pagos/recibo/${recibo.id}` : `/pagos/estado/${pago.studentId}`
 }
 
-/** Pantalla de la que cuelga cada detalle: a dónde lleva «Volver» cuando no hay pantalla anterior (se abrió por una liga). */
+/** Pantalla de la que cuelga cada detalle: la que queda atrás cuando se abrió por una liga. */
 export function rutaSuperior(quien: Quien, pathname: string): string {
   const pagos = quien.role === 'admin' ? '/pagos' : `/${quien.role}/pagos`
   const reglas: [RegExp, (m: RegExpMatchArray) => string][] = [

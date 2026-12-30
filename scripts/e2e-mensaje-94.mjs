@@ -2,8 +2,7 @@
 // perfil, vista completa y modo sencillo, a 390 px y en escritorio, claro y oscuro, en todas las pantallas del menú:
 //   (a) ninguna etiqueta de módulo se ve y la pantalla se titula sola (un h1 visible);
 //   (b) el lector de pantalla sigue oyendo el módulo, y la pestaña conserva su título;
-//   (c) no queda hueco: la tarjeta empieza justo debajo de «Volver» o, en el inicio, del renglón
-//       reservado para «Volver» (Mensaje 100: la tarjeta empieza en el mismo punto en todas las pantallas).
+//   (c) no queda hueco: la tarjeta empieza justo debajo del encabezado de la app, en el mismo punto en todas las pantallas (Mensajes 100 y 106).
 // Uso:
 //   npm run build && npx vite preview --port 4186 &
 //   QA_URL=http://localhost:4186/ node scripts/e2e-mensaje-94.mjs            (QA_CANAL=chrome usa el Chrome instalado)
@@ -31,8 +30,8 @@ const MODULO = {
   '/pagos': 'EDUGRID Pay', '/familia/pagos': 'EDUGRID Pay', '/alumno/pagos': 'EDUGRID Pay',
   '/avisos': 'EDUGRID Connect', '/familia/chat': 'EDUGRID Connect', '/docente/chat': 'EDUGRID Connect',
 }
-/** Máximo entre la tarjeta y lo que tiene arriba: los márgenes del marco (20 px), sin el renglón de la etiqueta (24 px). */
-const HUECO = 21
+/** Máximo entre la tarjeta y lo que tiene arriba: los márgenes del marco (16 px; 18 en modo sencillo), sin ningún renglón. */
+const HUECO = 19
 
 const fallas = new Set()
 const falla = (m) => {
@@ -48,14 +47,13 @@ const revisar = () => {
   }
   const h1 = [...main.querySelectorAll('h1')].find(seVe)
   const etiqueta = main.querySelector('[data-modulo]')
-  const arriba = [...main.querySelectorAll('[data-volver], [data-salir-sencillo]')].filter(seVe).map((e) => e.getBoundingClientRect().bottom)
   const tarjeta = h1?.closest('header')
   return {
     visibles: [...main.querySelectorAll('*')].filter((e) => /^EDUGRID (Admin|Academy|Family|Student|Pay|Connect|Campus)$/.test(e.textContent.trim()) && seVe(e)).map((e) => e.textContent.trim()),
     titulo: h1?.textContent.trim() ?? '',
     modulo: etiqueta && getComputedStyle(etiqueta).display !== 'none' && !etiqueta.closest('[aria-hidden="true"]') ? etiqueta.textContent.trim() : '',
     pestana: document.title,
-    hueco: tarjeta ? tarjeta.getBoundingClientRect().top - (arriba.length ? Math.max(...arriba) : (main.querySelector('[data-renglon-volver]') ?? main).getBoundingClientRect().bottom) : null,
+    hueco: tarjeta ? tarjeta.getBoundingClientRect().top - main.getBoundingClientRect().top : null,
   }
 }
 

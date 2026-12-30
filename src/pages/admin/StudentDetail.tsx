@@ -7,7 +7,7 @@ import { rutaTarea } from '../../lib/destinos'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { AccessDenied } from '../../components/guards'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
-import { Badge, Button, Card, Field, Input, LinkButton, Modal, Notice, PageHeader, Select } from '../../components/ui'
+import { Badge, Button, Card, Field, Input, LinkButton, Modal, Notice, PageHeader, Select, TituloCompleto } from '../../components/ui'
 import type { HomeworkSubmission, Student } from '../../data/types'
 import { ArchivoEntrega } from '../../components/EntregaTarea'
 import { NOMBRE_FORMATO } from '../../lib/entregas'
@@ -57,6 +57,7 @@ export function StudentDetail() {
           ) : undefined
         }
       />
+      <TituloCompleto>{studentName(student)}</TituloCompleto>
       {student.status === 'baja' && (
         <div className="mb-4">
           <Notice tone="aviso">

@@ -94,7 +94,8 @@ const revisar = async (page, sel, donde) => {
     }
     // Mensaje 100: con la IA encendida, la tarjeta principal mide lo mismo que en las demás pantallas.
     const alto = document.querySelector('[data-tarjeta-principal]')?.getBoundingClientRect().height ?? 0
-    if (Math.abs(alto - 208) > 0.05) m.push(`la tarjeta principal mide ${alto} px y no 208`)
+    const debe = innerWidth < 640 ? 104 : 208
+    if (Math.abs(alto - debe) > 0.05) m.push(`la tarjeta principal mide ${alto} px y no ${debe}`)
     return m
   }, sel)
   exigir(malos.length === 0, `${donde}: ${malos.slice(0, 4).join('; ')}`)

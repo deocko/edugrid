@@ -1,7 +1,7 @@
 // Mensaje 88 — modo sencillo. En la demo, con cada perfil, a 390 px y en escritorio, claro y oscuro, comprueba que:
 //   (a) se activa en las opciones del perfil, se recuerda al recargar, es de cada persona y se sale desde cualquier
 //       pantalla sin perderla (ruta, filtros y lo escrito);
-//   (b) el inicio tiene solo lo esencial, cada botón abre lo suyo y «Volver» regresa al inicio;
+//   (b) el inicio tiene solo lo esencial, cada botón abre lo suyo y el atrás del navegador regresa al inicio;
 //   (c) «Ver todo» no esconde nada: deja los mismos enlaces, botones y campos que la vista completa, y el menú también;
 //   (d) en todas las pantallas del menú: lo que se toca mide al menos 56 px, el texto cumple 4.5:1, el foco se ve, nada
 //       se desborda a lo ancho y la barra de abajo no cambia de color.
@@ -81,14 +81,14 @@ const revisar = () => {
     if (!nombre(e) && !(e.labels?.length || e.getAttribute('aria-labelledby') || e.title)) out.push(`sin nombre para el lector de pantalla: ${e.outerHTML.slice(0, 80)}`)
   }
   if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`se desborda a lo ancho (${document.documentElement.scrollWidth} px)`)
-  if (!document.querySelector('[data-salir-sencillo]')) out.push('no tiene «Salir del modo sencillo»')
+  if (![...document.querySelectorAll('[data-salir-sencillo]')].some((e) => e.getClientRects().length)) out.push('no tiene «Salir del modo sencillo»')
   return [...new Set(out)]
 }
 /** Lo que ofrece la pantalla: enlaces, botones, pestañas y campos (sin lo propio del modo sencillo). */
 const ofrece = () => {
   const main = document.querySelector('#contenido')
   return [...main.querySelectorAll('a[href], button, select, input, textarea')]
-    .filter((e) => e.offsetParent !== null && !e.closest('[data-ver-todo], [data-salir-sencillo], [data-volver]'))
+    .filter((e) => e.offsetParent !== null && !e.closest('[data-ver-todo], [data-salir-sencillo]'))
     .map((e) => `${e.tagName} ${e.getAttribute('href') ?? ''} ${(e.getAttribute('aria-label') ?? (e.matches('select, input, textarea') ? (e.labels?.[0]?.textContent ?? '') : e.textContent)).replace(/\s+/g, ' ').trim()}`)
     .sort()
 }
@@ -174,7 +174,7 @@ async function recorrido(role, ancho, tema) {
       await cuidar(nombre)
       await foto(`${i + 1}-${nombre.toLowerCase().replaceAll(' ', '-')}`)
       if ((await page.locator('#contenido [data-acciones] > :visible').count()) > 1) falla(`${et}: «${nombre}» tiene más de una acción principal`)
-      await page.locator('[data-volver]').click()
+      await page.goBack()
       await page.waitForFunction((r) => location.hash === `#${r}`, inicio)
       if (await page.locator('dialog[open]').count()) await page.keyboard.press('Escape')
       await page.locator('[data-inicio-sencillo]').waitFor()
@@ -212,7 +212,7 @@ async function recorrido(role, ancho, tema) {
     if (role === 'docente') await c.selectOption({ index: (await c.locator('option').count()) - 1 })
     else await c.fill('mar')
     const [antes, valor] = [await rutaDe(page), await c.inputValue()]
-    await page.locator('[data-salir-sencillo]').click()
+    await page.locator('[data-salir-sencillo]:visible').click()
     await lista(page)
     if (await sencillo()) falla(`${et}: «Salir del modo sencillo» no lo apaga`)
     if ((await rutaDe(page)) !== antes || (await c.inputValue()) !== valor) falla(`${et}: salir perdió la pantalla o lo escrito`)
@@ -252,7 +252,7 @@ async function porPersona() {
   await page.keyboard.press('Escape')
   await page.locator('[data-inicio-sencillo]').waitFor()
   for (const m of (await page.evaluate(revisar))) falla(`familia 360 inglés: ${m}`)
-  if (!/Exit simple mode/.test(await page.locator('[data-salir-sencillo]').innerText())) falla('en inglés no dice «Exit simple mode»')
+  if (!/Exit simple mode/.test(await page.locator('[data-salir-sencillo]:visible').innerText())) falla('en inglés no dice «Exit simple mode»')
   await page.locator('[data-abrir-menu]').click()
   await idioma.click()
   await page.locator('[data-salir-menu]').click()
