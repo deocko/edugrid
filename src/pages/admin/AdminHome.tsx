@@ -66,15 +66,15 @@ export function AdminHome() {
           <ReporteImportacion tipo={importacion.tipo} reporte={importacion.reporte} />
         </Card>
       )}
-      <div className="grid grid-cols-2 gap-3 amplio:grid-cols-4">
+      <div className="piezas grid grid-cols-2 gap-3">
         <Stat label="Alumnado activo" value={active.length} hint={`${plural(groupsCount, 'grupo', 'grupos')} en ${levels.length === 1 ? LEVEL_LABEL[levels[0]!] : plural(levels.length, 'nivel', 'niveles')}`} icon="alumnos" tone="info" to="/admin/alumnos" action="Ver alumnado" />
         <Stat label="Asistencia (5 días)" value={`${presentRate}%`} hint="Presentes y retardos" icon="asistencia" tone="exito" progress={presentRate / 100} to="/docente/asistencia" action="Ver listas" />
-        <Stat label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="info" progress={expected ? Math.min(1, collected / expected) : 0} to="/pagos?vista=recibidos" action="Ver pagos" />
-        <Stat label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumna o alumno', 'alumnas y alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos?vista=adeudos" action="Ver adeudos" />
+        <Stat ancha label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="info" progress={expected ? Math.min(1, collected / expected) : 0} to="/pagos?vista=recibidos" action="Ver pagos" />
+        <Stat ancha label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumna o alumno', 'alumnas y alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos?vista=adeudos" action="Ver adeudos" />
       </div>
 
       <div className="mt-4 grid gap-4 medio:grid-cols-3">
-        <Card title="Alumnado por nivel" className="medio:col-span-2">
+        <Card title="Alumnado por nivel" seccion="/admin/alumnos" className="medio:col-span-2">
           {active.length === 0 && <p className="mb-3 text-sm text-muted">Aún no hay alumnado inscrito. Inscríbelo o impórtalo desde Excel en Alumnado.</p>}
           <ul className="space-y-1">
             {byLevel.map((b) => (
@@ -90,7 +90,7 @@ export function AdminHome() {
             ))}
           </ul>
         </Card>
-        <Card title="Pendientes">
+        <Card title="Pendientes" seccion="/admin/bitacora">
           <ul className="divide-y divide-line text-sm">
             <Pendiente to="/admin/familias?consentimiento=pendiente">
               <span>Consentimientos de las familias sin firmar</span>
@@ -109,7 +109,7 @@ export function AdminHome() {
       </div>
 
       <div className="mt-4 grid gap-4 medio:grid-cols-2">
-        <Card title="Últimos avisos" action={puedeIr(session, '/avisos') && <Link to="/avisos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
+        <Card title="Últimos avisos" seccion="/avisos" action={puedeIr(session, '/avisos') && <Link to="/avisos" className="liga-solida -mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
           {latest.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay avisos publicados. Publícalos desde Avisos.</p>}
           <ul className="divide-y divide-line">
             {latest.map((a) => (
@@ -122,7 +122,7 @@ export function AdminHome() {
             ))}
           </ul>
         </Card>
-        <Card title="Inscripciones recientes" action={puedeIr(session, '/admin/alumnos') && <Link to="/admin/alumnos" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver alumnado</Link>}>
+        <Card title="Inscripciones recientes" seccion="/admin/alumnos" action={puedeIr(session, '/admin/alumnos') && <Link to="/admin/alumnos" className="liga-solida -mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver alumnado</Link>}>
           {newest.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay inscripciones en este ciclo.</p>}
           <ul className="divide-y divide-line">
             {newest.map((s) => (

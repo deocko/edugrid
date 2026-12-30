@@ -160,7 +160,7 @@ function TarjetaCurso({ db, curso, alumno }: { db: Database; curso: Course; alum
   const pendientes = alumno ? tareas.filter((t) => estadoCampus(db, t, alumno.id, hoy).estado === 'pendiente').length : 0
   const destino = alumno ? `${rutaCurso(curso.id)}?alumno=${encodeURIComponent(alumno.id)}` : rutaCurso(curso.id)
   return (
-    <Link to={destino} className="card-tint block h-full rounded-2xl border p-4 no-underline shadow-sm hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary" data-curso={curso.id}>
+    <Link to={destino} className="solido sombra-tarjeta tarjeta-viva block h-full rounded-[1.75rem] p-4 no-underline" data-curso={curso.id}>
       <div className="flex items-start justify-between gap-2">
         <p className="font-bold text-heading">{curso.name}</p>
         <Icon name="derecha" size={18} />

@@ -1,5 +1,5 @@
 import type { IconName } from '../components/Icon'
-import type { Role, Session, SubjectColor } from '../data/types'
+import type { Role, Session } from '../data/types'
 import { textosDe, type Textos } from '../lib/idioma'
 import type { EtiquetaMenu, GrupoMenu, RutaMenu } from '../lib/idiomaPanel'
 import { inicioDe, puedeAbrir, puedeVer } from '../lib/roles'
@@ -82,12 +82,10 @@ const NAV: Record<Role, NavDef[]> = {
   ],
 }
 
-/** Tarjeta de «Configuración»/«Más»: ruta, ícono y color. Nombre y descripción salen del diccionario. */
+/** Tarjeta de «Configuración»/«Más»: ruta e ícono; el color es el de su sección (`rubroDe`). Nombre y descripción salen del diccionario. */
 interface SettingsDef {
   to: string
   icon: IconName
-  /** Tono pastel de la tarjeta (usa la misma paleta accesible de las materias). */
-  color: SubjectColor
 }
 
 export interface SettingsItem extends SettingsDef {
@@ -100,28 +98,28 @@ export interface SettingsItem extends SettingsDef {
  * y muestra una tarjeta por sección.
  */
 const ADMIN_SETTINGS: SettingsDef[] = [
-  { to: '/perfil', icon: 'persona', color: 'indigo' },
-  { to: '/ajustes/notificaciones', icon: 'campana', color: 'naranja' },
-  { to: RUTA_USUARIOS_CAMPUS, icon: 'alumnos', color: 'verde' },
-  { to: '/admin/familias', icon: 'hijo', color: 'rosa' },
-  { to: '/admin/docentes', icon: 'docente', color: 'azul' },
-  { to: '/admin/calificaciones', icon: 'calificaciones', color: 'morado' },
-  { to: '/admin/calendario', icon: 'calendario', color: 'naranja' },
-  { to: '/admin/clases', icon: 'horario', color: 'turquesa' },
-  { to: '/admin/aulas', icon: 'aula', color: 'verde' },
-  { to: '/admin/escuela', icon: 'estructura', color: 'indigo' },
-  { to: '/pagos', icon: 'pagos', color: 'ambar' },
-  { to: '/facturacion', icon: 'factura', color: 'rojo' },
-  { to: '/admin/cobro', icon: 'cartera', color: 'verde' },
-  { to: '/admin/datos-bancarios', icon: 'banco', color: 'ambar' },
-  { to: '/admin/configuracion', icon: 'ajustes', color: 'azul' },
-  { to: '/admin/lugares-qr', icon: 'qr', color: 'verde' },
-  { to: '/admin/permisos', icon: 'escudo', color: 'morado' },
-  { to: '/admin/respaldo', icon: 'nube', color: 'turquesa' },
-  { to: '/admin/entradas', icon: 'camara', color: 'turquesa' },
-  { to: '/admin/suscripcion', icon: 'tarjeta', color: 'azul' },
-  { to: '/admin/bitacora', icon: 'bitacora', color: 'gris' },
-  { to: '/privacidad', icon: 'candado', color: 'turquesa' },
+  { to: '/perfil', icon: 'persona' },
+  { to: '/ajustes/notificaciones', icon: 'campana' },
+  { to: RUTA_USUARIOS_CAMPUS, icon: 'alumnos' },
+  { to: '/admin/familias', icon: 'hijo' },
+  { to: '/admin/docentes', icon: 'docente' },
+  { to: '/admin/calificaciones', icon: 'calificaciones' },
+  { to: '/admin/calendario', icon: 'calendario' },
+  { to: '/admin/clases', icon: 'horario' },
+  { to: '/admin/aulas', icon: 'aula' },
+  { to: '/admin/escuela', icon: 'estructura' },
+  { to: '/pagos', icon: 'pagos' },
+  { to: '/facturacion', icon: 'factura' },
+  { to: '/admin/cobro', icon: 'cartera' },
+  { to: '/admin/datos-bancarios', icon: 'banco' },
+  { to: '/admin/configuracion', icon: 'ajustes' },
+  { to: '/admin/lugares-qr', icon: 'qr' },
+  { to: '/admin/permisos', icon: 'escudo' },
+  { to: '/admin/respaldo', icon: 'respaldo' },
+  { to: '/admin/entradas', icon: 'camara' },
+  { to: '/admin/suscripcion', icon: 'tarjeta' },
+  { to: '/admin/bitacora', icon: 'bitacora' },
+  { to: '/privacidad', icon: 'candado' },
 ]
 
 /**
@@ -130,35 +128,35 @@ const ADMIN_SETTINGS: SettingsDef[] = [
  */
 const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
   docente: [
-    { to: '/perfil', icon: 'persona', color: 'azul' },
-    { to: '/docente/asistencia', icon: 'asistencia', color: 'verde' },
-    { to: '/docente/calificaciones', icon: 'calificaciones', color: 'morado' },
-    { to: '/avisos', icon: 'avisos', color: 'naranja' },
-    { to: '/docente/tareas', icon: 'tareas', color: 'rosa' },
-    { to: '/docente/horario', icon: 'horario', color: 'turquesa' },
-    { to: '/docente/chat', icon: 'chat', color: 'azul' },
-    { to: '/docente/novedades', icon: 'camara', color: 'rosa' },
-    { to: '/docente/entradas', icon: 'qr', color: 'verde' },
-    { to: '/ajustes/notificaciones', icon: 'campana', color: 'ambar' },
-    { to: '/privacidad', icon: 'candado', color: 'gris' },
+    { to: '/perfil', icon: 'persona' },
+    { to: '/docente/asistencia', icon: 'asistencia' },
+    { to: '/docente/calificaciones', icon: 'calificaciones' },
+    { to: '/avisos', icon: 'avisos' },
+    { to: '/docente/tareas', icon: 'tareas' },
+    { to: '/docente/horario', icon: 'horario' },
+    { to: '/docente/chat', icon: 'chat' },
+    { to: '/docente/novedades', icon: 'camara' },
+    { to: '/docente/entradas', icon: 'qr' },
+    { to: '/ajustes/notificaciones', icon: 'campana' },
+    { to: '/privacidad', icon: 'candado' },
   ],
   familia: [
-    { to: '/perfil', icon: 'persona', color: 'azul' },
-    { to: '/avisos', icon: 'avisos', color: 'verde' },
-    { to: '/familia/calendario', icon: 'calendario', color: 'naranja' },
-    { to: '/familia/pagos', icon: 'pagos', color: 'ambar' },
-    { to: '/familia/tarjetas', icon: 'tarjeta', color: 'morado' },
-    { to: '/ajustes/notificaciones', icon: 'campana', color: 'rosa' },
-    { to: '/privacidad', icon: 'candado', color: 'turquesa' },
+    { to: '/perfil', icon: 'persona' },
+    { to: '/avisos', icon: 'avisos' },
+    { to: '/familia/calendario', icon: 'calendario' },
+    { to: '/familia/pagos', icon: 'pagos' },
+    { to: '/familia/tarjetas', icon: 'tarjeta' },
+    { to: '/ajustes/notificaciones', icon: 'campana' },
+    { to: '/privacidad', icon: 'candado' },
   ],
   alumno: [
-    { to: '/perfil', icon: 'persona', color: 'morado' },
-    { to: '/alumno/calificaciones', icon: 'calificaciones', color: 'rosa' },
-    { to: '/alumno/qr', icon: 'qr', color: 'azul' },
-    { to: '/alumno/pagos', icon: 'pagos', color: 'ambar' },
-    { to: '/avisos', icon: 'avisos', color: 'naranja' },
-    { to: '/ajustes/notificaciones', icon: 'campana', color: 'verde' },
-    { to: '/privacidad', icon: 'candado', color: 'turquesa' },
+    { to: '/perfil', icon: 'persona' },
+    { to: '/alumno/calificaciones', icon: 'calificaciones' },
+    { to: '/alumno/qr', icon: 'qr' },
+    { to: '/alumno/pagos', icon: 'pagos' },
+    { to: '/avisos', icon: 'avisos' },
+    { to: '/ajustes/notificaciones', icon: 'campana' },
+    { to: '/privacidad', icon: 'candado' },
   ],
 }
 

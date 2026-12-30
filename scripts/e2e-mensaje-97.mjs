@@ -78,6 +78,8 @@ const botones = () => {
   const barra = getComputedStyle(ul).backgroundColor
   const cr = (a, b) => ((x, y) => (x + 0.05) / (y + 0.05))(...[lum(a), lum(b)].sort((m, n) => n - m))
   const NADA = 'rgba(0, 0, 0, 0)'
+  // Mensaje 108: los íconos con diseño son llenos; su cuerpo lleva el color del nombre. Los de línea, en el trazo.
+  const colorIcono = (svg, color) => (svg.matches('[data-icono]') ? ([...svg.children].map((e) => getComputedStyle(e)).some((k) => k.fill === color || k.stroke === color) ? color : 'otro') : getComputedStyle(svg).stroke)
   return [...ul.querySelectorAll('a')].map((a) => {
     const [c, caja] = [getComputedStyle(a), a.getBoundingClientRect()]
     const piso = c.backgroundColor === NADA ? barra : c.backgroundColor
@@ -86,7 +88,7 @@ const botones = () => {
     const kr = cont?.getBoundingClientRect()
     const texto = [...a.querySelectorAll('span')].filter((e) => !e.closest('.contador-barra, .invisible, .sr-only') && [...e.childNodes].some((h) => h.nodeType === 3) && e.getBoundingClientRect().width > 1).map((e) => e.getBoundingClientRect())
     const n = a.querySelector('[data-nombre]') ?? [...a.children].find((e) => e.matches('span.grid'))
-    return { conNombre: Boolean(n) && n.getBoundingClientRect().width > 10, to: a.getAttribute('href').slice(1), activo: a.getAttribute('aria-current') === 'page', nombre: a.textContent, color: c.color, trazo: getComputedStyle(a.querySelector('svg')).stroke, fondo: c.backgroundColor, transicion: c.transitionDuration, contraste: cr(c.color, piso), capsula: cr(piso, barra), radio: parseFloat(c.borderTopLeftRadius), alto: caja.height, ancho: caja.width, x: caja.x, y: caja.y,
+    return { conNombre: Boolean(n) && n.getBoundingClientRect().width > 10, to: a.getAttribute('href').slice(1), activo: a.getAttribute('aria-current') === 'page', nombre: a.textContent, color: c.color, trazo: colorIcono(a.querySelector('svg'), c.color), fondo: c.backgroundColor, transicion: c.transitionDuration, contraste: cr(c.color, piso), capsula: cr(piso, barra), radio: parseFloat(c.borderTopLeftRadius), alto: caja.height, ancho: caja.width, x: caja.x, y: caja.y,
       seSale: texto.some((r) => r.left < caja.left + 3 || r.right > caja.right - 3 || r.top < caja.top || r.bottom > caja.bottom),
       contador: cont && { n: cont.firstChild.textContent, numero: cr(k.color, k.backgroundColor), burbuja: cr(k.backgroundColor, piso), aro: k.boxShadow.includes(piso), seVe: kr.width >= 16 && kr.height >= 16 && kr.top >= 0 && cont.contains(document.elementFromPoint(kr.x + kr.width / 2, kr.y + kr.height / 2)) } }
   })

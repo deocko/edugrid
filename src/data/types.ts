@@ -645,7 +645,7 @@ export interface BankInfo {
 }
 
 export interface Appearance {
-  /** Fondo pastel de las tarjetas: el de cada sección, uno fijo de la paleta o blanco. */
+  /** Color de las tarjetas: el de cada sección, uno fijo de la paleta o blanco. */
   cards: 'seccion' | 'blanco' | SubjectColor
   /** Menú lateral (Mensaje 95): opuesto al tema, igual al tema o de un color de la escuela. */
   menuLateral: 'contraste' | 'tema' | 'propio'

@@ -252,14 +252,47 @@ body {
 [class*='subj-'] { --s-card: color-mix(in srgb, var(--s) 5%, #ffffff); }
 .dark [class*='subj-'] { --s-card: var(--s-bg); }
 
-/* Tarjetas de la app: fondo pastel del color de la sección (o del color propio de la tarjeta).
+/*
+  Mensaje 108 — tarjetas de colores sólidos. Cada familia de secciones (rubro) tiene un color de la paleta del manual, el
+  mismo en los cuatro perfiles: src/lib/rubros.ts dice cuáles y los deriva de la marca de cada escuela.
+  --r: sólido de la tarjeta · --r-on: texto encima (≥4.5:1) · --r-ink: el ícono sobre un contenedor claro · --r-ac: segundo
+  tono del ícono sobre el sólido · --r-forma: figuras decorativas del fondo.
+*/
+:root, .rubro-inicio { --r: #1769d2; --r-on: #ffffff; --r-ink: #1769d2; --r-ac: #35c5d9; --r-forma: #0a1322; }
+.rubro-personas { --r: #144b92; --r-on: #ffffff; --r-ink: #144b92; --r-ac: #35c5d9; --r-forma: #ffffff; }
+.rubro-academico { --r: #1e5d71; --r-on: #ffffff; --r-ink: #1e5d71; --r-ac: #35c5d9; --r-forma: #ffffff; }
+.rubro-agenda { --r: #90b7e9; --r-on: #101d32; --r-ink: #101d32; --r-ac: #ffffff; --r-forma: #101d32; }
+.rubro-comunicacion { --r: #35c5d9; --r-on: #101d32; --r-ink: #101d32; --r-ac: #ffffff; --r-forma: #101d32; }
+.rubro-pagos { --r: #101d32; --r-on: #ffffff; --r-ink: #101d32; --r-ac: #35c5d9; --r-forma: #ffffff; }
+.dark .rubro-pagos { --r: #1f4579; }
+.rubro-acceso { --r: #257b90; --r-on: #ffffff; --r-ink: #257b90; --r-ac: #35c5d9; --r-forma: #0a1322; }
+.rubro-sistema { --r: #4d6a8f; --r-on: #ffffff; --r-ink: #4d6a8f; --r-ac: #35c5d9; --r-forma: #0a1322; }
+/* Si la escuela eligió en Marca un color fijo para sus tarjetas, las franjas van en el tono oscuro de ese color. */
+.subj-azul { --r: #0f4f9e; --r-on: #ffffff; --r-ink: #0f4f9e; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-rojo { --r: #9b1c22; --r-on: #ffffff; --r-ink: #9b1c22; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-verde { --r: #146b3c; --r-on: #ffffff; --r-ink: #146b3c; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-naranja { --r: #8f4405; --r-on: #ffffff; --r-ink: #8f4405; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-morado { --r: #5a33a8; --r-on: #ffffff; --r-ink: #5a33a8; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-turquesa { --r: #0a6470; --r-on: #ffffff; --r-ink: #0a6470; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-rosa { --r: #951c5d; --r-on: #ffffff; --r-ink: #951c5d; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-ambar { --r: #6f4e00; --r-on: #ffffff; --r-ink: #6f4e00; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-indigo { --r: #2c3a8c; --r-on: #ffffff; --r-ink: #2c3a8c; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+.subj-gris { --r: #3f4b5c; --r-on: #ffffff; --r-ink: #3f4b5c; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
+[class*='rubro-'] {
+  --s: var(--r);
+  --s-ink: var(--r-ink);
+  --s-bg: color-mix(in srgb, var(--r) 10%, #ffffff);
+  --s-card: var(--c-surface);
+}
+.dark [class*='rubro-'] {
+  --s: color-mix(in srgb, var(--r) 45%, #ffffff);
+  --s-ink: color-mix(in srgb, var(--r) 18%, #ffffff);
+  --s-bg: color-mix(in srgb, var(--r) 30%, var(--c-surface));
+}
+
+/* Cuerpo de las tarjetas de contenido: la superficie #F9FBFD (o el pastel del color fijo que eligió la escuela).
    Va en la capa de componentes para que las utilidades (bordes de aviso, etc.) la puedan ajustar. */
 @layer components {
-  /* La escuela eligió tarjetas «Blanco» en Marca: se respeta el blanco puro (en oscuro, la superficie de siempre). */
-  :root:not(.dark) .tarjetas-blancas {
-    --s-bg: #ffffff;
-    --s-card: #ffffff;
-  }
   .card-tint {
     background-color: var(--s-card, var(--c-surface));
     border-color: color-mix(in srgb, var(--s, var(--c-line)) 22%, var(--c-line));
@@ -267,6 +300,240 @@ body {
   /* Sitio público y acceso en claro: tarjetas en #F9FBFD; el color de cada módulo queda en el borde, el ícono y la barra. */
   :root:not(.dark) .acceso .card-tint {
     background-color: var(--c-surface);
+  }
+}
+
+/*
+  Todo lo que va encima de un sólido: los tonos generales pasan a ser los del texto del rubro, así cualquier pieza
+  compartida (títulos, apoyo, ligas, líneas, barras) se lee igual. Las etiquetas de estado conservan su par de colores.
+*/
+.solido,
+.banda {
+  --c-ink: var(--r-on);
+  --c-heading: var(--r-on);
+  --c-muted: var(--r-on);
+  --c-link: var(--r-on);
+  --c-line: color-mix(in srgb, var(--r-on) 32%, var(--r));
+  --c-surface-2: color-mix(in srgb, var(--r-on) 20%, var(--r));
+  --i2: var(--r-ac);
+  --i3: var(--r);
+  background-color: var(--r);
+  color: var(--r-on);
+  border-color: transparent;
+}
+:is(.solido, .banda) :focus-visible {
+  outline-color: var(--r-on);
+}
+/* Botón claro sobre un sólido. */
+:is(.solido, .banda) .boton-claro {
+  --c-link: var(--r-ink);
+  --i3: #f9fbfd;
+  background-color: #f9fbfd;
+  border-color: transparent;
+}
+:is(.solido, .banda) .boton-claro:hover {
+  background-color: #ffffff;
+}
+:is(.solido, .banda) .liga-solida:hover {
+  background-color: color-mix(in srgb, var(--r-on) 18%, var(--r));
+}
+/*
+  Diseño «Mosaico» (lo eligió Diego el 30 de diciembre de 2026): cada tarjeta es una pieza de color completo, con esquinas
+  de 28 px, título grande y un ícono enorme que se sale por la orilla. Lo que se lee o se toca con calma (listas, tablas,
+  formularios) va dentro en un panel claro. `.mosaico` es la pieza; `.banda`, su encabezado; `.panel`, el panel.
+*/
+.mosaico {
+  overflow: hidden;
+  border-radius: 1.75rem;
+  background-color: var(--r);
+}
+.banda {
+  position: relative;
+  padding: 0.875rem 1.125rem;
+  min-height: 3.5rem;
+}
+.panel {
+  margin: 0 0.5rem 0.5rem;
+  padding: 0.875rem;
+  border-radius: 1.25rem;
+  background-color: var(--s-card, var(--c-surface));
+}
+/* Indicadores en piezas de dos anchos: en web, todos en un renglón; las anchas (`data-ancha`) ocupan más. */
+.piezas {
+  @variant amplio {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    > * {
+      grid-column: span 3;
+    }
+    > [data-ancha] {
+      grid-column: span 5;
+    }
+  }
+}
+/* Las hijas e hijos, cerrados, son dos piezas por renglón en el celular; al abrir una, todas pasan a lo ancho. */
+@media (max-width: 767.98px) {
+  .rejilla-hijos:not(:has([aria-expanded='true'])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) :is(article, h2, h2 > button) {
+    height: 100%;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) h2 > button {
+    position: relative;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) [data-etiquetas] > * {
+    padding-inline: 0.5rem;
+    font-size: 0.6875rem;
+    white-space: normal;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) [data-flecha] {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+  }
+}
+@media (min-width: 640px) {
+  .banda {
+    padding: 1rem 1.5rem;
+  }
+  .panel {
+    margin: 0 0.75rem 0.75rem;
+    padding: 1.25rem;
+  }
+}
+/* «Sin color» en Marca: tarjetas blancas, sin franja de color; el color queda en los íconos. */
+:root:not(.dark) .tarjetas-blancas {
+  --s-bg: #ffffff;
+  --s-card: #ffffff;
+}
+.tarjetas-blancas .mosaico:not(.solido) {
+  --r: #ffffff;
+  --r-on: #101d32;
+  --r-ac: #35c5d9;
+}
+.dark .tarjetas-blancas .mosaico:not(.solido) {
+  --r: #101d32;
+  --r-on: #ffffff;
+}
+
+/* Ícono enorme de una pieza del mosaico, a todo color y recortado en la orilla. Ocupa su lugar: el texto nunca va encima. */
+.icono-gigante {
+  --i4: #1769d2;
+  --i1: var(--r-on);
+  --i2: var(--r-ac);
+  --i3: var(--r);
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+  rotate: -8deg;
+}
+/* Lo urgente (adeudos, pendientes) tiñe el cuerpo del ícono con su color de estado, sin perder contraste. */
+.gigante-peligro {
+  --i1: color-mix(in srgb, #d92d20 32%, var(--r-on));
+}
+.gigante-aviso {
+  --i1: color-mix(in srgb, #f5a524 45%, var(--r-on));
+}
+
+/* Contenedor del ícono de una tarjeta. Claro sobre un sólido; sólido sobre una superficie clara. */
+@layer components {
+  .caja-icono {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 30%;
+  }
+}
+.caja-clara {
+  --i1: var(--r-ink);
+  --i2: var(--color-cyan);
+  --i3: #f9fbfd;
+  background-color: #f9fbfd;
+  color: var(--r-ink);
+  box-shadow: 0 2px 6px rgb(16 29 50 / 0.18);
+}
+.caja-solida {
+  --i1: var(--r-on);
+  --i2: var(--r-ac);
+  --i3: var(--r);
+  background-color: var(--r);
+  color: var(--r-on);
+}
+/* Lo urgente (adeudos, faltas) conserva su color de estado. */
+.caja-aviso {
+  --i1: var(--c-warning);
+  --i2: color-mix(in srgb, var(--c-warning) 55%, var(--c-warning-bg));
+  --i3: var(--c-warning-bg);
+  background-color: var(--c-warning-bg);
+}
+.caja-peligro {
+  --i1: var(--c-danger);
+  --i2: color-mix(in srgb, var(--c-danger) 55%, var(--c-danger-bg));
+  --i3: var(--c-danger-bg);
+  background-color: var(--c-danger-bg);
+}
+
+/* Sombra suave de todas las tarjetas y su respuesta al tocarlas: sube un poco al pasar y se hunde al presionar. */
+.sombra-tarjeta {
+  box-shadow: 0 1px 2px rgb(16 29 50 / 0.06), 0 14px 26px -14px rgb(16 29 50 / 0.42);
+}
+.tarjeta-viva {
+  transition: translate 180ms ease-out, scale 180ms ease-out, box-shadow 180ms ease-out;
+}
+.tarjeta-viva :is(.caja-icono, .icono-gigante) {
+  transition: rotate 220ms ease-out, scale 220ms ease-out;
+}
+@media (hover: hover) {
+  .tarjeta-viva:hover {
+    translate: 0 -3px;
+    box-shadow: 0 2px 4px rgb(16 29 50 / 0.08), 0 14px 26px -8px rgb(16 29 50 / 0.3);
+  }
+  .tarjeta-viva:hover .caja-icono {
+    rotate: -5deg;
+    scale: 1.06;
+  }
+  .tarjeta-viva:hover .icono-gigante {
+    rotate: -2deg;
+    scale: 1.07;
+  }
+}
+.tarjeta-viva:active {
+  translate: 0 0;
+  scale: 0.97;
+}
+html.a11y-sin-movimiento :is(.tarjeta-viva, .tarjeta-viva .caja-icono) {
+  translate: none !important;
+  scale: none !important;
+  rotate: none !important;
+}
+html.a11y-sin-movimiento .tarjeta-viva .icono-gigante {
+  scale: none !important;
+  rotate: -8deg !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta-viva,
+  .tarjeta-viva .caja-icono {
+    translate: none !important;
+    scale: none !important;
+    rotate: none !important;
+  }
+  .tarjeta-viva .icono-gigante {
+    scale: none !important;
+    rotate: -8deg !important;
+  }
+}
+/* Colores forzados del sistema: la tarjeta sólida se distingue por su contorno. */
+@media (forced-colors: active) {
+  .solido,
+  .caja-icono {
+    outline: 1px solid;
   }
 }
 
@@ -337,6 +604,19 @@ html.a11y-contraste [class*='subj-'] {
   --s-bg: var(--c-surface) !important;
   --s-card: var(--c-surface) !important;
 }
+html.a11y-contraste :is([class*='subj-'], [class*='rubro-'], .caja-icono) {
+  --r: #0a0a0a !important;
+  --r-on: #ffffff !important;
+  --r-ink: #000000 !important;
+  --r-ac: #ffd23f !important;
+}
+html.a11y-contraste :is(.solido, .banda) {
+  border-color: var(--c-line);
+  box-shadow: inset 0 0 0 1px #9a9a9a;
+}
+html.a11y-contraste .caja-solida {
+  box-shadow: inset 0 0 0 1px #9a9a9a;
+}
 html.a11y-contraste .card-tint {
   border-color: var(--c-line);
 }
@@ -394,6 +674,7 @@ html.a11y-sin-movimiento *::after {
 }
 /* Mensaje 103: la opción activa va dentro de una cápsula en contraste. Es solo fondo: no cambia medidas ni posiciones. */
 .zona-barra .capsula-activa {
+  --i3: var(--c-barra-capsula);
   background-color: var(--c-barra-capsula);
   color: var(--c-barra-activo);
 }
@@ -549,6 +830,10 @@ html.a11y-sin-movimiento .logo-animado :is(.trazo, .letra) {
   border-radius: 0.75rem;
   background: var(--c-surface-2);
 }
+.card-tint.tarjeta-tocable:has(.enlace-tarjeta:hover)::before {
+  inset: 0;
+  border-radius: calc(1.25rem - 1px);
+}
 .tarjeta-tocable :where(button, a:not(.enlace-tarjeta), audio, video, label, input) {
   position: relative;
   z-index: 1;
@@ -638,6 +923,10 @@ html.modo-sencillo:is(.a11y-letra-grande, .a11y-letra-muy-grande) {
   }
   html.modo-sencillo:is(.a11y-letra-grande, .a11y-letra-muy-grande) {
     --alto-principal: 8.5rem;
+  }
+  /* 24.75 px: así un título de cuatro palabras cabe en sus dos renglones junto al ícono. */
+  html.modo-sencillo.a11y-letra-muy-grande {
+    --titulo-principal: 1.125rem;
   }
   .tarjeta-principal {
     padding-block: 8px;

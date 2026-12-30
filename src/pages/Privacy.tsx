@@ -14,7 +14,7 @@ export function Privacy() {
         {!session && (
           <div className="mb-6 flex items-center justify-between gap-3">
             <Link to="/" aria-label="EDUGRID, ir al inicio" className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} /></Link>
-            <Link to="/" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">
+            <Link to="/" className="liga-solida -mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">
               Volver al inicio
             </Link>
           </div>

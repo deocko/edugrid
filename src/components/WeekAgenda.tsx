@@ -46,8 +46,8 @@ export function WeekAgenda({ items, inicio }: { items: AgendaItem[]; /** Día co
   }
 
   return (
-    <section aria-label="Agenda de la semana" className="card-tint mb-5 rounded-3xl border p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label="Agenda de la semana" className="mosaico sombra-tarjeta mb-5">
+      <div className="banda flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="text-4xl leading-none font-extrabold tabular-nums text-heading sm:text-5xl">{Number(selected.slice(8, 10))}</span>
           <span className="leading-tight">
@@ -62,7 +62,7 @@ export function WeekAgenda({ items, inicio }: { items: AgendaItem[]; /** Día co
           <button
             type="button"
             onClick={goToday}
-            className={`min-h-11 rounded-xl px-4 text-sm font-bold ${selected === today && week === monday(today) ? 'bg-info-bg text-link' : 'bg-primary text-on-primary hover:bg-primary-hover'}`}
+            className={`min-h-11 rounded-xl px-4 text-sm font-bold ${selected === today && week === monday(today) ? 'bg-surface-2 text-heading' : 'boton-claro bg-surface text-link'}`}
           >
             Hoy
           </button>
@@ -72,7 +72,8 @@ export function WeekAgenda({ items, inicio }: { items: AgendaItem[]; /** Día co
         </div>
       </div>
 
-      <div role="group" aria-label="Días de la semana" className="mt-4 grid grid-cols-7 gap-1 sm:gap-2">
+      <div className="panel">
+      <div role="group" aria-label="Días de la semana" className="grid grid-cols-7 gap-1 sm:gap-2">
         {days.map((d) => {
           const isSel = d === selected
           const isToday = d === today
@@ -123,6 +124,7 @@ export function WeekAgenda({ items, inicio }: { items: AgendaItem[]; /** Día co
             ))}
           </ul>
         )}
+      </div>
       </div>
     </section>
   )

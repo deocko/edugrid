@@ -1,46 +1,15 @@
 // Marca de cada escuela: logo y colores. EDUGRID queda como «by EDUGRID».
 // Los colores que elige la escuela se ajustan solos para que el texto se lea bien (WCAG AA).
 import type { Branding } from '../data/types'
+import { contrast, ensureContrast, isHex, mix } from './color'
+import { cssRubros, tonosDeRubros } from './rubros'
+
+export { contrast, ensureContrast, isHex, mix }
 
 export const EDUGRID_PRIMARY = '#1769d2'
 export const EDUGRID_ACCENT = '#35c5d9'
 export const DEFAULT_BRANDING: Branding = { logo: null, primary: EDUGRID_PRIMARY, accent: EDUGRID_ACCENT }
 export const DEFAULT_PLACES = ['Puerta principal', 'Puerta de preescolar', 'Salón']
-
-type RGB = [number, number, number]
-const hexToRgb = (hex: string): RGB => {
-  const h = hex.replace('#', '')
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
-  const n = parseInt(full.slice(0, 6), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-const rgbToHex = ([r, g, b]: RGB) => `#${[r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`
-export const isHex = (s: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s.trim())
-
-const lum = (hex: string) => {
-  const [r, g, b] = hexToRgb(hex).map((v) => {
-    const c = v / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  }) as RGB
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-export const contrast = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m) as [number, number]
-  return (x + 0.05) / (y + 0.05)
-}
-/** Mezcla a con b: t=0 deja a, t=1 da b. */
-export const mix = (a: string, b: string, t: number) => {
-  const A = hexToRgb(a)
-  const B = hexToRgb(b)
-  return rgbToHex([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t])
-}
-/** Oscurece (o aclara) poco a poco hasta llegar al contraste pedido contra el fondo. */
-export function ensureContrast(color: string, bg: string, min: number) {
-  const toward = lum(bg) > 0.4 ? '#000000' : '#ffffff'
-  let c = color
-  for (let i = 1; i <= 20 && contrast(c, bg) < min; i++) c = mix(color, toward, i * 0.05)
-  return c
-}
 
 export interface BrandTokens {
   primary: string
@@ -124,7 +93,8 @@ export function brandCss(b: Branding) {
   const infoBgDark = mix(t.primary, SURFACE_DARK, 0.75)
   const navDark = navOscuro(t.nav)
   return `:root{--c-primary:${t.primary};--c-primary-hover:${t.primaryHover};--c-link:${t.primary};--c-info:${t.primary};--c-info-bg:${infoBg};--c-focus:${t.primary};--c-nav:${t.nav};--c-accent:${t.accentOnNav};--c-brand-navy:${t.nav};--c-brand-accent:${t.accentOnNav};--c-acento-publico:${t.accentOnLight}}
-.dark{--c-acento-publico:${t.accentOnHero};--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${navDark}}`
+.dark{--c-acento-publico:${t.accentOnHero};--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${navDark}}
+${cssRubros(tonosDeRubros(t.primary, t.accentOnNav, t.nav))}`
 }
 
 /** Convierte cualquier imagen (PNG, JPG, SVG) en PNG de máximo 480×240 px, conservando transparencia. */

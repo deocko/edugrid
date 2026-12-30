@@ -6,16 +6,14 @@ import { rutaTarea } from '../lib/destinos'
 import { tareasPendientes } from '../lib/entregas'
 import { todayISO } from '../lib/format'
 import { useIdioma } from '../lib/idioma'
+import { rubroDeHijo } from '../lib/rubros'
 import { checkinsOfDay } from '../lib/presence'
 import { avatarOf } from '../lib/profile'
 import { useEstadoPantalla } from '../lib/regreso'
 import { LEVEL_LABEL, groupLabel, levelOfGroup, visibleEvents } from '../lib/scope'
 import { useApp } from '../state/context'
-import { Icon, type IconName } from './Icon'
+import { Icon, IconoCaja, type IconName } from './Icon'
 import { Avatar, Badge } from './ui'
-
-/** Color de cada hija o hijo: solo en la franja del borde (misma paleta accesible de las materias). */
-const COLORES = ['subj-azul', 'subj-rosa', 'subj-verde', 'subj-morado', 'subj-naranja']
 
 /** Fondo, texto e ícono de «Asistencia de hoy» según el estado del día. */
 const ESTADO: Record<AttendanceStatus | 'sinRegistro', { caja: string; texto: string; icono: IconName }> = {
@@ -82,10 +80,10 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
     <>
       <Avatar name={`${firstName} ${lastName}`} src={avatarOf(alumno)} size={64} />
       <span className="min-w-0 flex-1">
-        <span className="block text-lg leading-tight font-extrabold text-heading sm:text-xl">{firstName} {lastName}</span>
+        <span className="block text-lg leading-tight font-extrabold tracking-tight text-heading sm:text-xl">{firstName} {lastName}</span>
         <span className="mt-0.5 block text-sm text-muted">{groupLabel(db, groupId)}</span>
         {!sencilla && (
-          <span className="mt-1.5 flex flex-wrap gap-1.5">
+          <span className="mt-1.5 flex flex-wrap gap-1.5" data-etiquetas>
             <Badge tone="info">{nivel ? LEVEL_LABEL[nivel] : 'Sin nivel'}</Badge>
             <Badge>Matrícula: {alumno.enrollmentId}</Badge>
           </span>
@@ -111,21 +109,21 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
   )
 
   return (
-    <article data-tarjeta-hijo={id} className={`${COLORES[indice % COLORES.length]} overflow-hidden rounded-3xl border border-l-[6px] border-line border-l-[var(--s)] bg-surface shadow-sm transition ${abierta ? 'shadow-md' : ''}`}>
+    <article data-tarjeta-hijo={id} className={`${rubroDeHijo(indice)} sombra-tarjeta overflow-hidden rounded-[1.75rem] bg-surface ${abierta ? '' : 'tarjeta-viva'}`}>
       <h2 className="m-0">
-        <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} aria-controls={abierta ? panel : undefined} className="flex w-full items-center gap-3 rounded-3xl p-4 text-left focus-visible:-outline-offset-4! sm:gap-4 sm:p-5">
+        <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} aria-controls={abierta ? panel : undefined} className={`solido flex w-full items-center gap-3 p-4 text-left focus-visible:-outline-offset-4! focus-visible:outline-[var(--r-on)]! sm:gap-4 sm:p-5 ${abierta ? '' : 'rounded-[1.75rem]'}`}>
           {identidad}
-          <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-surface-2 transition ${sencilla ? 'size-14' : 'size-11'} ${abierta ? 'rotate-180 text-link' : 'text-heading'}`}>
+          <span data-flecha className={`inline-flex shrink-0 items-center justify-center rounded-full bg-surface-2 transition ${sencilla ? 'size-14' : 'size-11'} ${abierta ? 'rotate-180 text-link' : 'text-heading'}`}>
             <Icon name="abajo" size={sencilla ? 28 : 22} />
           </span>
         </button>
       </h2>
       {abierta && (
-        <div id={panel} className="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5" data-resumen-hijo>
+        <div id={panel} className="space-y-3 p-4 sm:p-5" data-resumen-hijo>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
             <Link to={`${ficha}?vista=asistencia`} data-tarjeta="asistencia" data-estado={estado} className={`${INTERIOR} ${TOCABLE} ${tono.caja}`}>
-              <span className={`inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface ${tono.texto}`}>
-                <Icon name={tono.icono} size={26} />
+              <span className={`caja-icono size-12 bg-current ${tono.texto}`}>
+                <Icon name={tono.icono} size={28} className="text-surface" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-muted">{tx.asistenciaHoy}{de}<span className="sr-only">: </span></span>
@@ -141,7 +139,7 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
               </Link>
             ) : (
               <p className={`${INTERIOR} m-0 border-line bg-surface-2 text-sm text-muted`} data-proxima="">
-                <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-surface"><Icon name="calendario" size={24} /></span>
+                <IconoCaja name="calendario" size={32} medida="size-12" className="rubro-agenda" />
                 <span className="min-w-0 flex-1">{tx.sinProximas}{porEntregar}</span>
               </p>
             )}

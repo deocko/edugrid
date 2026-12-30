@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Icon } from '../../components/Icon'
+import { Icon, IconoGigante } from '../../components/Icon'
 import { FilaEnlace } from '../../components/FilaEnlace'
-import { Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
+import { Avatar, Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
 import type { MetodoCobro, Payment, PaymentReceipt, PaymentReview, Student } from '../../data/types'
 import { BRAND_LABEL, formatExpiry, isExpired } from '../../lib/cards'
@@ -11,6 +11,8 @@ import { alumnoPuedePagar, conektaConectada, formatoOxxo, METODO_COBRO_LABEL, me
 import { formatoTamano, prepararComprobante, useCobro, type Comprobante } from '../../lib/cobroCliente'
 import { ahoraReal, formatDate, formatMoney, hoyReal, todayISO, uid } from '../../lib/format'
 import { combinedBalance, studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
+import { avatarOf } from '../../lib/profile'
+import { rubroDeHijo } from '../../lib/rubros'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { pasarelaDeEscuela, type PasarelaCobro, type ResultadoCobro } from '../../cobro/pasarela'
 import { hayServidor } from '../../data/cuenta'
@@ -165,7 +167,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
         </div>
       )}
       {!esAlumno && metodos.includes('tarjeta') && !hasCards && pasarela.demo && (
-        <div data-extra="" className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint rounded-2xl border p-4 shadow-sm">
+        <div data-extra="" className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint sombra-tarjeta rounded-[1.75rem] border p-4 sm:px-6">
           <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso.</p>
           <LinkButton to="/familia/tarjetas" icon="tarjeta">Agregar tarjeta</LinkButton>
         </div>
@@ -211,56 +213,60 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
       {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnado vinculado">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijas e hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
       {/* Mensaje 101: la suma de todas las hijas e hijos. Con una sola persona sería la misma cifra de su tarjeta. */}
       {kids.length > 1 && (
-        <Card title="Por pagar" className="mb-4">
-          <p className={`text-2xl font-extrabold tabular-nums ${total.overdue ? 'text-danger' : 'text-heading'}`} data-total-por-pagar>{formatMoney(total.balance)}</p>
-          {total.balance > 0 ? (
-            <p className="text-sm text-muted">Suma de lo pendiente de tus hijas e hijos.</p>
-          ) : (
-            <p className="text-sm font-semibold text-success">No hay nada pendiente de tus hijas e hijos.</p>
-          )}
-        </Card>
+        <section className="rubro-inicio solido sombra-tarjeta mb-4 flex items-end gap-2 overflow-hidden rounded-[1.75rem] p-5 sm:p-6">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg leading-snug font-extrabold tracking-tight text-heading">Por pagar</h2>
+            <p className="text-[2rem] leading-tight font-extrabold tracking-tight tabular-nums text-heading sm:text-5xl" data-total-por-pagar>{formatMoney(total.balance)}</p>
+            <p className="mt-1 text-sm text-muted">{total.balance > 0 ? 'Suma de lo pendiente de tus hijas e hijos.' : 'No hay nada pendiente de tus hijas e hijos.'}</p>
+          </div>
+          <IconoGigante name="cartera" size={112} className="-mr-10 -mb-9 size-24 sm:-mr-8 sm:size-32" />
+        </section>
       )}
       <div className="grid gap-4 medio:grid-cols-2">
-        {kids.map((k) => {
+        {kids.map((k, indice) => {
           const bal = studentBalance(db, k.id)
           const pending = studentCharges(db, k.id).filter((c) => c.balance > 0)
           return (
-            <Card key={k.id} title={studentName(k)} action={<span className="text-sm text-muted">{groupLabel(db, k.groupId)}</span>}>
-              <p className="text-sm text-muted">Por pagar</p>
-              <p data-por-pagar-de={k.id} className={`text-2xl font-extrabold ${bal.overdue ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance)}</p>
-              {pending.length === 0 ? (
-                <p className="mt-3 text-sm font-semibold text-success">Estás al corriente. ¡Gracias!</p>
-              ) : (
-                <ul className="mt-3 divide-y divide-line">
+            <section key={k.id} className={`${kids.length > 1 ? rubroDeHijo(indice) : ''} mosaico sombra-tarjeta flex flex-col`} data-tarjeta-contenido>
+              <div className="banda">
+                <div className="flex items-center gap-3">
+                  <Avatar name={`${k.firstName} ${k.lastName}`} src={avatarOf(k)} size={52} />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading">{studentName(k)}</h2>
+                    <p className="text-sm text-muted">{groupLabel(db, k.groupId)}</p>
+                  </div>
+                </div>
+                <p className="mt-3 text-sm text-muted">Por pagar</p>
+                <p data-por-pagar-de={k.id} className="text-3xl leading-tight font-extrabold tracking-tight tabular-nums text-heading">{formatMoney(bal.balance)}</p>
+                {pending.length === 0 && <p className="mt-1 text-sm font-bold text-heading">Estás al corriente. ¡Gracias!</p>}
+              </div>
+              {pending.length > 0 && (
+                <ul className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
                   {pending.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm sencillo:flex-wrap sencillo:py-3 sencillo:text-base" data-cargo={c.id}>
-                      <div className="min-w-0">
-                        <p className="font-semibold text-heading">{c.description}</p>
-                        <p className="text-xs text-muted">Vence {formatDate(c.dueDate)}{c.paid > 0 ? ` · pagado ${formatMoney(c.paid)} de ${formatMoney(c.amount)}` : ''}</p>
+                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[1.25rem] bg-surface p-3.5 sencillo:text-base" data-cargo={c.id}>
+                      <div className="min-w-0 flex-1 basis-40">
+                        <p className="leading-snug font-bold text-heading">{c.description}</p>
+                        <p className="mt-0.5 text-xs text-muted">Vence {formatDate(c.dueDate)}{c.paid > 0 ? ` · pagado ${formatMoney(c.paid)} de ${formatMoney(c.amount)}` : ''}</p>
+                        <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold tabular-nums text-heading">{formatMoney(c.balance)}</span>
+                          {enRevision.has(c.id) && <Badge tone="info">En revisión</Badge>}
+                          {c.paid > 0 && <Badge tone="aviso">Pago parcial</Badge>}
+                          {!enRevision.has(c.id) && c.status === 'vencido' && <Badge tone="peligro">Vencido</Badge>}
+                          {!enRevision.has(c.id) && c.paid === 0 && c.status !== 'vencido' && <Badge tone="neutro">Por vencer</Badge>}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-3 sencillo:ml-auto">
-                        <div className="text-right">
-                          <p className="font-semibold text-heading">{formatMoney(c.balance)}</p>
-                          <span className="inline-flex flex-wrap justify-end gap-1">
-                            {enRevision.has(c.id) && <Badge tone="info">En revisión</Badge>}
-                            {c.paid > 0 && <Badge tone="aviso">Pago parcial</Badge>}
-                            {!enRevision.has(c.id) && c.status === 'vencido' && <Badge tone="peligro">Vencido</Badge>}
-                            {!enRevision.has(c.id) && c.paid === 0 && c.status !== 'vencido' && <Badge tone="neutro">Por vencer</Badge>}
-                          </span>
-                        </div>
-                        {/* «Pagar» siempre está para la familia: si falta algo, el diálogo explica qué. El alumno solo si la escuela lo permite. */}
-                        {puedePagar && (
-                          <Button icon="pagos" onClick={() => charge(c)} aria-label={`Pagar ${c.description} de ${k.firstName}`}>
-                            Pagar
-                          </Button>
-                        )}
-                      </div>
+                      {/* «Pagar» siempre está para la familia: si falta algo, el diálogo explica qué. El alumno solo si la escuela lo permite. */}
+                      {puedePagar && (
+                        <Button icon="pagos" className="min-h-12" onClick={() => charge(c)} aria-label={`Pagar ${c.description} de ${k.firstName}`}>
+                          Pagar
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
-              <span className="contents" data-extra=""><LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="mt-4" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton></span>
-            </Card>
+              <div className="mt-auto px-2 pb-2 sm:px-3 sm:pb-3" data-extra=""><LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="min-h-12 w-full rounded-[1.25rem]!" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton></div>
+            </section>
           )
         })}
       </div>

@@ -111,9 +111,16 @@ async function sesion(role, ancho, tema) {
   return { ctx, page, et, role }
 }
 const ir = async (page, ruta) => {
-  if ((await rutaDe(page)) !== ruta) {
-    await page.evaluate((r) => (location.hash = r), ruta)
+  const antes = await rutaDe(page)
+  if (antes !== ruta) {
+    // La marca evita revisar la pantalla anterior, o el «Cargando…» de una que aún se descarga.
+    await page.evaluate((r) => {
+      const main = document.querySelector('#contenido')
+      if (main) main.dataset.anterior = ''
+      location.hash = r
+    }, ruta)
     await page.waitForFunction((r) => location.hash === `#${r}` || !location.hash.includes(r.split('?')[0]), ruta)
+    if (antes.split('?')[0] !== ruta.split('?')[0]) await page.waitForFunction(() => document.querySelector('#contenido:not([data-anterior]), [data-no-encontrada]'))
   }
   await lista(page)
   // Mensaje 92: las tarjetas de hijas e hijos empiezan cerradas; se despliegan para recorrer lo que traen.

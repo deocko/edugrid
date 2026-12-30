@@ -437,7 +437,7 @@ function AppearanceForm() {
   const colorName = (c: SubjectColor) => SUBJECT_COLORS.find((x) => x.value === c)?.label ?? c
   return (
     <Card title="Colores de tarjetas">
-      <p className="mb-4 text-sm text-muted">Elige el fondo pastel de las tarjetas. Se aplica al momento para toda la escuela, en modo claro y oscuro.</p>
+      <p className="mb-4 text-sm text-muted">Elige el color de las tarjetas. Se aplica al momento para toda la escuela, en modo claro y oscuro.</p>
       <div className="space-y-5">
         <SwatchGroup
           legend="Fondo de las tarjetas"
@@ -470,7 +470,7 @@ function SwatchGroup({ legend, value, special, onChange }: { legend: string; val
               {o.value === 'blanco' ? (
                 <span aria-hidden="true" className="size-5 rounded-full border border-line bg-white dark:bg-surface" />
               ) : (
-                <span aria-hidden="true" className="size-5 rounded-full bg-[conic-gradient(#f9d9c3,#d8e7fb,#d9f1e2,#f8d9ea,#e6dcfa,#f9d9c3)]" />
+                <span aria-hidden="true" className="size-5 rounded-full bg-[conic-gradient(#1769d2_0_25%,#35c5d9_0_50%,#101d32_0_75%,#1e5d71_0)]" />
               )}
               {o.label}
               {on && <Icon name="check" size={16} />}
@@ -490,7 +490,7 @@ function SwatchGroup({ legend, value, special, onChange }: { legend: string; val
               onClick={() => onChange(c.value)}
               className={`subj-${c.value} inline-flex size-11 items-center justify-center rounded-full border-2 transition ${on ? 'border-heading' : 'border-transparent hover:border-line'}`}
             >
-              <span className="inline-flex size-8 items-center justify-center rounded-full border border-[var(--s)] bg-[var(--s-bg)] text-[var(--s-ink)]">{on && <Icon name="check" size={16} />}</span>
+              <span className="inline-flex size-8 items-center justify-center rounded-full bg-[var(--r)] text-[var(--r-on)]">{on && <Icon name="check" size={16} />}</span>
             </button>
           )
         })}

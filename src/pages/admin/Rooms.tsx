@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { IconoCaja } from '../../components/Icon'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { Room } from '../../data/types'
 import { plural, uid } from '../../lib/format'
@@ -33,8 +34,9 @@ export function Rooms() {
           const over = n > r.capacity
           return (
             <Card key={r.id} as="article">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+              <div className="flex items-start gap-3">
+                <IconoCaja name="aula" size={30} medida="size-12" />
+                <div className="min-w-0 flex-1">
                   <h2 className="font-bold text-heading">{r.name}</h2>
                   <p className="text-sm text-muted">{KIND[r.kind]} · {r.floor} · cupo {r.capacity}</p>
                 </div>
