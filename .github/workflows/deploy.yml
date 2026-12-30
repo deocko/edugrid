@@ -29,7 +29,7 @@ jobs:
       - run: npm run lint
       - name: API y base de datos (Postgres en memoria con PGlite)
         run: npm run prueba:api
-      - name: Colores del manual y contraste de los tokens y del menú y de las tarjetas (Mensajes 83, 95 y 108)
+      - name: Colores del manual y contraste de los tokens y del menú (Mensajes 83 y 95)
         run: npm run prueba:colores
       - name: Cada tarjeta tiene destino y su perfil lo puede abrir (Mensaje 86)
         run: npm run prueba:destinos
