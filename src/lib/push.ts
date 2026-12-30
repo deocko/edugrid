@@ -3,6 +3,7 @@
 // activó en «Notificaciones». Es un espejo: si el push falla o está apagado, la notificación dentro
 // de la app queda exactamente igual. Sin dependencias: solo las API del navegador.
 import { apiUrl } from '../data/apiAdapter'
+import { encabezadosSesion } from '../data/llaveSesion'
 import type { AppNotification } from '../data/types'
 import { esIos, yaInstalada } from './instalar'
 import { conFolio } from './folio'
@@ -52,7 +53,7 @@ const ponerLocal = (k: string, v: string | null) => {
 async function pedir<T>(accion: string, token: string, cuerpo: unknown): Promise<T> {
   const res = await fetch(`${apiUrl().replace(/\/+$/, '')}/push/${accion}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: { 'content-type': 'application/json', ...encabezadosSesion(token) },
     body: JSON.stringify(cuerpo),
   })
   const r = (await res.json().catch(() => null)) as { error?: string; folio?: string } | null

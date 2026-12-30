@@ -377,13 +377,13 @@ assert.equal((await cuenta('escuela', undefined, undefined, `?subdominio=${sanAn
 r = await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Secreta-2026', subdominio: 'san-angel' })
 assert.equal((r.body.sesion as SesionPublica).escuela.id, sanAngel.escuela.id)
 r = await cuenta('iniciar', { correo: 'dir@faro.demo', contrasena: 'Igual-En-Ambas-1', subdominio: 'san-angel' })
-assert.deepEqual([r.status, r.body.error], [401, 'Ese correo no tiene cuenta en esta escuela.'])
+assert.deepEqual([r.status, r.body.error], [401, 'El correo o la contraseña no son correctos para esta escuela.'])
 r = await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Mala-Contra-1', subdominio: 'san-angel' })
-assert.deepEqual([r.status, r.body.error], [401, 'El correo o la contraseña no son correctos.'])
+assert.deepEqual([r.status, r.body.error], [401, 'El correo o la contraseña no son correctos para esta escuela.'], 'mismo texto que con un correo ajeno: no revela quién tiene cuenta (Mensaje 107)')
 assert.equal((await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Secreta-2026', subdominio: 'no-existe-x' })).status, 404)
 r = await cuenta('iniciar', { correo: 'dir@faro.demo', contrasena: 'Igual-En-Ambas-1' })
 assert.equal((r.body.elegir as unknown[]).length, 2, 'sin subdominio el login genérico sigue preguntando la escuela')
-ok('la dirección resuelve la escuela solo por subdominio y trae su marca (logo y colores); el login queda fijado a ella («Ese correo no tiene cuenta en esta escuela.») y sin subdominio sigue como antes')
+ok('la dirección resuelve la escuela solo por subdominio y trae su marca (logo y colores); el login queda fijado a ella (mismo texto con un correo ajeno que con una contraseña mala) y sin subdominio sigue como antes')
 
 r = await cuenta('subdominio', { subdominio: 'san-angel-2' }, sanAngel.token)
 assert.deepEqual([r.status, r.body.error, r.body.sugerencia], [409, 'Ese subdominio ya está en uso, elige otro.', 'san-angel-3'])
@@ -414,7 +414,7 @@ for (const [id, min] of [['demo', 1], ['colegio-prueba-subdominio-a1b2c3', 2], [
 // Ni las llaves de Conekta ni la columna del proveedor de terminal (Mensaje 29): la 11.
 // Las del campus virtual (Mensaje 47) ya las creó la 1 en esta base; la 18 les pone RLS e índices sin fallar.
 await ej2.consulta('drop table "payment_receipts", "payment_reviews", "staff_roles", "role_assignments", "carreras"')
-assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24]) // 21 es del cotizador (PR #62), aún sin fusionar
+assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25]) // 21 es del cotizador (PR #62), aún sin fusionar
 assert.equal((await ej2.consulta(`select count(*)::int as n from pg_class where relname in ('payment_receipts', 'payment_reviews', 'adjuntos', 'staff_roles', 'role_assignments', 'respaldo_config', 'respaldos', 'carreras', 'push_subscriptions', 'conekta_escuela', 'conekta_plataforma', 'monitoreo_escuelas', 'cursos', 'materiales_curso') and relrowsecurity and relforcerowsecurity`))[0]?.n, 14)
 // La columna del proveedor de terminal sale sola del pago guardado (generada, opcional).
 await ej2.consulta(`insert into "payments" (school_id, id, data) values ('demo', 'pg-m29', '{"id":"pg-m29","method":"tarjeta","terminalProveedor":"clip"}'::jsonb)`)

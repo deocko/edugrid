@@ -294,7 +294,7 @@ export type ResultadoInicio = { sesion: SesionPublica } | { elegir: { id: string
 export async function iniciarSesion(db: Ejecutor, cuerpo: { correo?: unknown; contrasena?: unknown; escuela?: unknown; subdominio?: unknown }, op: Opciones): Promise<ResultadoInicio> {
   const correo = normalizarCorreo(cuerpo.correo)
   const contrasena = typeof cuerpo.contrasena === 'string' ? cuerpo.contrasena : ''
-  const incorrecto = new ErrorCuenta(401, 'El correo o la contraseña no son correctos.')
+  let incorrecto = new ErrorCuenta(401, 'El correo o la contraseña no son correctos.')
   if (!correoValido(correo) || !contrasena) throw incorrecto
   await asegurarEsquema(db)
   // Entrar por la dirección de una escuela (<subdominio>.edugrid.mx): el inicio queda fijado a ESA escuela.
@@ -302,6 +302,8 @@ export async function iniciarSesion(db: Ejecutor, cuerpo: { correo?: unknown; co
   if (typeof cuerpo.subdominio === 'string' && cuerpo.subdominio) {
     fijada = await idPorSubdominio(db, limpiarSubdominio(cuerpo.subdominio))
     if (!fijada) throw new ErrorCuenta(404, 'Esta escuela no existe.')
+    // Mensaje 107: el mismo texto si el correo no es de esta escuela o si la contraseña no es; así no revela quién tiene cuenta.
+    incorrecto = new ErrorCuenta(401, 'El correo o la contraseña no son correctos para esta escuela.')
   }
   const [filas] = await enContexto(db, { 'edugrid.correo': correo }, [
     {
@@ -313,10 +315,6 @@ where u.correo = $1 and u.estado = 'activo' order by e.creada`,
   ])
   // Fijada a una escuela: solo cuenta la cuenta de esa escuela (sin decir si el correo existe en otras).
   const candidatas = (filas ?? []).filter((f) => !fijada || f.school_id === fijada)
-  if (fijada && candidatas.length === 0) {
-    await verificarContrasena(contrasena, null)
-    throw new ErrorCuenta(401, 'Ese correo no tiene cuenta en esta escuela.')
-  }
   if (candidatas.length === 0) {
     await verificarContrasena(contrasena, null)
     throw incorrecto

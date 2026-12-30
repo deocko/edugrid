@@ -5,6 +5,7 @@
  *   - Guardar y entregar los comprobantes de depósito que suben las familias (tabla «adjuntos», lista para R2/S3).
  * El dinero nunca pasa por aquí: va a la cuenta de la escuela (su Conekta y su CLABE).
  */
+import { randomBytes } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
 import { enEscuela, leerTodo } from './servicio.js'
 import { mensajeConLiga, type AdaptadorCorreo, type Mensaje } from './correo.js'
@@ -201,7 +202,7 @@ export async function subirAdjunto(db: Ejecutor, q: QuienCobra, cuerpo: Record<s
   const tamano = bytesDeDataUrl(datos)
   if (tamano <= 0) throw new ErrorCuenta(400, 'El archivo está vacío.')
   if (tamano > MAX_COMPROBANTE) throw new ErrorCuenta(413, 'El comprobante pesa más de 2 MB. Toma la foto otra vez o sube un PDF más ligero.')
-  const id = `adj-${ahora.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  const id = `adj-${ahora.getTime().toString(36)}-${randomBytes(8).toString('hex')}`
   await enEscuela(db, q.escuela, [
     {
       text: `insert into "adjuntos" (school_id, id, usuario_id, persona_id, nombre, tipo, tamano, datos) values ($1, $2, $3, $4, $5, $6, $7, $8)`,

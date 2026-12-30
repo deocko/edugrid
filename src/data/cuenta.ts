@@ -1,6 +1,7 @@
 import type { ArchivoCfdi, CfdiPublico, DatosFiscales, EstadoFacturacionPublico, PanelFacturacion } from '../lib/facturacion'
 import { pedirConAdelanto } from './adelanto'
 import { apiUrl } from './apiAdapter'
+import { anotarPorCerrar, encabezadosSesion, leerPorCerrar } from './llaveSesion'
 import { conFolio } from '../lib/folio'
 import type { DatosRegistro, InvitacionAdmin, InvitacionPublica, PersonaInvitada, ResultadoInvitacion, SesionPublica } from './cuentaTipos'
 import type { Branding, CourseMaterial, HomeworkSubmission, Payment, PaymentReceipt, RoleAssignment, StaffMember } from './types'
@@ -16,7 +17,7 @@ import type { ResumenActivacion } from '../lib/activacion'
 /**
  * Cliente de /api/cuenta: inicio de sesión real, alta de escuela e invitaciones.
  * Las contraseñas viajan solo a la API (por HTTPS) y nunca se guardan en el navegador;
- * aquí solo queda el token de la sesión.
+ * aquí solo queda la marca de la sesión (su llave va en una cookie protegida, Mensaje 107).
  */
 const CLAVE = 'edugrid.sesion'
 /** Evento del navegador cuando el servidor dice que la sesión ya no vale (401). */
@@ -37,8 +38,7 @@ export class ErrorApi extends Error {
 export const hayServidor = () => apiUrl() !== ''
 
 async function pedir<T>(accion: string, o: { cuerpo?: unknown; token?: string; query?: string; pase?: string } = {}): Promise<T> {
-  const headers: Record<string, string> = { 'content-type': 'application/json' }
-  if (o.token) headers.authorization = `Bearer ${o.token}`
+  const headers: Record<string, string> = { 'content-type': 'application/json', ...encabezadosSesion(o.token) }
   // Mensaje 49: pase del segundo factor del panel de la plataforma.
   if (o.pase) headers['x-edugrid-pase'] = o.pase
   let res: Response
@@ -75,7 +75,12 @@ export const cuentaApi = {
   subdominioLibre: (subdominio: string) =>
     pedir<{ subdominio: string; libre: boolean; error?: string; sugerencia?: string }>('subdominio-libre', { query: `?subdominio=${encodeURIComponent(subdominio)}` }),
   cambiarSubdominio: (token: string, subdominio: string) => pedir<SesionPublica>('subdominio', { cuerpo: { subdominio }, token }),
-  cerrar: (token: string) => pedir<{ ok: true }>('cerrar', { cuerpo: {}, token }),
+  cerrar: async (token: string) => {
+    anotarPorCerrar(token, true)
+    const r = await pedir<{ ok: true }>('cerrar', { cuerpo: {}, token })
+    anotarPorCerrar(token, false)
+    return r
+  },
   sesion: (token: string) => pedir<SesionPublica>('sesion', { token }),
   perfil: (token: string, perfilId: string) => pedir<SesionPublica>('perfil', { cuerpo: { perfilId }, token }),
   recuperar: (correo: string) => pedir<{ mensaje: string; demo: boolean }>('recuperar', { cuerpo: { correo } }),
@@ -198,6 +203,12 @@ export const cuentaApi = {
   suscripcionCampus: (token: string, accion: 'agregar' | 'quitar') => pedir<ResultadoCambioCampus>('suscripcion-campus', { cuerpo: { accion }, token }),
   respaldoDescargar: (token: string | undefined, id: string, pc?: string) =>
     pedir<{ manifiesto: Manifiesto }>('respaldo-descargar', { query: `?id=${encodeURIComponent(id)}${pc ? `&pc=${encodeURIComponent(pc)}` : ''}`, token }),
+}
+
+/** Termina de cerrar en el servidor las sesiones que se cerraron aquí sin internet. */
+export function cerrarPendientes(): void {
+  if (!hayServidor()) return
+  for (const t of leerPorCerrar()) void cuentaApi.cerrar(t).catch(() => undefined)
 }
 
 export function leerSesionGuardada(): SesionPublica | null {
