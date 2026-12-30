@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
-import { IconoCaja } from '../../components/Icon'
+import { IconoGigante } from '../../components/Icon'
 import { StatList } from '../../components/StatList'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
 import { Button, Modal, PageHeader } from '../../components/ui'
@@ -21,7 +21,7 @@ export function InicioSegunModo({ children }: { children: ReactNode }) {
   return useVista().esencial ? <InicioSencillo /> : children
 }
 
-const BOTON = 'solido sombra-tarjeta tarjeta-viva flex h-full min-h-36 w-full flex-col items-center justify-center gap-3 rounded-3xl p-3 text-center text-[1.05rem] leading-tight font-bold no-underline min-[400px]:text-xl'
+const BOTON = 'solido sombra-tarjeta tarjeta-viva relative flex h-full min-h-40 w-full flex-col overflow-hidden rounded-[1.75rem] p-4 text-left text-lg leading-tight font-extrabold tracking-tight no-underline max-[375px]:text-base min-[400px]:text-xl'
 
 /** Mensaje 88: botones grandes con lo esencial del perfil. Cada uno abre la misma pantalla de la vista completa. */
 function InicioSencillo() {
@@ -44,13 +44,13 @@ function InicioSencillo() {
     const clase = `${rubroDe(e.to ?? '/grupos')} ${BOTON}`
     const contenido = (
       <>
-        <span aria-hidden="true" className="relative inline-flex">
-          <IconoCaja tipo="clara" name={e.icon} size={48} medida="size-18" />
-          {n > 0 && <span className="absolute -top-2 -right-4 min-w-8 rounded-full bg-[var(--r-on)] px-2 text-base leading-8 font-bold text-[var(--r)] ring-2 ring-[var(--r)]">{n}</span>}
-        </span>
         <span>
           {tx.botones[e.id]}
           {n > 0 && <span className="sr-only">, {t.panel.sinLeer(n)}</span>}
+        </span>
+        <span aria-hidden="true" className="mt-auto -mr-9 -mb-7 flex items-end justify-between self-stretch pr-2">
+          {n > 0 ? <span className="mb-7 min-w-9 rounded-full bg-[var(--r-on)] px-2 text-center text-lg leading-9 font-bold text-[var(--r)]">{n}</span> : <span />}
+          <IconoGigante name={e.icon} size={96} className="size-24" />
         </span>
       </>
     )

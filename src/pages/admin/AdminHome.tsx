@@ -66,11 +66,11 @@ export function AdminHome() {
           <ReporteImportacion tipo={importacion.tipo} reporte={importacion.reporte} />
         </Card>
       )}
-      <div className="grid grid-cols-2 gap-3 amplio:grid-cols-4">
+      <div className="piezas grid grid-cols-2 gap-3">
         <Stat label="Alumnado activo" value={active.length} hint={`${plural(groupsCount, 'grupo', 'grupos')} en ${levels.length === 1 ? LEVEL_LABEL[levels[0]!] : plural(levels.length, 'nivel', 'niveles')}`} icon="alumnos" tone="info" to="/admin/alumnos" action="Ver alumnado" />
         <Stat label="Asistencia (5 días)" value={`${presentRate}%`} hint="Presentes y retardos" icon="asistencia" tone="exito" progress={presentRate / 100} to="/docente/asistencia" action="Ver listas" />
-        <Stat label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="info" progress={expected ? Math.min(1, collected / expected) : 0} to="/pagos?vista=recibidos" action="Ver pagos" />
-        <Stat label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumna o alumno', 'alumnas y alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos?vista=adeudos" action="Ver adeudos" />
+        <Stat ancha label="Cobrado este mes" value={formatMoney(collected)} hint={`de ${formatMoney(expected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="info" progress={expected ? Math.min(1, collected / expected) : 0} to="/pagos?vista=recibidos" action="Ver pagos" />
+        <Stat ancha label="Adeudo vencido" value={formatMoney(overdueTotal)} hint={`${plural(debtors, 'alumna o alumno', 'alumnas y alumnos')} con atraso`} icon="alerta" tone="peligro" to="/pagos?vista=adeudos" action="Ver adeudos" />
       </div>
 
       <div className="mt-4 grid gap-4 medio:grid-cols-3">

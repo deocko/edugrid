@@ -36,11 +36,12 @@ export function ScheduleView({ db, slots, show }: { db: Database; slots: Schedul
       {[1, 2, 3, 4, 5].map((d) => {
         const list = slots.filter((s) => s.day === d).sort((a, b) => a.start.localeCompare(b.start))
         return (
-          <section key={d} data-extra={hoyHabil && d !== today ? '' : undefined} className={`min-w-0 card-tint sombra-tarjeta rounded-[1.25rem] border p-3 [--relleno:0.75rem] ${d === today ? 'ring-2 ring-[var(--r)]' : ''}`}>
-            <h3 className="banda flex items-center justify-between text-sm font-bold text-heading">
+          <section key={d} data-extra={hoyHabil && d !== today ? '' : undefined} className={`mosaico sombra-tarjeta flex min-w-0 flex-col ${d === today ? 'outline-3 outline-offset-2 outline-[var(--r)]' : ''}`}>
+            <h3 className="banda flex items-center justify-between text-lg font-extrabold tracking-tight text-heading sm:px-4!">
               {DAYS[d]}
               {d === today && <span className="rounded-full bg-[var(--r-on)] px-2 text-xs text-[var(--r)]">Hoy</span>}
             </h3>
+            <div className="panel flex-1 sm:mx-2! sm:mb-2! sm:p-2!">
             {list.length === 0 ? (
               <p className="text-sm text-muted">Sin clases</p>
             ) : (
@@ -60,6 +61,7 @@ export function ScheduleView({ db, slots, show }: { db: Database; slots: Schedul
                 )}
               </ul>
             )}
+            </div>
           </section>
         )
       })}

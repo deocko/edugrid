@@ -60,3 +60,7 @@ export function cssRubros(tonos: Record<Rubro, TonoRubro>): string {
     })
     .join('\n')
 }
+
+/** Color de cada hija o hijo, el mismo en el inicio de la familia y en Pagos. */
+const DE_HIJOS: Rubro[] = ['personas', 'academico', 'agenda', 'acceso', 'comunicacion']
+export const rubroDeHijo = (indice: number) => `rubro-${DE_HIJOS[indice % DE_HIJOS.length]}`

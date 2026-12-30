@@ -166,7 +166,7 @@ export type IconName = keyof typeof ICONS
 const MINIMO_DISENO = 18
 /** Son señales de la interfaz (una palomita, el botón del menú, mostrar la contraseña): su dibujo con diseño solo se usa en `IconoCaja`. */
 const SENALES: IconName[] = ['check', 'menu', 'ojo']
-const TONO = { 1: 'var(--i1, currentColor)', 2: 'var(--i2, color-mix(in srgb, currentColor 55%, var(--i3, var(--c-surface))))', 3: 'var(--i3, var(--c-surface))', 4: '#101d32' } as const
+const TONO = { 1: 'var(--i1, currentColor)', 2: 'var(--i2, color-mix(in srgb, currentColor 55%, var(--i3, var(--c-surface))))', 3: 'var(--i3, var(--c-surface))', 4: 'var(--i4, #101d32)' } as const
 
 export function Icon({ name, size = 20, className = '', label, diseno }: { name: IconName; size?: number; className?: string; label?: string; diseno?: boolean }) {
   const a11y = { role: label ? 'img' : undefined, 'aria-hidden': label ? undefined : true, 'aria-label': label } as const
@@ -191,6 +191,15 @@ export function IconoCaja({ name, size, medida, tipo = 'solida', className = '' 
   return (
     <span aria-hidden="true" className={`caja-icono ${tipo === 'clara' ? 'caja-clara' : 'caja-solida'} ${medida} ${className}`} data-caja-icono>
       <Icon name={name} size={size} diseno />
+    </span>
+  )
+}
+
+/** Mensaje 108, diseño «Mosaico»: ícono enorme y a todo color de una pieza sólida. Las orillas que recorta las da `className`. */
+export function IconoGigante({ name, size, tono, className = '' }: { name: IconName; size: number; tono?: 'aviso' | 'peligro'; className?: string }) {
+  return (
+    <span aria-hidden="true" className={`icono-gigante ${tono ? `gigante-${tono}` : ''} ${className}`} data-icono-gigante>
+      <Icon name={name} size={size} diseno className="block size-full" />
     </span>
   )
 }

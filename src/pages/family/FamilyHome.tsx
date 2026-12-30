@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { rutaAviso } from '../../lib/destinos'
-import { Icon, IconoCaja, type IconName } from '../../components/Icon'
+import { Icon, IconoCaja, IconoGigante, type IconName } from '../../components/Icon'
 import { Badge, EmptyState, PageHeader } from '../../components/ui'
 import { attendanceSummary } from '../../lib/attendance'
 import { formatDate, formatMoney, todayISO } from '../../lib/format'
@@ -10,7 +10,7 @@ import { averageFor, formatAverage, isPreschool, levelOfGroup, userKey, visibleA
 import { rubroDe } from '../../layout/headerArt'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
-import type { Database } from '../../data/types'
+import type { SchoolEvent, Database } from '../../data/types'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
 
@@ -30,7 +30,7 @@ export function FamilyHome() {
       {kids.length === 0 ? (
         <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
       ) : (
-        <ul id="expedientes-hijos" className={`grid grid-cols-1 gap-3 ${kids.length > 1 ? 'items-start medio:grid-cols-2' : ''} ${kids.length > 2 ? 'ancho:grid-cols-3' : ''}`} aria-label="Expedientes de tus hijas e hijos">
+        <ul id="expedientes-hijos" className={`grid grid-cols-1 gap-3 ${kids.length > 1 ? 'rejilla-hijos items-start medio:grid-cols-2' : ''} ${kids.length > 2 ? 'ancho:grid-cols-3' : ''}`} aria-label="Expedientes de tus hijas e hijos">
           {kids.map((k, idx) => {
             const level = levelOfGroup(db, k.groupId)
             const att = attendanceSummary(db, k.id)
@@ -73,13 +73,13 @@ export function FamilyHome() {
               <Icon name="check" size={18} /> Estás al día. No tienes avisos pendientes.
             </p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line">
               {unread.slice(0, 4).map((a) => (
                 <li key={a.id}>
-                  <Link to={rutaAviso(a.id)} data-tarjeta={rutaAviso(a.id)} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-surface p-3 no-underline transition hover:border-[var(--r-on)]">
+                  <Link to={rutaAviso(a.id)} data-tarjeta={rutaAviso(a.id)} className={FILA}>
                     <IconoCaja name={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} size={28} medida="size-11" />
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold leading-snug text-heading">{a.title}</span>
+                      <span className="block font-bold leading-snug text-heading">{a.title}</span>
                       <span className="mt-0.5 block text-xs text-muted">{a.authorName} · {formatDate(a.createdAt.slice(0, 10))}</span>
                       {a.requiresAck && <span className="mt-1.5 inline-block"><Badge tone="aviso">Confirma lectura</Badge></span>}
                     </span>
@@ -90,35 +90,20 @@ export function FamilyHome() {
             </ul>
           )}
         </HomeCard>
-        <HomeCard icon="calendario" title="Próximas fechas" link={{ to: '/familia/calendario', label: 'Ver calendario' }}>
+        {/* La fecha más próxima va destacada en la pieza; las que siguen, en su lista. */}
+        <HomeCard icon="calendario" title="Próximas fechas" link={{ to: '/familia/calendario', label: 'Ver calendario' }} destacado={upcoming[0] && <Fecha evento={upcoming[0]} destacada />}>
           {upcoming.length === 0 ? (
-            <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-muted">No hay fechas próximas.</p>
+            <p className="text-sm text-muted">No hay fechas próximas.</p>
           ) : (
-            <ul className="space-y-2">
-              {upcoming.map((e) => {
-                const d = new Date(`${e.date}T12:00:00`)
-                const days = Math.round((d.getTime() - new Date(`${todayISO()}T12:00:00`).getTime()) / 86400000)
-                const when = days <= 0 ? 'Hoy' : days === 1 ? 'Mañana' : `En ${days} días`
-                return (
+            upcoming.length > 1 && (
+              <ul className="divide-y divide-line">
+                {upcoming.slice(1).map((e) => (
                   <li key={e.id}>
-                    <Link to={`/familia/calendario?fecha=${e.date}`} data-tarjeta={`/familia/calendario?fecha=${e.date}`} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-surface p-3 no-underline transition hover:border-[var(--r-on)]">
-                      <span className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-[var(--r)] py-1.5 text-[var(--r-on)]">
-                        <span className="text-[11px] font-bold uppercase">{d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</span>
-                        <span className="text-xl leading-none font-extrabold tabular-nums">{d.getDate()}</span>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold leading-snug text-heading">{e.title}</span>
-                        <span className="mt-0.5 block text-xs text-muted">
-                          {cap(d.toLocaleDateString('es-MX', { weekday: 'long' }))}
-                          {e.endDate ? ` al ${formatDate(e.endDate)}` : ''} · {when}
-                        </span>
-                      </span>
-                      <Icon name="derecha" size={18} className="text-muted group-hover:text-link" />
-                    </Link>
+                    <Fecha evento={e} />
                   </li>
-                )
-              })}
-            </ul>
+                ))}
+              </ul>
+            )
           )}
         </HomeCard>
       </div>
@@ -128,25 +113,52 @@ export function FamilyHome() {
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-/** Tarjeta del inicio en el color sólido de su sección: ícono, título, contador opcional, enlace y renglones claros. */
-function HomeCard({ icon, title, count, link, children }: { icon: IconName; title: string; count?: number; link: { to: string; label: string }; children: ReactNode }) {
+/** Renglón que se toca completo dentro del panel claro. */
+const FILA = 'group -mx-2 flex min-h-14 items-center gap-3 rounded-2xl px-2 py-3 no-underline transition hover:bg-surface-2'
+
+/** Una fecha del calendario: renglón de la lista o, si es la más próxima, destacada sobre el color de la pieza. */
+function Fecha({ evento: e, destacada = false }: { evento: SchoolEvent; destacada?: boolean }) {
+  const d = new Date(`${e.date}T12:00:00`)
+  const days = Math.round((d.getTime() - new Date(`${todayISO()}T12:00:00`).getTime()) / 86400000)
+  const when = days <= 0 ? 'Hoy' : days === 1 ? 'Mañana' : `En ${days} días`
+  const to = `/familia/calendario?fecha=${e.date}`
+  const cuando = `${cap(d.toLocaleDateString('es-MX', { weekday: 'long' }))}${e.endDate ? ` al ${formatDate(e.endDate)}` : ''} · ${when}`
   return (
-    <section aria-label={title} className={`${rubroDe(link.to)} sombra-tarjeta relative isolate h-full overflow-hidden rounded-3xl bg-[var(--r)] p-4 sm:p-5`}>
-      <div aria-hidden="true" className="pointer-events-none absolute -top-6 -right-6 -z-10 rotate-12 marca-agua">
-        <Icon name={icon} size={150} />
+    <Link to={to} data-tarjeta={to} className={destacada ? 'liga-solida -mx-2 mt-2 flex items-center gap-4 rounded-3xl p-2 no-underline transition' : FILA}>
+      <span className={`flex shrink-0 flex-col items-center justify-center bg-[var(--r-on)] text-[var(--r)] ${destacada ? 'size-22 rounded-3xl' : 'w-13 rounded-xl py-1.5'}`}>
+        <span className={`font-bold uppercase ${destacada ? 'text-xs' : 'text-[11px]'}`}>{d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</span>
+        <span className={`leading-none font-extrabold tracking-tight tabular-nums ${destacada ? 'text-[2.625rem]' : 'text-xl'}`}>{d.getDate()}</span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={`block leading-snug text-heading ${destacada ? 'text-lg font-extrabold tracking-tight' : 'font-bold'}`}>{e.title}</span>
+        <span className={`mt-0.5 block text-muted ${destacada ? 'text-sm' : 'text-xs'}`}>{cuando}</span>
+      </span>
+      <Icon name="derecha" size={18} className={destacada ? 'text-heading' : 'text-muted group-hover:text-link'} />
+    </Link>
+  )
+}
+
+/** Pieza del inicio en el color de su sección: contador grande, título, enlace, ícono enorme y su lista en un panel claro. */
+function HomeCard({ icon, title, count = 0, link, destacado, children }: { icon: IconName; title: string; count?: number; link: { to: string; label: string }; destacado?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={title} className={`${rubroDe(link.to)} mosaico sombra-tarjeta flex h-full flex-col`}>
+      <div className="banda">
+        <div className="flex items-center gap-3 overflow-hidden -m-4 p-4 sm:-m-6 sm:p-6">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading sm:text-xl">
+              {count > 0 && <span className="mb-1 block text-5xl leading-none tabular-nums">{count} </span>}
+              {title}
+            </h2>
+            <Link to={link.to} className="liga-solida -mb-2 -ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-bold text-link no-underline">
+              {link.label}
+              <Icon name="derecha" size={16} />
+            </Link>
+          </div>
+          <IconoGigante name={icon} size={128} className={`-mr-9 ${count > 0 ? '-my-4 size-32' : '-my-8 size-26'}`} />
+        </div>
+        {destacado}
       </div>
-      <div className="solido mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 bg-transparent!">
-        <IconoCaja tipo="clara" name={icon} size={32} medida="size-12" />
-        <h2 className="min-w-0 flex-1 basis-24 text-base font-bold text-heading sm:text-lg">
-          {title}
-          {count !== undefined && count > 0 && <span className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--r-on)] px-1.5 align-middle text-xs font-bold text-[var(--r)]">{count}</span>}
-        </h2>
-        <Link to={link.to} className="-mr-1 ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-link no-underline liga-solida">
-          {link.label}
-          <Icon name="derecha" size={16} />
-        </Link>
-      </div>
-      {children}
+      {children && <div className="panel flex-1">{children}</div>}
     </section>
   )
 }

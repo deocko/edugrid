@@ -89,7 +89,23 @@ const revisar = (paleta) => {
     const mejor = Math.max(...cuerpo.map((f) => cr(f, fondo)))
     if (mejor < 3) malos.push(`${nombre(e.parentElement)}: el ícono da ${mejor.toFixed(2)}:1 en su contenedor`)
   }
-  return { malos, destinos, tarjetas: solidas.length + contenido.length, iconos: cajas.length }
+  // Íconos enormes del mosaico: a todo color, con contraste sobre su pieza y sin texto encima.
+  const gigantes = [...zona.querySelectorAll('[data-icono-gigante]')].filter(visible)
+  for (const e of gigantes) {
+    const pieza = e.closest('.solido, .banda, .mosaico')
+    const fondo = getComputedStyle(pieza).backgroundColor === 'rgba(0, 0, 0, 0)' ? getComputedStyle(pieza.parentElement).backgroundColor : getComputedStyle(pieza).backgroundColor
+    const mejor = Math.max(...[...e.querySelectorAll('path')].map((p) => getComputedStyle(p).fill).filter((f) => f !== 'none').map((f) => cr(f, fondo)))
+    if (mejor < 3) malos.push(`${nombre(pieza)}: el ícono enorme da ${mejor.toFixed(2)}:1`)
+    const trazos = [...e.querySelectorAll('path')].map((p) => p.getBoundingClientRect())
+    const letras = document.createTreeWalker(pieza, NodeFilter.SHOW_TEXT)
+    for (let n = letras.nextNode(); n; n = letras.nextNode()) {
+      if (!n.data.trim() || n.parentElement.closest('.sr-only')) continue
+      const r = document.createRange()
+      r.selectNodeContents(n)
+      for (const q of r.getClientRects()) if (trazos.some((t) => Math.min(t.right, q.right) - Math.max(t.left, q.left) > 2 && Math.min(t.bottom, q.bottom) - Math.max(t.top, q.top) > 2)) malos.push(`«${n.data.trim().slice(0, 40)}» queda sobre el ícono enorme`)
+    }
+  }
+  return { malos: [...new Set(malos)], destinos, tarjetas: solidas.length + contenido.length, iconos: cajas.length + gigantes.length }
 }
 
 /** Desborde a lo ancho y tarjetas disparejas en un renglón. */

@@ -103,7 +103,7 @@ export function RolesPersonal() {
             {roles.map((r) => {
               const gente = personasCon(r.id)
               return (
-                <li key={r.id} className="card-tint sombra-tarjeta rounded-[1.25rem] border p-4" data-rol={r.nombre}>
+                <li key={r.id} className="card-tint sombra-tarjeta rounded-[1.75rem] border p-4" data-rol={r.nombre}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-heading">{r.nombre}</p>

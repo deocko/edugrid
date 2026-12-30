@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { InterruptorCampusDemo } from '../../components/InterruptorCampusDemo'
 import { InterruptorIA } from '../../components/InterruptorIA'
 import { InterruptorSencillo } from '../../components/InterruptorSencillo'
-import { Icon, IconoCaja } from '../../components/Icon'
+import { Icon, IconoGigante } from '../../components/Icon'
 import { PageHeader } from '../../components/ui'
 import { rubroDe } from '../../layout/headerArt'
 import { hubFor } from '../../layout/nav'
@@ -15,7 +15,7 @@ const ESENCIAL = ['/perfil', '/ajustes/notificaciones', '/privacidad']
 
 /**
  * Pantalla de tarjetas de cada perfil: «Configuración» de la dirección y «Más» de docente,
- * familia y alumno. Una tarjeta por sección, en su color sólido (Mensaje 108).
+ * familia y alumno. Una pieza del mosaico por sección, en su color (Mensaje 108).
  */
 export function SettingsHub() {
   const { db, session, cuenta } = useApp()
@@ -34,19 +34,15 @@ export function SettingsHub() {
           <li key={it.to} data-extra={ESENCIAL.includes(it.to) ? undefined : ''}>
             <Link
               to={it.to}
-              className={`${rubroDe(it.to)} solido sombra-tarjeta tarjeta-viva group relative isolate flex h-full min-h-36 flex-col gap-2 rounded-[1.25rem] p-3 no-underline sm:p-4`}
+              className={`${rubroDe(it.to)} solido sombra-tarjeta tarjeta-viva relative flex h-full min-h-40 flex-col overflow-hidden rounded-[1.75rem] p-4 no-underline`}
             >
-              {/* Ícono grande de fondo, recortado en la esquina: solo decoración */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[1.25rem]">
-                <div className="absolute -right-6 -bottom-7 marca-agua">
-                  <Icon name={it.icon} size={112} />
-                </div>
-              </div>
-              <IconoCaja tipo="clara" name={it.icon} size={34} medida="size-13" />
-              <span className="font-bold leading-tight max-[420px]:text-sm">{it.label}</span>
-              <span className="max-w-[85%] text-xs text-muted" data-extra="">{it.description}</span>
+              <span className="leading-tight font-extrabold tracking-tight max-[420px]:text-[0.9375rem] sencillo:max-[375px]:text-[0.8125rem]">{it.label}</span>
+              <span className="mt-1 text-xs text-muted" data-extra="">{it.description}</span>
+              <span className="mt-auto flex justify-end">
+                <IconoGigante name={it.icon} size={96} className="-mr-7 -mb-7 size-24" />
+              </span>
               {it.to === '/avisos' && unread > 0 && (
-                <span className="absolute top-3 right-3 rounded-full bg-[var(--r-on)] px-2 text-xs font-bold text-[var(--r)]" aria-label={t.panel.sinLeer(unread)}>{unread}</span>
+                <span className="absolute bottom-4 left-4 rounded-full bg-[var(--r-on)] px-2 text-xs font-bold text-[var(--r)]" aria-label={t.panel.sinLeer(unread)}>{unread}</span>
               )}
             </Link>
           </li>

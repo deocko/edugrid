@@ -6,6 +6,7 @@ import { rutaTarea } from '../lib/destinos'
 import { tareasPendientes } from '../lib/entregas'
 import { todayISO } from '../lib/format'
 import { useIdioma } from '../lib/idioma'
+import { rubroDeHijo } from '../lib/rubros'
 import { checkinsOfDay } from '../lib/presence'
 import { avatarOf } from '../lib/profile'
 import { useEstadoPantalla } from '../lib/regreso'
@@ -13,9 +14,6 @@ import { LEVEL_LABEL, groupLabel, levelOfGroup, visibleEvents } from '../lib/sco
 import { useApp } from '../state/context'
 import { Icon, IconoCaja, type IconName } from './Icon'
 import { Avatar, Badge } from './ui'
-
-/** Color sólido de cada hija o hijo, de la paleta de la marca (Mensaje 108). */
-const COLORES = ['rubro-personas', 'rubro-academico', 'rubro-agenda', 'rubro-acceso', 'rubro-comunicacion']
 
 /** Fondo, texto e ícono de «Asistencia de hoy» según el estado del día. */
 const ESTADO: Record<AttendanceStatus | 'sinRegistro', { caja: string; texto: string; icono: IconName }> = {
@@ -82,10 +80,10 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
     <>
       <Avatar name={`${firstName} ${lastName}`} src={avatarOf(alumno)} size={64} />
       <span className="min-w-0 flex-1">
-        <span className="block text-lg leading-tight font-extrabold text-heading sm:text-xl">{firstName} {lastName}</span>
+        <span className="block text-lg leading-tight font-extrabold tracking-tight text-heading sm:text-xl">{firstName} {lastName}</span>
         <span className="mt-0.5 block text-sm text-muted">{groupLabel(db, groupId)}</span>
         {!sencilla && (
-          <span className="mt-1.5 flex flex-wrap gap-1.5">
+          <span className="mt-1.5 flex flex-wrap gap-1.5" data-etiquetas>
             <Badge tone="info">{nivel ? LEVEL_LABEL[nivel] : 'Sin nivel'}</Badge>
             <Badge>Matrícula: {alumno.enrollmentId}</Badge>
           </span>
@@ -111,11 +109,11 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
   )
 
   return (
-    <article data-tarjeta-hijo={id} className={`${COLORES[indice % COLORES.length]} sombra-tarjeta overflow-hidden rounded-3xl bg-surface ${abierta ? '' : 'tarjeta-viva'}`}>
+    <article data-tarjeta-hijo={id} className={`${rubroDeHijo(indice)} sombra-tarjeta overflow-hidden rounded-[1.75rem] bg-surface ${abierta ? '' : 'tarjeta-viva'}`}>
       <h2 className="m-0">
-        <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} aria-controls={abierta ? panel : undefined} className={`solido flex w-full items-center gap-3 p-4 text-left focus-visible:-outline-offset-4! focus-visible:outline-[var(--r-on)]! sm:gap-4 sm:p-5 ${abierta ? '' : 'rounded-3xl'}`}>
+        <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} aria-controls={abierta ? panel : undefined} className={`solido flex w-full items-center gap-3 p-4 text-left focus-visible:-outline-offset-4! focus-visible:outline-[var(--r-on)]! sm:gap-4 sm:p-5 ${abierta ? '' : 'rounded-[1.75rem]'}`}>
           {identidad}
-          <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-surface-2 transition ${sencilla ? 'size-14' : 'size-11'} ${abierta ? 'rotate-180 text-link' : 'text-heading'}`}>
+          <span data-flecha className={`inline-flex shrink-0 items-center justify-center rounded-full bg-surface-2 transition ${sencilla ? 'size-14' : 'size-11'} ${abierta ? 'rotate-180 text-link' : 'text-heading'}`}>
             <Icon name="abajo" size={sencilla ? 28 : 22} />
           </span>
         </button>
