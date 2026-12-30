@@ -64,7 +64,7 @@ export function ColoresTarjetas() {
           {FAMILIAS_TARJETAS.map((f) => (
             <div key={f.id} role="group" aria-labelledby={`tarjetas-${f.id}`} className="min-w-0" data-familia={f.id}>
               <h3 id={`tarjetas-${f.id}`} className="mb-2 text-sm font-bold text-heading">{f.nombre}</h3>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(8em,1fr))] gap-2 text-xs">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(max(8em,28%),1fr))] gap-2 text-xs">
                 {f.colores.map(([nombre, hex]) => {
                   const on = look.cards === hex
                   return (
