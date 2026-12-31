@@ -446,6 +446,8 @@ const es = {
     ] as [string, string][],
     fichaLema: 'Lema',
   },
+  /** Mensaje 113: botón del chat de ayuda (el resto de sus textos, en idiomaAyuda.ts, se baja al abrirlo). */
+  chatAyuda: 'Abrir el chat de ayuda',
   accesibilidad: {
     boton: 'Opciones de accesibilidad',
     titulo: 'Accesibilidad',
@@ -888,6 +890,7 @@ const en: Textos = {
     ] as [string, string][],
     fichaLema: 'Tagline',
   },
+  chatAyuda: 'Open the help chat',
   accesibilidad: {
     boton: 'Accessibility options',
     titulo: 'Accessibility',

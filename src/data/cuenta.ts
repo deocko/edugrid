@@ -1,3 +1,4 @@
+import type { ContactoAyuda, DatosContacto } from '../lib/contactoAyuda'
 import type { ArchivoCfdi, CfdiPublico, DatosFiscales, EstadoFacturacionPublico, PanelFacturacion } from '../lib/facturacion'
 import { pedirConAdelanto } from './adelanto'
 import { apiUrl } from './apiAdapter'
@@ -174,6 +175,10 @@ export const cuentaApi = {
   plataformaDemoRestablecer: (token: string, pase: string) => pedir<{ ok: true }>('plataforma-demo-restablecer', { cuerpo: {}, token, pase }),
   /** Mensaje 69: estado de las llaves VAPID (sin valores) y envío de prueba a una persona (escuela + correo). */
   plataformaPush: (token: string, pase: string) => pedir<DiagnosticoPush & { servicio: string | null }>('plataforma-push', { token, pase }),
+  /** Mensaje 113: datos que se dejan en el chat de ayuda, y su lista en el panel de la plataforma. `sitio` es el campo trampa. */
+  contactoAyuda: (datos: DatosContacto & { sitio: string }) => pedir<{ ok: true }>('contacto-ayuda', { cuerpo: datos }),
+  plataformaContactos: (token: string, pase: string) => pedir<{ contactos: ContactoAyuda[]; pendientes: number }>('plataforma-contactos', { token, pase }),
+  plataformaContacto: (token: string, pase: string, id: string, accion: 'atendido' | 'pendiente' | 'borrar') => pedir<{ ok: true }>('plataforma-contacto', { cuerpo: { id, accion }, token, pase }),
   /** Mensaje 74: estado en vivo de la activación (correo, copia externa, push, respaldos, base de pruebas). */
   plataformaActivacion: (token: string, pase: string) => pedir<ResumenActivacion & { anotadas: number }>('plataforma-activacion', { token, pase }),
   plataformaPushPrueba: (token: string, pase: string, c: { escuela: string; correo: string; perfil?: string }) => pedir<ResultadoPrueba>('plataforma-push-prueba', { cuerpo: c, token, pase }),

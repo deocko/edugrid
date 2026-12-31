@@ -119,7 +119,7 @@ export function DemoLogin() {
         </div>
       </div>
 
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main className="mx-auto max-w-5xl px-4 pt-6 pb-24">
         <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning-bg px-4 py-3 text-sm text-warning">
           <DemoBadge label={D.avisoEtiqueta} />
           <span>{D.aviso}</span>

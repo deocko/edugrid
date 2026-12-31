@@ -349,7 +349,7 @@ export function AppShell() {
           </VistaSeccion>
           {/* Mensaje 106: ya no hay renglón arriba de la tarjeta; en el celular la salida va al terminar la pantalla (y en el menú). */}
           <SalirModoSencillo className="mt-6 flex w-full justify-center sm:hidden" />
-          <p className="mt-8 text-center text-sm text-muted lg:hidden" data-aviso-pie>
+          <p className="mt-8 px-6 text-center text-sm text-muted lg:hidden" data-aviso-pie>
             {esDemo ? tx.pieDemo : ''}
             <Link to="/privacidad" className="font-semibold whitespace-nowrap text-link underline">
               {esDemo ? tx.avisoEjemplo : tx.avisoPrivacidad}

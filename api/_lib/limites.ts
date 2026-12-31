@@ -48,6 +48,9 @@ export const TOPES = {
   ligaIp: { tope: 300, ventana: 15 * MIN },
   /** Códigos incorrectos del segundo factor (además del bloqueo que ya tiene el panel). */
   factor: { tope: 10, ventana: 15 * MIN },
+  /** Datos dejados en el chat de ayuda (Mensaje 113): desde una misma IP y en todo el sitio. */
+  contactoIp: { tope: 10, ventana: 60 * MIN },
+  contactoSitio: { tope: 300, ventana: 24 * 60 * MIN },
 } as const
 export type NombreTope = keyof typeof TOPES
 

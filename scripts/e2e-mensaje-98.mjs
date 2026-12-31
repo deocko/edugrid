@@ -88,6 +88,8 @@ const medir = ({ publico, letras }) => {
   const tocables = []
   for (const e of zona.querySelectorAll('*')) {
     if (e.closest('svg') && !e.matches('svg')) continue
+    // Mensaje 113: el botón del chat se asoma a la mitad a propósito; lo revisa e2e-mensaje-113.
+    if (e.closest('[data-chat-ayuda]')) continue
     if (!visible(e)) continue
     const c = getComputedStyle(e)
     const r = e.getBoundingClientRect()
