@@ -18,6 +18,7 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { enEscuela, insertarFilas, leerTodo } from '../api/_lib/servicio'
 import { NOMBRES_TABLAS } from '../api/_lib/tablas'
+import { soloLoSuyo } from '../api/_lib/roles'
 import { filtrarPerfil } from '../api/_lib/perfiles'
 import { filtrarCampus, sinCampus, TABLAS_CAMPUS_PRODUCTO } from '../api/_lib/campus'
 import type { Course, CourseMaterial, Database, Homework, HomeworkSubmission, TableName } from '../src/data/types'
@@ -127,6 +128,8 @@ assert.equal((await cuenta('campus-material-archivo', undefined, marta.token, `?
 ok('solo campus: la docente crea curso, video, PDF y tarea; la alumna entrega; la docente califica 9; la familia consulta y no entrega')
 
 // ── 1. GET con solo el campus
+/** Mensaje 115: la dirección no recibe el chat ni la campana de otras personas. */
+const DE_CADA_QUIEN: TableName[] = ['notifications', 'chatThreads', 'chatMessages']
 const VACIAS: TableName[] = ['gradeRecords', 'closures', 'attendance', 'concepts', 'charges', 'payments', 'reminders', 'paymentReceipts', 'paymentReviews', 'cards', 'invoices', 'announcements', 'receipts', 'events', 'notifications', 'checkins', 'studentUpdates', 'chatThreads', 'chatMessages', 'audit', 'schedule', 'rooms']
 const completo = await leerTodo(ejecutor, C.escuela.id)
 for (const t of VACIAS) assert.ok((completo[t] as unknown[]).length > 0, `en la base sí hay ${t}`)
@@ -185,9 +188,9 @@ ok(`solo campus POST: ${rechazos.length} cambios de gestión (cargos, asistencia
 // ── 4. ambos y base: exactamente lo mismo que antes.
 for (const s of [A, B]) {
   const db = sinMetricas((await datos(s.token)).body)
-  const esperado = sinMetricas(filtrarCampus(await leerTodo(ejecutor, s.escuela.id), s))
+  const esperado = sinMetricas(soloLoSuyo(filtrarCampus(await leerTodo(ejecutor, s.escuela.id), s), s))
   assert.deepEqual(db, esperado, `${s.escuela.producto}: misma respuesta que antes del Mensaje 51`)
-  for (const t of VACIAS) assert.ok((db[t] as unknown[]).length > 0, `${s.escuela.producto}: ${t} llega`)
+  for (const t of VACIAS) if (!DE_CADA_QUIEN.includes(t)) assert.ok((db[t] as unknown[]).length > 0, `${s.escuela.producto}: ${t} llega`)
   assert.ok(db.homework.some((h) => h.id === tareaGestion.id))
   assert.equal(db.meta.bank?.banco, 'Banco DEMO')
   for (const op of [

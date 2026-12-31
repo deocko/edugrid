@@ -71,7 +71,10 @@ const sesion = (p: Role, id: string) => ({ role: p, personId: id, name: 'Prueba'
 // ── 1. Consultas.
 const completo = await leerTodo(ejecutor, escuela)
 const deDireccion = await leer(dir.token)
-for (const t of NOMBRES_TABLAS) if (t !== 'courses' && t !== 'courseMaterials') assert.equal(deDireccion[t].length, completo[t].length, `dirección: ${t} completa`)
+for (const t of NOMBRES_TABLAS) if (!['courses', 'courseMaterials', 'chatThreads', 'chatMessages', 'notifications'].includes(t)) assert.equal(deDireccion[t].length, completo[t].length, `dirección: ${t} completa`)
+// Mensaje 115: el chat es de la docente y la familia, y la campana, de cada persona.
+assert.deepEqual([deDireccion.chatThreads.length, deDireccion.chatMessages.length], [0, 0])
+assert.ok(deDireccion.notifications.every((n) => n.userKey === `admin:${dir.perfil!.referencia}`))
 const NUNCA: Record<Perfil, TableName[]> = {
   docente: ['audit', 'staff', 'staffRoles', 'roleAssignments', 'rooms', 'concepts', 'charges', 'payments', 'paymentReceipts', 'paymentReviews', 'invoices', 'reminders', 'cards'],
   familia: ['audit', 'staffRoles', 'roleAssignments', 'rooms', 'concepts'],

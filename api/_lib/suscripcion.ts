@@ -17,6 +17,7 @@ import { facturarPago } from './facturacion.js'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
 import { enContexto, enEscuela, type Operacion } from './servicio.js'
+import { limpiar } from './registro.js'
 import { ErrorCuenta } from './cuentas.js'
 import { llavesPlataforma, type ClienteConekta, type RespuestaConekta } from './conekta.js'
 import type { AdaptadorCorreo, Mensaje } from './correo.js'
@@ -631,7 +632,7 @@ export async function enviarLicencia(db: Ejecutor, escuela: string, nombreEscuel
     enviado = r?.enviado === true
     motivo = enviado ? undefined : ctx.correo.demo ? 'Modo demo: este servidor no tiene configurado el envío de correos.' : (r?.motivo ?? 'El correo no se pudo enviar.')
   } catch (e) {
-    console.error('[edugrid-suscripcion] No se pudo preparar el correo de la licencia', e)
+    console.error('[edugrid-suscripcion] No se pudo preparar el correo de la licencia', limpiar(e instanceof Error ? e.message : String(e)))
     motivo = 'No se pudo preparar el correo de la licencia.'
   }
   if (!enviado) console.warn(`[edugrid-suscripcion] Correo de la licencia ${p.licenciaFolio} (${escuela}) PENDIENTE: ${motivo} El pago y la licencia quedaron guardados; se reenvía desde Configuración → Suscripción.`)
@@ -732,7 +733,7 @@ export async function avisosDelDia(db: Ejecutor, ctx: ContextoSuscripcion) {
       const [pend] = await enEscuela(db, escuela, [{ text: `select * from "suscripciones" where school_id = $1 and correo_estado = 'pendiente' and correo_intentos < 5`, params: [escuela] }])
       for (const p of (pend ?? []).map(aPago)) if ((await enviarLicencia(db, escuela, nombre, p, await aceptacionesDePago(db, escuela, p), ctx)).enviado) licencias++
     } catch (e) {
-      console.error(`[edugrid-suscripcion] Avisos de ${escuela}`, e)
+      console.error(`[edugrid-suscripcion] Avisos de ${escuela}`, limpiar(e instanceof Error ? e.message : String(e)))
     }
   }
   return { escuelas: escuelas?.length ?? 0, enviados, enPanel, licenciasReenviadas: licencias }

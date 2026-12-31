@@ -32,6 +32,8 @@ jobs:
         run: npm run prueba:api
       - name: Seguridad, límites, sesión, escape de texto y aislamiento entre escuelas (Mensaje 107)
         run: npm run prueba:seguridad
+      - name: Datos personales por perfil y por ruta, tope de invitaciones, ligas y archivos (Mensaje 115)
+        run: npm run prueba:privacidad
       - name: Colores del manual y contraste de los tokens, del menú de las paletas y de las tarjetas (Mensajes 83, 95, 110 y 111)
         run: npm run prueba:colores
       - name: Cada tarjeta tiene destino y su perfil lo puede abrir (Mensaje 86)

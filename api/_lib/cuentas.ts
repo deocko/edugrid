@@ -7,6 +7,7 @@ import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAcep
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { mensajeConLiga, type AdaptadorCorreo, type ResultadoEnvio } from './correo.js'
+import type { Cupo, Reserva } from './limites.js'
 import { datosEscuelaNueva } from '../../src/data/escuelaNueva.js'
 import {
   CONTRASENA_MINIMA,
@@ -549,6 +550,10 @@ export interface Ligas {
   correo: AdaptadorCorreo
   /** ¿Se devuelven las ligas a la pantalla? Solo con correo demo y fuera de producción. */
   mostrar: boolean
+  /** Mensaje 115: aparta correos del tope diario de la escuela. Sin él (correo demo, que no envía), no hay tope. */
+  cupo?: (n: number) => Promise<Cupo>
+  /** Mensaje 115: tope de reenvíos de una misma invitación (lanza 429). */
+  apartarReenvio?: (id: string) => Promise<Reserva>
 }
 
 const ligaInvitacion = (l: Ligas, token: string) => `${l.app}/#/invitacion/${encodeURIComponent(token)}`
@@ -726,6 +731,11 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
   const expira = new Date(ahora.getTime() + DURACION_INVITACION_MS)
   const consultas: Consulta[] = []
   const envios: Inv[] = []
+  // Mensaje 115: las que pasan del tope de hoy se registran ya vencidas (nadie recibió su liga). Así se mandan después
+  // con «Reenviar» o al volver a invitar, y no se pierde a nadie.
+  const porEnviar = [...porCorreo.values()].filter((i) => i.cambio && (i.nueva || i.vencida))
+  const cupo = await ligas.cupo?.(porEnviar.length)
+  const sinCupo = new Set(cupo ? porEnviar.slice(cupo.otorgado) : [])
   for (const inv of porCorreo.values()) {
     if (!inv.cambio) continue
     const extra = JSON.stringify(inv.extra)
@@ -738,19 +748,29 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
         },
         {
           text: `insert into "invitaciones" (school_id, id, correo, nombre, tipo, ${REFERENCIA[inv.principal.tipo].columna}, token, expira_at, extra) values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
-          params: [escuela, inv.id, inv.correo, inv.nombre, inv.principal.tipo, inv.principal.ref, huella(inv.token), expira, extra],
+          params: [escuela, inv.id, inv.correo, inv.nombre, inv.principal.tipo, inv.principal.ref, huella(inv.token), sinCupo.has(inv) ? ahora : expira, extra],
         },
       )
-    } else if (inv.vencida) {
+    } else if (inv.vencida && !sinCupo.has(inv)) {
       inv.token = nuevoToken(escuela)
       consultas.push({ text: `update "invitaciones" set extra = $3::jsonb, token = $4, expira_at = $5 where school_id = $1 and id = $2 and usada_at is null`, params: [escuela, inv.id, extra, huella(inv.token), expira] })
     } else consultas.push({ text: `update "invitaciones" set extra = $3::jsonb where school_id = $1 and id = $2 and usada_at is null`, params: [escuela, inv.id, extra] })
-    if (inv.token) envios.push(inv)
+    if (inv.token && !sinCupo.has(inv)) envios.push(inv)
   }
-  if (consultas.length) await enEscuela(db, escuela, consultas)
+  try {
+    if (consultas.length) await enEscuela(db, escuela, consultas)
+  } catch (e) {
+    await cupo?.devolver(envios.length)
+    throw e
+  }
+  for (const inv of sinCupo) {
+    if (inv.resultado === undefined) continue
+    resultados[inv.resultado] = { ...resultados[inv.resultado]!, estado: 'sin-cupo', motivo: mensajeTope(cupo!.tope, true) }
+  }
 
   const mensajes = envios.map((inv) => mensajeInvitacion(sesion.escuela.nombre, inv.correo, inv.nombre, [inv.principal, ...inv.extra], ligaInvitacion(ligas, inv.token!)))
   const enviados = mensajes.length ? await ligas.correo.enviar(mensajes) : []
+  await cupo?.devolver(envios.length - enviados.filter((e) => e.enviado).length)
   envios.forEach((inv, k) => {
     if (inv.resultado === undefined) return
     const e = enviados[k]
@@ -762,19 +782,29 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
   return resultados
 }
 
-/** Invitaciones de la escuela con su estado, para las listas de Alumnos, Docentes y Familias. */
-export async function listarInvitaciones(db: Ejecutor, sesion: SesionPublica, op: Opciones): Promise<InvitacionAdmin[]> {
+/** Texto del tope diario de invitaciones (Mensaje 115). `registrada`: la invitación quedó guardada sin enviarse. */
+export const mensajeTope = (tope: number, registrada: boolean): string =>
+  `Tu escuela ya mandó las ${tope.toLocaleString('es-MX')} invitaciones por correo que puede enviar hoy. ${registrada ? 'Esta quedó registrada sin enviarse: mañana' : 'Mañana'} puedes mandarla con «Reenviar».`
+
+/**
+ * Invitaciones de la escuela con su estado, para las listas de Alumnos, Docentes y Familias. `ve`: los perfiles que
+ * incluye el área de quien consulta (Mensaje 115); el administrador, todos.
+ */
+export async function listarInvitaciones(db: Ejecutor, sesion: SesionPublica, op: Opciones, ve: (t: TipoPerfil) => boolean = () => true): Promise<InvitacionAdmin[]> {
   if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede ver las invitaciones.')
   const escuela = sesion.escuela.id
   const [filas] = await enEscuela(db, escuela, [
     { text: `select * from "invitaciones" where school_id = $1 order by created_at desc limit 2000`, params: [escuela] },
   ])
   const ahora = op.ahora().getTime()
-  return (filas ?? []).map((f) => ({
+  return (filas ?? []).flatMap((f) => {
+    const perfiles = perfilesDeFila(f).filter((p) => ve(p.tipo))
+    return perfiles.length ? [{ f, perfiles }] : []
+  }).map(({ f, perfiles }) => ({
     id: String(f.id),
     correo: String(f.correo),
     nombre: String(f.nombre),
-    perfiles: perfilesDeFila(f).map((p) => ({ tipo: p.tipo, referencia: p.ref })),
+    perfiles: perfiles.map((p) => ({ tipo: p.tipo, referencia: p.ref })),
     estado: f.usada_at ? 'aceptada' : fecha(f.expira_at).getTime() <= ahora ? 'expirada' : 'pendiente',
     creadaAt: fecha(f.created_at).toISOString(),
     expiraAt: fecha(f.expira_at).toISOString(),
@@ -783,7 +813,7 @@ export async function listarInvitaciones(db: Ejecutor, sesion: SesionPublica, op
 }
 
 /** Reenvía una invitación pendiente o vencida: liga nueva (la anterior deja de servir) y 7 días más. */
-export async function reenviarInvitacion(db: Ejecutor, sesion: SesionPublica, id: unknown, ligas: Ligas, op: Opciones): Promise<ResultadoInvitacion> {
+export async function reenviarInvitacion(db: Ejecutor, sesion: SesionPublica, id: unknown, ligas: Ligas, op: Opciones, puede: (t: TipoPerfil) => boolean = () => true): Promise<ResultadoInvitacion> {
   if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede enviar invitaciones.')
   if (typeof id !== 'string' || !id) throw new ErrorCuenta(400, 'Falta la invitación.')
   const escuela = sesion.escuela.id
@@ -791,12 +821,21 @@ export async function reenviarInvitacion(db: Ejecutor, sesion: SesionPublica, id
   const f = filas?.[0]
   if (!f) throw new ErrorCuenta(404, 'Esa invitación no existe en tu escuela.')
   if (f.usada_at) throw new ErrorCuenta(409, 'Esa invitación ya se aceptó.')
+  const perfiles = perfilesDeFila(f)
+  if (!perfiles.every((p) => puede(p.tipo))) throw new ErrorCuenta(403, 'Tu rol no incluye a esta persona.')
+  // Mensaje 115: los topes se revisan antes de cambiar la liga; si no alcanza, la que ya tiene sigue sirviendo.
+  const reserva = await ligas.apartarReenvio?.(id)
+  const cupo = await ligas.cupo?.(1)
+  if (cupo && !cupo.otorgado) {
+    await reserva?.devolver()
+    throw new ErrorCuenta(429, mensajeTope(cupo.tope, false), { tope: cupo.tope })
+  }
   const token = nuevoToken(escuela)
   await enEscuela(db, escuela, [
     { text: `update "invitaciones" set token = $3, expira_at = $4 where school_id = $1 and id = $2 and usada_at is null`, params: [escuela, id, huella(token), new Date(op.ahora().getTime() + DURACION_INVITACION_MS)] },
   ])
-  const perfiles = perfilesDeFila(f)
   const [e] = await ligas.correo.enviar([mensajeInvitacion(sesion.escuela.nombre, String(f.correo), String(f.nombre), perfiles, ligaInvitacion(ligas, token))])
+  if (!e?.enviado) await cupo?.devolver(1)
   return {
     tipo: perfiles[0]!.tipo,
     referencia: perfiles[0]!.ref,
@@ -837,7 +876,9 @@ where i.school_id = $1 and i.token = $2 and i.tipo = 'administrador'`,
 }
 
 export async function verInvitacion(db: Ejecutor, token: unknown, op: Opciones): Promise<InvitacionPublica> {
-  return (await buscarInvitacion(db, token, op)).publica
+  const { publica } = await buscarInvitacion(db, token, op)
+  // Mensaje 115: una liga usada o vencida ya no muestra el correo de la persona.
+  return publica.estado === 'vigente' ? publica : { ...publica, correo: '', cuentaActiva: false }
 }
 
 /**

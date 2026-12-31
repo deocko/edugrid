@@ -179,7 +179,8 @@ assert.equal(r.body.mensaje, 'Si el correo existe, recibirás una liga para rest
 assert.equal(r.body.ligas, undefined)
 assert.equal(r.body.demo, true)
 assert.ok(!JSON.stringify(r.body).includes('restablecer/'))
-assert.ok(avisos.some((x) => x.includes('Modo demo') && x.includes('dir@faro.demo')), 'el modo demo queda registrado en el log')
+assert.ok(avisos.some((x) => x.includes('Modo demo')), 'el modo demo queda registrado en el log')
+assert.ok(!avisos.some((x) => x.includes('dir@faro.demo')), 'sin el correo de la persona (Mensaje 115)')
 assert.ok(!avisos.some((x) => x.includes('/#/')), 'el log no guarda ligas')
 entorno.correo = buzonPrueba
 r = await cuenta('recuperar', { correo: 'dir@faro.demo' })

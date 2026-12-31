@@ -64,7 +64,7 @@ export class CorreoDemo implements AdaptadorCorreo {
   readonly nombre = 'Correo demo (no envía)'
   readonly demo = true
   async enviar(mensajes: Mensaje[]): Promise<ResultadoEnvio[]> {
-    for (const m of mensajes) console.warn(`[edugrid-correo] Modo demo (falta RESEND_API_KEY): no se envió el correo a ${m.para} · ${m.asunto}`)
+    mensajes.forEach(() => console.warn(`[edugrid-correo] Modo demo (falta RESEND_API_KEY): no se envió un correo.`))
     return mensajes.map((m) => ({
       para: m.para,
       enviado: false,

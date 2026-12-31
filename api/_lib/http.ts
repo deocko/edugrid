@@ -48,10 +48,11 @@ import {
   type Ligas,
   type Opciones,
 } from './cuentas.js'
-import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js'
-import { emitirRecibo, hoyEnMexico, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
+import { ROL_DE_PERFIL, type SesionPublica, type TipoPerfil } from '../../src/data/cuentaTipos.js'
+import { emitirRecibo, hoyEnMexico, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type ContextoCobro, type QuienCobra } from './cobro.js'
 import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchivo, revisarEntrega, type QuienEntrega } from './entregas.js'
-import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
+import { agregarPersonal, anotarDenegado, anotarTope, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, soloLoSuyo, type QuienAsigna } from './roles.js'
+import { firmar } from './firma.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import type { CatalogoTarifas } from '../../src/lib/planes.js'
 import { asignarCicloCampus, borrarMaterial, errorProducto, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, productoDeSesion, revisarCampus, revisarCampusVencido, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
@@ -104,7 +105,7 @@ import { aprobarBorrador, configurarIA, descartarBorrador, estadoIA, generarBorr
 import { proveedorIADe, type ProveedorIA } from './iaProveedor.js'
 import { IA_NO_DISPONIBLE } from '../../src/lib/ia.js'
 import { contarVisita, delSitio, esRobot, leerVisitas } from './visitas.js'
-import { contandoFallos, ipDe, limiteGeneral, limitesActivos, mismoSecreto, reservar, type NombreTope, type TopesGenerales } from './limites.js'
+import { contandoFallos, ipDe, limiteGeneral, limitesActivos, mismoSecreto, reservar, tomarCupo, type NombreTope, type TopesGenerales } from './limites.js'
 import { conSesionEnCookie, tokenDe } from './sesionCookie.js'
 import { idValido, revisarValor } from './entradas.js'
 
@@ -297,6 +298,15 @@ async function exigirProducto(db: Ejecutor, s: SesionPublica, funcion: Funcion, 
   )
 }
 
+/** Mensaje 115: ¿la escuela sigue en la prueba gratis (o su suscripción está suspendida)? Sus topes de correo son más cortos. */
+const enPrueba = (s: SesionPublica): boolean => !s.escuela.suscripcion || s.escuela.suscripcion.bloqueada
+
+/** Qué perfiles incluye el área de quien invita o consulta invitaciones: el administrador, todos; el personal con rol, los de su área. */
+const invitaA = (s: SesionPublica, nivel: 'lectura' | 'total') => {
+  const p = permisosDe(s)
+  return (t: TipoPerfil): boolean => !p || (t !== 'administrador' && (nivel === 'lectura' ? puedeVer : puedeEditar)(p, t === 'docente' ? 'docentes' : 'alumnos'))
+}
+
 /**
  * Quién usa el cobro: con sesión, su escuela, su rol y su ficha; sin sesión, la escuela demo
  * (igual que /api/datos, la demo es pública y nunca manda correos de verdad).
@@ -313,7 +323,7 @@ async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Ent
       await anotarDenegado(db, s, 'Intentó usar el cobro sin permiso de Pagos', op.ahora())
       throw new ErrorCuenta(403, 'Tu rol no incluye Pagos.')
     }
-    return { escuela: s.escuela.id, demo: false, rol: ROL_DE_PERFIL[s.perfil.tipo], personaId: s.perfil.referencia, usuarioId: s.usuario.id }
+    return { escuela: s.escuela.id, demo: false, rol: ROL_DE_PERFIL[s.perfil.tipo], personaId: s.perfil.referencia, usuarioId: s.usuario.id, prueba: enPrueba(s) }
   }
   const escuela = escuelaDe(entorno.variables)
   await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
@@ -339,7 +349,7 @@ async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: E
     const rol = ROL_DE_PERFIL[s.perfil.tipo]
     // Mensaje 51: solo campus → solo tareas de curso. Mensaje 59 (espejo): solo gestión → ninguna tarea de curso.
     const producto = productoDeSesion(s)
-    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloCampus: producto === 'campus', sinCampus: !incluyeCampus(producto), campusSoloLectura: campusSoloLectura(s), anotar: (motivo: string) => anotarDenegado(db, s, motivo, op.ahora()) }
+    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloConsulta: !!p && !puedeEditar(p, 'tareas'), soloCampus: producto === 'campus', sinCampus: !incluyeCampus(producto), campusSoloLectura: campusSoloLectura(s), anotar: (motivo: string) => anotarDenegado(db, s, motivo, op.ahora()) }
   }
   const escuela = escuelaDe(entorno.variables)
   await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
@@ -560,7 +570,7 @@ async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<
         // Mensaje 59: con solo la gestión («base»), sin cursos, materiales ni tareas de curso; «ambos», igual que siempre.
         // Docente, familia y alumnado reciben solo lo de su perfil (perfiles.ts); el personal con rol, sus áreas (roles.ts).
         const todo = filtrarProducto(filtrarPerfil(filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion), sesion), sesion)
-        return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
+        return medido(db, h, escuela, inicio, soloLoSuyo(permisos ? filtrarDatos(todo, permisos, sesion.perfil.referencia) : todo, sesion), soloCicloActivo)
       }
       // Mensaje 54: con la prueba del campus vencida, el campus es de solo lectura (también para la dirección).
       const campusVencido = await revisarCampusVencido(db, sesion, operacion)
@@ -583,7 +593,7 @@ async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<
       // Mensaje 40: con la suscripción suspendida no se registran alumnos ni cargos nuevos (402). Leer y exportar, siempre.
       await revisarAltas(db, escuela, operacion, (entorno.ahora ?? (() => new Date()))())
       // Mensaje 52: con solo el campus, el ciclo de los grupos nuevos lo pone el servidor (los ciclos no viajan).
-      operacion = await asignarCicloCampus(db, sesion, operacion, (entorno.ahora ?? (() => new Date()))())
+      operacion = firmar(await asignarCicloCampus(db, sesion, operacion, (entorno.ahora ?? (() => new Date()))()), sesion)
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
     // Mensaje 62: la app lee este encabezado para no mandar cambios de la demo (se quedan solo en el navegador).
@@ -757,6 +767,13 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     /** Solo cuenta si la liga no sirvió (401, 404 o 410). */
     const conLiga = async <T,>(token: unknown, fn: () => Promise<T>): Promise<T> =>
       contandoFallos([await apartar(['ligaIp', ip], ['ligaToken', typeof token === 'string' ? token.slice(0, 200) : ''])], (e) => e === 401 || e === 404 || e === 410, fn)
+    /** Mensaje 115: ligas con el tope diario de correos de la escuela (el correo demo no envía, así que no cuenta). */
+    const conTopes = (s: SesionPublica): Ligas => ({
+      ...ligas,
+      ...(correo.demo ? {} : { cupo: (n: number) => tomarCupo(db, v, op.ahora(), 'invitaciones', s.escuela.id, enPrueba(s), n) }),
+      apartarReenvio: (id: string) => apartar(['reenviarInvitacion', `${s.escuela.id}|${id}`]),
+    })
+    const cobro = (): ContextoCobro => ({ correo, app: ligas.app, ahora: op.ahora(), cupo: (q, n) => tomarCupo(db, v, op.ahora(), 'cobro', q.escuela, q.prueba === true, n) })
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, conPlataforma(await sesionDe(req, db, op), v))
     const conekta = (): ContextoConekta => ({ variables: v, cliente: clienteDe(v, entorno.conekta), ahora: op.ahora(), app: ligas.app })
     if (accion.startsWith('conekta') || accion.startsWith('plataforma-')) await asegurarEsquema(db)
@@ -895,7 +912,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     if (metodo === 'GET' && accion === 'invitaciones') {
       const sesion = await sesionDe(req, db, op)
       await exigirArea(db, sesion, ['alumnos', 'docentes'], 'lectura', 'ver las invitaciones', op)
-      return responder(h, 200, { demo: correo.demo, ligas: ligas.mostrar, invitaciones: await listarInvitaciones(db, sesion, op) })
+      return responder(h, 200, { demo: correo.demo, ligas: ligas.mostrar, invitaciones: await listarInvitaciones(db, sesion, op, invitaA(sesion, 'lectura')) })
     }
     if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
@@ -1005,14 +1022,22 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (personas.some((p) => p.tipo === 'administrador')) await exigirAdministrador(db, sesion, 'invitar personal administrativo', op.ahora())
         if (personas.some((p) => p.tipo === 'docente')) await exigirArea(db, sesion, ['docentes'], 'total', 'invitar docentes', op)
         if (personas.some((p) => p.tipo === 'familia' || p.tipo === 'alumno')) await exigirArea(db, sesion, ['alumnos'], 'total', 'invitar familias o alumnado', op)
-        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados: await invitar(db, sesion, personas, ligas, op) })
+        const resultados = await invitar(db, sesion, personas, conTopes(sesion), op)
+        const pendientes = resultados.filter((x) => x.estado === 'sin-cupo').length
+        if (pendientes) await anotarTope(db, sesion, op.ahora())
+        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados })
       }
       case 'reenviar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
         await exigirArea(db, sesion, ['alumnos', 'docentes'], 'total', 'reenviar invitaciones', op)
         await exigirCampusEscribible(db, sesion, 'reenviar invitaciones', op)
-        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultado: await reenviarInvitacion(db, sesion, cuerpo.id, ligas, op) })
+        const resultado = await reenviarInvitacion(db, sesion, cuerpo.id, conTopes(sesion), op, invitaA(sesion, 'total')).catch(async (e: unknown) => {
+          if (e instanceof ErrorCuenta && e.estado === 403) await anotarDenegado(db, sesion, 'Intentó reenviar una invitación fuera de su área', op.ahora())
+          if (e instanceof ErrorCuenta && e.extra?.tope) await anotarTope(db, sesion, op.ahora())
+          throw e
+        })
+        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultado })
       }
       case 'aceptar':
         return responder(h, 200, await conLiga(cuerpo.token, () => aceptarInvitacion(db, cuerpo, op)))
@@ -1055,7 +1080,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
       case 'rol-personal':
         return responder(h, 201, await agregarPersonal(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
       case 'cobro-recibo':
-        return responder(h, 200, await emitirRecibo(db, await quienCobra(req, db, op, entorno), cuerpo.pagoId, { correo, app: ligas.app, ahora: op.ahora() }))
+        return responder(h, 200, await emitirRecibo(db, await quienCobra(req, db, op, entorno), cuerpo.pagoId, cobro()))
       case 'cobro-recordatorios':
         // Al abrir la app los pide cualquiera del personal; si su rol no cobra, no se crea nada.
         if (tokenDe(req)) {
@@ -1065,7 +1090,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
           const p = permisosDe(s)
           if (p && !puedeEditar(p, 'pagos')) return responder(h, 200, { creados: 0, enviados: 0 })
         }
-        return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, { correo, app: ligas.app, ahora: op.ahora() }))
+        return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, cobro()))
       case 'cobro-adjunto':
         return responder(h, 201, await subirAdjunto(db, await quienCobra(req, db, op, entorno), cuerpo, op.ahora()))
       // Mensaje 41: entrega de tareas (archivo en partes, entrega, revisión y borrado por la administración).

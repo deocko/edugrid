@@ -204,3 +204,10 @@ export const bytesDeDataUrl = (dataUrl: string) => {
   const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
   return Math.floor((b64.length * 3) / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0)
 }
+
+/** Mensaje 115: el recibo para la familia o el alumnado, sin el correo de otras personas responsables. */
+export function sinCorreosAjenos(r: PaymentReceipt, propio: string): PaymentReceipt {
+  if (!r.email) return r
+  const mio = propio.trim().toLowerCase()
+  return { ...r, email: { ...r.email, para: r.email.para.filter((c) => mio && c.toLowerCase() === mio) } }
+}

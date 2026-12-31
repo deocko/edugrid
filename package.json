@@ -25,6 +25,7 @@
     "prueba:menu": "node scripts/e2e-mensaje-95.mjs",
     "prueba:hijos": "node scripts/e2e-mensaje-91.mjs",
     "prueba:seguridad": "esbuild scripts/prueba-mensaje-107.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-107.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-107.mjs",
+    "prueba:privacidad": "esbuild scripts/prueba-mensaje-115.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-115.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-115.mjs",
     "prueba:seguridad-navegador": "node scripts/e2e-mensaje-107.mjs",
     "prueba:ia": "node scripts/e2e-mensaje-99.mjs",
     "prueba:ancho": "node scripts/e2e-mensaje-98.mjs",

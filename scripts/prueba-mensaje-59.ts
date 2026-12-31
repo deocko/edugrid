@@ -19,6 +19,7 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { enEscuela, insertarFilas, leerTodo } from '../api/_lib/servicio'
 import { NOMBRES_TABLAS } from '../api/_lib/tablas'
+import { soloLoSuyo } from '../api/_lib/roles'
 import { filtrarPerfil } from '../api/_lib/perfiles'
 import { filtrarCampus, sinCampus, soloProductoBase, TABLAS_CAMPUS_PRODUCTO } from '../api/_lib/campus'
 import type { Course, CourseMaterial, Database, Homework, TableName } from '../src/data/types'
@@ -131,11 +132,11 @@ for (const [quien, s] of [['dirección', B], ['docente', anaB], ['alumna', regin
   assert.deepEqual(db.homework.map((h) => h.id), [tareaGestion.id], `base ${quien}: solo la tarea de gestión`)
   assert.ok(db.homeworkSubmissions.every((e) => e.homeworkId === tareaGestion.id), `base ${quien}: sin entregas de tareas de curso`)
   assert.equal(db.meta.cicloCampus, undefined)
-  const esperado = limpio(soloProductoBase(filtrarPerfil(filtrarCampus(await leerTodo(ejecutor, B.escuela.id), s), s)))
+  const esperado = limpio(soloLoSuyo(soloProductoBase(filtrarPerfil(filtrarCampus(await leerTodo(ejecutor, B.escuela.id), s), s)), s))
   assert.deepEqual(limpio(db), esperado, `base ${quien}: lo de su perfil, menos lo del campus`)
 }
 const dirB = (await datos(B.token)).body
-for (const t of GESTION.filter((t) => t !== 'cycles' && t !== 'periods')) assert.ok((dirB[t] as unknown[]).length > 0, `base: ${t} (gestión) sí llega`)
+for (const t of GESTION.filter((t) => !['cycles', 'periods', 'notifications', 'chatThreads', 'chatMessages'].includes(t))) assert.ok((dirB[t] as unknown[]).length > 0, `base: ${t} (gestión) sí llega`)
 assert.equal(dirB.meta.bank?.banco, 'Banco DEMO')
 const dirC = (await datos(C.token)).body
 for (const t of GESTION) assert.deepEqual(dirC[t], [], `campus: ${t} llega vacío (Mensaje 51)`)
@@ -143,7 +144,7 @@ assert.deepEqual(dirC.courses.map((c) => c.id), [curso.id])
 assert.deepEqual(dirC.homework.map((h) => h.id), [tareaCurso.id])
 for (const s of [A, anaA, reginaA]) {
   const db = limpio((await datos(s.token)).body)
-  assert.deepEqual(db, limpio(filtrarPerfil(filtrarCampus(await leerTodo(ejecutor, A.escuela.id), s), s)), `ambos: todo lo de su perfil (${s.perfil?.tipo})`)
+  assert.deepEqual(db, limpio(soloLoSuyo(filtrarPerfil(filtrarCampus(await leerTodo(ejecutor, A.escuela.id), s), s), s)), `ambos: todo lo de su perfil (${s.perfil?.tipo})`)
   assert.deepEqual(db.courses.map((c) => c.id), [curso.id])
   assert.equal(db.homework.length, 2)
 }

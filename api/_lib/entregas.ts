@@ -27,6 +27,8 @@ export interface QuienEntrega {
   usuarioId: string | null
   /** Administración de la escuela sin rol limitado (la única que puede borrar una entrega). */
   administradora: boolean
+  /** Mensaje 115: personal cuyo rol solo consulta «Tareas»: ve las entregas, no las revisa. */
+  soloConsulta?: boolean
   /** Mensaje 51: la escuela contrató solo el campus; solo existen las tareas de curso. */
   soloCampus?: boolean
   /** Mensaje 54: la prueba del campus venció: sus tareas se consultan, pero no se entregan, revisan ni borran. */
@@ -117,7 +119,7 @@ export async function iniciarArchivo(db: Ejecutor, q: QuienEntrega, cuerpo: Reco
   const motivo = revisarArchivo(formato, tipo, Number.isFinite(tamano) ? tamano : 0, null)
   if (motivo) throw new ErrorCuenta(tamano > TOPES[formato] ? 413 : 400, motivo)
   const nombre = texto(cuerpo.nombre, 120) || `entrega-${formato}`
-  const id = `adj-${ahora.getTime().toString(36)}-${randomBytes(4).toString('hex')}`
+  const id = `adj-${ahora.getTime().toString(36)}-${randomBytes(16).toString('hex')}`
   await enEscuela(db, q.escuela, [
     // Partes abandonadas de esta persona (más de un día sin terminar): se liberan.
     {
@@ -224,6 +226,10 @@ export async function entregar(db: Ejecutor, q: QuienEntrega, cuerpo: Record<str
 
 /** La persona docente de la tarea (o la escuela) marca la entrega como revisada, con comentario opcional. */
 export async function revisarEntrega(db: Ejecutor, q: QuienEntrega, cuerpo: Record<string, unknown>, ahora: Date): Promise<HomeworkSubmission> {
+  if (q.soloConsulta) {
+    await q.anotar?.('Intentó revisar una entrega con «Solo consulta» en Tareas')
+    throw new ErrorCuenta(403, 'Tu rol solo consulta Tareas.')
+  }
   const entrega = await fila<HomeworkSubmission>(db, q.escuela, 'entregas_tarea', texto(cuerpo.entregaId, 80))
   if (!entrega) throw new ErrorCuenta(404, 'No se encontró la entrega.')
   const tarea = await fila<Homework>(db, q.escuela, 'homework', entrega.homeworkId)

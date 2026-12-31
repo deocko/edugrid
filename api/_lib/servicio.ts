@@ -49,11 +49,11 @@ export const aislamiento = (db: Ejecutor): 'rls' | 'filtro' => (conRol.get(db) ?
  * Todas las consultas reciben la escuela (`school_id`) como primer parámetro y
  * filtran por ella: así una escuela nunca lee ni cambia datos de otra.
  */
-export function insertarFilas(escuela: string, tabla: TableName, filas: unknown[]): Consulta {
+export function insertarFilas(escuela: string, tabla: TableName, filas: unknown[], soloAgrega = false): Consulta {
   return {
     text: `insert into ${tablaSql(tabla)} (school_id, id, data)
 select $1, f->>'id', f from jsonb_array_elements($2::jsonb) with ordinality as e(f, n) order by n
-on conflict (school_id, id) do update set data = excluded.data, actualizado = now()`,
+on conflict (school_id, id) do ${soloAgrega ? 'nothing' : 'update set data = excluded.data, actualizado = now()'}`,
     params: [escuela, json(filas)],
   }
 }
@@ -189,7 +189,7 @@ function consultasDe(escuela: string, o: Cambio): Consulta[] {
   switch (o.op) {
     case 'insert':
     case 'upsert':
-      return o.filas.length ? [insertarFilas(escuela, o.tabla, o.filas)] : []
+      return o.filas.length ? [insertarFilas(escuela, o.tabla, o.filas, o.tabla === 'audit')] : []
     case 'update':
       return [
         {

@@ -48,6 +48,8 @@ export const TOPES = {
   ligaIp: { tope: 300, ventana: 15 * MIN },
   /** Códigos incorrectos del segundo factor (además del bloqueo que ya tiene el panel). */
   factor: { tope: 10, ventana: 15 * MIN },
+  /** Mensaje 115: reenvíos de una misma invitación. */
+  reenviarInvitacion: { tope: 5, ventana: 24 * 60 * MIN },
 } as const
 export type NombreTope = keyof typeof TOPES
 
@@ -75,7 +77,7 @@ const sha = (t: string) => createHash('sha256').update(t).digest('hex')
 export const mismoSecreto = (a: string | null, b: string): boolean => a !== null && timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)))
 
 const espera = (ms: number) => Math.max(1, Math.ceil(ms / 1000))
-const enPalabras = (s: number) => (s <= 60 ? 'un minuto' : `${Math.ceil(s / 60)} minutos`)
+const enPalabras = (s: number) => (s <= 60 ? 'un minuto' : s <= 3600 ? `${Math.ceil(s / 60)} minutos` : s <= 7200 ? 'un par de horas' : `${Math.ceil(s / 3600)} horas`)
 
 // ───────────── General ─────────────
 
@@ -172,4 +174,47 @@ export async function contandoFallos<T>(reservas: Reserva[], cuenta: (estado: nu
   }
   await devolver()
   return r
+}
+
+// ───────────── Correos por escuela y día (Mensaje 115) ─────────────
+
+/**
+ * Correos que una escuela puede mandar al día (fecha de México). En la prueba gratis, para que una cuenta sin contratar
+ * no sirva para correo masivo; ya contratada, un tope amplio que solo frena un error o un abuso. Cuentan solo los
+ * correos que sí salieron.
+ */
+export const CUPOS_CORREO = {
+  invitaciones: { prueba: 300, contratada: 5000 },
+  /** Recibos y recordatorios de pago. */
+  cobro: { prueba: 500, contratada: 10_000 },
+} as const
+
+export interface Cupo {
+  /** Cuántos de los pedidos se pueden mandar hoy. */
+  otorgado: number
+  tope: number
+  /** Los que al final no salieron no gastan el cupo. */
+  devolver: (n: number) => Promise<void>
+}
+
+/** Aparta `n` correos de una vez: dos peticiones simultáneas no pueden pasar juntas del tope. */
+export async function tomarCupo(db: Ejecutor, v: Variables, ahora: Date, cual: keyof typeof CUPOS_CORREO, escuela: string, prueba: boolean, n: number): Promise<Cupo> {
+  const tope = CUPOS_CORREO[cual][prueba ? 'prueba' : 'contratada']
+  if (n <= 0 || !limitesActivos(v)) return { otorgado: Math.max(0, n), tope, devolver: async () => undefined }
+  await asegurarEsquema(db)
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(ahora)
+  const clave = huellaDe(`correo-${cual}`, `${escuela}|${dia}`, v)
+  const devolver = async (k: number) => {
+    if (k > 0) await enContexto(db, CONTEXTO, [{ text: `update "limites_uso" set cuenta = greatest(cuenta - $2::int, 0) where clave = $1`, params: [clave, k] }])
+  }
+  const [f] = await enContexto(db, CONTEXTO, [
+    {
+      text: `insert into "limites_uso" as l (clave, cuenta, vence) values ($1, $2::int, $3::timestamptz)
+on conflict (clave) do update set cuenta = l.cuenta + excluded.cuenta returning cuenta`,
+      params: [clave, n, new Date(ahora.getTime() + 48 * 60 * MIN).toISOString()],
+    },
+  ])
+  const otorgado = Math.min(n, Math.max(0, tope - (Number(f?.[0]?.cuenta) - n)))
+  await devolver(n - otorgado)
+  return { otorgado, tope, devolver }
 }

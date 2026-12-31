@@ -11,9 +11,12 @@ import type { Ejecutor } from './db.js'
 import { enEscuela, type Cambio, type Operacion } from './servicio.js'
 import { tablaSql } from './tablas.js'
 import type { SesionPublica } from '../../src/data/cuentaTipos.js'
-import type { AppNotification, Charge, ChatThread, Database, Group, Guardian, Homework, Meta, Payment, PeriodClosure, Session, StaffMember, Student, TableName, Tables, Teacher, TeachingAssignment } from '../../src/data/types'
-import { conektaConectada, puedePagar } from '../../src/lib/cobro.js'
+import type { AppNotification, Charge, ChatThread, Database, Group, Guardian, Homework, Invoice, Meta, Payment, PeriodClosure, Session, StaffMember, Student, TableName, Tables, Teacher, TeachingAssignment } from '../../src/data/types'
+import { conektaConectada, puedePagar, sinCorreosAjenos } from '../../src/lib/cobro.js'
 import { visibleAnnouncements, visibleEvents } from '../../src/lib/scope.js'
+
+/** RFC de público en general y de extranjeros: no son de nadie en particular. */
+const RFC_GENERICOS = new Set(['XAXX010101000', 'XEXX010101000'])
 
 type Perfil = 'docente' | 'familia' | 'alumno'
 /** Perfil fijo de la sesión, o null si es personal administrativo. */
@@ -35,6 +38,9 @@ interface Alcance {
   avisos: Set<string>
   eventos: Set<string>
   conversaciones: Set<string>
+  /** Su correo, y el RFC de las demás personas responsables de su alumnado (Mensaje 115). */
+  correo: string
+  rfcAjenos: Set<string>
 }
 
 function alcanceDe(completa: Database, perfil: Perfil, yo: string): Alcance {
@@ -73,6 +79,10 @@ function alcanceDe(completa: Database, perfil: Perfil, yo: string): Alcance {
     for (const p of db.payments) if (alumnado.has(p.studentId)) for (const id of [p.registeredBy, p.cancelledBy]) if (id) personal.add(id)
     for (const r of db.paymentReceipts) if (alumnado.has(r.studentId)) for (const id of [r.issuedBy, r.cancelledBy]) if (id) personal.add(id)
   }
+  const rfc = (id: string) => completa.guardians.find((g) => g.id === id)?.rfc?.trim().toUpperCase() ?? ''
+  const rfcAjenos = new Set(perfil === 'docente' ? [] : [...tutores].filter((id) => id !== yo).map(rfc).filter((x) => x && !RFC_GENERICOS.has(x)))
+  if (perfil === 'familia') rfcAjenos.delete(rfc(yo))
+  const correo = (perfil === 'familia' ? completa.guardians.find((g) => g.id === yo)?.email : completa.students.find((s) => s.id === yo)?.email) ?? ''
   const avisos = new Set(visibleAnnouncements(db, sesion).map((a) => a.id))
   if (perfil === 'docente') for (const a of db.announcements) if (a.authorId === yo) avisos.add(a.id)
   return {
@@ -88,6 +98,8 @@ function alcanceDe(completa: Database, perfil: Perfil, yo: string): Alcance {
     avisos,
     eventos: new Set(visibleEvents(db, sesion).map((e) => e.id)),
     conversaciones: new Set(conversaciones.map((t) => t.id)),
+    correo,
+    rfcAjenos,
   }
 }
 
@@ -118,6 +130,9 @@ const alumnoVisible: Regla<Student> = (s, a) => {
   return { ...resto, curp: '' }
 }
 const personalVisible: Regla<StaffMember> = (p, a) => a.personal.has(p.id) && { id: p.id, name: p.name, position: '' }
+
+/** Factura a nombre de otra persona responsable: se ve que existe y su total, sin sus datos fiscales. */
+const facturaVisible: Regla<Invoice> = (i, a) => deSusPagos(i, a) && (a.rfcAjenos.has(i.receptorRfc?.trim().toUpperCase()) ? { ...i, receptorRfc: '', receptorNombre: '', xml: '' } : i)
 
 const ALCANCE: { [K in TableName]: Regla<Tables[K]> } = {
   // Catálogos para mostrar nombres, periodos y colores (sin datos personales).
@@ -158,9 +173,9 @@ const ALCANCE: { [K in TableName]: Regla<Tables[K]> } = {
   concepts: ninguna,
   charges: deSusPagos,
   payments: deSusPagos,
-  paymentReceipts: deSusPagos,
+  paymentReceipts: (r, a) => deSusPagos(r, a) && sinCorreosAjenos(r, a.correo),
   paymentReviews: deSusPagos,
-  invoices: deSusPagos,
+  invoices: facturaVisible,
   reminders: (r, a) => a.perfil === 'familia' && r.guardianId === a.yo,
   cards: (c, a) => a.perfil === 'familia' && c.guardianId === a.yo,
   // Administración de la escuela.
@@ -378,7 +393,7 @@ async function puedePagarDemo(f: Fila, c: Contexto): Promise<boolean> {
 
 const PERMITIDO: Partial<Record<TableName, Permitido>> = {
   audit: {
-    alta: (f, c, previa) => !previa && f.actorKey === c.clave && f.role === c.perfil,
+    alta: (f, c, previa) => !previa && soloCampos(f, ['id', 'at', 'actorKey', 'actorName', 'role', 'action', 'detail', 'kind']) && f.actorKey === c.clave && f.role === c.perfil,
   },
   receipts: {
     alta: async (f, c, previa) => !previa && soloCampos(f, ['id', 'announcementId', 'userKey', 'userName', 'readAt']) && f.userKey === c.clave && !!(await c.fila('announcements', f.announcementId)),

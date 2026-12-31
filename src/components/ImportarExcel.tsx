@@ -17,6 +17,7 @@ const ESTADO: Record<ResultadoInvitacion['estado'], { texto: string; tono: 'exit
   reutilizada: { texto: 'Misma invitación', tono: 'info' },
   'ya-tiene-perfil': { texto: 'Ya tiene cuenta', tono: 'info' },
   error: { texto: 'No se invitó', tono: 'peligro' },
+  'sin-cupo': { texto: 'Falta enviarla', tono: 'aviso' },
 }
 
 // Correos (y cualquier palabra muy larga, como un correo mal escrito) que no deben partirse entre líneas.
