@@ -41,6 +41,14 @@ export const PAGINAS_PUBLICAS: PaginaPublica[] = [
     prioridad: '0.9',
     frecuencia: 'monthly',
   },
+  // Mensaje 61.
+  {
+    ruta: '/cotizador',
+    titulo: conMarca(es.cotizador.titulo),
+    descripcion: 'Cotizador de EDUGRID: escribe cuántos alumnos tiene tu escuela y ve la mensualidad y el plan anual con IVA incluido, con o sin campus virtual.',
+    prioridad: '0.8',
+    frecuencia: 'monthly',
+  },
   {
     ruta: '/preguntas-frecuentes',
     titulo: conMarca(es.inicio.preguntasTitulo),

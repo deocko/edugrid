@@ -27,6 +27,7 @@ export const Accesibilidad = perezosa(() => import('./pages/Accesibilidad'), 'Ac
 export const NoEncontrada = perezosa(() => import('./pages/NoEncontrada'), 'NoEncontrada')
 export const CampusPage = perezosa(() => import('./pages/campus/CampusPage'), 'CampusPage')
 export const Precios = perezosa(() => import('./pages/Precios'), 'Precios')
+export const Cotizador = perezosa(() => import('./pages/publico/Cotizador'), 'Cotizador')
 export const PreguntasFrecuentesPagina = perezosa(() => import('./pages/PreguntasFrecuentesPagina'), 'PreguntasFrecuentesPagina')
 export const QuienesSomos = perezosa(() => import('./pages/QuienesSomos'), 'QuienesSomos')
 export const AdminHome = perezosa(() => import('./pages/admin/AdminHome'), 'AdminHome')
@@ -91,6 +92,7 @@ const PUBLICAS: [string, { precargar: () => Promise<void> }][] = [
   ['/demo', DemoLogin],
   ['/registro-escuela', RegistroEscuela],
   ['/precios', Precios],
+  ['/cotizador', Cotizador],
   ['/preguntas-frecuentes', PreguntasFrecuentesPagina],
   ['/quienes-somos', QuienesSomos],
   ['/modulo/', Modulo],

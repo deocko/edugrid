@@ -30,6 +30,7 @@ import {
   type Tablero,
 } from '../lib/plataforma'
 import { useStore } from '../state/context'
+import { SolicitudesPrueba } from './plataforma/SolicitudesPrueba'
 import { NOMBRE_ESTADO_ACTIVACION, type EstadoActivacion, type ResumenActivacion } from '../lib/activacion'
 
 /**
@@ -282,7 +283,13 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
       />
       {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
       {pestana === 'escuelas' && (tablero ? <TabEscuelas t={tablero} onRecargar={() => void cargarTablero()} onFolio={verFolio} /> : !error && <LoadingState label="Cargando escuelas…" />)}
-      {pestana === 'contactos' && <TabContactos token={token} pase={pase} onFallo={fallo} />}
+      {pestana === 'contactos' && (
+        <>
+          {/* Mensaje 61: las solicitudes del cotizador, junto a los contactos del chat (Mensaje 113). */}
+          <SolicitudesPrueba token={token} pase={pase} onFallo={fallo} />
+          <TabContactos token={token} pase={pase} onFallo={fallo} />
+        </>
+      )}
       {pestana === 'activacion' && <TabActivacion token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'errores' && <TabErrores token={token} pase={pase} escuelas={tablero?.escuelas ?? []} folioInicial={folioInicial} onFallo={fallo} />}
       {pestana === 'bitacora' && <TabBitacora token={token} pase={pase} onFallo={fallo} />}

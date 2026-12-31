@@ -9,6 +9,7 @@ import type { Branding, CourseMaterial, HomeworkSubmission, Payment, PaymentRece
 import type { ConektaEstado, ConektaPlataforma } from '../lib/conekta'
 import type { AceptacionEnviada, EstadoContratacion, PanelSuscripcion, ResultadoCambioCampus, ResultadoContratacion, ResumenSuscripcion } from '../lib/suscripcion'
 import type { PlanPago } from '../lib/planes'
+import type { DatosSolicitud, SolicitudGuardada } from '../lib/solicitudPrueba'
 import type { CambioImportacion, TipoImportacion } from '../lib/importar'
 import type { AltaSegundoFactor, DiagnosticoEmergencia, DiagnosticoPush, EntradaBitacora, EstadoSegundoFactor, FiltrosLogs, PaseSegundoFactor, RegistroErrorPublico, ResultadoPrueba, Tablero } from '../lib/plataforma'
 import type { DestinoId, EstadoRespaldos, Manifiesto, ProgramaRespaldo, RegistroRespaldo, RespaldoConfig } from '../lib/respaldo'
@@ -175,6 +176,9 @@ export const cuentaApi = {
   plataformaDemoRestablecer: (token: string, pase: string) => pedir<{ ok: true }>('plataforma-demo-restablecer', { cuerpo: {}, token, pase }),
   /** Mensaje 69: estado de las llaves VAPID (sin valores) y envío de prueba a una persona (escuela + correo). */
   plataformaPush: (token: string, pase: string) => pedir<DiagnosticoPush & { servicio: string | null }>('plataforma-push', { token, pase }),
+  /** Mensaje 61: solicitud de prueba desde el cotizador público, y su lista en el panel de la plataforma. `sitio` es el campo trampa. */
+  solicitarPrueba: (d: DatosSolicitud & { sitio: string; recaptcha: string | null }) => pedir<{ ok: true }>('solicitud-prueba', { cuerpo: d }),
+  plataformaSolicitudes: (token: string, pase: string) => pedir<{ solicitudes: SolicitudGuardada[]; nuevas: number }>('plataforma-solicitudes', { token, pase }),
   /** Mensaje 113: datos que se dejan en el chat de ayuda, y su lista en el panel de la plataforma. `sitio` es el campo trampa. */
   contactoAyuda: (datos: DatosContacto & { sitio: string }) => pedir<{ ok: true }>('contacto-ayuda', { cuerpo: datos }),
   plataformaContactos: (token: string, pase: string) => pedir<{ contactos: ContactoAyuda[]; pendientes: number }>('plataforma-contactos', { token, pase }),

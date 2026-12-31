@@ -21,7 +21,7 @@ const fail = (m) => {
   throw new Error(m)
 }
 const locs = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-if (locs.length !== 13) fail(`sitemap con ${locs.length} URL`)
+if (locs.length !== 14) fail(`sitemap con ${locs.length} URL`)
 
 const navegador = await chromium.launch()
 

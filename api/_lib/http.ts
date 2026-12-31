@@ -64,6 +64,7 @@ import { cancelar as cancelarPush, diagnosticoPush, enviar as enviarPush, estado
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
 import { copiaExternaDe, retencionDe, type CopiaExterna } from './copiaExterna.js'
 import { cancelarFactura, comprobantesPlataforma, descargarCfdi, estadoPublico as estadoFacturacionPublico, guardarDatosFiscales, panelFacturacion, reintentarFactura, solicitarFactura } from './facturacion.js'
+import { guardarSolicitud, leerSolicitud, listarSolicitudes } from './solicitudes.js'
 import {
   avisosDelDia,
   cambiarCampus,
@@ -694,6 +695,8 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST suscripcion-campus   (Mensaje 48) { accion: 'agregar' | 'quitar' } — añade (prorrateado) o quita el campus virtual.
  *   POST contacto-ayuda       (Mensaje 113, sin sesión) Guarda los datos que una persona deja en el chat de ayuda.
  *   GET  plataforma-contactos / POST plataforma-contacto   (administrador de la plataforma) Los lee, marca o borra.
+ *   POST solicitud-prueba     (Mensaje 61, sin sesión, reCAPTCHA) Solicitud de prueba gratuita desde el cotizador.
+ *   GET  plataforma-solicitudes   (administrador de la plataforma) Las solicitudes recibidas.
  *   Mensaje 99 — IA del campus (ia.ts; sin EDUGRID_IA_LLAVE, ia-estado responde «no disponible» y lo demás 404):
  *   GET  ia-estado       Si la IA existe y está encendida para este perfil; a la administración, también uso y tope del mes.
  *   POST ia-config       (administrador) Enciende o apaga la IA y cambia el tope mensual.
@@ -794,6 +797,8 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-bitacora') return responder(h, 200, await leerBitacora(ctx))
         // Mensaje 113: datos que se dejaron en el chat de ayuda.
         if (accion === 'plataforma-contactos') return responder(h, 200, await listarContactos(ctx))
+        // Mensaje 61: solicitudes de prueba del cotizador público.
+        if (accion === 'plataforma-solicitudes') return responder(h, 200, await listarSolicitudes(ctx))
         // Mensaje 69: estado de las llaves VAPID (sin valores).
         if (accion === 'plataforma-push') return responder(h, 200, await diagnosticoPushPanel(ctx, entorno.push))
         // Mensaje 74: panel de activación (correo, copia externa, push, respaldos y base de pruebas) con el paso que falta.
@@ -980,7 +985,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     }
     const cuerpo = await leerCuerpo(req)
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
-    if (accion === 'registro' || accion === 'aceptar') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
+    if (accion === 'registro' || accion === 'aceptar' || accion === 'solicitud-prueba') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
     switch (accion) {
       // Mensaje 113: chat de ayuda. Solo el campo trampa, que una persona no ve, se responde como si se guardara.
       case 'contacto-ayuda': {
@@ -989,6 +994,15 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (cuerpo.sitio) return responder(h, 201, { ok: true })
         await apartar(['contactoIp', ip], ['contactoSitio', 'sitio'])
         await guardarContacto(db, datos, op.ahora())
+        return responder(h, 201, { ok: true })
+      }
+      // Mensaje 61: solicitud de prueba desde el cotizador. Se guarda con estado «nueva»; no envía correos.
+      case 'solicitud-prueba': {
+        const datos = leerSolicitud(cuerpo)
+        if (!delSitio(req, v.EDUGRID_ORIGENES)) return responder(h, 403, { error: 'Abre EDUGRID en tu navegador para enviar tu solicitud.' })
+        if (cuerpo.sitio) return responder(h, 201, { ok: true })
+        await apartar(['solicitudIp', ip], ['solicitudSitio', 'sitio'])
+        await guardarSolicitud(db, datos, op.ahora())
         return responder(h, 201, { ok: true })
       }
       case 'registro': {

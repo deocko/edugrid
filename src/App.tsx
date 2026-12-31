@@ -30,6 +30,7 @@ import {
   NoEncontrada,
   CampusPage,
   Precios,
+  Cotizador,
   PreguntasFrecuentesPagina,
   QuienesSomos,
   AdminHome,
@@ -105,6 +106,7 @@ export function App() {
           <Route path="/licencia-uso" element={<LicenciaUso />} />
           <Route path="/accesibilidad" element={<Accesibilidad />} />
           <Route path="/precios" element={<Precios />} />
+        <Route path="/cotizador" element={<Cotizador />} />
         <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
         <Route path="/quienes-somos" element={<QuienesSomos />} />
           <Route path="*" element={<PruebaTerminada />} />
@@ -150,6 +152,7 @@ export function App() {
         <Route path="/modulo/:id/:funcion" element={<FuncionModulo />} />
         {/* Mensaje 71: precios públicos (con o sin sesión). */}
         <Route path="/precios" element={<Precios />} />
+        <Route path="/cotizador" element={<Cotizador />} />
         <Route path="/preguntas-frecuentes" element={<PreguntasFrecuentesPagina />} />
         <Route path="/quienes-somos" element={<QuienesSomos />} />
         {/* Pantallas públicas: abrir una invitación o la liga de recuperar contraseña funciona con o sin sesión. */}

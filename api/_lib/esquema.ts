@@ -711,8 +711,8 @@ begin
 end $$`,
     ],
   },
-  // Mensaje 67. Es la 22 y no la 21 a propósito: la 21 es del cotizador (PR #62, aún sin fusionar). Las
-  // migraciones se aplican por número faltante, así que el orden de fusión de los dos PR no importa.
+  // Mensaje 67. Es la 22 y no la 21 a propósito: la 21 se apartó para el cotizador (PR #62), que quedó
+  // en la 27. Las migraciones se aplican por número faltante, así que el hueco no importa.
   {
     version: 22,
     nombre: 'CFDI 4.0 de la suscripción con Facturama (Mensaje 67): datos fiscales de la escuela y comprobantes timbrados',
@@ -894,6 +894,29 @@ end $$`,
       `create policy solo_plataforma on "contactos_ayuda"
   using (current_setting('edugrid.plataforma', true) = 'si')
   with check (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
+  {
+    version: 27,
+    nombre: 'Solicitudes de prueba gratuita desde el sitio público (solo las lee la administración de la plataforma)',
+    sql: [
+      // Mensaje 61. Se iba a numerar 21; ese número quedó sin usar y no se reutiliza. No es de ninguna escuela (la
+      // escuela todavía no existe), así que no lleva school_id. Cualquiera puede dejar una solicitud nueva desde el
+      // sitio; solo la administración de la plataforma («edugrid.plataforma») puede leerlas.
+      `create table if not exists "solicitudes_prueba" (
+  id text primary key,
+  data jsonb not null,
+  estado text not null default 'nueva' check (estado in ('nueva', 'contactada', 'cerrada')),
+  creada timestamptz not null default now()
+)`,
+      `create index if not exists "solicitudes_prueba_creada" on "solicitudes_prueba" (creada desc)`,
+      `create index if not exists "solicitudes_prueba_correo" on "solicitudes_prueba" ((data->>'correo'), creada)`,
+      `alter table "solicitudes_prueba" enable row level security`,
+      `alter table "solicitudes_prueba" force row level security`,
+      `drop policy if exists alta_publica on "solicitudes_prueba"`,
+      `create policy alta_publica on "solicitudes_prueba" for insert with check (estado = 'nueva')`,
+      `drop policy if exists solo_plataforma on "solicitudes_prueba"`,
+      `create policy solo_plataforma on "solicitudes_prueba" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
     ],
   },
 ]

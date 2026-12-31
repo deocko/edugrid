@@ -108,6 +108,16 @@ export function Precios() {
             </ul>
           </section>
 
+          {/* Mensaje 61: el cotizador público, con el número exacto de alumnos. */}
+          <section aria-labelledby="precios-cotizador" className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface p-6 text-center shadow-sm">
+            <h2 id="precios-cotizador" className="text-2xl font-extrabold text-balance text-heading">{t.cotizador.enlaceInicioTitulo}</h2>
+            <p className="max-w-2xl text-ink">{t.cotizador.enlaceInicioTexto}</p>
+            <Link to="/cotizador" className={`${BOTON_PUBLICO} border-2 border-heading text-heading hover:bg-surface-2 dark:border-white/85 dark:text-white dark:hover:bg-white/10`} data-precios-cotizador>
+              {t.cotizador.enlaceInicio}
+              <Icon name="flecha" size={20} />
+            </Link>
+          </section>
+
           <section aria-labelledby="precios-extras" className="grid gap-3">
             <h2 id="precios-extras" className="text-2xl font-extrabold text-heading">{P.extrasTitulo}</h2>
             <ul className="grid gap-3 sm:grid-cols-2" data-precios-extras>

@@ -35,6 +35,9 @@ export const TOPES = {
   /** Datos dejados en el chat de ayuda (Mensaje 113): desde una misma IP y en todo el sitio. */
   contactoIp: { tope: 10, ventana: 60 * MIN },
   contactoSitio: { tope: 300, ventana: 24 * 60 * MIN },
+  /** Solicitudes de prueba del cotizador (Mensaje 61): desde una misma IP y en todo el sitio. */
+  solicitudIp: { tope: 10, ventana: 60 * MIN },
+  solicitudSitio: { tope: 300, ventana: 24 * 60 * MIN },
   /** Contraseñas incorrectas de un mismo correo desde una misma IP. */
   iniciarCorreoIp: { tope: 10, ventana: 15 * MIN },
   /** Contraseñas incorrectas de un mismo correo desde cualquier lugar (ataque repartido). */

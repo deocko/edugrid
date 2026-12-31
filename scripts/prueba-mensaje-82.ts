@@ -104,7 +104,7 @@ if (process.env.PRUEBA_DIST === '1') {
       assert.ok(!PROMESAS.test(visible), `página servida ${ruta} promete «${visible.match(PROMESAS)?.[0]}»`)
     }
   }
-  assert.equal(paginas.length, 13, 'las 13 URL del sitemap')
+  assert.equal(paginas.length, 14, 'las 14 URL del sitemap')
   assert.match(readFileSync(join(dist, 'index.html'), 'utf8'), /© \d{4} EDUGRID/)
   paso(`${publicados.length} archivos de dist/ y las ${paginas.length} páginas del sitemap sin el nombre ni promesas de más`)
 }

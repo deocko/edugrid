@@ -1,6 +1,6 @@
 // Mensaje 79: aviso de Search Console «Duplicada: Google ha elegido una versión canónica diferente a la del usuario».
 // Comprobaciones sin servidor (parte de `npm run prueba:api`; con PRUEBA_DIST=1, después de `npm run build`, exige dist/):
-//   1. Sitemap: 13 URL, https://edugrid.mx, con diagonal final, sin www ni http; lastmod de /preguntas-frecuentes/.
+//   1. Sitemap: 14 URL, https://edugrid.mx, con diagonal final, sin www ni http; lastmod de /preguntas-frecuentes/.
 //   2. public/tema.js ya no redirige por JavaScript (location.replace/assign/href) a la portada.
 //   3. /preguntas-frecuentes tiene contenido propio: introducción y cada respuesta ampliada, sin precios, contacto,
 //      ® ni promesas de Google; la portada conserva su versión corta.
@@ -22,14 +22,14 @@ const en = textosDe('en')
 // 1. Sitemap
 const sitemap = leer('public/sitemap.xml')
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-assert.equal(locs.length, 13, `el sitemap lista ${locs.length} URL (se esperan 13)`)
+assert.equal(locs.length, 14, `el sitemap lista ${locs.length} URL (se esperan 14)`)
 assert.deepEqual(locs, [urlPublica('/'), ...PAGINAS_PUBLICAS.map((p) => urlPublica(p.ruta))])
 for (const u of locs) {
   assert.match(u, /^https:\/\/edugrid\.mx\/([a-z0-9-]+\/)*$/, `URL del sitemap sin https, con www o sin diagonal final: ${u}`)
 }
 const lastmod = sitemap.match(/<loc>https:\/\/edugrid\.mx\/preguntas-frecuentes\/<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/)?.[1]
 assert.equal(lastmod, '2026-12-21', 'lastmod de /preguntas-frecuentes/ = fecha del cambio')
-paso('sitemap: 13 URL https://edugrid.mx/… con diagonal final, sin www ni http; /preguntas-frecuentes/ con lastmod 2026-12-21')
+paso('sitemap: 14 URL https://edugrid.mx/… con diagonal final, sin www ni http; /preguntas-frecuentes/ con lastmod 2026-12-21')
 
 // 2. Sin redirección por JavaScript a la portada
 {
