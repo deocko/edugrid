@@ -167,9 +167,8 @@ const permitidos: [string, Perfil, unknown][] = [
   ['tarjeta', 'familia', mas('cards', tarjeta)],
   ['tarjeta principal', 'familia', edita('cards', tarjeta.id, { isDefault: false })],
   ['quitar tarjeta', 'familia', lote({ op: 'remove', tabla: 'cards', id: tarjeta.id }, bitacora('familia', 'lg-p2'))],
-  ...(hijaConSaldo ? ([['comprobante', 'familia', mas('paymentReviews', deposito('familia', cargoDe(hijaConSaldo.id)))], ['pago de demostración', 'familia', mas('payments', pagoDemo('familia', cargoDe(hijaConSaldo.id)))]] as [string, Perfil, unknown][]) : []),
+  ...(hijaConSaldo ? ([['comprobante', 'familia', mas('paymentReviews', deposito('familia', cargoDe(hijaConSaldo.id)))]] as [string, Perfil, unknown][]) : []),
   ['comprobante', 'alumno', mas('paymentReviews', deposito('alumno', cargoAlumno))],
-  ['pago de demostración', 'alumno', mas('payments', pagoDemo('alumno', cargoAlumno))],
   ...PERFILES.map((p): [string, Perfil, unknown] => ['confirmar lectura', p, acuse(p)]),
 ]
 for (const [que, p, op] of permitidos) {
@@ -221,6 +220,9 @@ const rechazados: [string, Perfil, unknown][] = [
   ['tarjeta con el número completo', 'familia', mas('cards', { ...tarjeta, id: 'tj-y', number: '4242424242424242' })],
   ['comprobante de un cargo ajeno', 'familia', mas('paymentReviews', { ...deposito('familia', cargoAjeno), id: 'dep-x' })],
   ['comprobante ya aprobado', 'familia', mas('paymentReviews', { ...deposito('familia', cargoDe(hijaConSaldo.id)), id: 'dep-y', status: 'aprobado' })],
+  // Mensaje 114: ningún perfil fijo registra pagos, tampoco de su propio cargo.
+  ['pago de demostración', 'familia', mas('payments', pagoDemo('familia', cargoDe(hijaConSaldo.id)))],
+  ['pago de demostración', 'alumno', mas('payments', pagoDemo('alumno', cargoAlumno))],
   ['pago de un cargo ajeno', 'familia', mas('payments', { ...pagoDemo('familia', cargoAjeno), id: 'pg-x' })],
   ['pago mayor al saldo', 'familia', mas('payments', { ...pagoDemo('familia', cargoDe(hijaConSaldo.id)), id: 'pg-y', amount: 9_999_999 })],
   ['pago sin marca de demostración', 'familia', mas('payments', { ...pagoDemo('familia', cargoDe(hijaConSaldo.id)), id: 'pg-z', reference: 'CAJA-1' })],

@@ -15,7 +15,6 @@ import { avatarOf } from '../../lib/profile'
 import { rubroDeHijo } from '../../lib/rubros'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { pasarelaDeEscuela, type PasarelaCobro, type ResultadoCobro } from '../../cobro/pasarela'
-import { hayServidor } from '../../data/cuenta'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 
@@ -39,10 +38,10 @@ function pagaCon(metodos: MetodoCobro[]): string {
 
 type Resultado = { tipo: 'pago'; pago: Payment; recibo: PaymentReceipt | null } | { tipo: 'revision'; review: PaymentReview }
 
-/** Pasarela de la escuela: su cuenta Conekta si ya la conectó; si no, la demo (Mensaje 29). */
+/** Pasarela de la escuela: su cuenta Conekta (Mensaje 29); la de demostración, solo en la demo pública (Mensaje 114). */
 function usePasarela(): PasarelaCobro {
-  const { db, cuenta } = useApp()
-  return pasarelaDeEscuela(db.meta, cuenta?.token, hayServidor())
+  const { esDemo, cuenta } = useApp()
+  return pasarelaDeEscuela(esDemo, cuenta?.token)
 }
 
 /** Orden con tarjeta que se mandó a la página de Conekta: al volver se confirma con el servidor. */
@@ -79,14 +78,14 @@ export function StudentPayments() {
 }
 
 function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno: boolean; puedePagar: boolean }) {
-  const { db, session } = useApp()
+  const { db, session, esDemo } = useApp()
   // E3: con la vista abierta (y con el diálogo de pago abierto) se vuelven a pedir los datos al abrir, cada 10 s
   // y al regresar a la pestaña: un depósito aprobado o rechazado, o un cambio en las formas de pago, se ve sin recargar.
   useDatosAlDia()
   const [paying, setPaying] = useState<{ charge: ChargeView; metodo?: MetodoCobro } | null>(null)
   const [hecho, setHecho] = useState<Resultado | null>(null)
   const [vuelta, setVuelta] = useState<'' | 'revisando' | 'pendiente' | 'fallo'>('')
-  const metodos = metodosDisponibles(db.meta)
+  const metodos = metodosDisponibles(db.meta, esDemo)
   const pasarela = usePasarela()
   const aplicarVuelta = useAplicarPago()
   const [params, setParams] = useSearchParams()
@@ -302,8 +301,8 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
 
 /** Diálogo de pago con las formas de pago que la escuela tiene activas. */
 function PayDialog({ charge, inicial, esAlumno, onDone }: { charge: ChargeView; inicial?: MetodoCobro; esAlumno: boolean; onDone: (r: Resultado) => void }) {
-  const { db } = useApp()
-  const metodos = metodosDisponibles(db.meta)
+  const { db, esDemo } = useApp()
+  const metodos = metodosDisponibles(db.meta, esDemo)
   const [metodo, setMetodo] = useState<MetodoCobro | null>(inicial && metodos.includes(inicial) ? inicial : (metodos[0] ?? null))
   const [habiaBanco] = useState(!!bankOf(db.meta))
   const banco = bankOf(db.meta)
@@ -638,9 +637,10 @@ function PayAtOxxo({ charge, monto, error, onDone }: PanelProps) {
 }
 
 function PayByDeposit({ charge, monto, error, onDone }: PanelProps) {
-  const { db, session, act } = useApp()
+  const { db, session, act, esDemo } = useApp()
   const { subirComprobante } = useCobro()
   const bank = bankOf(db.meta)!
+  const matricula = db.students.find((s) => s.id === charge.studentId)?.enrollmentId
   const [folio, setFolio] = useState('')
   const [archivo, setArchivo] = useState<Comprobante | null>(null)
   const [aviso, setAviso] = useState('')
@@ -688,6 +688,8 @@ function PayByDeposit({ charge, monto, error, onDone }: PanelProps) {
         <CopyRow label="Banco" value={bank.banco} />
         <CopyRow label="CLABE" value={bank.clabe} shown={formatClabe(bank.clabe)} mono />
         <CopyRow label="Beneficiario" value={bank.beneficiario} />
+        {!esDemo && bank.referencia && <CopyRow label="Concepto" value={bank.referencia} />}
+        {!esDemo && matricula && <CopyRow label="Matrícula" value={matricula} />}
       </dl>
       <label className="block text-sm font-semibold text-heading">
         Folio u operación del depósito
