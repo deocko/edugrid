@@ -445,6 +445,7 @@ export async function crearOrden(db: Ejecutor, q: QuienCobra, cuerpo: Record<str
 
 /** Consulta la orden en Conekta y, si ya está pagada, registra el pago (una sola vez) y emite su recibo. */
 async function aplicarOrden(db: Ejecutor, q: QuienCobra, ordenId: string, ctx: ContextoConekta & { cobro: ContextoCobro }) {
+  if (q.rol === 'docente') throw new ErrorCuenta(403, 'Los pagos los consultan la escuela, la familia o el alumno.')
   if (!/^ord_[\w-]{4,80}$/.test(ordenId)) throw new ErrorCuenta(400, 'Orden de Conekta inválida.')
   const privada = await llaveDeEscuela(db, q.escuela, ctx.variables)
   let r: RespuestaConekta
@@ -484,7 +485,7 @@ async function aplicarOrden(db: Ejecutor, q: QuienCobra, ordenId: string, ctx: C
   await enEscuela(db, q.escuela, [
     { text: `insert into "payments" (school_id, id, data) values ($1, $2, $3::jsonb) on conflict (school_id, id) do nothing`, params: [q.escuela, pagoId, JSON.stringify(pago)] },
   ])
-  const recibo = await emitirRecibo(db, { ...q, rol: q.rol === 'docente' ? 'admin' : q.rol }, pagoId, ctx.cobro)
+  const recibo = await emitirRecibo(db, q, pagoId, ctx.cobro)
   return { estado: 'pagado' as const, pago, recibo }
 }
 

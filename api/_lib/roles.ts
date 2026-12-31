@@ -11,7 +11,7 @@ import type { Ejecutor } from './db.js'
 import { enEscuela, insertarFilas, type Cambio, type Operacion } from './servicio.js'
 import { ErrorCuenta } from './cuentas.js'
 import type { SesionPublica } from '../../src/data/cuentaTipos.js'
-import type { AuditEntry, RoleAssignment, StaffMember } from '../../src/data/types'
+import type { AuditEntry, Database, RoleAssignment, StaffMember } from '../../src/data/types'
 import { puedeCambiarMeta, puedeEscribirTabla, ROL_ADMIN, ROL_SIN_ACCESO, type Permisos } from '../../src/lib/roles.js'
 
 /** ¿Es el administrador de la escuela (perfil administrador sin rol limitado)? */
@@ -19,6 +19,19 @@ export const esAdministrador = (s: SesionPublica): boolean => s.perfil?.tipo ===
 
 /** Permisos del rol de esta sesión; null si no tiene rol limitado (administrador o perfil fijo). */
 export const permisosDe = (s: SesionPublica): Permisos | null => (s.perfil?.tipo === 'administrador' && s.rol ? (s.rol.permisos as Permisos) : null)
+
+/** Lo que el personal con rol cambia de su propia ficha («Mi perfil»). El nombre, el puesto y la foto institucional, la administración. */
+const MI_FICHA = ['profilePhoto', 'email', 'phone', 'modoSencillo']
+
+/**
+ * Mensaje 115: la dirección y el personal reciben su propia campana, no la de otras personas, y ningún chat entre
+ * docentes y familias (la matriz de permisos no se los da y ninguna pantalla suya los usa).
+ */
+export function soloLoSuyo(db: Database, s: SesionPublica): Database {
+  if (s.perfil?.tipo !== 'administrador') return db
+  const clave = `admin:${s.perfil.referencia}`
+  return { ...db, chatThreads: [], chatMessages: [], notifications: (db.notifications ?? []).filter((n) => n.userKey === clave) }
+}
 
 /** Lo que no se permite de un cambio, o null si todo está permitido. */
 function revisarCambio(s: SesionPublica, c: Cambio, metaActual: () => Promise<Record<string, unknown>>): Promise<string | null> | string | null {
@@ -34,15 +47,18 @@ function revisarCambio(s: SesionPublica, c: Cambio, metaActual: () => Promise<Re
       return null
     })()
   }
+  // Mensaje 115: la bitácora solo se agrega (nadie la edita ni la borra) y el chat es de la docente y la familia.
+  if (c.tabla === 'audit' && c.op !== 'insert') return 'Intentó cambiar la bitácora'
+  if (tipo === 'administrador' && (c.tabla === 'chatThreads' || c.tabla === 'chatMessages')) return 'Intentó escribir en el chat entre docentes y familias'
   // Los roles solo se asignan con la API de roles (ahí se revisa que nadie se quite el suyo).
   if (c.tabla === 'roleAssignments') return 'Intentó cambiar roles fuera de «Roles y permisos»'
   if (c.tabla === 'staffRoles' && tipo !== 'administrador') return 'Intentó cambiar roles sin ser personal de la escuela'
   if (tipo !== 'administrador') return null
   if (c.tabla === 'staff' && c.op === 'remove' && c.id === s.perfil?.referencia) return 'Intentó borrar su propia ficha de personal'
   if (!p) return null
-  if (c.tabla === 'audit') return c.op === 'insert' ? null : 'Intentó cambiar la bitácora'
+  if (c.tabla === 'audit') return null
   // Su propia ficha (foto, teléfono) y marcar sus avisos como leídos.
-  if (c.tabla === 'staff' && c.op === 'update' && c.id === s.perfil?.referencia && !('id' in c.cambios)) return null
+  if (c.tabla === 'staff' && c.op === 'update' && c.id === s.perfil?.referencia && [...Object.keys(c.cambios), ...(c.quitar ?? [])].every((k) => MI_FICHA.includes(k))) return null
   if (c.tabla === 'notifications' && c.op === 'update' && Object.keys(c.cambios).every((k) => k === 'readAt')) return null
   if (puedeEscribirTabla(p, c.tabla)) return null
   return `Intentó cambiar «${c.tabla}» sin permiso de su rol (${s.rol?.nombre ?? 'sin rol'})`
@@ -78,6 +94,22 @@ export async function anotarDenegado(db: Ejecutor, s: SesionPublica, detalle: st
     role: rol,
     action: 'Acceso denegado',
     detail: s.rol ? `${detalle} · rol ${s.rol.nombre}` : detalle,
+    kind: 'denegado',
+  }
+  await enEscuela(db, s.escuela.id, [insertarFilas(s.escuela.id, 'audit', [fila])]).catch(() => undefined)
+}
+
+/** Mensaje 115: la escuela llegó al tope diario de invitaciones por correo. Un renglón por día, sin datos personales. */
+export async function anotarTope(db: Ejecutor, s: SesionPublica, ahora: Date): Promise<void> {
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(ahora)
+  const fila: AuditEntry = {
+    id: `lg-tope-invitaciones-${dia}`,
+    at: ahora.toISOString(),
+    actorKey: `admin:${s.perfil?.referencia ?? s.usuario.id}`,
+    actorName: s.perfil?.nombre || s.usuario.nombre,
+    role: 'admin',
+    action: 'Tope de invitaciones por correo',
+    detail: 'La escuela llegó al tope de invitaciones por correo de hoy. Las que faltan se pueden mandar mañana con «Reenviar».',
     kind: 'denegado',
   }
   await enEscuela(db, s.escuela.id, [insertarFilas(s.escuela.id, 'audit', [fila])]).catch(() => undefined)

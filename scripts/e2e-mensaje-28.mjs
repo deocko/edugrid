@@ -76,7 +76,6 @@ let r = await api('datos', { op: 'lote', operaciones: [
   { op: 'insert', tabla: 'students', filas: [iker] },
   { op: 'insert', tabla: 'teachers', filas: [maestra] },
   { op: 'insert', tabla: 'assignments', filas: [{ id: 'as-m28', groupId: grupo.id, subjectId: materia?.id ?? 'sb', teacherId: maestra.id }] },
-  { op: 'insert', tabla: 'chatThreads', filas: [hilo] },
 ] }, tok)
 if (r.status !== 200) fail(`Datos de prueba: ${JSON.stringify(r.body)}`)
 r = await api('cuenta/invitar', { personas: [
@@ -90,6 +89,8 @@ for (const [quien, inv, datos] of [['familia', r.body.resultados[0], MAMA], ['do
   if (a.status !== 200) fail(`No se aceptó la invitación de ${quien}: ${JSON.stringify(a.body)}`)
   tokens[quien] = a.body.token
 }
+r = await api('datos', { op: 'insert', tabla: 'chatThreads', filas: [hilo] }, tokens.docente)
+if (r.status !== 200) fail(`Conversación: ${JSON.stringify(r.body)}`)
 step('Escuela de prueba con alumno, mamá y maestra con cuenta, y su conversación')
 
 // ── Navegador. El permiso y la suscripción del navegador se simulan (Chromium sin interfaz no tiene push).

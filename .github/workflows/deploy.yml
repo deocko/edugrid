@@ -10,8 +10,9 @@ on:
 permissions:
   contents: read
 
+# Mensaje 115: cada PR tiene su propia fila, para que la revisión de uno no cancele la de otro. Publicar sigue de uno en uno.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('revision-{0}', github.event.pull_request.number) || 'pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -32,6 +33,8 @@ jobs:
         run: npm run prueba:api
       - name: Seguridad, límites, sesión, escape de texto y aislamiento entre escuelas (Mensaje 107)
         run: npm run prueba:seguridad
+      - name: Datos personales por perfil y por ruta, tope de invitaciones, ligas y archivos (Mensaje 115)
+        run: npm run prueba:privacidad
       - name: Colores del manual y contraste de los tokens, del menú de las paletas y de las tarjetas (Mensajes 83, 95, 110 y 111)
         run: npm run prueba:colores
       - name: Cada tarjeta tiene destino y su perfil lo puede abrir (Mensaje 86)

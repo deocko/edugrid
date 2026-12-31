@@ -380,7 +380,7 @@ export async function iniciarMaterial(db: Ejecutor, s: SesionPublica, cuerpo: Re
   if (tamano > TOPE_MATERIAL) throw new ErrorCuenta(413, 'El archivo pesa más de 10 MB. Para un video, pega su enlace de YouTube o Drive.')
   const nombre = texto(cuerpo.nombre, 120) || 'material'
   const persona = s.perfil?.referencia ?? s.usuario.id
-  const id = `adj-${ahora.getTime().toString(36)}-${randomBytes(4).toString('hex')}`
+  const id = `adj-${ahora.getTime().toString(36)}-${randomBytes(16).toString('hex')}`
   await enEscuela(db, s.escuela.id, [
     {
       text: `delete from "adjuntos" where school_id = $1 and persona_id = $2 and uso = 'material' and not completo and created_at < $3::timestamptz - interval '1 day'`,

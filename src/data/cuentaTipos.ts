@@ -79,8 +79,9 @@ export interface PersonaInvitada {
 }
 
 export interface ResultadoInvitacion extends PersonaInvitada {
+  /** «sin-cupo» (Mensaje 115): quedó registrada, pero hoy ya no salen más correos de esa escuela. */
   /** «reutilizada»: ese correo ya tenía invitación pendiente; el perfil se agregó a la misma (no se creó otra). */
-  estado: 'enviada' | 'no-enviada' | 'reutilizada' | 'ya-tiene-perfil' | 'error'
+  estado: 'enviada' | 'no-enviada' | 'reutilizada' | 'ya-tiene-perfil' | 'error' | 'sin-cupo'
   motivo?: string
   /** Solo en modo demo (sin RESEND_API_KEY y fuera de producción): la liga para probar. */
   liga?: string

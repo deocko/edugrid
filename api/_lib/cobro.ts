@@ -10,8 +10,9 @@ import type { Consulta, Ejecutor } from './db.js'
 import { enEscuela, leerTodo } from './servicio.js'
 import { mensajeConLiga, type AdaptadorCorreo, type Mensaje } from './correo.js'
 import { ErrorCuenta } from './cuentas.js'
+import type { Cupo } from './limites.js'
 import type { Database, EmailStatus, PaymentReceipt, Reminder } from '../../src/data/types'
-import { bytesDeDataUrl, cicloDePago, datosRecibo, folioRecibo, formaDePago, MAX_COMPROBANTE, nombreDe, recordatoriosAutomaticos, serieDeCiclo, TIPOS_COMPROBANTE } from '../../src/lib/cobro.js'
+import { bytesDeDataUrl, cicloDePago, datosRecibo, folioRecibo, formaDePago, MAX_COMPROBANTE, nombreDe, recordatoriosAutomaticos, serieDeCiclo, sinCorreosAjenos, TIPOS_COMPROBANTE } from '../../src/lib/cobro.js'
 
 /** Quién pide: una sesión real o la escuela demo (sin token, como el resto de la demo). */
 export interface QuienCobra {
@@ -21,6 +22,8 @@ export interface QuienCobra {
   rol: 'admin' | 'docente' | 'familia' | 'alumno' | 'demo'
   personaId: string
   usuarioId: string | null
+  /** Mensaje 115: escuela en la prueba gratis (tope diario de correos más corto). */
+  prueba?: boolean
 }
 
 export interface ContextoCobro {
@@ -28,6 +31,8 @@ export interface ContextoCobro {
   /** Dirección de la app para la liga del correo. */
   app: string
   ahora: Date
+  /** Mensaje 115: aparta correos del tope diario de la escuela. */
+  cupo?: (q: QuienCobra, n: number) => Promise<Cupo>
 }
 
 const json = (v: unknown) => JSON.stringify(v)
@@ -62,7 +67,13 @@ async function enviar(ctx: ContextoCobro, q: QuienCobra, para: string[], armar: 
   const at = ctx.ahora.toISOString()
   if (para.length === 0) return { estado: 'sin-correo', para, at, motivo: 'El responsable no tiene correo registrado.' }
   if (q.demo) return { estado: 'demo', para, at, motivo: 'Colegio Demo: el correo queda registrado y no se envía.' }
+  const cupo = ctx.correo.demo ? undefined : await ctx.cupo?.(q, para.length)
+  if (cupo && cupo.otorgado < para.length) {
+    await cupo.devolver(cupo.otorgado)
+    return { estado: 'error', para, at, motivo: 'La escuela ya mandó los correos de cobro que puede enviar hoy. Se puede consultar en EDUGRID.' }
+  }
   const r = await ctx.correo.enviar(para.map(armar))
+  await cupo?.devolver(r.filter((x) => !x.enviado).length)
   if (ctx.correo.demo) return { estado: 'demo', para, at, motivo: 'Correo en modo demo (sin RESEND_API_KEY): queda registrado y no se envía.' }
   const fallidos = r.filter((x) => !x.enviado)
   return fallidos.length === 0 ? { estado: 'enviado', para, at } : { estado: 'error', para, at, motivo: fallidos[0]?.motivo ?? 'No se pudo enviar.' }
@@ -81,6 +92,14 @@ const esFolioRepetido = (e: unknown) => typeof e === 'object' && e !== null && (
  * de folio impide que dos pagos simultáneos se queden con el mismo: el segundo reintenta.
  */
 export async function emitirRecibo(db: Ejecutor, q: QuienCobra, pagoId: unknown, ctx: ContextoCobro): Promise<PaymentReceipt> {
+  const recibo = await emitir(db, q, pagoId, ctx)
+  if (q.rol === 'admin' || q.rol === 'demo') return recibo
+  // Mensaje 115: cada quien ve su correo, no el de la otra persona responsable.
+  const [f] = await enEscuela(db, q.escuela, [{ text: `select data->>'email' as correo from "${q.rol === 'familia' ? 'guardians' : 'students'}" where school_id = $1 and id = $2`, params: [q.escuela, q.personaId] }])
+  return sinCorreosAjenos(recibo, String(f?.[0]?.correo ?? ''))
+}
+
+async function emitir(db: Ejecutor, q: QuienCobra, pagoId: unknown, ctx: ContextoCobro): Promise<PaymentReceipt> {
   if (typeof pagoId !== 'string' || !pagoId) throw new ErrorCuenta(400, 'Falta el pago.')
   if (q.rol === 'docente') throw new ErrorCuenta(403, 'Solo la escuela, la familia o el alumno pueden pedir el recibo de un pago.')
   const datos = await leerTodo(db, q.escuela)
@@ -202,7 +221,7 @@ export async function subirAdjunto(db: Ejecutor, q: QuienCobra, cuerpo: Record<s
   const tamano = bytesDeDataUrl(datos)
   if (tamano <= 0) throw new ErrorCuenta(400, 'El archivo está vacío.')
   if (tamano > MAX_COMPROBANTE) throw new ErrorCuenta(413, 'El comprobante pesa más de 2 MB. Toma la foto otra vez o sube un PDF más ligero.')
-  const id = `adj-${ahora.getTime().toString(36)}-${randomBytes(8).toString('hex')}`
+  const id = `adj-${ahora.getTime().toString(36)}-${randomBytes(16).toString('hex')}`
   await enEscuela(db, q.escuela, [
     {
       text: `insert into "adjuntos" (school_id, id, usuario_id, persona_id, nombre, tipo, tamano, datos) values ($1, $2, $3, $4, $5, $6, $7, $8)`,

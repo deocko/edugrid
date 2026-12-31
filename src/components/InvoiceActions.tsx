@@ -31,6 +31,9 @@ export function InvoiceActions({ invoice }: { invoice: Invoice }) {
     }
   }
 
+  // Mensaje 115: la factura está a nombre de otra persona responsable; sus datos fiscales no llegan a esta cuenta.
+  if (!invoice.xml) return <p className="text-xs text-muted" data-factura-ajena>A nombre de otra persona responsable. Si la necesitas, pídela a la escuela.</p>
+
   return (
     <div className="flex flex-wrap items-center gap-1">
       <Button variant="secundario" icon="ojo" onClick={() => setView('xml')} aria-label={`Ver XML de la factura ${name}`}>

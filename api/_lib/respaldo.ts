@@ -14,6 +14,7 @@ import type { Ejecutor } from './db.js'
 import { CLAVE_ACEPTACIONES, enContexto, enEscuela, insertarFilas, leerTodo } from './servicio.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { MIGRACIONES } from './esquema.js'
+import { limpiar } from './registro.js'
 import { ErrorCuenta } from './cuentas.js'
 import { aDepurar, claveDe, comprimir, CopiaPendiente, descomprimir, prefijoEscuela, fechaDeClave, sha256, type CopiaExterna, type Retencion } from './copiaExterna.js'
 import { anotarRespaldo, type MonitoreoRespaldo } from './monitoreo.js'
@@ -538,7 +539,7 @@ export async function respaldosAutomaticos(
       resultados.push({ escuela, estado: r.estado, ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.externa ? { externa: r.externa } : {}) })
       await anotarRespaldo(db, escuela, paraMonitoreo(r))
     } catch (e) {
-      console.error('[edugrid-respaldo]', escuela, e)
+      console.error('[edugrid-respaldo]', escuela, limpiar(e instanceof Error ? e.message : String(e)))
       const motivo = e instanceof Error ? e.message.slice(0, 300) : 'Error desconocido'
       resultados.push({ escuela, estado: 'fallo', motivo })
       // Si ni esto se puede guardar (la base no responde), el fallo queda en el log y en la respuesta del cron.
