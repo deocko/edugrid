@@ -3,6 +3,7 @@ import { Icon } from '../../components/Icon'
 import { contrast } from '../../lib/color'
 import { moverFoco } from '../../lib/moverFoco'
 import type { FamiliaTarjetas } from '../../lib/tarjetas'
+import { trColor, trCon } from '../../lib/traductor'
 
 /** Opción que no es de una familia: un toque y queda («EDUGRID», «Color de cada sección», «Sin color»). */
 export function OpcionSuelta({ nombre, detalle, activa, enfocable, muestra, onElegir }: { nombre: string; detalle?: string; activa: boolean; enfocable: boolean; muestra: ReactNode; onElegir: () => void }) {
@@ -62,7 +63,7 @@ export function FamiliasColor({ familias, enUso, abierta, onAbrir, onElegir }: {
               type="button"
               aria-expanded={abre}
               aria-controls={abre ? `${id}-${f.id}` : undefined}
-              aria-label={`${f.nombre}${suya ? `, en uso: ${f.colores[elegido]?.[0]}` : ''}`}
+              aria-label={suya ? trCon('{0}, en uso: {1}', trColor(f.nombre), trColor(f.colores[elegido]?.[0] ?? '')) : trColor(f.nombre)}
               data-abrir-familia={f.id}
               onClick={(e) => {
                 antes.current = e.currentTarget.closest('li')!.getBoundingClientRect().top
@@ -71,18 +72,18 @@ export function FamiliasColor({ familias, enUso, abierta, onAbrir, onElegir }: {
               className="flex min-h-13 w-full items-center gap-2 rounded-2xl px-3 py-1.5 text-left"
             >
               <span className="min-w-0 flex-1 text-sm leading-tight font-bold text-heading">
-                {f.nombre}
+                {trColor(f.nombre)}
                 {suya && <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-link"><Icon name="check" size={14} className="shrink-0" />En uso</span>}
               </span>
               <span className="flex shrink-0 gap-1" aria-hidden="true">
                 {f.colores.map(([nombre, hex], i) => (
-                  <span key={hex} title={nombre} data-muestra={hex} className={`size-4.5 rounded-full border border-[var(--c-control)] min-[400px]:size-5 ${i === elegido ? 'ring-2 ring-heading ring-offset-1 ring-offset-surface' : ''}`} style={{ background: hex }} />
+                  <span key={hex} title={trColor(nombre)} data-muestra={hex} className={`size-4.5 rounded-full border border-[var(--c-control)] min-[400px]:size-5 ${i === elegido ? 'ring-2 ring-heading ring-offset-1 ring-offset-surface' : ''}`} style={{ background: hex }} />
                 ))}
               </span>
               <Icon name="abajo" size={18} className={`shrink-0 text-muted transition ${abre ? 'rotate-180' : ''}`} />
             </button>
             {abre && (
-              <div id={`${id}-${f.id}`} role="group" aria-label={f.nombre} onKeyDown={moverFoco} className="grid grid-cols-[repeat(auto-fill,minmax(max(6.5em,28%),1fr))] gap-2 px-3 pt-1 pb-3 text-sm">
+              <div id={`${id}-${f.id}`} role="group" aria-label={trColor(f.nombre)} onKeyDown={moverFoco} className="grid grid-cols-[repeat(auto-fill,minmax(max(6.5em,28%),1fr))] gap-2 px-3 pt-1 pb-3 text-sm">
                 {f.colores.map(([nombre, hex], i) => {
                   const on = i === elegido
                   return (
@@ -91,15 +92,15 @@ export function FamiliasColor({ familias, enUso, abierta, onAbrir, onElegir }: {
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      aria-label={`${nombre}, de ${f.nombre}`}
-                      title={`${nombre} ${hex.toUpperCase()}`}
+                      aria-label={trCon('{0}, de {1}', trColor(nombre), trColor(f.nombre))}
+                      title={`${trColor(nombre)} ${hex.toUpperCase()}`}
                       tabIndex={i === Math.max(elegido, 0) ? 0 : -1}
                       data-color={hex}
                       onClick={() => onElegir(f, i)}
                       className={`relative flex min-h-14 min-w-0 items-end rounded-xl border p-2 text-left text-xs leading-tight font-bold transition ${on ? 'border-transparent ring-3 ring-heading ring-offset-2 ring-offset-surface' : 'border-[var(--c-control)] hover:border-heading'}`}
                       style={{ background: hex, color: contrast('#ffffff', hex) >= 4.5 ? '#ffffff' : '#101d32' }}
                     >
-                      <span className={`min-w-0 break-words ${on ? 'pt-4' : ''}`}>{nombre}</span>
+                      <span className={`min-w-0 break-words ${on ? 'pt-4' : ''}`}>{trColor(nombre)}</span>
                       {on && <Icon name="check" size={16} className="absolute top-1.5 right-1.5" />}
                     </button>
                   )

@@ -8,6 +8,7 @@ import { colorDeTarjeta } from '../../lib/tarjetas'
 import { useApp } from '../../state/context'
 import { FamiliasColor, OpcionSuelta } from './FamiliasColor'
 import { PreviaEscuela } from './PreviaEscuela'
+import { trColor } from '../../lib/traductor'
 
 type Colores = Pick<Branding, 'primary' | 'accent'>
 
@@ -64,14 +65,14 @@ export function PaletasMarca() {
           )}
           {fijo && (
             <Notice tone="info">
-              Las tarjetas conservan el color que elegiste para ellas ({fijo.nombre}). Para que sigan la paleta, elige «Color de cada sección» en «Colores de tarjetas».
+              Las tarjetas conservan el color que elegiste para ellas ({trColor(fijo.nombre)}). Para que sigan la paleta, elige «Color de cada sección» en «Colores de tarjetas».
             </Notice>
           )}
         </div>
       )}
       <div className="medio:grid medio:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] medio:gap-6">
         <PreviaEscuela marca={vista} look={prueba || pendiente ? sinColoresDeMenu(look) : look} muestras={[vista.primary]} estado={prueba ? 'prueba' : 'uso'}>
-          {prueba ? <>Así se vería: <strong className="text-heading">{prueba.nombre}</strong></> : <>En uso: <strong className="text-heading">{actual ? `${actual.nombre}, ${alFrente}` : deFabrica ? 'EDUGRID' : 'Colores propios'}</strong></>}
+          {prueba ? <>Así se vería: <strong className="text-heading">{trColor(prueba.nombre)}</strong></> : <>En uso: <strong className="text-heading">{actual ? `${trColor(actual.nombre)}, ${trColor(alFrente ?? '')}` : deFabrica ? 'EDUGRID' : 'Colores propios'}</strong></>}
         </PreviaEscuela>
         <div className="min-w-0" role="radiogroup" aria-label="Paleta de la escuela" aria-busy={!!pendiente} data-paletas>
           <div className="mb-3">
@@ -97,7 +98,7 @@ export function PaletasMarca() {
               if (p) void elegir(coloresDeMarca(p, i), i ? `${p.nombre}, ${p.colores[i]![0]}` : p.nombre)
             }}
           />
-          <p role="status" aria-live="polite" className="mt-3">{aviso && <Badge tone="exito">Guardada: {aviso}</Badge>}</p>
+          <p role="status" aria-live="polite" className="mt-3">{aviso && <Badge tone="exito">Guardada: {aviso.split(', ').map(trColor).join(', ')}</Badge>}</p>
         </div>
       </div>
     </Card>

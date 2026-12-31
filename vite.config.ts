@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 // En Vercel (VERCEL=1 al compilar) o con el servidor Node (npm run build:servidor)
 // la app vive en la raíz del dominio y usa la API /api con la base de datos.
@@ -24,8 +25,15 @@ const VERSION = process.env.EDUGRID_VERSION || versionDeCompilacion()
 export default defineConfig({
   base: conApi ? '/' : '/edugrid/',
   define: { __EDUGRID_VERSION__: JSON.stringify(VERSION) },
+  // Mensaje 117: el JSX de la app pasa por su propio runtime, que traduce al inglés cuando ese es el idioma elegido.
+  resolve: {
+    alias: {
+      'edugrid-jsx/jsx-dev-runtime': fileURLToPath(new URL('./src/lib/traductor/jsx-dev-runtime.ts', import.meta.url)),
+      'edugrid-jsx/jsx-runtime': fileURLToPath(new URL('./src/lib/traductor/jsx-runtime.ts', import.meta.url)),
+    },
+  },
   plugins: [
-    react(),
+    react({ jsxImportSource: 'edugrid-jsx' }),
     tailwindcss(),
     // Mensaje 96: dirección de la API para public/tema.js, que pide los datos antes de que llegue el código de la app.
     { name: 'edugrid-api', transformIndexHtml: () => (process.env.VITE_EDUGRID_API ? [{ tag: 'meta', attrs: { name: 'edugrid-api', content: process.env.VITE_EDUGRID_API.replace(/\/+$/, '') }, injectTo: 'head-prepend' as const }] : []) },

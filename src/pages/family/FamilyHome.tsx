@@ -13,6 +13,7 @@ import { useDatosAlDia } from '../../state/useAlDia'
 import type { SchoolEvent, Database } from '../../data/types'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
+import { localeVista } from '../../lib/traductor'
 
 export function FamilyHome() {
   const { db, session } = useApp()
@@ -126,7 +127,7 @@ function Fecha({ evento: e, destacada = false }: { evento: SchoolEvent; destacad
   return (
     <Link to={to} data-tarjeta={to} className={destacada ? 'liga-solida -mx-2 mt-2 flex items-center gap-4 rounded-3xl p-2 no-underline transition' : FILA}>
       <span className={`flex shrink-0 flex-col items-center justify-center bg-[var(--r-on)] text-[var(--r)] ${destacada ? 'size-22 rounded-3xl' : 'w-13 rounded-xl py-1.5'}`}>
-        <span className={`font-bold uppercase ${destacada ? 'text-xs' : 'text-[11px]'}`}>{d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '')}</span>
+        <span className={`font-bold uppercase ${destacada ? 'text-xs' : 'text-[11px]'}`}>{d.toLocaleDateString(localeVista(), { month: 'short' }).replace('.', '')}</span>
         <span className={`leading-none font-extrabold tracking-tight tabular-nums ${destacada ? 'text-[2.625rem]' : 'text-xl'}`}>{d.getDate()}</span>
       </span>
       <span className="min-w-0 flex-1">

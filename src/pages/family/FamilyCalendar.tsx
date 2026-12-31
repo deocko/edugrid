@@ -8,6 +8,7 @@ import { WeekAgenda } from '../../components/WeekAgenda'
 import { FilaCalendario } from '../../components/FilaEnlace'
 import { rutaTarea } from '../../lib/destinos'
 import { useEstadoPantalla } from '../../lib/regreso'
+import { localeVista } from '../../lib/traductor'
 
 interface Item {
   date: string
@@ -20,7 +21,7 @@ interface Item {
 }
 
 const monthTitle = (m: string) => {
-  const s = new Date(`${m}-15T12:00:00`).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' })
+  const s = new Date(`${m}-15T12:00:00`).toLocaleDateString(localeVista(), { month: 'long', year: 'numeric' })
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
@@ -75,7 +76,7 @@ export function FamilyCalendar() {
                   <li key={idx}><FilaCalendario to={i.to}>
                     <span className={`flex size-12 shrink-0 flex-col items-center justify-center rounded-xl text-xs font-semibold ${i.kind === 'evento' ? 'bg-info-bg text-info' : i.kind === 'registro' ? 'bg-success-bg text-success' : i.subjectId ? `${subjectClass(db, i.subjectId)} border-l-4 border-l-[var(--s)] bg-[var(--s-bg)] text-[var(--s-ink)]` : 'bg-warning-bg text-warning'}`}>
                       <span className="text-lg leading-none font-extrabold">{Number(i.date.slice(8, 10))}</span>
-                      {new Date(`${i.date}T12:00:00`).toLocaleDateString('es-MX', { weekday: 'short' })}
+                      {new Date(`${i.date}T12:00:00`).toLocaleDateString(localeVista(), { weekday: 'short' })}
                     </span>
                     <div className="min-w-0">
                       <p className="font-semibold text-heading">{i.title}</p>

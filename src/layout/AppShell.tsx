@@ -7,8 +7,6 @@ import { Icon, type IconName } from '../components/Icon'
 import { Avatar, LoadingState } from '../components/ui'
 import { InstalarApp } from '../components/InstalarApp'
 import { ErrorPantalla } from '../components/ErrorPantalla'
-import { ThemeSwitch } from '../components/ThemeSwitch'
-import { IdiomaSwitch } from '../components/IdiomaSwitch'
 import { BotonAccesibilidad } from '../components/BotonAccesibilidad'
 import { useIdioma } from '../lib/idioma'
 import { perezosa } from '../lib/perezosa'
@@ -22,6 +20,7 @@ import { fijarNavegacion, lugarActual, recordarPara, useAtrasCierra, useDesplaza
 import { useTituloPagina } from '../lib/titulo'
 import { MenuAgrupado } from './MenuAgrupado'
 import { MenuSencillo } from './MenuSencillo'
+import { SwitchesMenu } from './SwitchesMenu'
 import { SalirModoSencillo, VistaSeccion } from './VistaSeccion'
 import { useCierraDesde } from '../lib/useCierraDesde'
 import { useModoSencillo } from '../lib/modoSencillo'
@@ -240,9 +239,13 @@ export function AppShell() {
             {brandingOf(db.meta).logo ? <ByEdugrid enMenu className="mt-1" /> : <p className="text-xs text-menu-ink">{t.layout.eslogan}</p>}
           </div>
         )}
-        <nav className={`flex-1 px-3 ${compacto ? 'overflow-visible' : 'overflow-y-auto pb-3'}`} aria-label={tx.navegacion}>
-          <Menu groups={groups} usuario={usuario} idBase="lateral" compacto={compacto} contadores={contadores} />
-        </nav>
+        {/* Mensaje 117: los interruptores ocupan el espacio libre debajo del menú; si no cabe todo, se desplazan juntos. */}
+        <div className={`flex min-h-0 flex-1 flex-col px-3 ${compacto ? 'overflow-visible' : 'overflow-y-auto pb-3'}`} data-menu-desplaza>
+          <nav className="flex-1" aria-label={tx.navegacion}>
+            <Menu groups={groups} usuario={usuario} idBase="lateral" compacto={compacto} contadores={contadores} />
+          </nav>
+          <SwitchesMenu idBase="lateral" compacto={compacto} />
+        </div>
         {compacto ? (
           <div className="flex justify-center border-t border-menu-line p-3">
             <Link to="/perfil" aria-label={tx.miPerfil(me.name)} aria-current={onProfile ? 'page' : undefined} className={`inline-flex rounded-full p-0.5 ${onProfile ? 'ring-2 ring-menu-strong' : 'hover:ring-2 hover:ring-menu-control'}`}>
@@ -308,12 +311,7 @@ export function AppShell() {
                   quepa en el celular, «Salir» se queda en el menú deslizable debajo de 640 px. */}
               {/* Mensaje 88: en modo sencillo, debajo de 1024 px quedan menú, buscar, campana y accesibilidad; lo demás, en el menú. */}
               <BotonAccesibilidad variante="barra" />
-              <span className={`${sencillo ? 'hidden lg:inline-flex' : 'inline-flex'} h-11 items-center rounded-xl px-1`}>
-                <IdiomaSwitch />
-              </span>
-              <span className={`hidden h-11 items-center rounded-xl px-1 ${sencillo ? 'lg:inline-flex' : 'sm:inline-flex'}`}>
-                <ThemeSwitch label={tx.modoOscuro} className="" />
-              </span>
+              {/* Mensaje 117: idioma y claro/oscuro ya no van aquí; están en «Ajustes rápidos» del menú lateral. */}
               <Link to="/perfil" aria-label={tx.miPerfil(me.name)} className={`${BOTON_BARRA} hidden ${sencillo ? 'lg:inline-flex' : 'sm:inline-flex'}`}>
                 <Avatar name={me.name} src={me.avatar} size={28} />
                 <span className="hidden max-w-[13rem] text-left leading-tight xl:block">
@@ -400,9 +398,12 @@ export function AppShell() {
               <Icon name="cerrar" />
             </button>
           </div>
-          <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label={tx.navegacion}>
-            <Menu groups={groups} usuario={usuario} idBase="cajon" contadores={contadores} alNavegar={cerrarCajon} />
-          </nav>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3" data-menu-desplaza>
+            <nav className="flex-1" aria-label={tx.navegacion}>
+              <Menu groups={groups} usuario={usuario} idBase="cajon" contadores={contadores} alNavegar={cerrarCajon} />
+            </nav>
+            <SwitchesMenu idBase="cajon" />
+          </div>
           <div className="space-y-2 border-t border-menu-line p-3">
             <SalirModoSencillo enMenu className="flex w-full" alSalir={cerrarCajon} />
             <Link to="/perfil" onClick={cerrarCajon} aria-current={onProfile ? 'page' : undefined} className={`flex items-center gap-3 rounded-2xl p-2 no-underline ${onProfile ? 'bg-primary text-nav-active' : 'text-menu-strong hover:bg-menu-hover'}`}>
@@ -413,15 +414,6 @@ export function AppShell() {
               </span>
             </Link>
             <div className="flex items-center gap-2">
-              {/* Dentro de `zona-menu`, la superficie es la del menú: los interruptores van en el mismo sólido. */}
-              <span className={`inline-flex h-11 items-center rounded-xl bg-surface px-2 ${sencillo ? '' : 'sm:hidden'}`}>
-                <ThemeSwitch label={tx.modoOscuro} className="" />
-              </span>
-              {sencillo && (
-                <span className="inline-flex items-center rounded-xl bg-surface px-2">
-                  <IdiomaSwitch />
-                </span>
-              )}
               <button type="button" onClick={logout} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-menu-strong ring-1 ring-menu-control hover:bg-menu-hover" aria-label={esDemo ? tx.salirDemo : tx.cerrarSesion} data-salir-menu>
                 <Icon name="salir" />
                 {tx.salir}

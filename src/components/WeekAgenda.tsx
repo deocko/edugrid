@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useEstadoPantalla } from '../lib/regreso'
 import { todayISO } from '../lib/format'
 import { Icon } from './Icon'
+import { localeVista } from '../lib/traductor'
 
 export interface AgendaItem {
   date: string
@@ -89,7 +90,7 @@ export function WeekAgenda({ items, inicio }: { items: AgendaItem[]; /** Día co
                 isSel ? 'bg-primary text-on-primary shadow-md' : isToday ? 'bg-info-bg text-link ring-2 ring-primary/40' : 'text-heading hover:bg-surface-2'
               }`}
             >
-              <span className={`text-[11px] font-semibold uppercase ${isSel ? '' : 'text-muted'}`}>{fmt(d, { weekday: 'short' }).replace('.', '').slice(0, 3)}</span>
+              <span className={`text-[11px] font-semibold uppercase ${isSel ? '' : 'text-muted'}`}>{new Date(`${d}T12:00:00`).toLocaleDateString(localeVista(), { weekday: 'short' }).replace('.', '').slice(0, 3)}</span>
               <span className="text-lg leading-none font-extrabold tabular-nums">{Number(d.slice(8, 10))}</span>
               <span aria-hidden="true" className={`size-1.5 rounded-full ${n ? (isSel ? 'bg-on-primary' : 'bg-cyan') : 'bg-transparent'}`} />
             </button>

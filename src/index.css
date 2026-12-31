@@ -1,4 +1,7 @@
 @import 'tailwindcss';
+/* Mensaje 117: el diccionario español-inglés es solo texto; «table» o «hidden» ahí no son clases. Tampoco las pruebas. */
+@source not './lib/ingles';
+@source not '../scripts';
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Mensaje 88: ajustes puntuales del modo sencillo (`sencillo:grid-cols-2`). */

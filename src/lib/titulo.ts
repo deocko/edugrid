@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { alCambiarTraductor, tr } from './traductor'
 
 /**
  * Título de la pestaña por página (Mensaje 62): «<página> · EDUGRID» (o «· <escuela>» con marca propia).
@@ -14,8 +15,10 @@ let siguiente = 0
 
 function aplicar() {
   if (typeof document === 'undefined') return
-  document.title = !actual ? base : actual.completo ? actual.texto : `${actual.texto} · ${marca}`
+  document.title = !actual ? tr(base) : actual.completo ? actual.texto : `${tr(actual.texto)} · ${marca}`
 }
+// Mensaje 117: al cambiar de idioma (o al llegar el diccionario) la pestaña también cambia.
+alCambiarTraductor(aplicar)
 
 /** Marca de la escuela (o EDUGRID): el título base y lo que va después del nombre de cada página. */
 export function fijarMarcaTitulo(nuevaBase: string, nuevaMarca: string) {
