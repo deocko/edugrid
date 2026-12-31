@@ -78,7 +78,9 @@ const GESTION = ['/admin/alumnos', '/admin/calificaciones', '/docente/asistencia
 for (const role of ROLES) {
   const base = navFor({ role, producto: 'base', conCuenta: true }).map((i) => i.to)
   assert.ok(!base.includes(RUTA_CAMPUS), `${role} base: sin Campus`)
-  assert.deepEqual(base, navFor({ role }).map((i) => i.to), `${role}: sin derecho = base (menú de hoy sin cambios)`)
+  assert.deepEqual(base, navFor({ role, conCuenta: true }).map((i) => i.to), `${role}: sin derecho = base (menú de hoy sin cambios)`)
+  // Mensaje 114: «Mis tarjetas» (tarjetas de prueba) solo existe en la demo pública; lo demás es igual.
+  assert.deepEqual(base, navFor({ role }).map((i) => i.to).filter((r) => r !== '/familia/tarjetas'), `${role}: con cuenta, el mismo menú que la demo`)
   assert.ok(!barFor({ role, producto: 'base', conCuenta: true }).some((i) => i.to === RUTA_CAMPUS))
   const ambos = navFor({ role, producto: 'ambos', conCuenta: true }).map((i) => i.to)
   assert.deepEqual(ambos.filter((r) => r !== RUTA_CAMPUS), base, `${role} ambos: base + Campus`)

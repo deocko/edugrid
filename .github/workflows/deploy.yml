@@ -72,7 +72,7 @@ jobs:
         with:
           path: dist
       # Después de guardar el sitio: compila aparte la versión con servidor, que no se publica.
-      - name: IA del campus en el navegador, con proveedor simulado y sin llave (Mensaje 99), y seguridad de punta a punta (Mensaje 107)
+      - name: IA del campus en el navegador, con proveedor simulado y sin llave (Mensaje 99), seguridad de punta a punta (Mensaje 107) y formas de pago en escuela real y demo (Mensaje 114)
         run: |
           npm run build:servidor
           npx esbuild servidor/index.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/servidor.mjs --log-level=warning
@@ -82,6 +82,8 @@ jobs:
           QA_CANAL=chrome npm run prueba:ia
           # Mensaje 107: cabeceras, sesión en cookie, escape de texto y límite de intentos, con el mismo servidor.
           QA_CANAL=chrome npm run prueba:seguridad-navegador
+          # Mensaje 114: el pago de demostración solo existe en la demo pública; escuela real y demo, de 360 a 1280 px, claro y oscuro.
+          QA_URL=http://localhost:3098/ QA_CANAL=chrome npm run prueba:pago-demo
 
   deploy:
     if: github.event_name != 'pull_request'

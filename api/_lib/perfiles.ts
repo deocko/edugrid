@@ -11,8 +11,8 @@ import type { Ejecutor } from './db.js'
 import { enEscuela, type Cambio, type Operacion } from './servicio.js'
 import { tablaSql } from './tablas.js'
 import type { SesionPublica } from '../../src/data/cuentaTipos.js'
-import type { AppNotification, Charge, ChatThread, Database, Group, Guardian, Homework, Invoice, Meta, Payment, PeriodClosure, Session, StaffMember, Student, TableName, Tables, Teacher, TeachingAssignment } from '../../src/data/types'
-import { conektaConectada, puedePagar, sinCorreosAjenos } from '../../src/lib/cobro.js'
+import type { AppNotification, Charge, ChatThread, Database, Group, Guardian, Homework, Invoice, Meta, PeriodClosure, Session, StaffMember, Student, TableName, Tables, Teacher, TeachingAssignment } from '../../src/data/types'
+import { puedePagar, sinCorreosAjenos } from '../../src/lib/cobro.js'
 import { visibleAnnouncements, visibleEvents } from '../../src/lib/scope.js'
 
 /** RFC de público en general y de extranjeros: no son de nadie en particular. */
@@ -184,8 +184,9 @@ const ALCANCE: { [K in TableName]: Regla<Tables[K]> } = {
   roleAssignments: ninguna,
 }
 
-function metaVisible(meta: Meta, perfil: Perfil): Meta {
+function metaVisible(meta: Meta, perfil: Perfil, sinPagoEnLinea: boolean): Meta {
   const out: Meta = { ...meta }
+  if (sinPagoEnLinea) delete out.conekta
   if (perfil === 'docente') {
     delete out.bank
     delete out.cobro
@@ -199,12 +200,15 @@ function metaVisible(meta: Meta, perfil: Perfil): Meta {
   return out
 }
 
-/** GET /api/datos: lo que le toca al perfil de la sesión. Se aplica sobre la base completa, antes de filtrarProducto. */
-export function filtrarPerfil(db: Database, s: SesionPublica): Database {
+/**
+ * GET /api/datos: lo que le toca al perfil de la sesión. Se aplica sobre la base completa, antes de filtrarProducto.
+ * `sinPagoEnLinea`: la cuenta Conekta de la escuela no cobra de verdad (Mensaje 114) y no se ofrece.
+ */
+export function filtrarPerfil(db: Database, s: SesionPublica, sinPagoEnLinea = false): Database {
   const perfil = perfilFijo(s)
   if (!perfil) return db
   const a = alcanceDe(db, perfil, s.perfil!.referencia)
-  const out: Record<string, unknown> = { meta: metaVisible(db.meta, perfil) }
+  const out: Record<string, unknown> = { meta: metaVisible(db.meta, perfil, sinPagoEnLinea) }
   for (const t of Object.keys(ALCANCE) as TableName[]) {
     const regla = ALCANCE[t] as Regla<unknown>
     out[t] = ((db[t] ?? []) as unknown[]).flatMap((f) => {
@@ -380,17 +384,7 @@ async function puedeAvisar(f: Fila, c: Contexto): Promise<boolean> {
   return !!(await c.alumno(f.studentId))?.guardianIds.includes(tutor)
 }
 
-/** Pago en línea de demostración (escuela sin su cuenta de Conekta): su propio cargo, sin pasar del saldo y marcado DEMO. */
-async function puedePagarDemo(f: Fila, c: Contexto): Promise<boolean> {
-  const p = f as unknown as Payment
-  if (!soloCampos(f, ['id', 'chargeId', 'studentId', 'amount', 'method', 'paidAt', 'reference', 'registeredBy', 'invoiceId', 'channel'])) return false
-  if (p.channel !== 'en-linea' || !['tarjeta', 'spei', 'oxxo'].includes(p.method) || p.registeredBy !== c.yo || p.invoiceId !== null || !esTexto(p.reference) || !p.reference.startsWith('DEMO-')) return false
-  const cargo = await c.cargo(p.chargeId)
-  if (!cargo || cargo.studentId !== p.studentId || conektaConectada((await c.paraPagar()).meta)) return false
-  const pagado = (await c.con('payments', 'chargeId', cargo.id)).filter((x) => !x.cancelledAt).reduce((s, x) => s + x.amount, 0)
-  return typeof p.amount === 'number' && p.amount > 0 && p.amount <= cargo.amount - pagado + 0.001
-}
-
+// Mensaje 114: ningún perfil fijo registra pagos. Los registra la escuela o, con su cuenta Conekta, el servidor.
 const PERMITIDO: Partial<Record<TableName, Permitido>> = {
   audit: {
     alta: (f, c, previa) => !previa && soloCampos(f, ['id', 'at', 'actorKey', 'actorName', 'role', 'action', 'detail', 'kind']) && f.actorKey === c.clave && f.role === c.perfil,
@@ -428,7 +422,6 @@ const PERMITIDO: Partial<Record<TableName, Permitido>> = {
       return f.submittedBy === c.yo && f.submittedRole === c.perfil && f.status === 'en-revision' && (await c.cargo(f.chargeId))?.studentId === f.studentId
     },
   },
-  payments: { alta: (f, c, previa) => !previa && puedePagarDemo(f, c) },
   // ── Solo docente ──
   attendance: {
     alta: async (f, c, previa) => {

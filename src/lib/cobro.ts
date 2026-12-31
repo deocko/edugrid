@@ -31,13 +31,19 @@ export const requiereBanco = (m: MetodoCobro) => m === 'spei' || m === 'deposito
 /** Mensaje 29: ¿la escuela ya conectó su cuenta Conekta (llaves guardadas y probadas en el servidor)? */
 export const conektaConectada = (meta: Partial<Meta>) => meta.conekta?.estado === 'conectada'
 
-/** Métodos que ve la familia (o el alumno): los activos y que la escuela puede recibir. */
-export function metodosDisponibles(meta: Partial<Meta>): MetodoCobro[] {
+/** Los que cobra Conekta y se aplican solos. */
+export const requiereConekta = (m: MetodoCobro) => m === 'tarjeta' || m === 'spei' || m === 'oxxo'
+
+/**
+ * Métodos que ve la familia (o el alumno): los activos y que la escuela puede recibir. Mensaje 114: el pago de
+ * demostración solo existe en la demo pública; una escuela real sin su cuenta Conekta ofrece depósito y pago en la escuela.
+ */
+export function metodosDisponibles(meta: Partial<Meta>, esDemo: boolean): MetodoCobro[] {
   const cfg = cobroDe(meta)
   const banco = !!meta.bank?.clabe
   // Con Conekta conectada, SPEI usa la CLABE que da Conekta para cada orden (no hace falta la de Datos bancarios).
-  const speiConekta = conektaConectada(meta)
-  return METODOS_COBRO.filter((m) => cfg.metodos[m] && (!requiereBanco(m) || banco || (m === 'spei' && speiConekta)))
+  const conekta = conektaConectada(meta)
+  return METODOS_COBRO.filter((m) => cfg.metodos[m] && (esDemo || !requiereConekta(m) || conekta) && (!requiereBanco(m) || banco || (m === 'spei' && conekta)))
 }
 
 /**
