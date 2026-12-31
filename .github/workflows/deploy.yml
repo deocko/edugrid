@@ -10,8 +10,9 @@ on:
 permissions:
   contents: read
 
+# Mensaje 115: cada PR tiene su propia fila, para que la revisión de uno no cancele la de otro. Publicar sigue de uno en uno.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('revision-{0}', github.event.pull_request.number) || 'pages' }}
   cancel-in-progress: false
 
 jobs:
