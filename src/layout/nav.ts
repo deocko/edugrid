@@ -1,5 +1,5 @@
 import type { IconName } from '../components/Icon'
-import type { Role, Session, SubjectColor } from '../data/types'
+import type { Role, Session } from '../data/types'
 import { textosDe, type Textos } from '../lib/idioma'
 import type { EtiquetaMenu, GrupoMenu, RutaMenu } from '../lib/idiomaPanel'
 import { inicioDe, puedeAbrir, puedeVer } from '../lib/roles'
@@ -82,12 +82,10 @@ const NAV: Record<Role, NavDef[]> = {
   ],
 }
 
-/** Tarjeta de «Configuración»/«Más»: ruta, ícono y color. Nombre y descripción salen del diccionario. */
+/** Tarjeta de «Configuración»/«Más»: ruta e ícono; el color es el de su sección (`rubroDe`). Nombre y descripción salen del diccionario. */
 interface SettingsDef {
   to: string
   icon: IconName
-  /** Tono pastel de la tarjeta (usa la misma paleta accesible de las materias). */
-  color: SubjectColor
 }
 
 export interface SettingsItem extends SettingsDef {
@@ -100,69 +98,82 @@ export interface SettingsItem extends SettingsDef {
  * y muestra una tarjeta por sección.
  */
 const ADMIN_SETTINGS: SettingsDef[] = [
-  { to: '/perfil', icon: 'persona', color: 'indigo' },
-  { to: '/ajustes/notificaciones', icon: 'campana', color: 'naranja' },
-  { to: RUTA_USUARIOS_CAMPUS, icon: 'alumnos', color: 'verde' },
-  { to: '/admin/familias', icon: 'hijo', color: 'rosa' },
-  { to: '/admin/docentes', icon: 'docente', color: 'azul' },
-  { to: '/admin/calificaciones', icon: 'calificaciones', color: 'morado' },
-  { to: '/admin/calendario', icon: 'calendario', color: 'naranja' },
-  { to: '/admin/clases', icon: 'horario', color: 'turquesa' },
-  { to: '/admin/aulas', icon: 'aula', color: 'verde' },
-  { to: '/admin/escuela', icon: 'estructura', color: 'indigo' },
-  { to: '/pagos', icon: 'pagos', color: 'ambar' },
-  { to: '/facturacion', icon: 'factura', color: 'rojo' },
-  { to: '/admin/cobro', icon: 'cartera', color: 'verde' },
-  { to: '/admin/datos-bancarios', icon: 'banco', color: 'ambar' },
-  { to: '/admin/configuracion', icon: 'ajustes', color: 'azul' },
-  { to: '/admin/lugares-qr', icon: 'qr', color: 'verde' },
-  { to: '/admin/permisos', icon: 'escudo', color: 'morado' },
-  { to: '/admin/respaldo', icon: 'nube', color: 'turquesa' },
-  { to: '/admin/suscripcion', icon: 'tarjeta', color: 'azul' },
-  { to: '/admin/bitacora', icon: 'bitacora', color: 'gris' },
-  { to: '/privacidad', icon: 'candado', color: 'turquesa' },
+  { to: '/perfil', icon: 'persona' },
+  { to: '/ajustes/notificaciones', icon: 'campana' },
+  { to: RUTA_USUARIOS_CAMPUS, icon: 'alumnos' },
+  { to: '/admin/familias', icon: 'hijo' },
+  { to: '/admin/docentes', icon: 'docente' },
+  { to: '/admin/calificaciones', icon: 'calificaciones' },
+  { to: '/admin/calendario', icon: 'calendario' },
+  { to: '/admin/clases', icon: 'horario' },
+  { to: '/admin/aulas', icon: 'aula' },
+  { to: '/admin/escuela', icon: 'estructura' },
+  { to: '/pagos', icon: 'pagos' },
+  { to: '/facturacion', icon: 'factura' },
+  { to: '/admin/cobro', icon: 'cartera' },
+  { to: '/admin/datos-bancarios', icon: 'banco' },
+  { to: '/admin/configuracion', icon: 'ajustes' },
+  { to: '/admin/lugares-qr', icon: 'qr' },
+  { to: '/admin/permisos', icon: 'escudo' },
+  { to: '/admin/respaldo', icon: 'respaldo' },
+  { to: '/admin/entradas', icon: 'camara' },
+  { to: '/admin/suscripcion', icon: 'tarjeta' },
+  { to: '/admin/bitacora', icon: 'bitacora' },
+  { to: '/privacidad', icon: 'candado' },
 ]
 
-/** Lo que no cabe en la barra inferior del celular, en tarjetas: docente, familia y alumno. */
+/**
+ * Lo que no cabe en la barra inferior del celular, en tarjetas: docente, familia y alumno. Mensaje 98: todo lo que está
+ * en el menú lateral y no en la barra está aquí, para no perder nada al pasar de un menú a otro.
+ */
 const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
   docente: [
-    { to: '/perfil', icon: 'persona', color: 'azul' },
-    { to: '/docente/asistencia', icon: 'asistencia', color: 'verde' },
-    { to: '/docente/calificaciones', icon: 'calificaciones', color: 'morado' },
-    { to: '/avisos', icon: 'avisos', color: 'naranja' },
-    { to: '/docente/tareas', icon: 'tareas', color: 'rosa' },
-    { to: '/docente/horario', icon: 'horario', color: 'turquesa' },
-    { to: '/ajustes/notificaciones', icon: 'campana', color: 'ambar' },
-    { to: '/privacidad', icon: 'candado', color: 'gris' },
+    { to: '/perfil', icon: 'persona' },
+    { to: '/docente/asistencia', icon: 'asistencia' },
+    { to: '/docente/calificaciones', icon: 'calificaciones' },
+    { to: '/avisos', icon: 'avisos' },
+    { to: '/docente/tareas', icon: 'tareas' },
+    { to: '/docente/horario', icon: 'horario' },
+    { to: '/docente/chat', icon: 'chat' },
+    { to: '/docente/novedades', icon: 'camara' },
+    { to: '/docente/entradas', icon: 'qr' },
+    { to: '/ajustes/notificaciones', icon: 'campana' },
+    { to: '/privacidad', icon: 'candado' },
   ],
   familia: [
-    { to: '/perfil', icon: 'persona', color: 'azul' },
-    { to: '/familia/calendario', icon: 'calendario', color: 'naranja' },
-    { to: '/familia/pagos', icon: 'pagos', color: 'ambar' },
-    { to: '/familia/tarjetas', icon: 'tarjeta', color: 'morado' },
-    { to: '/ajustes/notificaciones', icon: 'campana', color: 'rosa' },
-    { to: '/privacidad', icon: 'candado', color: 'turquesa' },
+    { to: '/perfil', icon: 'persona' },
+    { to: '/avisos', icon: 'avisos' },
+    { to: '/familia/calendario', icon: 'calendario' },
+    { to: '/familia/pagos', icon: 'pagos' },
+    { to: '/familia/tarjetas', icon: 'tarjeta' },
+    { to: '/ajustes/notificaciones', icon: 'campana' },
+    { to: '/privacidad', icon: 'candado' },
   ],
   alumno: [
-    { to: '/perfil', icon: 'persona', color: 'morado' },
-    { to: '/alumno/qr', icon: 'qr', color: 'azul' },
-    { to: '/alumno/pagos', icon: 'pagos', color: 'ambar' },
-    { to: '/avisos', icon: 'avisos', color: 'naranja' },
-    { to: '/ajustes/notificaciones', icon: 'campana', color: 'verde' },
-    { to: '/privacidad', icon: 'candado', color: 'turquesa' },
+    { to: '/perfil', icon: 'persona' },
+    { to: '/alumno/calificaciones', icon: 'calificaciones' },
+    { to: '/alumno/qr', icon: 'qr' },
+    { to: '/alumno/pagos', icon: 'pagos' },
+    { to: '/avisos', icon: 'avisos' },
+    { to: '/ajustes/notificaciones', icon: 'campana' },
+    { to: '/privacidad', icon: 'candado' },
   ],
 }
 
+const RUTA_TARJETAS = '/familia/tarjetas'
 type QuienNavega = Pick<Session, 'role' | 'permisos' | 'conCuenta' | 'producto' | 'campusDemo'>
+
+const conTarjetas = (who: QuienNavega, ruta: string) => ruta !== RUTA_TARJETAS || !who.conCuenta
 
 /**
  * Qué pantallas del menú se ven:
  * - Mensaje 47: el campus virtual solo existe con la cuenta de la escuela (sin demo pública del campus).
  * - Mensaje 48: el derecho de la escuela (base, campus o ambos) decide si aparece Campus y, con solo campus,
  *   deja únicamente Campus, Usuarios y roles y Configuración/Perfil.
+ * - Mensaje 114: «Mis tarjetas» guarda tarjetas de prueba para el pago de demostración: solo en la demo pública.
  * - Mensaje 53: en la demo pública, el interruptor «Campus virtual» prendido muestra Campus (producto «ambos»).
  */
-const visible = (who: QuienNavega) => (d: NavDef) => (d.to !== RUTA_CAMPUS || !!who.conCuenta || !!who.campusDemo) && rutaPermitida(who.producto, d.to)
+const visible = (who: QuienNavega) => (d: NavDef) => conTarjetas(who, d.to) && (d.to !== RUTA_CAMPUS || !!who.conCuenta || !!who.campusDemo) && rutaPermitida(who.producto, d.to)
 
 /** E2: ¿el personal con rol tiene alguna sección de configuración? Sin ella, su menú no dice «Configuración». */
 const sinConfiguracion = (who: QuienNavega) => who.role === 'admin' && !!who.permisos && !puedeVer(who.permisos, 'configuracion')
@@ -197,7 +208,7 @@ export const hubFor = (who: QuienNavega, tx: TextosPanel = ES) => {
       items: tarjetas('admin', ADMIN_SETTINGS, tx).filter((i) => puedeAbrir(who.permisos, i.to) && rutaPermitida(who.producto, i.to)),
     }
   }
-  return { to: '/mas', label: tx.hub.mas, short: undefined, ajustes: false, title: tx.hub.masOpciones, subtitle: tx.hub.subMas, items: tarjetas(who.role, MORE_ITEMS[who.role], tx).filter((i) => rutaPermitida(who.producto, i.to)) }
+  return { to: '/mas', label: tx.hub.mas, short: undefined, ajustes: false, title: tx.hub.masOpciones, subtitle: tx.hub.subMas, items: tarjetas(who.role, MORE_ITEMS[who.role], tx).filter((i) => conTarjetas(who, i.to) && rutaPermitida(who.producto, i.to)) }
 }
 
 /** Menú del perfil; el personal con rol solo ve los módulos de su rol. */
@@ -317,6 +328,32 @@ export const barFor = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
   return elegidos
 }
 
+/**
+ * Mensaje 88 — modo sencillo: lo esencial de cada perfil, en secciones que ya existen. No da acceso: quien las usa
+ * vuelve a preguntar los permisos. La lista con nombres y botones está en src/lib/esenciales.ts.
+ */
+export const RUTAS_ESENCIALES: Record<Role, string[]> = {
+  admin: ['/admin/entradas', '/admin/alumnos', '/pagos', '/avisos', '/admin/escuela'],
+  docente: ['/docente/asistencia', '/docente/tareas', '/avisos', '/docente/entradas'],
+  familia: ['/familia/qr', '/familia/pagos', '/avisos'],
+  alumno: ['/alumno/tareas', '/alumno/horario', '/avisos', '/alumno/calificaciones', '/alumno/qr'],
+}
+
+/**
+ * Barra de abajo en modo sencillo: Inicio y Avisos (lo demás ya está en los botones grandes del inicio). El personal
+ * con rol que no tiene ese inicio ve ahí sus secciones esenciales. «Más»/«Configuración» la agrega el marco.
+ */
+export const barraSencilla = (who: QuienNavega, tx: TextosPanel = ES): NavItem[] => {
+  const items = navFor(who, tx)
+  const inicio = homeFor(who)
+  const rutas = inicio === `/${who.role}` ? [inicio, '/avisos'] : [...new Set([inicio, ...RUTAS_ESENCIALES[who.role]])]
+  return rutas.map((r) => items.find((i) => i.to === r)).filter((i): i is NavItem => !!i).slice(0, 3)
+}
+
+/** La barra de abajo de la vista actual: el marco la pinta y los inicios la consultan para no repetir accesos (Mensaje 101). */
+export const barraDe = (who: QuienNavega, sencillo: boolean, tx: TextosPanel = ES): NavItem[] => (sencillo ? barraSencilla(who, tx) : barFor(who, tx))
+export const estaEnBarra = (who: QuienNavega, sencillo: boolean, ruta: string): boolean => barraDe(who, sencillo).some((i) => i.to === ruta)
+
 /** Inicio de cada sesión: el personal con rol entra a la primera sección que puede abrir. */
 export const homeFor = (who: QuienNavega): string =>
   // Mensaje 48: con solo campus, todos los perfiles entran al Campus.
@@ -332,7 +369,7 @@ export const inHub = (who: QuienNavega, pathname: string) => {
   return pathname === hub.to || hub.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
 }
 
-/** Módulo de EDUGRID al que pertenece cada vista (se muestra arriba del título). */
+/** Módulo de EDUGRID al que pertenece cada vista (solo para el lector de pantalla, Mensaje 94). */
 const MODULES: [prefix: string, name: string][] = [
   [RUTA_CAMPUS, 'EDUGRID Campus'],
   ['/familia/pagos', 'EDUGRID Pay'],
@@ -347,6 +384,7 @@ const MODULES: [prefix: string, name: string][] = [
   ['/familia/chat', 'EDUGRID Connect'],
   ['/admin', 'EDUGRID Admin'],
   ['/alumnos/', 'EDUGRID Admin'],
+  ['/grupos/', 'EDUGRID Academy'],
   ['/docente', 'EDUGRID Academy'],
   ['/familia', 'EDUGRID Family'],
   ['/alumno', 'EDUGRID Student'],

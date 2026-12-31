@@ -83,7 +83,7 @@ export const bandaDe = (alumnos: number): Banda => BANDAS.find((b) => alumnos <=
 /** Anual anticipado: 12 meses de servicio por 10 mensualidades (2 meses de descuento). */
 export const MESES_COBRADOS_ANUAL = 10
 /** Piloto Fundador: 50 % el primer año (solo escuelas que EDUGRID marca como fundadoras). */
-const DESCUENTO_FUNDADOR = 0.5
+export const DESCUENTO_FUNDADOR = 0.5
 /** Meses que el precio de una escuela fundadora queda congelado desde su activación. */
 export const MESES_CONGELADO_FUNDADOR = 24
 export const LIMITE_ALUMNOS = 100_000

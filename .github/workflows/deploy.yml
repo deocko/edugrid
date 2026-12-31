@@ -6,13 +6,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Mensaje 107: solo leer el código; publicar (pages, id-token) se da únicamente al trabajo que publica.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Mensaje 115: cada PR tiene su propia fila, para que la revisión de uno no cancele la de otro. Publicar sigue de uno en uno.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('revision-{0}', github.event.pull_request.number) || 'pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -27,21 +27,76 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint
+      - name: Las funciones de /api arrancan en Node como las publica Vercel (Mensaje 109)
+        run: npm run prueba:arranque
       - name: API y base de datos (Postgres en memoria con PGlite)
         run: npm run prueba:api
+      - name: Seguridad, límites, sesión, escape de texto y aislamiento entre escuelas (Mensaje 107)
+        run: npm run prueba:seguridad
+      - name: Datos personales por perfil y por ruta, tope de invitaciones, ligas y archivos (Mensaje 115)
+        run: npm run prueba:privacidad
+      - name: Colores del manual y contraste de los tokens, del menú de las paletas y de las tarjetas (Mensajes 83, 95, 110 y 111)
+        run: npm run prueba:colores
+      - name: Cada tarjeta tiene destino y su perfil lo puede abrir (Mensaje 86)
+        run: npm run prueba:destinos
+      - name: Chat de ayuda, cifras vigentes, sin promesas y contactos solo para la plataforma (Mensaje 113)
+        run: npm run prueba:chat-datos
       - name: La semilla demo es determinista (regenerarla no cambia nada)
         run: npm run seed && git diff --exit-code src/data/seed.json
       - run: npm run build
+      - name: Datos estructurados y favicon generados (Mensaje 75)
+        run: npm run prueba:marca-google
+      - name: Presupuesto de carga, cuánto baja cada pantalla para abrir (Mensaje 96)
+        run: npm run prueba:carga
+      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px, altura (104 px en celular, 208 desde 640) y título únicos de la tarjeta principal, sin «Volver a…» y accesos directos abajo, opción QR en modo sencillo, colores sólidos, iconos y contraste de las tarjetas, las once paletas de color y la paleta de «Colores de tarjetas», contraídas y con vista previa, y chat de ayuda asomado a la mitad (Mensajes 86 a 113)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.56.1
+          npx vite preview --port 4186 --strictPort &
+          for i in $(seq 30); do curl -sf -o /dev/null http://localhost:4186/edugrid/ && break; sleep 1; done
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:tarjetas
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:barra
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:sencillo
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:campus-demo
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:menu
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:hijos
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:duplicados
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:qr
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:solidas
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:paletas
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:colores-tarjetas
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:familias-color
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:chat
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:etiquetas
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:ancho
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome TABLA=1 npm run prueba:tarjeta-principal
       - name: Copiar 404.html para rutas del SPA
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+      # Después de guardar el sitio: compila aparte la versión con servidor, que no se publica.
+      - name: IA del campus en el navegador, con proveedor simulado y sin llave (Mensaje 99), seguridad de punta a punta (Mensaje 107) y formas de pago en escuela real y demo (Mensaje 114)
+        run: |
+          npm run build:servidor
+          npx esbuild servidor/index.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/servidor.mjs --log-level=warning
+          PORT=3099 EDUGRID_IA_SIMULADA=si EDUGRID_SIMULAR_PRUEBA=si node node_modules/.tmp/servidor.mjs &
+          PORT=3098 EDUGRID_SIMULAR_PRUEBA=si EDUGRID_ADMINS_PLATAFORMA=plataforma.m113@example.com EDUGRID_CLAVE_CIFRADO=clave-de-prueba-m113-inventada-012345678 node node_modules/.tmp/servidor.mjs &
+          for p in 3098 3099; do for i in $(seq 30); do curl -sf -o /dev/null http://localhost:$p/api/salud && break; sleep 1; done; done
+          QA_CANAL=chrome npm run prueba:ia
+          # Mensaje 107: cabeceras, sesión en cookie, escape de texto y límite de intentos, con el mismo servidor.
+          QA_CANAL=chrome npm run prueba:seguridad-navegador
+          # Mensaje 113: dejar datos en el chat de ayuda y verlos en el panel de la plataforma.
+          QA_SERVIDOR=1 QA_URL=http://localhost:3098/ QA_CANAL=chrome npm run prueba:chat
+          # Mensaje 114: el pago de demostración solo existe en la demo pública; escuela real y demo, de 360 a 1280 px, claro y oscuro.
+          QA_URL=http://localhost:3098/ QA_CANAL=chrome npm run prueba:pago-demo
 
   deploy:
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -1,6 +1,6 @@
 import type { Database } from '../../src/data/types'
 import { FaltaConfiguracion, type Ejecutor } from './db.js'
-import { alertaBase, baseParaSalud } from './base.js'
+import { alertaBase, baseParaSalud, sinDireccion } from './base.js'
 import { MIGRACIONES } from './esquema.js'
 import { aislamiento, aplicar, asegurarEsquema, contar, leerTodo, NoEncontrado, prepararBase, type Cambio, type Operacion } from './servicio.js'
 import {
@@ -17,11 +17,13 @@ import {
   guardarPlataforma,
   probarEscuela,
   probarPlataforma,
+  sinCobroReal,
   type ClienteConekta,
   type ContextoConekta,
 } from './conekta.js'
 import { esTabla } from './tablas.js'
-import { correoDe, type AdaptadorCorreo } from './correo.js'
+import { importarExcel, leerImportacion } from './importacion.js'
+import { correoDe, estadoCorreo, type AdaptadorCorreo } from './correo.js'
 import { recaptchaDe, type VerificadorRecaptcha } from './recaptcha.js'
 import {
   aceptarInvitacion,
@@ -36,6 +38,7 @@ import {
   leerRegistro,
   leerSesion,
   listarInvitaciones,
+  normalizarCorreo,
   recuperar,
   reenviarInvitacion,
   registrarEscuela,
@@ -46,16 +49,22 @@ import {
   type Ligas,
   type Opciones,
 } from './cuentas.js'
-import { ROL_DE_PERFIL, type SesionPublica } from '../../src/data/cuentaTipos.js'
-import { emitirRecibo, hoyEnMexico, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type QuienCobra } from './cobro.js'
+import { ROL_DE_PERFIL, type SesionPublica, type TipoPerfil } from '../../src/data/cuentaTipos.js'
+import { emitirRecibo, hoyEnMexico, leerAdjunto, recordatoriosDeHoy, subirAdjunto, type ContextoCobro, type QuienCobra } from './cobro.js'
 import { borrarEntrega, entregar, iniciarArchivo, leerArchivoEntrega, parteArchivo, revisarEntrega, type QuienEntrega } from './entregas.js'
-import { agregarPersonal, anotarDenegado, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, type QuienAsigna } from './roles.js'
+import { agregarPersonal, anotarDenegado, anotarTope, asignarRol, exigirAdministrador, permisosDe, revisarOperacion, soloLoSuyo, type QuienAsigna } from './roles.js'
+import { firmar } from './firma.js'
 import { filtrarDatos, puedeEditar, puedeVer, type AreaId } from '../../src/lib/roles.js'
 import type { CatalogoTarifas } from '../../src/lib/planes.js'
-import { asignarCicloCampus, borrarMaterial, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, revisarCampus, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
-import { cancelar as cancelarPush, enviar as enviarPush, estado as estadoPush, pushActivo, pushDe, suscribir as suscribirPush, type EnviadorPush } from './push.js'
+import { asignarCicloCampus, borrarMaterial, errorProducto, filtrarCampus, filtrarProducto, iniciarMaterial, leerArchivoMaterial, parteMaterial, productoDeSesion, revisarCampus, revisarCampusVencido, revisarProducto, sinCampus, terminarMaterial, tocaCampus } from './campus.js'
+import { filtrarPerfil, revisarPerfil } from './perfiles.js'
+import { incluyeCampus, incluyeGestion } from '../../src/lib/productos.js'
+import { bloqueoTotal, campusSoloLectura, MENSAJE_CAMPUS_VENCIDO } from '../../src/lib/campusPrueba.js'
+import { cancelar as cancelarPush, diagnosticoPush, enviar as enviarPush, estado as estadoPush, pushDe, suscribir as suscribirPush, textoPush, type EnviadorPush } from './push.js'
 import { cambiarDestino, cambiarPrograma, descargar, estadoRespaldos, listarExternas, pendienteDeEscuela, probarDestino, respaldar, respaldosAutomaticos, restaurar, restaurarExterna, simularFalla, type QuienRespalda } from './respaldo.js'
-import { copiaExternaDe, type CopiaExterna } from './copiaExterna.js'
+import { copiaExternaDe, retencionDe, type CopiaExterna } from './copiaExterna.js'
+import { cancelarFactura, comprobantesPlataforma, descargarCfdi, estadoPublico as estadoFacturacionPublico, guardarDatosFiscales, panelFacturacion, reintentarFactura, solicitarFactura } from './facturacion.js'
+import { guardarSolicitud, leerSolicitud, listarSolicitudes } from './solicitudes.js'
 import {
   avisosDelDia,
   cambiarCampus,
@@ -64,6 +73,7 @@ import {
   crearOrdenSuscripcion,
   estadoContratacion,
   exigirOperable,
+  pagoPorId,
   panelSuscripcion,
   reanudarSuscripcion,
   reenviarLicencia,
@@ -71,7 +81,36 @@ import {
   simularSuscripcion,
   type ContextoSuscripcion,
 } from './suscripcion.js'
-import { alertasDe, anotarDatos, avisarFallos, destinatariosAlertas, leerMonitoreo, respaldosAtrasados, type Alerta } from './monitoreo.js'
+import { activacionParaSalud, ADMIN_ACTIVACION, anotarCambiosActivacion, estadoActivacion } from './activacion.js'
+import { alertasDe, anotarDatos, anotarEstadoRespaldos, avisarFallos, destinatariosAlertas, horasDesde, leerMonitoreo, programacionRespaldos, respaldosAtrasados, resumenRespaldos, type Alerta, type FilaMonitoreo } from './monitoreo.js'
+import { anotarError, anotarEscuela, anotarFallosCorreo, conRegistro, limpiar } from './registro.js'
+import {
+  activarFactor,
+  altaFactor,
+  anotarBitacora,
+  detalleLog,
+  diagnosticoPushPanel,
+  emergencia,
+  ENCABEZADO_PASE,
+  entrarFactor,
+  estadoFactor,
+  exigirPanel,
+  exigirPanelConekta,
+  leerBitacora,
+  listarLogs,
+  pruebaPush,
+  salirPanel,
+  tablero,
+  type ContextoPlataforma,
+} from './plataforma.js'
+import { aprobarBorrador, configurarIA, descartarBorrador, estadoIA, generarBorrador, guardarBorrador, listarBorradores, registroIA, type ContextoIA } from './ia.js'
+import { proveedorIADe, type ProveedorIA } from './iaProveedor.js'
+import { IA_NO_DISPONIBLE } from '../../src/lib/ia.js'
+import { contarVisita, delSitio, esRobot, leerVisitas } from './visitas.js'
+import { contandoFallos, ipDe, limiteGeneral, limitesActivos, mismoSecreto, reservar, tomarCupo, type NombreTope, type TopesGenerales } from './limites.js'
+import { conSesionEnCookie, tokenDe } from './sesionCookie.js'
+import { cambiarContacto, guardarContacto, leerContacto, listarContactos } from './contactos.js'
+import { idValido, revisarValor } from './entradas.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -92,7 +131,23 @@ export interface Entorno {
   copiaExterna?: CopiaExterna
   /** Solo pruebas: catálogo de tarifas para simular un cambio de tarifas (si no, TARIFAS de src/lib/planes.ts). */
   tarifas?: CatalogoTarifas
+  /** Solo pruebas: tiempo mínimo de respuesta de «recuperar» (por omisión RECUPERAR_MINIMO_MS). */
+  recuperarMinimoMs?: number
+  /** Mensaje 67 — solo pruebas: fetch simulado de Facturama (si no, el fetch real con las variables EDUGRID_FACTURAMA_*). */
+  facturama?: typeof fetch
+  /** Mensaje 99 — pruebas y servidor local: proveedor de IA simulado (si no, el de EDUGRID_IA_LLAVE; sin llave, ninguno). */
+  ia?: ProveedorIA
+  /** Mensaje 99 — solo pruebas: cuánto se espera al proveedor de IA. */
+  iaEsperaMs?: number
+  /** Mensaje 107 — solo pruebas: topes generales más chicos. */
+  topes?: TopesGenerales
 }
+
+/**
+ * Mensaje 65: «recuperar» tarda al menos esto exista o no la cuenta. Con cuenta se escribe en la base y se llama
+ * a Resend; sin cuenta no; sin este piso, el tiempo de respuesta revelaría qué correos están registrados.
+ */
+export const RECUPERAR_MINIMO_MS = 1200
 
 class Invalida extends Error {}
 
@@ -116,11 +171,17 @@ export function leerOperacion(cuerpo: unknown): Operacion {
   return leerCambio(cuerpo)
 }
 
+function exigirValido(valor: unknown): void {
+  const motivo = revisarValor(valor)
+  if (motivo) throw new Invalida(motivo)
+}
+
 function leerCambio(cuerpo: unknown): Cambio {
   if (!esObjeto(cuerpo)) throw new Invalida('Se esperaba un objeto JSON.')
   const { op } = cuerpo
   if (op === 'meta') {
     if (!esObjeto(cuerpo.cambios)) throw new Invalida('Faltan los cambios.')
+    exigirValido(cuerpo.cambios)
     return { op, cambios: cuerpo.cambios, quitar: listaDeTexto(cuerpo.quitar) }
   }
   if (!esTabla(cuerpo.tabla)) throw new Invalida('Tabla desconocida.')
@@ -129,6 +190,8 @@ function leerCambio(cuerpo: unknown): Cambio {
     const filas = cuerpo.filas
     if (!Array.isArray(filas) || !filas.every((f) => esObjeto(f) && typeof f.id === 'string' && f.id !== ''))
       throw new Invalida('Cada fila necesita un «id».')
+    if (!filas.every((f) => idValido((f as { id: string }).id))) throw new Invalida('Un «id» trae caracteres que no se admiten.')
+    filas.forEach(exigirValido)
     return { op, tabla, filas: filas as { id: string }[] }
   }
   if (typeof cuerpo.id !== 'string' || cuerpo.id === '') throw new Invalida('Falta el «id».')
@@ -136,6 +199,7 @@ function leerCambio(cuerpo: unknown): Cambio {
   if (op === 'update') {
     if (!esObjeto(cuerpo.cambios)) throw new Invalida('Faltan los cambios.')
     if ('id' in cuerpo.cambios && cuerpo.cambios.id !== cuerpo.id) throw new Invalida('No se puede cambiar el «id».')
+    exigirValido(cuerpo.cambios)
     return { op, tabla, id: cuerpo.id, cambios: cuerpo.cambios, quitar: listaDeTexto(cuerpo.quitar) }
   }
   throw new Invalida('Operación desconocida.')
@@ -149,7 +213,8 @@ function encabezados(req: Request, variables: Entorno['variables']): Headers {
   if (origen && permitidos.includes(origen)) {
     h.set('access-control-allow-origin', origen)
     h.set('access-control-allow-methods', 'GET, POST, OPTIONS')
-    h.set('access-control-allow-headers', 'content-type, authorization')
+    h.set('access-control-allow-headers', `content-type, authorization, ${ENCABEZADO_PASE}`)
+    h.set('access-control-expose-headers', 'x-edugrid-folio, x-edugrid-demo')
     h.set('vary', 'origin')
   }
   return h
@@ -157,17 +222,38 @@ function encabezados(req: Request, variables: Entorno['variables']): Headers {
 
 const responder = (h: Headers, estado: number, cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status: estado, headers: h })
 
-function fallo(h: Headers, e: unknown): Response {
+/** Mensaje 107: en producción, un ajuste que falta en el servidor no se nombra en pantalla (queda en el registro con su folio). */
+export const MENSAJE_SIN_SERVICIO = 'Este servicio no está disponible por ahora. Intenta de nuevo en un momento; si sigue igual, comparte el folio con soporte.'
+
+function fallo(h: Headers, e: unknown, v: Entorno['variables']): Response {
+  // Mensaje 49: el error original queda en el registro (clasificado y limpio, con folio); aquí solo la respuesta.
+  anotarError(e)
+  if (e instanceof ErrorCuenta && typeof e.extra?.esperaS === 'number') h.set('retry-after', String(e.extra.esperaS))
   if (e instanceof ErrorCuenta) return responder(h, e.estado, { error: e.message, ...(e.extra ?? {}) })
   if (e instanceof Invalida) return responder(h, 400, { error: e.message })
   if (e instanceof NoEncontrado) return responder(h, 404, { error: e.message })
   // edugrid_exigir: un registro del lote no existe; Postgres ya deshizo todo el lote.
   if (typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P0002')
     return responder(h, 404, { error: (e as { message?: string }).message ?? 'No se encontró el registro.' })
-  if (e instanceof FaltaConfiguracion) return responder(h, 503, { error: e.message, ...(e.codigo ? { codigo: e.codigo } : {}) })
-  console.error('[edugrid-api]', e)
+  // Mensaje 60: si la guarda de la base detuvo este entorno, la respuesta trae su código estable. Producción nunca se detiene por la guarda.
+  if (e instanceof FaltaConfiguracion)
+    return responder(h, 503, { error: v.VERCEL_ENV === 'production' ? MENSAJE_SIN_SERVICIO : e.message, ...(e.codigo ? { codigo: e.codigo } : {}) })
   return responder(h, 500, { error: 'No se pudo conectar con la base de datos. Intenta de nuevo en un momento.' })
 }
+
+/**
+ * Mensaje 62: la demo pública (sin sesión) es de solo lectura. El servidor rechaza cualquier escritura del
+ * Colegio Demo, no solo la app que oculta botones. Solo para pruebas locales, EDUGRID_DEMO_ESCRITURA=si la
+ * vuelve a abrir; en producción nunca.
+ */
+export const demoSoloLectura = (v: Entorno['variables']) => !((v.EDUGRID_DEMO_ESCRITURA ?? '').trim().toLowerCase() === 'si' && v.VERCEL_ENV !== 'production')
+export const MENSAJE_DEMO_SOLO_LECTURA = 'La demo pública es de solo lectura: puedes explorar todo, pero los cambios no se guardan. Registra tu escuela para probar EDUGRID con tus datos.'
+/** Acciones de /api/cuenta que sin sesión escribirían en el Colegio Demo. */
+const ESCRIBEN_EN_DEMO = new Set([
+  'respaldo-destino', 'respaldo-probar', 'respaldo-ahora', 'respaldo-programacion', 'respaldo-simular-falla', 'respaldo-restaurar', 'respaldo-restaurar-externa',
+  'rol-asignar', 'rol-personal', 'cobro-recibo', 'cobro-adjunto', 'tarea-archivo-iniciar', 'tarea-archivo-parte', 'tarea-entregar', 'tarea-revisar',
+  'tarea-entrega-borrar', 'conekta-orden', 'conekta-confirmar',
+])
 
 const cargarDemo = (v: Entorno['variables']) => (v.EDUGRID_SEMILLA_DEMO ?? 'si').toLowerCase() !== 'no'
 
@@ -182,12 +268,6 @@ export const escuelaDe = (v: Entorno['variables']): string => {
   return e
 }
 
-/** Token de sesión que manda el navegador en «Authorization: Bearer …». */
-const tokenDe = (req: Request): string | null => {
-  const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')
-  return m?.[1] ?? null
-}
-
 const opcionesDe = (v: Entorno['variables'], entorno: Entorno): Opciones => ({
   ahora: entorno.ahora ?? (() => new Date()),
   puedeSimularPrueba: (v.EDUGRID_SIMULAR_PRUEBA ?? '').toLowerCase() === 'si' || v.VERCEL_ENV === 'preview' || v.VERCEL_ENV === 'development',
@@ -199,7 +279,37 @@ async function sesionDe(req: Request, db: Ejecutor, op: Opciones): Promise<Sesio
   const token = tokenDe(req)
   const s = token ? await leerSesion(db, token, op) : null
   if (!s) throw new ErrorCuenta(401, 'Tu sesión terminó. Vuelve a iniciar sesión.')
+  anotarEscuela(s.escuela.id)
   return s
+}
+
+/**
+ * Mensaje 59: el servidor impone el producto contratado en /api/cuenta, no solo la interfaz. Gestión = cobro,
+ * comprobantes, recibos, recordatorios, Conekta de la escuela y respaldos (pantallas que rutaPermitida no abre con
+ * solo el campus); campus = materiales del aula. Si el producto no la incluye: 403 y queda en la bitácora, aunque el
+ * rol lo permitiría (también la dirección). Va antes de revisar el rol, como en /api/datos.
+ */
+type Funcion = 'gestion' | 'campus'
+async function exigirProducto(db: Ejecutor, s: SesionPublica, funcion: Funcion, que: string, op: Opciones): Promise<void> {
+  const p = productoDeSesion(s)
+  if (funcion === 'gestion' ? incluyeGestion(p) : incluyeCampus(p)) return
+  const sin = funcion === 'gestion' ? 'con solo el campus contratado' : 'sin tener contratado el campus virtual'
+  await anotarDenegado(db, s, `Intentó ${que} ${sin}`, op.ahora())
+  throw new ErrorCuenta(
+    403,
+    funcion === 'gestion'
+      ? 'Tu escuela contrató solo el campus virtual: esta función es de la gestión escolar. El intento quedó en la bitácora.'
+      : 'Tu escuela no tiene contratado el campus virtual. El intento quedó en la bitácora.',
+  )
+}
+
+/** Mensaje 115: ¿la escuela sigue en la prueba gratis (o su suscripción está suspendida)? Sus topes de correo son más cortos. */
+const enPrueba = (s: SesionPublica): boolean => !s.escuela.suscripcion || s.escuela.suscripcion.bloqueada
+
+/** Qué perfiles incluye el área de quien invita o consulta invitaciones: el administrador, todos; el personal con rol, los de su área. */
+const invitaA = (s: SesionPublica, nivel: 'lectura' | 'total') => {
+  const p = permisosDe(s)
+  return (t: TipoPerfil): boolean => !p || (t !== 'administrador' && (nivel === 'lectura' ? puedeVer : puedeEditar)(p, t === 'docente' ? 'docentes' : 'alumnos'))
 }
 
 /**
@@ -211,13 +321,14 @@ async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Ent
     const s = await sesionDe(req, db, op)
     if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
     if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+    await exigirProducto(db, s, 'gestion', 'usar el cobro', op)
     // Personal con rol: el cobro es del área «Pagos» (consultar o, para cambiar, «Todo»).
     const p = permisosDe(s)
     if (p && !(nivel === 'lectura' ? puedeVer(p, 'pagos') : puedeEditar(p, 'pagos'))) {
       await anotarDenegado(db, s, 'Intentó usar el cobro sin permiso de Pagos', op.ahora())
       throw new ErrorCuenta(403, 'Tu rol no incluye Pagos.')
     }
-    return { escuela: s.escuela.id, demo: false, rol: ROL_DE_PERFIL[s.perfil.tipo], personaId: s.perfil.referencia, usuarioId: s.usuario.id }
+    return { escuela: s.escuela.id, demo: false, rol: ROL_DE_PERFIL[s.perfil.tipo], personaId: s.perfil.referencia, usuarioId: s.usuario.id, prueba: enPrueba(s) }
   }
   const escuela = escuelaDe(entorno.variables)
   await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
@@ -232,7 +343,8 @@ async function quienCobra(req: Request, db: Ejecutor, op: Opciones, entorno: Ent
 async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: Entorno, como: Record<string, unknown>): Promise<QuienEntrega> {
   if (tokenDe(req)) {
     const s = await sesionDe(req, db, op)
-    if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    // Mensaje 54: con prueba de campus registrada, aunque la de la gestión haya terminado se consultan las tareas del campus.
+    if (bloqueoTotal(s)) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
     if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
     const p = permisosDe(s)
     if (p && !puedeVer(p, 'tareas')) {
@@ -240,7 +352,9 @@ async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: E
       throw new ErrorCuenta(403, 'Tu rol no incluye Tareas.')
     }
     const rol = ROL_DE_PERFIL[s.perfil.tipo]
-    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloCampus: s.escuela.producto === 'campus' }
+    // Mensaje 51: solo campus → solo tareas de curso. Mensaje 59 (espejo): solo gestión → ninguna tarea de curso.
+    const producto = productoDeSesion(s)
+    return { escuela: s.escuela.id, demo: false, rol, personaId: s.perfil.referencia, nombre: s.perfil.nombre || s.usuario.nombre, usuarioId: s.usuario.id, administradora: rol === 'admin' && !p, soloConsulta: !!p && !puedeEditar(p, 'tareas'), soloCampus: producto === 'campus', sinCampus: !incluyeCampus(producto), campusSoloLectura: campusSoloLectura(s), anotar: (motivo: string) => anotarDenegado(db, s, motivo, op.ahora()) }
   }
   const escuela = escuelaDe(entorno.variables)
   await prepararBase(db, escuela, entorno.semilla, cargarDemo(entorno.variables))
@@ -253,6 +367,16 @@ async function quienEntrega(req: Request, db: Ejecutor, op: Opciones, entorno: E
 
 /** Fecha de hoy para saber si una entrega va fuera de tiempo: la demo vive en su día simulado; las escuelas, en México. */
 const hoyDeEntrega = (q: QuienEntrega, hoyCliente: unknown, ahora: Date) => (q.demo && typeof hoyCliente === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(hoyCliente) ? hoyCliente : hoyEnMexico(ahora))
+
+/**
+ * Mensaje 54: una escuela que usa solo el campus, con la prueba del campus vencida, tampoco cambia su configuración
+ * (invitaciones, roles y personal): todo es parte del campus en solo lectura. Con gestión, esto sigue igual.
+ */
+async function exigirCampusEscribible(db: Ejecutor, s: SesionPublica, que: string, op: Opciones): Promise<void> {
+  if (!campusSoloLectura(s) || s.escuela.producto !== 'campus') return
+  await anotarDenegado(db, s, `Intentó ${que} con la prueba del campus vencida (solo lectura)`, op.ahora())
+  throw new ErrorCuenta(403, MENSAJE_CAMPUS_VENCIDO, { campus: 'solo-lectura' })
+}
 
 /** Personal con rol: exige el área (consulta o «Todo»); si no, 403 y queda en la bitácora. */
 async function exigirArea(db: Ejecutor, s: SesionPublica, areas: AreaId[], nivel: 'lectura' | 'total', que: string, op: Opciones): Promise<void> {
@@ -269,6 +393,7 @@ async function quienAsigna(req: Request, db: Ejecutor, op: Opciones, entorno: En
     const s = await sesionDe(req, db, op)
     if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
     await exigirAdministrador(db, s, 'asignar roles o dar de alta personal', op.ahora())
+    await exigirCampusEscribible(db, s, 'asignar roles o dar de alta personal', op)
     return { escuela: s.escuela.id, staffId: s.perfil?.referencia ?? null, nombre: s.perfil?.nombre || s.usuario.nombre }
   }
   const escuela = escuelaDe(entorno.variables)
@@ -281,6 +406,7 @@ async function quienRespalda(req: Request, db: Ejecutor, op: Opciones, entorno: 
   if (tokenDe(req)) {
     const s = await sesionDe(req, db, op)
     if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+    await exigirProducto(db, s, 'gestion', 'usar Respaldo y almacenamiento', op)
     await exigirAdministrador(db, s, 'usar Respaldo y almacenamiento', op.ahora())
     return { escuela: s.escuela.id, staffId: s.perfil?.referencia ?? null, nombre: s.perfil?.nombre || s.usuario.nombre }
   }
@@ -294,14 +420,37 @@ async function quienConecta(req: Request, db: Ejecutor, op: Opciones): Promise<s
   if (!tokenDe(req)) throw new ErrorCuenta(401, 'Inicia sesión con la cuenta de tu escuela para conectar Conekta. En el Colegio Demo no se guardan llaves.')
   const s = await sesionDe(req, db, op)
   if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  await exigirProducto(db, s, 'gestion', 'ver o cambiar las llaves de Conekta', op)
   await exigirAdministrador(db, s, 'ver o cambiar las llaves de Conekta', op.ahora())
   return s.escuela.id
 }
 
-/** Cuenta Conekta de EDUGRID (Mensaje 29): solo los correos de EDUGRID_ADMINS_PLATAFORMA. */
-async function exigirPlataforma(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables']): Promise<void> {
-  const s = await sesionDe(req, db, op)
-  if (!esAdminPlataforma(s.usuario.correo, v)) throw new ErrorCuenta(403, 'Solo la administración de la plataforma EDUGRID puede ver esta sección.')
+/**
+ * Panel de la plataforma (Mensajes 29 y 49): solo los correos de EDUGRID_ADMINS_PLATAFORMA, con sesión.
+ * El segundo factor (pase en «x-edugrid-pase») lo revisa api/_lib/plataforma.ts en cada acción.
+ */
+async function contextoPlataforma(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables']): Promise<ContextoPlataforma> {
+  const sesion = await sesionDe(req, db, op)
+  return { db, sesion, token: tokenDe(req) ?? '', pase: req.headers.get(ENCABEZADO_PASE), variables: v, ahora: op.ahora() }
+}
+
+/** Cuenta Conekta de EDUGRID (Mensaje 29): administración de la plataforma con segundo factor (Mensaje 49). */
+async function exigirPlataforma(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables'], accion: string): Promise<void> {
+  await exigirPanelConekta(await contextoPlataforma(req, db, op, v), accion)
+}
+
+/**
+ * Solo pruebas (nunca en producción): EDUGRID_PRUEBA_FALLA=<acción>[,<acción>] hace que esa acción de
+ * /api/cuenta falle con un error interno, para probar de punta a punta el folio y el registro. El mensaje
+ * repite a propósito el cuerpo recibido: la prueba comprueba que el registro lo limpia.
+ */
+async function fallaDePrueba(req: Request, db: Ejecutor, op: Opciones, v: Entorno['variables'], accion: string): Promise<void> {
+  if (v.VERCEL_ENV === 'production') return
+  const lista = (v.EDUGRID_PRUEBA_FALLA ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+  if (!lista.includes(accion)) return
+  if (tokenDe(req)) await sesionDe(req, db, op)
+  const cuerpo = req.method === 'POST' ? await req.text().catch(() => '') : ''
+  throw new TypeError(`Falla simulada de prueba en ${accion} con el cuerpo ${JSON.stringify(cuerpo)}`)
 }
 
 /** La sesión dice si la persona administra la plataforma (para mostrarle la sección de EDUGRID). */
@@ -318,7 +467,7 @@ const conPlataforma = <T,>(r: T, v: Entorno['variables']): T => {
  */
 function cronAutorizado(req: Request, v: Entorno['variables']): boolean {
   const secreto = (v.CRON_SECRET ?? '').trim()
-  if (secreto) return tokenDe(req) === secreto
+  if (secreto) return mismoSecreto(tokenDe(req), secreto)
   return v.VERCEL_ENV !== 'production'
 }
 
@@ -331,11 +480,17 @@ function cronAutorizado(req: Request, v: Entorno['variables']): boolean {
  * Mensaje 47: quién usa el campus virtual. Siempre con sesión de EDUGRID (sin demo pública ni invitados); el
  * personal con rol necesita «Tareas».
  */
-async function quienCampus(req: Request, db: Ejecutor, op: Opciones): Promise<SesionPublica> {
+async function quienCampus(req: Request, db: Ejecutor, op: Opciones, escribe = false): Promise<SesionPublica> {
   if (!tokenDe(req)) throw new ErrorCuenta(401, 'El campus virtual solo está disponible con la cuenta de tu escuela.')
   const s = await sesionDe(req, db, op)
-  if (s.escuela.pruebaVencida) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  if (bloqueoTotal(s)) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  // Mensaje 54: con la prueba del campus vencida, el material se consulta pero no se sube ni se borra.
+  if (escribe && campusSoloLectura(s)) {
+    await anotarDenegado(db, s, 'Intentó subir o borrar material del campus con la prueba del campus vencida (solo lectura)', op.ahora())
+    throw new ErrorCuenta(403, MENSAJE_CAMPUS_VENCIDO, { campus: 'solo-lectura' })
+  }
   if (!s.perfil) throw new ErrorCuenta(403, 'Elige con qué perfil quieres entrar.')
+  await exigirProducto(db, s, 'campus', 'usar los materiales del campus virtual', op)
   const p = permisosDe(s)
   if (p && !puedeVer(p, 'tareas')) {
     await anotarDenegado(db, s, 'Intentó usar el campus virtual sin permiso de Tareas', op.ahora())
@@ -344,7 +499,35 @@ async function quienCampus(req: Request, db: Ejecutor, op: Opciones): Promise<Se
   return s
 }
 
-export async function manejarDatos(req: Request, entorno: Entorno): Promise<Response> {
+/**
+ * Mensaje 68: importación desde Excel. Solo el personal administrativo de la escuela con sesión (la demo pública no
+ * escribe); pasa por los mismos filtros que /api/datos (producto, rol, suscripción) y se escribe en UNA transacción.
+ */
+async function importar(req: Request, db: Ejecutor, op: Opciones, cuerpo: Record<string, unknown>) {
+  const s = await sesionDe(req, db, op)
+  if (bloqueoTotal(s)) throw new ErrorCuenta(402, 'La prueba gratis de tu escuela terminó.', { prueba: 'vencida' })
+  if (s.perfil?.tipo !== 'administrador') {
+    await anotarDenegado(db, s, 'Intentó importar desde Excel sin ser personal administrativo', op.ahora())
+    throw new ErrorCuenta(403, 'Solo la administración de la escuela puede importar desde Excel.')
+  }
+  const peticion = leerImportacion(cuerpo)
+  const operacion: Operacion = { op: 'lote', operaciones: peticion.cambios }
+  const fuera = await revisarProducto(db, s, operacion)
+  if (fuera) {
+    await anotarDenegado(db, s, fuera, op.ahora())
+    throw new ErrorCuenta(403, errorProducto(s))
+  }
+  const motivo = await revisarOperacion(db, s, operacion)
+  if (motivo) {
+    await anotarDenegado(db, s, `Importación desde Excel: ${motivo}`, op.ahora())
+    throw new ErrorCuenta(403, 'Tu rol no permite esta importación. El intento quedó en la bitácora.')
+  }
+  // Con la suscripción suspendida no entran alumnos nuevos (402), igual que en /api/datos.
+  await revisarAltas(db, s.escuela.id, operacion, op.ahora())
+  return importarExcel(db, s, peticion, op.ahora())
+}
+
+async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
   try {
@@ -364,6 +547,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
         return responder(h, 403, { error: 'Las entregas de tareas se guardan desde «Entregar tarea».' })
       // Mensaje 47: el campus virtual exige sesión de EDUGRID; la demo pública no lo escribe.
       if (!tokenDe(req) && tocaCampus(operacion)) return responder(h, 403, { error: 'El campus virtual solo está disponible con la cuenta de tu escuela.' })
+      // Mensaje 62: sin sesión es la demo pública, de solo lectura (también «reiniciar»).
+      if (!tokenDe(req) && demoSoloLectura(entorno.variables)) return responder(h, 403, { error: MENSAJE_DEMO_SOLO_LECTURA, demo: 'solo-lectura' })
       if (operacion.op === 'reiniciar' && (entorno.variables.EDUGRID_PERMITIR_REINICIO ?? 'si').toLowerCase() === 'no')
         return responder(h, 403, { error: 'Restablecer los datos demo está desactivado en este servidor.' })
     }
@@ -374,7 +559,8 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
     const soloCicloActivo = new URL(req.url).searchParams.get('ciclo') === 'activo'
     if (tokenDe(req)) {
       const sesion = await sesionDe(req, db, opcionesDe(entorno.variables, entorno))
-      if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
+      // Mensaje 54: con prueba de campus registrada, al terminar la prueba de la gestión se sigue consultando el campus.
+      if (bloqueoTotal(sesion)) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
       if (!sesion.perfil) return responder(h, 403, { error: 'Elige con qué perfil quieres entrar.' })
       // Restablecer carga la semilla DEMO: en una escuela real borraría sus datos.
       if (operacion?.op === 'reiniciar') return responder(h, 403, { error: 'Restablecer datos demo solo existe en el Colegio Demo.' })
@@ -385,17 +571,27 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       if (!operacion) {
         const inicio = Date.now()
         // Mensaje 47: del campus, cada perfil recibe solo los cursos que le tocan.
-        // Mensaje 51: después, por producto (con solo el campus, solo la lista TABLAS_CAMPUS_PRODUCTO; base y ambos, igual).
-        const todo = filtrarProducto(filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion), sesion)
-        return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
+        // Mensaje 51: después, por producto (con solo el campus, solo la lista TABLAS_CAMPUS_PRODUCTO).
+        // Mensaje 59: con solo la gestión («base»), sin cursos, materiales ni tareas de curso; «ambos», igual que siempre.
+        // Docente, familia y alumnado reciben solo lo de su perfil (perfiles.ts); el personal con rol, sus áreas (roles.ts).
+        const completo = await leerTodo(db, escuela, { soloCicloActivo })
+        const todo = filtrarProducto(filtrarPerfil(filtrarCampus(completo, sesion), sesion, sinCobroReal(completo.meta.conekta?.modo, entorno.variables)), sesion)
+        return medido(db, h, escuela, inicio, soloLoSuyo(permisos ? filtrarDatos(todo, permisos, sesion.perfil.referencia) : todo, sesion), soloCicloActivo)
+      }
+      // Mensaje 54: con la prueba del campus vencida, el campus es de solo lectura (también para la dirección).
+      const campusVencido = await revisarCampusVencido(db, sesion, operacion)
+      if (campusVencido) {
+        await anotarDenegado(db, sesion, campusVencido, (entorno.ahora ?? (() => new Date()))())
+        return responder(h, 403, { error: MENSAJE_CAMPUS_VENCIDO, campus: 'solo-lectura' })
       }
       // Mensaje 51: primero el producto (con solo el campus no se escribe en tablas de gestión, ni la dirección).
+      // Mensaje 59: y el espejo (con solo la gestión no se escribe en cursos, materiales ni tareas de curso).
       const fueraDelProducto = await revisarProducto(db, sesion, operacion)
       if (fueraDelProducto) {
         await anotarDenegado(db, sesion, fueraDelProducto, (entorno.ahora ?? (() => new Date()))())
-        return responder(h, 403, { error: 'Tu escuela contrató solo el campus virtual: este cambio no es parte del campus. El intento quedó en la bitácora.' })
+        return responder(h, 403, { error: errorProducto(sesion) })
       }
-      const motivo = (await revisarOperacion(db, sesion, operacion)) ?? (await revisarCampus(db, sesion, operacion))
+      const motivo = (await revisarOperacion(db, sesion, operacion)) ?? (await revisarPerfil(db, sesion, operacion)) ?? (await revisarCampus(db, sesion, operacion))
       if (motivo) {
         await anotarDenegado(db, sesion, motivo, (entorno.ahora ?? (() => new Date()))())
         return responder(h, 403, { error: 'Tu rol no permite este cambio. El intento quedó en la bitácora.' })
@@ -403,9 +599,11 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
       // Mensaje 40: con la suscripción suspendida no se registran alumnos ni cargos nuevos (402). Leer y exportar, siempre.
       await revisarAltas(db, escuela, operacion, (entorno.ahora ?? (() => new Date()))())
       // Mensaje 52: con solo el campus, el ciclo de los grupos nuevos lo pone el servidor (los ciclos no viajan).
-      operacion = await asignarCicloCampus(db, sesion, operacion, (entorno.ahora ?? (() => new Date()))())
+      operacion = firmar(await asignarCicloCampus(db, sesion, operacion, (entorno.ahora ?? (() => new Date()))()), sesion)
     }
     await prepararBase(db, escuela, entorno.semilla, demo && cargarDemo(entorno.variables))
+    // Mensaje 62: la app lee este encabezado para no mandar cambios de la demo (se quedan solo en el navegador).
+    if (demo && demoSoloLectura(entorno.variables)) h.set('x-edugrid-demo', 'solo-lectura')
     if (!operacion) {
       const inicio = Date.now()
       // Mensaje 47: sin sesión (demo pública) no viaja nada del campus.
@@ -414,7 +612,7 @@ export async function manejarDatos(req: Request, entorno: Entorno): Promise<Resp
     await aplicar(db, escuela, operacion, entorno.semilla)
     return responder(h, 200, { ok: true })
   } catch (e) {
-    return fallo(h, e)
+    return fallo(h, e, entorno.variables)
   }
 }
 
@@ -497,6 +695,16 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST suscripcion-cancelar · suscripcion-reanudar · suscripcion-reenviar
  *   POST suscripcion-simular  (solo desarrollo y vista previa) Mueve fechas para probar avisos y suspensión.
  *   POST suscripcion-campus   (Mensaje 48) { accion: 'agregar' | 'quitar' } — añade (prorrateado) o quita el campus virtual.
+ *   POST contacto-ayuda       (Mensaje 113, sin sesión) Guarda los datos que una persona deja en el chat de ayuda.
+ *   GET  plataforma-contactos / POST plataforma-contacto   (administrador de la plataforma) Los lee, marca o borra.
+ *   POST solicitud-prueba     (Mensaje 61, sin sesión, reCAPTCHA) Solicitud de prueba gratuita desde el cotizador.
+ *   GET  plataforma-solicitudes   (administrador de la plataforma) Las solicitudes recibidas.
+ *   Mensaje 99 — IA del campus (ia.ts; sin EDUGRID_IA_LLAVE, ia-estado responde «no disponible» y lo demás 404):
+ *   GET  ia-estado       Si la IA existe y está encendida para este perfil; a la administración, también uso y tope del mes.
+ *   POST ia-config       (administrador) Enciende o apaga la IA y cambia el tope mensual.
+ *   GET  ia-registro     (administrador) Quién generó, editó y aprobó cada borrador, sin su contenido.
+ *   GET  ia-borradores   (docente) Sus borradores de un curso (?curso=…).
+ *   POST ia-generar · ia-guardar · ia-aprobar · ia-descartar   (docente) Solo ia-aprobar crea la tarea o el material.
  *   GET|POST suscripcion-avisos  Cron diario (CRON_SECRET): avisos de vencimiento/suspensión y licencias pendientes.
  */
 async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown, req: Request, accion: string): Promise<void> {
@@ -508,7 +716,42 @@ async function exigirRecaptcha(verificador: VerificadorRecaptcha, token: unknown
   throw new ErrorCuenta(400, 'No pudimos confirmar que eres una persona (reCAPTCHA). Recarga la página e intenta de nuevo.')
 }
 
-export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Response> {
+/** Mensaje 99: IA del campus. Siempre con cuenta y campus contratado; la demo solo sabe si la función existe. */
+async function manejarIA(req: Request, h: Headers, db: Ejecutor, op: Opciones, entorno: Entorno, accion: string): Promise<Response> {
+  const ctx: ContextoIA = { proveedor: entorno.ia ?? proveedorIADe(entorno.variables), variables: entorno.variables, ahora: op.ahora(), espera: entorno.iaEsperaMs }
+  const url = new URL(req.url)
+  if (req.method === 'GET') {
+    if (accion === 'ia-estado') {
+      if (!ctx.proveedor) return responder(h, 200, IA_NO_DISPONIBLE)
+      if (!tokenDe(req)) return responder(h, 200, { ...IA_NO_DISPONIBLE, disponible: true })
+      const s = await sesionDe(req, db, op)
+      // Sin campus, con el campus en solo lectura o con la prueba terminada no hay nada que mostrar: no es un error.
+      if (bloqueoTotal(s) || campusSoloLectura(s) || !incluyeCampus(productoDeSesion(s))) return responder(h, 200, IA_NO_DISPONIBLE)
+      return responder(h, 200, await estadoIA(db, s, ctx))
+    }
+    if (accion === 'ia-borradores') return responder(h, 200, await listarBorradores(db, await quienCampus(req, db, op), url.searchParams.get('curso'), ctx))
+    if (accion === 'ia-registro') return responder(h, 200, await registroIA(db, await quienCampus(req, db, op), ctx))
+    return responder(h, 404, { error: 'Acción desconocida.' })
+  }
+  const s = await quienCampus(req, db, op, true)
+  const cuerpo = await leerCuerpo(req)
+  switch (accion) {
+    case 'ia-config':
+      return responder(h, 200, await configurarIA(db, s, cuerpo, ctx))
+    case 'ia-generar':
+      return responder(h, 201, await generarBorrador(db, s, cuerpo, ctx))
+    case 'ia-guardar':
+      return responder(h, 200, await guardarBorrador(db, s, cuerpo, ctx))
+    case 'ia-aprobar':
+      return responder(h, 201, await aprobarBorrador(db, s, cuerpo, ctx))
+    case 'ia-descartar':
+      return responder(h, 200, await descartarBorrador(db, s, cuerpo, ctx))
+    default:
+      return responder(h, 404, { error: 'Acción desconocida.' })
+  }
+}
+
+async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
   const url = new URL(req.url)
@@ -520,18 +763,103 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     const correo = entorno.correo ?? correoDe(v)
     // Mensaje 30: cada respaldo se copia además fuera de Neon (R2/S3; «pendiente» si no está configurado).
     const copia = entorno.copiaExterna ?? copiaExternaDe(v)
+    // Mensaje 66: cuántas copias externas diarias y semanales se conservan.
+    const retencion = retencionDe(v)
     // La liga de invitación se muestra en pantalla fuera de producción: con correo demo, y también en las
     // vistas previas y en desarrollo aunque haya RESEND_API_KEY (el correo de prueba no llega a nadie).
     // En producción nunca: ahí la liga solo viaja por correo.
     const ligas: Ligas = { app: urlApp(req, v), correo, mostrar: v.VERCEL_ENV !== 'production' && (correo.demo || v.VERCEL_ENV === 'preview' || v.VERCEL_ENV === 'development') }
     const metodo = req.method
     const post = metodo === 'POST'
+    // Mensaje 107: topes reforzados (acceso, contraseña, registro, ligas y segundo factor).
+    const ip = ipDe(req)
+    const apartar = (...pedidos: [NombreTope, string][]) => reservar(db, v, op.ahora(), pedidos)
+    /** Solo cuenta si la liga no sirvió (401, 404 o 410). */
+    const conLiga = async <T,>(token: unknown, fn: () => Promise<T>): Promise<T> =>
+      contandoFallos([await apartar(['ligaIp', ip], ['ligaToken', typeof token === 'string' ? token.slice(0, 200) : ''])], (e) => e === 401 || e === 404 || e === 410, fn)
+    /** Mensaje 115: ligas con el tope diario de correos de la escuela (el correo demo no envía, así que no cuenta). */
+    const conTopes = (s: SesionPublica): Ligas => ({
+      ...ligas,
+      ...(correo.demo ? {} : { cupo: (n: number) => tomarCupo(db, v, op.ahora(), 'invitaciones', s.escuela.id, enPrueba(s), n) }),
+      apartarReenvio: (id: string) => apartar(['reenviarInvitacion', `${s.escuela.id}|${id}`]),
+    })
+    const cobro = (): ContextoCobro => ({ correo, app: ligas.app, ahora: op.ahora(), cupo: (q, n) => tomarCupo(db, v, op.ahora(), 'cobro', q.escuela, q.prueba === true, n) })
     if (metodo === 'GET' && accion === 'sesion') return responder(h, 200, conPlataforma(await sesionDe(req, db, op), v))
     const conekta = (): ContextoConekta => ({ variables: v, cliente: clienteDe(v, entorno.conekta), ahora: op.ahora(), app: ligas.app })
     if (accion.startsWith('conekta') || accion.startsWith('plataforma-')) await asegurarEsquema(db)
+    await fallaDePrueba(req, db, op, v, accion)
+    // Mensaje 49: panel de la plataforma (segundo factor, tablero, registro de errores, bitácora, emergencia).
+    if (accion.startsWith('plataforma-') && !accion.startsWith('plataforma-conekta')) {
+      const ctx = await contextoPlataforma(req, db, op, v)
+      if (metodo === 'GET') {
+        if (accion === 'plataforma-2fa') return responder(h, 200, await estadoFactor(ctx))
+        if (accion === 'plataforma-tablero') return responder(h, 200, await tablero(ctx))
+        if (accion === 'plataforma-logs') return responder(h, 200, await listarLogs(ctx, url.searchParams))
+        if (accion === 'plataforma-log') return responder(h, 200, await detalleLog(ctx, url.searchParams.get('folio')))
+        if (accion === 'plataforma-bitacora') return responder(h, 200, await leerBitacora(ctx))
+        // Mensaje 113: datos que se dejaron en el chat de ayuda.
+        if (accion === 'plataforma-contactos') return responder(h, 200, await listarContactos(ctx))
+        // Mensaje 61: solicitudes de prueba del cotizador público.
+        if (accion === 'plataforma-solicitudes') return responder(h, 200, await listarSolicitudes(ctx))
+        // Mensaje 69: estado de las llaves VAPID (sin valores).
+        if (accion === 'plataforma-push') return responder(h, 200, await diagnosticoPushPanel(ctx, entorno.push))
+        // Mensaje 74: panel de activación (correo, copia externa, push, respaldos y base de pruebas) con el paso que falta.
+        if (accion === 'plataforma-activacion') {
+          await exigirPanel(ctx)
+          const ahora = ctx.ahora
+          const r = estadoActivacion({ variables: v, copia, filas: await leerMonitoreo(db), atrasados: await respaldosAtrasados(db, ahora), programacion: await programacionRespaldos(db), ahora, pushInyectado: Boolean(entorno.push) })
+          const anotadas = await anotarCambiosActivacion(db, r, (accionB, detalle) => anotarBitacora(db, ADMIN_ACTIVACION, accionB, ahora, { detalle }))
+          return responder(h, 200, { ...r, anotadas })
+        }
+        // Mensaje 67: comprobantes (CFDI) de la suscripción de todas las escuelas.
+        if (accion === 'plataforma-facturas') {
+          await exigirPanel(ctx)
+          return responder(h, 200, { estado: estadoFacturacionPublico(v), comprobantes: await comprobantesPlataforma(db) })
+        }
+        if (accion === 'plataforma-factura-descargar') {
+          const admin = await exigirPanel(ctx)
+          const escuelaCfdi = url.searchParams.get('escuela') ?? ''
+          const archivo = await descargarCfdi(db, escuelaCfdi, url.searchParams.get('id'), url.searchParams.get('formato'), { variables: v, ahora: ctx.ahora, pedir: entorno.facturama, actor: admin })
+          await anotarBitacora(db, admin, 'cfdi-descargar', ctx.ahora, { escuela: escuelaCfdi, detalle: `Descargó ${archivo.nombre}` })
+          return responder(h, 200, archivo)
+        }
+      }
+      if (post) {
+        const c = await leerCuerpo(req)
+        if (accion === 'plataforma-2fa-alta') return responder(h, 200, await altaFactor(ctx))
+        if (accion === 'plataforma-2fa-activar' || accion === 'plataforma-2fa-entrar') {
+          const tope = await apartar(['factor', `${ctx.sesion.escuela.id}|${ctx.sesion.usuario.id}`])
+          return responder(h, 200, await contandoFallos([tope], (e) => e === 400 || e === 429, () => (accion === 'plataforma-2fa-activar' ? activarFactor(ctx, c.codigo) : entrarFactor(ctx, c.codigo))))
+        }
+        if (accion === 'plataforma-contacto') return responder(h, 200, await cambiarContacto(ctx, c))
+        if (accion === 'plataforma-salir') return responder(h, 200, await salirPanel(ctx))
+        if (accion === 'plataforma-factura-reintentar' || accion === 'plataforma-factura-cancelar') {
+          const admin = await exigirPanel(ctx)
+          const escuelaCfdi = typeof c.escuela === 'string' ? c.escuela : ''
+          const fctx = { variables: v, ahora: ctx.ahora, pedir: entorno.facturama, actor: admin }
+          if (accion === 'plataforma-factura-reintentar') return responder(h, 200, await reintentarFactura(db, escuelaCfdi, c.id, (id) => pagoPorId(db, escuelaCfdi, id), fctx))
+          return responder(h, 200, await cancelarFactura(db, escuelaCfdi, c, fctx))
+        }
+        if (accion === 'plataforma-emergencia') return responder(h, 200, await emergencia(ctx, c))
+        // Mensaje 69: push de prueba a una persona elegida (escuela + correo); el resultado queda en la bitácora.
+        if (accion === 'plataforma-push-prueba') return responder(h, 200, await pruebaPush(ctx, c, entorno.push ?? pushDe(v)))
+        // Mensaje 62: la demo pública ya no se restablece desde la demo; solo la administración de la plataforma,
+        // con su segundo factor, vuelve a cargar la semilla del Colegio Demo (por ejemplo, después de actualizarla).
+        if (accion === 'plataforma-demo-restablecer') {
+          const admin = await exigirPanel(ctx)
+          if ((v.EDUGRID_PERMITIR_REINICIO ?? 'si').toLowerCase() === 'no') return responder(h, 403, { error: 'Restablecer los datos demo está desactivado en este servidor.' })
+          const demo = escuelaDe(v)
+          await prepararBase(db, demo, entorno.semilla, false)
+          await aplicar(db, demo, { op: 'reiniciar' }, entorno.semilla)
+          await anotarBitacora(db, admin, 'demo-restablecer', ctx.ahora, { escuela: demo, detalle: 'Restableció los datos del Colegio Demo' })
+          return responder(h, 200, { ok: true })
+        }
+      }
+      return responder(h, 404, { error: 'Acción desconocida.' })
+    }
     // Mensaje 40: contratación de EDUGRID (solo el administrador de la escuela; funciona aunque la prueba
     // haya terminado o la suscripción esté suspendida, justo para poder pagar).
-    if (accion === 'contratar' || accion.startsWith('contratar-') || accion.startsWith('suscripcion')) {
+    if (accion === 'contratar' || accion.startsWith('contratar-') || accion.startsWith('suscripcion') || accion.startsWith('facturacion')) {
       await asegurarEsquema(db)
       const sus = (): ContextoSuscripcion => ({
         variables: v,
@@ -543,6 +871,7 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         agente: req.headers.get('user-agent'),
         puedeSimular: op.puedeSimularPrueba && v.VERCEL_ENV !== 'production',
         tarifas: entorno.tarifas,
+        pedirFacturama: entorno.facturama,
       })
       if (accion === 'suscripcion-avisos' && (metodo === 'GET' || post)) {
         if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
@@ -552,6 +881,23 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       await exigirAdministrador(db, s, 'contratar o administrar la suscripción a EDUGRID', op.ahora())
       if (metodo === 'GET' && accion === 'contratar') return responder(h, 200, await estadoContratacion(db, s, sus()))
       if (metodo === 'GET' && accion === 'suscripcion') return responder(h, 200, await panelSuscripcion(db, s, sus()))
+      // Mensaje 67: datos fiscales de la escuela y sus comprobantes (CFDI) de la suscripción.
+      if (accion.startsWith('facturacion')) {
+        const fctx = { variables: v, ahora: op.ahora(), pedir: entorno.facturama }
+        if (metodo === 'GET' && accion === 'facturacion') return responder(h, 200, await panelFacturacion(db, s.escuela.id, v))
+        if (metodo === 'GET' && accion === 'facturacion-descargar') return responder(h, 200, await descargarCfdi(db, s.escuela.id, url.searchParams.get('id'), url.searchParams.get('formato'), fctx))
+        if (!post) return responder(h, 405, { error: 'Método no permitido.' })
+        const c = await leerCuerpo(req)
+        if (accion === 'facturacion-datos') {
+          await guardarDatosFiscales(db, s.escuela.id, c, op.ahora())
+          return responder(h, 200, await panelFacturacion(db, s.escuela.id, v))
+        }
+        if (accion === 'facturacion-solicitar') {
+          const pagoId = typeof c.pagoId === 'string' ? c.pagoId : ''
+          return responder(h, 200, await solicitarFactura(db, s.escuela.id, pagoId ? await pagoPorId(db, s.escuela.id, pagoId) : null, fctx))
+        }
+        return responder(h, 404, { error: 'Acción desconocida.' })
+      }
       if (!post) return responder(h, 405, { error: 'Método no permitido.' })
       const c = await leerCuerpo(req)
       switch (accion) {
@@ -575,17 +921,20 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     }
     if (metodo === 'GET' && accion === 'conekta') return responder(h, 200, await estadoEscuela(db, await quienConecta(req, db, op)))
     if (metodo === 'GET' && accion === 'plataforma-conekta') {
-      await exigirPlataforma(req, db, op, v)
+      await exigirPlataforma(req, db, op, v, accion)
       return responder(h, 200, await estadoPlataforma(db, v))
     }
     if (metodo === 'GET' && accion === 'invitaciones') {
       const sesion = await sesionDe(req, db, op)
       await exigirArea(db, sesion, ['alumnos', 'docentes'], 'lectura', 'ver las invitaciones', op)
-      return responder(h, 200, { demo: correo.demo, ligas: ligas.mostrar, invitaciones: await listarInvitaciones(db, sesion, op) })
+      return responder(h, 200, { demo: correo.demo, ligas: ligas.mostrar, invitaciones: await listarInvitaciones(db, sesion, op, invitaA(sesion, 'lectura')) })
     }
     if (metodo === 'GET' && accion === 'escuela') return responder(h, 200, await escuelaPorSubdominio(db, url.searchParams.get('subdominio')))
     if (metodo === 'GET' && accion === 'subdominio-libre') return responder(h, 200, await revisarSubdominio(db, url.searchParams.get('subdominio')))
-    if (metodo === 'GET' && accion === 'invitacion') return responder(h, 200, await verInvitacion(db, url.searchParams.get('token'), op))
+    if (metodo === 'GET' && accion === 'invitacion') {
+      const token = url.searchParams.get('token')
+      return responder(h, 200, await conLiga(token, () => verInvitacion(db, token, op)))
+    }
     if (metodo === 'GET' && accion === 'tarea-archivo') {
       const como = { rol: url.searchParams.get('rol'), persona: url.searchParams.get('persona'), nombre: url.searchParams.get('nombre') }
       return responder(h, 200, await leerArchivoEntrega(db, await quienEntrega(req, db, op, entorno, como), url.searchParams.get('id'), Number(url.searchParams.get('parte') ?? 0)))
@@ -595,19 +944,32 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       if (!cronAutorizado(req, v)) return responder(h, 401, { error: 'No autorizado.' })
       const c = post ? await leerCuerpo(req) : {}
       const ahora = op.ahora()
-      const r = await respaldosAutomaticos(db, ahora, c.forzar === true && v.VERCEL_ENV !== 'production', { copia, presupuestoMs: Number(v.EDUGRID_PRESUPUESTO_CRON_MS) || 20_000 })
+      const r = await respaldosAutomaticos(db, ahora, c.forzar === true && v.VERCEL_ENV !== 'production', { copia, retencion, presupuestoMs: Number(v.EDUGRID_PRESUPUESTO_CRON_MS) || 20_000 })
       // Nunca en silencio: cada fallo (y cada escuela atrasada) se avisa por correo o, sin correo, en el log y en /api/salud.
       const alertas: Alerta[] = alertasDe(
         r.resultados.map((x) => ({ escuela: x.escuela, respaldo: { at: ahora.toISOString(), estado: x.estado, motivo: x.motivo, ...(x.externa ? { externa: x.externa } : {}) }, datos: null })),
         await respaldosAtrasados(db, ahora),
         Number.POSITIVE_INFINITY,
       ).filter((a) => a.nivel === 'critica')
+      // Mensaje 66: además, las escuelas cuya copia externa lleva más de 48 horas sin éxito (según el monitoreo).
+      for (const a of alertasDe(await leerMonitoreo(db), [], Number.POSITIVE_INFINITY, { ahora, configurada: copia.configurada }))
+        if (a.tipo === 'copia-externa' && /horas sin éxito/.test(a.texto)) alertas.push(a)
       const aviso = await avisarFallos(correo, destinatariosAlertas(v), alertas, ahora)
-      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso })
+      const bitacora = await bitacoraCopiaExterna(db, copia, alertas, ahora)
+      // Mensaje 74: cada cambio de estado del panel de activación queda en la bitácora (sin secretos ni datos personales).
+      const filasM = await leerMonitoreo(db)
+      const atrasadosM = await respaldosAtrasados(db, ahora)
+      const programacion = await programacionRespaldos(db)
+      const activacion = estadoActivacion({ variables: v, copia, filas: filasM, atrasados: atrasadosM, programacion, ahora, pushInyectado: Boolean(entorno.push) })
+      const activacionAnotadas = await anotarCambiosActivacion(db, activacion, (accionB, detalle) => anotarBitacora(db, ADMIN_ACTIVACION, accionB, ahora, { detalle }))
+      // Mensaje 76: el estado del respaldo automático (al día, falló, vencido…) queda en la bitácora cada vez que cambia.
+      const respaldoEstado = resumenRespaldos(filasM, atrasadosM, programacion, ahora)
+      const respaldoAnotado = await anotarEstadoRespaldos(db, respaldoEstado, (accionB, detalle) => anotarBitacora(db, 'sistema:respaldos', accionB, ahora, { detalle }))
+      return responder(h, 200, { ...r, copiaExterna: copia.nombre, alertas, aviso, bitacora, activacion: activacionParaSalud(activacion), activacionAnotadas, respaldo: { estado: respaldoEstado.estado, texto: respaldoEstado.texto, anotado: respaldoAnotado } })
     }
     if (metodo === 'GET' && accion === 'respaldo') {
       const q = await quienRespalda(req, db, op, entorno)
-      await pendienteDeEscuela(db, q, op.ahora(), { copia })
+      await pendienteDeEscuela(db, q, op.ahora(), { copia, retencion })
       return responder(h, 200, await estadoRespaldos(db, q.escuela, op.ahora()))
     }
     if (metodo === 'GET' && accion === 'respaldo-descargar')
@@ -616,15 +978,52 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
     // Mensaje 47: archivo de un material del campus (a quien ve el curso).
     if (metodo === 'GET' && accion === 'campus-material-archivo')
       return responder(h, 200, await leerArchivoMaterial(db, await quienCampus(req, db, op), url.searchParams.get('id'), Number(url.searchParams.get('parte') ?? '0')))
+    if (accion.startsWith('ia-') && (metodo === 'GET' || post)) return await manejarIA(req, h, db, op, entorno, accion)
     if (!post) return responder(h, metodo === 'GET' ? 404 : 405, { error: 'Acción desconocida.' })
+    // Mensaje 62: la demo pública no escribe (los recordatorios automáticos solo responden que no hay nada).
+    if (!tokenDe(req) && demoSoloLectura(v)) {
+      if (accion === 'cobro-recordatorios') return responder(h, 200, { creados: 0, enviados: 0 })
+      if (ESCRIBEN_EN_DEMO.has(accion)) return responder(h, 403, { error: MENSAJE_DEMO_SOLO_LECTURA, demo: 'solo-lectura' })
+    }
     const cuerpo = await leerCuerpo(req)
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
-    if (accion === 'registro' || accion === 'aceptar') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
+    if (accion === 'registro' || accion === 'aceptar' || accion === 'solicitud-prueba') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
     switch (accion) {
-      case 'registro':
-        return responder(h, 201, await registrarEscuela(db, leerRegistro(cuerpo), op, escuelaDe(v)))
-      case 'iniciar':
-        return responder(h, 200, conPlataforma(await iniciarSesion(db, cuerpo, op), v))
+      // Mensaje 113: chat de ayuda. Solo el campo trampa, que una persona no ve, se responde como si se guardara.
+      case 'contacto-ayuda': {
+        const datos = leerContacto(cuerpo)
+        if (!delSitio(req, v.EDUGRID_ORIGENES)) return responder(h, 403, { error: 'Abre EDUGRID en tu navegador para dejar tus datos.' })
+        if (cuerpo.sitio) return responder(h, 201, { ok: true })
+        await apartar(['contactoIp', ip], ['contactoSitio', 'sitio'])
+        await guardarContacto(db, datos, op.ahora())
+        return responder(h, 201, { ok: true })
+      }
+      // Mensaje 61: solicitud de prueba desde el cotizador. Se guarda con estado «nueva»; no envía correos.
+      case 'solicitud-prueba': {
+        const datos = leerSolicitud(cuerpo)
+        if (!delSitio(req, v.EDUGRID_ORIGENES)) return responder(h, 403, { error: 'Abre EDUGRID en tu navegador para enviar tu solicitud.' })
+        if (cuerpo.sitio) return responder(h, 201, { ok: true })
+        await apartar(['solicitudIp', ip], ['solicitudSitio', 'sitio'])
+        await guardarSolicitud(db, datos, op.ahora())
+        return responder(h, 201, { ok: true })
+      }
+      case 'registro': {
+        const datos = leerRegistro(cuerpo)
+        const tope = await apartar(['registroIp', ip])
+        // Solo cuentan las escuelas que sí se crean: corregir un dato o elegir otra dirección no gasta el tope.
+        const nueva = await registrarEscuela(db, datos, op, escuelaDe(v)).catch(async (e: unknown) => {
+          await tope.devolver()
+          throw e
+        })
+        return responder(h, 201, nueva)
+      }
+      case 'iniciar': {
+        const quien = normalizarCorreo(cuerpo.correo).slice(0, 254)
+        // Primero lo de esta IP: si ya se pasó, sus intentos dejan de contar para el correo y no bloquean a su dueño en otro lugar.
+        const reservas = [await apartar(['iniciarIp', ip], ['iniciarCorreoIp', ip && quien && `${quien}|${ip}`])]
+        reservas.push(await apartar(['iniciarCorreo', quien]))
+        return responder(h, 200, conPlataforma(await contandoFallos(reservas, (e) => e === 401, () => iniciarSesion(db, cuerpo, op)), v))
+      }
       case 'cerrar': {
         const t = tokenDe(req)
         if (t) await cerrarSesion(db, t, op)
@@ -633,30 +1032,48 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
       case 'perfil':
         return responder(h, 200, conPlataforma(await cambiarPerfil(db, await sesionDe(req, db, op), cuerpo.perfilId, op), v))
       case 'recuperar': {
-        // Misma respuesta exista o no el correo, y nunca con la liga (solo viaja por correo).
-        await recuperar(db, cuerpo.correo, ligas, op)
+        // Misma respuesta exista o no el correo, salga o no el correo, y nunca con la liga (solo viaja por correo).
+        // Mensaje 65: si el correo no salió, el motivo queda en el registro de errores (con folio, sin datos personales).
+        // Mensaje 107: el tope cuenta por correo escrito, exista o no la cuenta; tampoco revela quién está registrado.
+        await apartar(['recuperarIp', ip], ['recuperarCorreo', normalizarCorreo(cuerpo.correo).slice(0, 254)])
+        const inicio = Date.now()
+        const envios = await recuperar(db, cuerpo.correo, ligas, op)
+        const fallos = envios.flatMap((e) => (!e.enviado && e.error ? [e.error] : []))
+        if (fallos.length) await anotarFallosCorreo(db, req, op.ahora(), fallos, v.VERCEL_ENV === 'production')
+        const espera = (entorno.recuperarMinimoMs ?? RECUPERAR_MINIMO_MS) - (Date.now() - inicio)
+        if (espera > 0) await new Promise((listo) => setTimeout(listo, espera))
         return responder(h, 200, { ok: true, demo: correo.demo, mensaje: 'Si el correo existe, recibirás una liga para restablecer tu contraseña.' })
       }
       case 'restablecer':
-        return responder(h, 200, await restablecer(db, cuerpo, op))
+        return responder(h, 200, await conLiga(cuerpo.token, () => restablecer(db, cuerpo, op)))
       case 'invitar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
+        await exigirCampusEscribible(db, sesion, 'invitar personas', op)
         const personas = leerPersonas(cuerpo)
         // Personal: solo el administrador. Docentes: área Docentes. Familias y alumnos: Alumnos.
         if (personas.some((p) => p.tipo === 'administrador')) await exigirAdministrador(db, sesion, 'invitar personal administrativo', op.ahora())
         if (personas.some((p) => p.tipo === 'docente')) await exigirArea(db, sesion, ['docentes'], 'total', 'invitar docentes', op)
         if (personas.some((p) => p.tipo === 'familia' || p.tipo === 'alumno')) await exigirArea(db, sesion, ['alumnos'], 'total', 'invitar familias o alumnado', op)
-        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados: await invitar(db, sesion, personas, ligas, op) })
+        const resultados = await invitar(db, sesion, personas, conTopes(sesion), op)
+        const pendientes = resultados.filter((x) => x.estado === 'sin-cupo').length
+        if (pendientes) await anotarTope(db, sesion, op.ahora())
+        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultados })
       }
       case 'reenviar': {
         const sesion = await sesionDe(req, db, op)
         if (sesion.escuela.pruebaVencida) return responder(h, 402, { error: 'La prueba gratis de tu escuela terminó.', prueba: 'vencida' })
         await exigirArea(db, sesion, ['alumnos', 'docentes'], 'total', 'reenviar invitaciones', op)
-        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultado: await reenviarInvitacion(db, sesion, cuerpo.id, ligas, op) })
+        await exigirCampusEscribible(db, sesion, 'reenviar invitaciones', op)
+        const resultado = await reenviarInvitacion(db, sesion, cuerpo.id, conTopes(sesion), op, invitaA(sesion, 'total')).catch(async (e: unknown) => {
+          if (e instanceof ErrorCuenta && e.estado === 403) await anotarDenegado(db, sesion, 'Intentó reenviar una invitación fuera de su área', op.ahora())
+          if (e instanceof ErrorCuenta && e.extra?.tope) await anotarTope(db, sesion, op.ahora())
+          throw e
+        })
+        return responder(h, 200, { correo: correo.nombre, demo: correo.demo, resultado })
       }
       case 'aceptar':
-        return responder(h, 200, await aceptarInvitacion(db, cuerpo, op))
+        return responder(h, 200, await conLiga(cuerpo.token, () => aceptarInvitacion(db, cuerpo, op)))
       case 'subdominio': {
         const sesion = await sesionDe(req, db, op)
         await exigirAdministrador(db, sesion, 'cambiar la dirección de la escuela', op.ahora())
@@ -672,9 +1089,9 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await cambiarDestino(db, q.escuela, cuerpo, op.ahora()))
       }
       case 'respaldo-probar':
-        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora(), { copia }))
+        return responder(h, 200, await probarDestino(db, await quienRespalda(req, db, op, entorno), op.ahora(), { copia, retencion }))
       case 'respaldo-ahora':
-        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora(), { copia }))
+        return responder(h, 201, await respaldar(db, await quienRespalda(req, db, op, entorno), 'manual', op.ahora(), { copia, retencion }))
       case 'respaldo-programacion': {
         const q = await quienRespalda(req, db, op, entorno)
         return responder(h, 200, await cambiarPrograma(db, q.escuela, cuerpo, op.ahora()))
@@ -686,23 +1103,27 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await simularFalla(db, q.escuela, cuerpo.falla, op.ahora()))
       }
       case 'respaldo-restaurar':
-        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), { copia }))
+        return responder(h, 200, await restaurar(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), { copia, retencion }))
       case 'respaldo-restaurar-externa':
         return responder(h, 200, await restaurarExterna(db, await quienRespalda(req, db, op, entorno), cuerpo, op.ahora(), copia))
+      case 'importar':
+        return responder(h, 200, await importar(req, db, op, cuerpo))
       case 'rol-asignar':
         return responder(h, 200, await asignarRol(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
       case 'rol-personal':
         return responder(h, 201, await agregarPersonal(db, await quienAsigna(req, db, op, entorno), cuerpo, op.ahora()))
       case 'cobro-recibo':
-        return responder(h, 200, await emitirRecibo(db, await quienCobra(req, db, op, entorno), cuerpo.pagoId, { correo, app: ligas.app, ahora: op.ahora() }))
+        return responder(h, 200, await emitirRecibo(db, await quienCobra(req, db, op, entorno), cuerpo.pagoId, cobro()))
       case 'cobro-recordatorios':
         // Al abrir la app los pide cualquiera del personal; si su rol no cobra, no se crea nada.
         if (tokenDe(req)) {
           const s = await sesionDe(req, db, op)
+          // Mensaje 59: el producto antes que el rol (con solo el campus, 403 y bitácora; la app ya no lo pide).
+          await exigirProducto(db, s, 'gestion', 'pedir los recordatorios de cobro', op)
           const p = permisosDe(s)
           if (p && !puedeEditar(p, 'pagos')) return responder(h, 200, { creados: 0, enviados: 0 })
         }
-        return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, { correo, app: ligas.app, ahora: op.ahora() }))
+        return responder(h, 200, await recordatoriosDeHoy(db, await quienCobra(req, db, op, entorno), cuerpo.hoy, cobro()))
       case 'cobro-adjunto':
         return responder(h, 201, await subirAdjunto(db, await quienCobra(req, db, op, entorno), cuerpo, op.ahora()))
       // Mensaje 41: entrega de tareas (archivo en partes, entrega, revisión y borrado por la administración).
@@ -720,13 +1141,13 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await borrarEntrega(db, await quienEntrega(req, db, op, entorno, esObjeto(cuerpo.como) ? cuerpo.como : {}), cuerpo, op.ahora()))
       // Mensaje 47: material en archivo del campus (PDF o imagen, en partes, igual que las entregas).
       case 'campus-material-iniciar':
-        return responder(h, 201, await iniciarMaterial(db, await quienCampus(req, db, op), cuerpo, op.ahora()))
+        return responder(h, 201, await iniciarMaterial(db, await quienCampus(req, db, op, true), cuerpo, op.ahora()))
       case 'campus-material-parte':
-        return responder(h, 200, await parteMaterial(db, await quienCampus(req, db, op), cuerpo))
+        return responder(h, 200, await parteMaterial(db, await quienCampus(req, db, op, true), cuerpo))
       case 'campus-material-terminar':
-        return responder(h, 201, await terminarMaterial(db, await quienCampus(req, db, op), cuerpo, op.ahora()))
+        return responder(h, 201, await terminarMaterial(db, await quienCampus(req, db, op, true), cuerpo, op.ahora()))
       case 'campus-material-borrar':
-        return responder(h, 200, await borrarMaterial(db, await quienCampus(req, db, op), cuerpo))
+        return responder(h, 200, await borrarMaterial(db, await quienCampus(req, db, op, true), cuerpo))
       // Mensaje 29: cuenta Conekta de la escuela (la llave privada nunca sale del servidor).
       case 'conekta-guardar':
         return responder(h, 200, await guardarEscuela(db, await quienConecta(req, db, op), cuerpo, conekta()))
@@ -747,19 +1168,19 @@ export async function manejarCuenta(req: Request, entorno: Entorno): Promise<Res
         return responder(h, 200, await avisoConekta(db, url.searchParams.get('escuela'), cuerpo, { ...conekta(), cobro: { correo, app: ligas.app, ahora: op.ahora() } }))
       // Mensaje 29: cuenta Conekta de EDUGRID (solo el administrador de la plataforma).
       case 'plataforma-conekta-guardar':
-        await exigirPlataforma(req, db, op, v)
+        await exigirPlataforma(req, db, op, v, accion)
         return responder(h, 200, await guardarPlataforma(db, cuerpo, conekta()))
       case 'plataforma-conekta-probar':
-        await exigirPlataforma(req, db, op, v)
+        await exigirPlataforma(req, db, op, v, accion)
         return responder(h, 200, await probarPlataforma(db, conekta()))
       case 'plataforma-conekta-borrar':
-        await exigirPlataforma(req, db, op, v)
+        await exigirPlataforma(req, db, op, v, accion)
         return responder(h, 200, await borrarPlataforma(db, v))
       default:
         return responder(h, 404, { error: 'Acción desconocida.' })
     }
   } catch (e) {
-    return fallo(h, e)
+    return fallo(h, e, entorno.variables)
   }
 }
 
@@ -770,11 +1191,46 @@ const versionDe = (v: Entorno['variables']) => ({
   ...(v.VERCEL_DEPLOYMENT_ID ? { despliegue: v.VERCEL_DEPLOYMENT_ID } : {}),
 })
 
+/**
+ * Mensaje 66: la copia externa que falla, que lleva más de 48 horas sin éxito o que no está configurada
+ * queda en la bitácora de la plataforma (panel de /plataforma), además del correo de alertas. Nunca
+ * rompe el cron: si la bitácora no se puede escribir, queda en el log.
+ */
+async function bitacoraCopiaExterna(db: Ejecutor, copia: CopiaExterna, alertas: Alerta[], ahora: Date): Promise<number> {
+  const entradas: { accion: string; escuela?: string; detalle: string }[] = alertas
+    .filter((a) => a.tipo === 'copia-externa')
+    .map((a) => ({ accion: /horas sin éxito/.test(a.texto) ? 'copia-externa-vencida' : 'copia-externa-fallo', escuela: a.escuela, detalle: a.texto }))
+  if (!copia.configurada) entradas.push({ accion: 'copia-externa-pendiente', detalle: `Copia externa no configurada: ${copia.motivo ?? 'faltan las variables EDUGRID_S3_*'}` })
+  let n = 0
+  for (const e of entradas)
+    await anotarBitacora(db, 'sistema:respaldos', e.accion, ahora, { escuela: e.escuela ?? null, detalle: e.detalle }).then(
+      () => void n++,
+      (err: unknown) => console.error('[edugrid-alerta] no se anotó en la bitácora de la plataforma:', e.accion, err instanceof Error ? err.message : err),
+    )
+  return n
+}
+
+/** Mensaje 66: la copia externa en /api/salud, sin llaves, bucket ni rutas (el detalle por escuela solo con token). */
+function saludCopiaExterna(copia: CopiaExterna, filas: FilaMonitoreo[], ahora: Date, retencion: ReturnType<typeof retencionDe>) {
+  const okAt = filas.flatMap((f) => (f.respaldo?.externaOkAt ? [f.respaldo.externaOkAt] : [])).sort()
+  const ultima = okAt.at(-1) ?? null
+  return {
+    destino: copia.nombre.replace(/\s*\([^)]*\)/g, ''),
+    configurada: copia.configurada,
+    proteccion: !copia.configurada ? null : copia.cifrada ? 'cifrada (AES-256-GCM) en un bucket privado' : 'bucket privado con llaves de acceso (sin cifrado propio)',
+    ...(copia.configurada ? {} : { aviso: copia.motivo ?? 'pendiente de configurar' }),
+    retencion,
+    ultima: ultima ? { at: ultima, horas: horasDesde(ultima, ahora) } : null,
+    // La escuela con la copia buena más vieja: si pasa de 48 horas hay alerta crítica.
+    masAtrasada: okAt[0] ? { at: okAt[0], horas: horasDesde(okAt[0], ahora) } : null,
+  }
+}
+
 /** /api/salud con detalle por escuela: «Authorization: Bearer <EDUGRID_TOKEN_SALUD>» (o ?token=). */
 function saludConDetalle(req: Request, v: Entorno['variables']): boolean {
   const token = (v.EDUGRID_TOKEN_SALUD ?? '').trim()
   if (token.length < 16) return false
-  return tokenDe(req) === token || new URL(req.url).searchParams.get('token') === token
+  return mismoSecreto(tokenDe(req), token) || mismoSecreto(new URL(req.url).searchParams.get('token'), token)
 }
 
 /**
@@ -784,7 +1240,7 @@ function saludConDetalle(req: Request, v: Entorno['variables']): boolean {
  * estado, último tiempo de /api/datos y las alertas. Sin datos personales. El detalle por escuela
  * (su id) solo con el token de monitoreo; sin él, solo totales.
  */
-export async function manejarSalud(req: Request, entorno: Entorno): Promise<Response> {
+async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   const inicio = Date.now()
   const v = entorno.variables
@@ -798,9 +1254,21 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
     const copia = entorno.copiaExterna ?? copiaExternaDe(v)
     const filas = await leerMonitoreo(db)
     const atrasados = await respaldosAtrasados(db, ahora)
+    // Mensaje 76: estado del respaldo automático según la programación de cada escuela; cada cambio va a la bitácora
+    // (también si el cron dejó de correr: el monitor externo consulta esta ruta).
+    const programacion = await programacionRespaldos(db)
+    const estadoRespaldo = resumenRespaldos(filas, atrasados, programacion, ahora)
+    await anotarEstadoRespaldos(db, estadoRespaldo, (accionB, detalle) => anotarBitacora(db, 'sistema:respaldos', accionB, ahora, { detalle }))
     const lentoMs = Number(v.EDUGRID_DATOS_LENTO_MS) || 3000
-    const alertas = alertasDe(filas, atrasados, lentoMs)
-    if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}` })
+    const alertas = alertasDe(filas, atrasados, lentoMs, { ahora, configurada: copia.configurada })
+    if (!copia.configurada) alertas.push({ nivel: 'aviso', texto: `Copia de respaldos fuera de Neon: ${copia.motivo ?? 'pendiente de configurar'}`, tipo: 'copia-externa' })
+    // Mensaje 69: push a medio configurar (alguna variable puesta pero falta otra o no sirve) es un aviso; sin
+    // ninguna variable es el estado normal antes de activarlo y solo se informa en «pushDiagnostico».
+    const diagPush = diagnosticoPush(v)
+    if (!entorno.push && (diagPush.estado === 'incompleto' || diagPush.estado === 'invalido'))
+      alertas.push({ nivel: 'aviso', texto: `Notificaciones push: ${textoPush(diagPush)}. ${diagPush.pasos[0] ?? ''}`.trim() })
+    const salCorreo = estadoCorreo(v)
+    if (!salCorreo.listo) alertas.push({ nivel: v.VERCEL_ENV === 'production' ? 'critica' : 'aviso', texto: `Correo: ${salCorreo.diagnostico}` })
     // Mensaje 60: producción sin EDUGRID_BASE_PRODUCCION (o con otra base) no se detiene, pero es alerta crítica.
     const base = baseParaSalud(v)
     const sinSeparar = alertaBase(base)
@@ -816,18 +1284,33 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
       migracion: Number(ver?.v ?? 0),
       migracionEsperada: MIGRACIONES.at(-1)?.version ?? 0,
       // Mensaje 28: si las llaves VAPID están completas (nunca se muestra ningún valor).
-      push: entorno.push || pushActivo(entorno.variables) ? 'activo' : 'apagado (faltan llaves VAPID)',
+      push: entorno.push ? 'activo' : textoPush(diagPush),
+      // Mensaje 69: qué variable falta o no sirve, y qué hacer (nunca ningún valor ni parte de las llaves).
+      pushDiagnostico: entorno.push ? { configurado: true, estado: 'activo', faltan: [], invalidas: [], pasos: [], servicio: entorno.push.nombre } : { ...diagPush, servicio: diagPush.configurado ? 'web-push' : null },
+      // Mensaje 65: si el correo puede salir (llave presente/ausente, remitente configurado/por omisión/inválido y su
+      // dominio). Nunca la llave ni la dirección completa. Que el dominio esté verificado solo lo sabe Resend.
+      correo: salCorreo,
+      // Mensaje 67: facturación (CFDI con Facturama): configurada o no, modo y qué variable falta; nunca las llaves.
+      facturacion: estadoFacturacionPublico(v),
       registros: conteos,
-      // Mensajes 30 y 60: entorno, host sin credenciales, nombre y huella de la base, y si la vista previa está separada de producción.
-      base,
+      // Mensajes 30 y 60: entorno, huella de la base y si la vista previa está separada de producción. El host (sin credenciales) solo con el token.
+      base: detalle ? base : sinDireccion(base),
       version: versionDe(v),
-      copiaExterna: { destino: copia.nombre, configurada: copia.configurada },
+      copiaExterna: saludCopiaExterna(copia, filas, ahora, retencionDe(v)),
+      // Mensaje 74: estado de cada pieza del panel de activación (solo listo/pendiente/en-espera/revisar).
+      activacion: activacionParaSalud(estadoActivacion({ variables: v, copia, filas, atrasados, programacion, ahora, pushInyectado: Boolean(entorno.push) })),
       monitoreo: {
         escuelas: filas.length,
         datos: tiempos.length ? { medidas: tiempos.length, msMediana: tiempos[Math.floor(tiempos.length / 2)], msMaximo: tiempos.at(-1), lentoMs } : null,
         respaldos: {
+          // Mensaje 76: al-dia | fallo | vencido | sin-programar | sin-registro, con el texto y el próximo horario.
+          estado: estadoRespaldo.estado,
+          texto: estadoRespaldo.texto,
+          programadas: estadoRespaldo.programadas,
+          proximo: estadoRespaldo.proximo,
           conRespaldo: respaldos.length,
           ultimo: respaldos.map((r) => r.at).sort().at(-1) ?? null,
+          horasDesdeUltimo: horasDesde(respaldos.map((r) => r.at).sort().at(-1), ahora),
           masViejo: respaldos.map((r) => r.at).sort()[0] ?? null,
           fallidos: respaldos.filter((r) => r.estado === 'fallo' || r.externa?.estado === 'fallo').length,
           atrasados: atrasados.length,
@@ -835,14 +1318,16 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
         ...(detalle ? { porEscuela: filas.map((f) => ({ ...f, atrasado: atrasados.find((a) => a.escuela === f.escuela)?.proximo ?? null })) } : {}),
       },
       alertasCriticas: alertas.filter((a) => a.nivel === 'critica').length,
-      alertas: detalle ? alertas : alertas.map(({ escuela: _e, ...a }) => (void _e, a)),
+      // Sin token: sin la escuela y (Mensaje 76) con el motivo técnico pasado por limpiar(), que quita correos, CURP, teléfonos y tokens.
+      alertas: detalle ? alertas : alertas.map(({ escuela: _e, ...a }) => (void _e, { ...a, texto: limpiar(a.texto, 400) })),
       msRespuesta: Date.now() - inicio,
     })
   } catch (e) {
-    const r = fallo(h, e)
+    const r = fallo(h, e, v)
     const cuerpo = (await r.json()) as { error: string }
-    // Mensaje 60: si la guarda detuvo este entorno, la salud dice a qué host apunta (sin credenciales) y por qué.
-    return responder(h, r.status, { ok: false, ...cuerpo, base: baseParaSalud(v), version: versionDe(v), msRespuesta: Date.now() - inicio })
+    // Mensaje 60: si la guarda detuvo este entorno, la salud dice por qué y con qué huella; con el token, también a qué host apunta.
+    const base = baseParaSalud(v)
+    return responder(h, r.status, { ok: false, ...cuerpo, base: saludConDetalle(req, v) ? base : sinDireccion(base), version: versionDe(v), msRespuesta: Date.now() - inicio })
   }
 }
 
@@ -854,7 +1339,7 @@ export async function manejarSalud(req: Request, entorno: Entorno): Promise<Resp
  *   POST enviar      Manda el push de notificaciones que la app ya guardó (espejo, nunca crea filas).
  * Sin llaves VAPID el push queda apagado: suscribir responde 503 y enviar no manda nada.
  */
-export async function manejarPush(req: Request, entorno: Entorno): Promise<Response> {
+async function manejarPushSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
   const h = encabezados(req, entorno.variables)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
   const accion = new URL(req.url).pathname.replace(/\/+$/, '').split('/').pop() ?? ''
@@ -885,6 +1370,56 @@ export async function manejarPush(req: Request, entorno: Entorno): Promise<Respo
         return responder(h, 200, await enviarPush(db, escuela, rol, cuerpo, enviador, op.ahora()))
     }
   } catch (e) {
-    return fallo(h, e)
+    return fallo(h, e, entorno.variables)
   }
 }
+
+/**
+ * /api/visitas — contador de visitas del sitio público (Mensaje 84). Sin sesión, sin cuerpo y sin datos personales.
+ *   POST  Suma una visita y devuelve { total, contada }. Los robots y las peticiones de otros sitios no suman ni
+ *         tocan la base (total: null); al llegar al tope por minuto se devuelve el total sin sumar.
+ *   GET   Devuelve { total } (la red de Vercel lo guarda un minuto).
+ */
+async function manejarVisitasSinRegistro(req: Request, entorno: Entorno): Promise<Response> {
+  const h = encabezados(req, entorno.variables)
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h })
+  try {
+    if (req.method !== 'GET' && req.method !== 'POST') return responder(h, 405, { error: 'Método no permitido.' })
+    if (req.method === 'POST') {
+      if (esRobot(req.headers.get('user-agent')) || !delSitio(req, entorno.variables.EDUGRID_ORIGENES)) return responder(h, 200, { total: null, contada: false })
+      return responder(h, 200, await contarVisita(entorno.ejecutor(), (entorno.ahora ?? (() => new Date()))()))
+    }
+    const total = await leerVisitas(entorno.ejecutor())
+    h.set('cache-control', 'public, max-age=0, s-maxage=60')
+    return responder(h, 200, { total })
+  } catch (e) {
+    return fallo(h, e, entorno.variables)
+  }
+}
+
+/**
+ * Mensaje 49: cada manejador del API pasa por el registro de errores (api/_lib/registro.ts). Las respuestas
+ * de error salen con su folio («folio» en el cuerpo y «x-edugrid-folio»); el error queda clasificado por capa,
+ * por escuela (si la sesión era válida) y sin datos personales.
+ */
+type Manejador = (req: Request, entorno: Entorno) => Promise<Response>
+/**
+ * Mensaje 107: el límite general va por fuera del registro, así una ráfaga no escribe en la base. La respuesta 429 conserva
+ * los encabezados de CORS para que la app pueda leerla.
+ */
+const conLimite =
+  (manejador: Manejador): Manejador =>
+  async (req, entorno) => {
+    const r = limitesActivos(entorno.variables) ? limiteGeneral(req, tokenDe(req), entorno.topes) : null
+    if (!r) return manejador(req, entorno)
+    const h = encabezados(req, entorno.variables)
+    h.set('retry-after', r.headers.get('retry-after') ?? '60')
+    return new Response(r.body, { status: r.status, headers: h })
+  }
+const registrada = conRegistro(manejarCuentaSinRegistro)
+
+export const manejarDatos = conLimite(conRegistro(manejarDatosSinRegistro))
+export const manejarCuenta = conLimite(async (req, entorno) => conSesionEnCookie(req, await registrada(req, entorno), (entorno.ahora ?? (() => new Date()))(), entorno.variables))
+export const manejarSalud = conLimite(conRegistro(manejarSaludSinRegistro))
+export const manejarPush = conLimite(conRegistro(manejarPushSinRegistro))
+export const manejarVisitas = conLimite(conRegistro(manejarVisitasSinRegistro))

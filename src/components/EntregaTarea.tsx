@@ -4,6 +4,7 @@
 // para cambiarlo antes de enviar.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../state/context'
+import { useCampusSoloLectura } from '../state/useCampusSoloLectura'
 import type { Database, FormatoEntrega, Homework, HomeworkSubmission } from '../data/types'
 import { DURACION_MAX, entregasDe, estadoTarea, formatosDe, MAX_TEXTO, NOMBRE_FORMATO, puedeEntregar, QUE_SE_PIDE, TOPES, type EstadoTarea, type FormatoArchivo } from '../lib/entregas'
 import { ACEPTAR, formatoTamano, prepararArchivo, useEntregas, type ArchivoListo } from '../lib/entregasCliente'
@@ -11,6 +12,8 @@ import { formatDate, formatDateTime, todayISO } from '../lib/format'
 import { Badge, Button, FilePickButton, Modal, Notice, Textarea, type Tone } from './ui'
 import { Icon, type IconName } from './Icon'
 import { SubjectTag } from './Subject'
+import { TituloEnlace } from './FilaEnlace'
+import { rutaTarea } from '../lib/destinos'
 import { formatScore, levelOfGroup } from '../lib/scope'
 
 const ICONO_FORMATO: Record<FormatoEntrega, IconName> = { texto: 'texto', foto: 'camara', audio: 'microfono', video: 'video', archivo: 'archivo' }
@@ -267,7 +270,7 @@ function DialogoEntrega({ tarea, studentId, nombreAlumno, open, onClose }: { tar
               <legend className="mb-2 text-sm font-semibold text-heading">¿Cómo la vas a entregar?</legend>
               <div className="flex flex-wrap gap-2">
                 {formatos.map((f) => (
-                  <label key={f} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${formato === f ? 'border-primary bg-info-bg text-link' : 'border-line'}`}>
+                  <label key={f} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${formato === f ? 'border-trazo bg-info-bg text-link' : 'border-line'}`}>
                     <input type="radio" name={`formato-${tarea.id}`} value={f} checked={formato === f} onChange={() => cambiarFormato(f)} className="sr-only" />
                     <Icon name={ICONO_FORMATO[f]} size={18} />
                     {NOMBRE_FORMATO[f]}
@@ -320,7 +323,7 @@ function DialogoEntrega({ tarea, studentId, nombreAlumno, open, onClose }: { tar
           {progreso !== null && (
             <div role="status" aria-live="polite" className="text-sm text-muted">
               Enviando… {Math.round(progreso * 100)}%
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true"><div className="h-full bg-primary" style={{ width: `${Math.round(progreso * 100)}%` }} /></div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true"><div className="h-full bg-trazo" style={{ width: `${Math.round(progreso * 100)}%` }} /></div>
             </div>
           )}
           <Button icon="enviar" className="w-full" disabled={progreso !== null || preparando} onClick={() => void enviar()} data-enviar-entrega>
@@ -333,27 +336,29 @@ function DialogoEntrega({ tarea, studentId, nombreAlumno, open, onClose }: { tar
 }
 
 /** Una tarea con su estado, la última entrega, el comentario de revisión, el historial y el botón «Entregar tarea». */
-export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = false }: { db: Database; tarea: Homework; studentId: string; nombreAlumno?: string; simple?: boolean }) {
+export function TareaConEntrega({ db, tarea, studentId, nombreAlumno, simple = false, enPagina = false }: { db: Database; tarea: Homework; studentId: string; nombreAlumno?: string; simple?: boolean; /** En la pantalla de la tarea (el título ya está arriba); en una lista, el título la abre. */ enPagina?: boolean }) {
   const { session, esDemo } = useApp()
   const [historial, setHistorial] = useState(false)
   // Mensaje 47: la tarea de un curso del campus la entrega la alumna o el alumno; la familia solo la consulta.
   // Mensaje 53: en la demo pública el campus es de muestra (de consulta): sus tareas no se entregan.
-  const soloConsulta = !!tarea.courseId && (session.role === 'familia' || esDemo)
+  // Mensaje 54: con la prueba del campus vencida, sus tareas solo se consultan.
+  const campusVencido = useCampusSoloLectura()
+  const soloConsulta = !!tarea.courseId && (session.role === 'familia' || esDemo || campusVencido)
   const hoy = todayISO()
   const estado = estadoTarea(db, tarea, studentId, hoy)
   const entregas = entregasDe(db, tarea.id, studentId)
   const ultima = entregas[0]
   const formatos = formatosDe(tarea)
   return (
-    <div data-tarea={tarea.id}>
+    <div data-tarea={tarea.id} className={enPagina ? '' : 'tarjeta-tocable'}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}>{tarea.title}</p>
+          {!enPagina && <p className={`font-bold text-heading ${simple ? 'text-lg' : ''}`}><TituloEnlace to={rutaTarea(session, tarea, studentId)}>{tarea.title}</TituloEnlace></p>}
           <p className={`text-muted ${simple ? 'text-base' : 'text-sm'}`}><SubjectTag db={db} id={tarea.subjectId} /> · entregar el {formatDate(tarea.dueDate)}</p>
         </div>
         <EstadoEntrega estado={estado} />
       </div>
-      {!simple && tarea.description && <p className="mt-1 text-sm">{tarea.description}</p>}
+      {(enPagina || !simple) && tarea.description && <p className={enPagina ? 'mt-2 whitespace-pre-wrap' : 'mt-1 text-sm'}>{tarea.description}</p>}
       {formatos.length > 0 && <p className="mt-1 text-xs text-muted">Se entrega como: {formatos.map((f) => NOMBRE_FORMATO[f].toLowerCase()).join(', ')}</p>}
       {ultima && (
         <div className="mt-2 rounded-xl bg-surface-2 p-3 text-sm" data-ultima-entrega>

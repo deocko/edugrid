@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Avatar, Button, Card, EmptyState, Field, Modal, Notice, PageHeader, Select, Textarea } from '../../components/ui'
 import type { AppNotification, ChatMessage, ChatThread } from '../../data/types'
 import { contactsFor, myThreads, otherKey, unreadIn } from '../../lib/chat'
@@ -19,6 +19,11 @@ export function ChatPage() {
   const openId = params.get('c')
   const open = threads.find((x) => x.t.id === openId)?.t
   const [creating, setCreating] = useState(false)
+  // Mensaje 86: abrir una conversación desde la lista es un paso (en el celular, «atrás» regresa a la lista);
+  // cambiar de una a otra no suma pasos.
+  const navigate = useNavigate()
+  const desdeLista = !!(useLocation().state as { desdeLista?: boolean } | null)?.desdeLista
+  const abrir = (c: string) => setParams({ c }, { replace: !!open, state: { desdeLista: open ? desdeLista : true } })
 
   const title = (t: ChatThread) => {
     const st = db.students.find((s) => s.id === t.studentId)
@@ -31,11 +36,11 @@ export function ChatPage() {
     <>
       <PageHeader
         title="Chat"
-        subtitle={session.role === 'familia' ? 'Escribe directo a las maestras y maestros de tus hijas e hijos.' : 'Conversaciones con las familias de tus grupos.'}
+        subtitle={session.role === 'familia' ? 'Escribe directo a sus maestras y maestros.' : 'Habla con las familias de tus grupos.'}
         actions={<Button icon="chat" onClick={() => setCreating(true)}>Nueva conversación</Button>}
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Card className={open ? 'hidden lg:block' : ''} title="Conversaciones">
+      <div className="grid gap-4 medio:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <Card className={open ? 'hidden medio:block' : ''} title="Conversaciones">
           {threads.length === 0 ? (
             <EmptyState icon="chat" title="Aún no tienes conversaciones" action={<Button variant="secundario" onClick={() => setCreating(true)}>Empezar una</Button>} />
           ) : (
@@ -45,11 +50,11 @@ export function ChatPage() {
                 const { name, about } = title(t)
                 return (
                   <li key={t.id}>
-                    <button type="button" onClick={() => setParams({ c: t.id })} aria-current={open?.id === t.id} className={`flex w-full items-center gap-3 rounded-xl p-2 text-left ${open?.id === t.id ? 'bg-info-bg' : 'hover:bg-surface-2'}`}>
+                    <button type="button" onClick={() => abrir(t.id)} aria-current={open?.id === t.id} className={`flex w-full items-center gap-3 rounded-xl p-2 text-left ${open?.id === t.id ? 'bg-info-bg' : 'hover:bg-surface-2'}`}>
                       <Avatar name={name} size={40} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-heading">{name}</span>
-                        <span className="block truncate text-xs text-muted">{about}{last ? ` · ${last.text}` : ''}</span>
+                        <span className="block leading-tight font-semibold text-heading">{name}</span>
+                        <span className="block truncate text-xs text-muted" data-vista-previa="">{about}{last ? ` · ${last.text}` : ''}</span>
                       </span>
                       {n > 0 && <span className="rounded-full bg-primary px-2 text-xs font-bold text-on-primary" aria-label={`${n} sin leer`}>{n}</span>}
                     </button>
@@ -60,13 +65,13 @@ export function ChatPage() {
           )}
         </Card>
         {open ? (
-          <Conversation key={open.id} thread={open} title={title(open)} onBack={() => setParams({})} />
+          <Conversation key={open.id} thread={open} title={title(open)} onBack={() => (desdeLista ? navigate(-1) : setParams({}, { replace: true }))} />
         ) : (
-          <Card className="hidden lg:block"><EmptyState icon="chat" title="Elige una conversación">O empieza una nueva con el botón de arriba.</EmptyState></Card>
+          <Card className="hidden medio:block"><EmptyState icon="chat" title="Elige una conversación">O empieza una nueva con el botón de arriba.</EmptyState></Card>
         )}
       </div>
       <Modal open={creating} onClose={() => setCreating(false)} title="Nueva conversación">
-        <NewThread onClose={() => setCreating(false)} onOpen={(id) => { setCreating(false); setParams({ c: id }) }} />
+        <NewThread onClose={() => setCreating(false)} onOpen={(id) => { setCreating(false); abrir(id) }} />
       </Modal>
     </>
   )
@@ -113,9 +118,9 @@ function Conversation({ thread, title, onBack }: { thread: ChatThread; title: { 
   }
 
   return (
-    <section className="flex min-h-[28rem] min-w-0 flex-col rounded-2xl border border-line bg-surface" aria-label={`Conversación con ${title.name}`}>
-      <header className="flex items-center gap-3 border-b border-line p-3 sm:p-4">
-        <Button variant="fantasma" icon="izquierda" onClick={onBack} className="lg:hidden" aria-label="Volver a conversaciones" />
+    <section className="sombra-tarjeta flex min-h-[28rem] min-w-0 flex-col overflow-hidden rounded-[1.25rem] border border-line bg-surface" aria-label={`Conversación con ${title.name}`}>
+      <header className="solido flex items-center gap-3 p-3 sm:p-4">
+        <Button variant="fantasma" icon="izquierda" onClick={onBack} className="liga-solida medio:hidden" aria-label="Volver a conversaciones" />
         <Avatar name={title.name} size={40} />
         <div className="min-w-0">
           <h2 className="truncate font-bold text-heading">{title.name}</h2>
@@ -130,7 +135,7 @@ function Conversation({ thread, title, onBack }: { thread: ChatThread; title: { 
             <li key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-surface-2 text-ink'}`}>
                 <p className="whitespace-pre-wrap break-words">{m.text}</p>
-                <p className={`mt-1 text-[11px] ${mine ? 'text-white' : 'text-muted'}`}>
+                <p className={`mt-1 text-[11px] ${mine ? 'text-on-primary' : 'text-muted'}`}>
                   {formatDateTime(m.at)}
                   {mine && (m.readAt ? ' · Visto' : ' · Enviado')}
                 </p>

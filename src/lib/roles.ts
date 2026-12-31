@@ -116,6 +116,8 @@ const RUTAS: [prefijo: string, regla: Regla, exacta?: boolean][] = [
   ['/admin/familias', 'alumnos'],
   ['/admin/docentes', 'docentes'],
   ['/admin/escuela', 'estructura'],
+  // Mensaje 86: la página de cada grupo es parte de «Ciclos, grados, grupos y materias».
+  ['/grupos', 'estructura'],
   ['/admin/calificaciones', 'calificaciones'],
   ['/docente/calificaciones', 'calificaciones'],
   ['/docente/asistencia', 'asistencia'],
@@ -239,11 +241,52 @@ export function puedeEscribirTabla(p: Permisos, t: TableName): boolean {
  *     social y régimen vacíos; se conserva el código postal fiscal (lo usan Alumnos y Familias como
  *     dato fiscal por omisión de una familia nueva), la serie y el folio.
  */
-export function filtrarDatos(db: Database, p: Permisos): Database {
+export function filtrarDatos(db: Database, p: Permisos, yo = ''): Database {
   const out = { ...db } as Record<string, unknown>
   for (const t of Object.keys(TABLA_AREAS) as TableName[]) if (!puedeLeerTabla(p, t) && Array.isArray(out[t])) out[t] = []
   out.meta = filtrarMeta(db.meta, p)
+  recortarPersonas(out as Database, p, yo)
   return out as Database
+}
+
+/**
+ * Mensaje 115: las listas de personas llegan a todo el personal para mostrar nombres, pero los datos de contacto,
+ * identidad y fiscales, solo a las áreas que los usan. Los campos quedan en blanco (misma forma). Quien puede cambiar
+ * una de estas tablas recibe sus filas completas.
+ */
+function recortarPersonas(db: Database, p: Permisos, yo: string): void {
+  const alguna = (...areas: AreaId[]) => areas.some((a) => puedeVer(p, a))
+  if (!alguna('alumnos')) {
+    const curp = alguna('calificaciones', 'facturacion') // Boleta y complemento educativo de la factura.
+    const matricula = alguna('calificaciones', 'estructura', 'pagos', 'facturacion', 'tareas')
+    const qr = alguna('entradas')
+    db.students = (db.students ?? []).map((s) => {
+      const { email: _e, withdrawReason: _w, ...resto } = s
+      void _e
+      void _w
+      return { ...resto, birthDate: '', curp: curp ? s.curp : '', enrollmentId: matricula ? s.enrollmentId : '', qrCode: qr ? s.qrCode : '' }
+    })
+    const correo = alguna('pagos')
+    const fiscal = alguna('facturacion')
+    db.guardians = (db.guardians ?? []).map((g) => ({
+      ...g,
+      phone: '',
+      email: correo ? g.email : '',
+      consentAt: null,
+      ...(fiscal ? {} : { rfc: '', taxName: '', taxZip: '', taxRegime: '' }),
+    }))
+  }
+  if (!alguna('docentes')) {
+    const correo = alguna('estructura') // La importación de grupos busca a la persona titular por su correo.
+    db.teachers = (db.teachers ?? []).map((t) => ({ ...t, phone: '', email: correo ? t.email : '' }))
+  }
+  db.staff = (db.staff ?? []).map((x) => {
+    if (x.id === yo) return x
+    const { email: _e, phone: _p, ...resto } = x
+    void _e
+    void _p
+    return resto
+  })
 }
 
 export function filtrarMeta(meta: Meta, p: Permisos): Meta {

@@ -16,6 +16,8 @@ const BASE = process.env.QA_URL ?? 'http://localhost:3051/'
 const SALIDA = process.env.QA_SALIDA ?? 'qa-output/m51'
 mkdirSync(SALIDA, { recursive: true })
 
+// Fecha de entrega siempre futura (dd/mm/aaaa).
+const enUnaSemana = new Date(Date.now() + 7 * 864e5).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })
 const step = (m) => console.log(`✓ ${m}`)
 const fail = (m) => {
   throw new Error(m)
@@ -103,7 +105,7 @@ await doc.locator('[data-material][data-tipo-material="archivo"]').waitFor()
 const nt = doc.locator('[data-nueva-tarea-curso]')
 await nt.getByLabel('Título de la tarea').fill('Escribe 5 sustantivos')
 await nt.getByLabel('Instrucciones').fill('Toma una foto de tu cuaderno con los 5 sustantivos.')
-await nt.getByLabel('Fecha de entrega').fill('18/12/2026')
+await nt.getByLabel('Fecha de entrega').fill(enUnaSemana)
 await nt.locator('[data-formatos-entrega]').getByLabel('Archivo').uncheck()
 await nt.getByRole('button', { name: 'Publicar tarea' }).click()
 await doc.locator('[data-tarea-curso]').waitFor()
@@ -131,8 +133,8 @@ step('(b) La alumna abre el PDF y entrega la tarea con foto')
 
 // Docente califica
 await doc.goto(cursoUrl)
-await doc.locator('[data-calificar-tarea]').click()
-const modal = doc.getByRole('dialog')
+await doc.locator('[data-calificar-tarea] a').click()
+const modal = doc.locator('[data-tarea-detalle]')
 await modal.locator('[data-calificacion-tarea]').fill('9.5')
 await modal.getByLabel('Comentario (opcional)').fill('Muy bien.')
 await modal.getByRole('button', { name: 'Guardar calificación' }).click()

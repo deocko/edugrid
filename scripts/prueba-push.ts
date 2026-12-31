@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, manejarPush, manejarSalud, type Entorno } from '../api/_lib/http'
 import { MIGRACIONES } from '../api/_lib/esquema'
-import { enContexto } from '../api/_lib/servicio'
+import { enContexto, leerTodo } from '../api/_lib/servicio'
 import type { EnviadorPush } from '../api/_lib/push'
 import type { AppNotification, Database, Guardian } from '../src/data/types'
 import type { ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos'
@@ -27,7 +27,7 @@ const simulado: EnviadorPush = {
     return estado
   },
 }
-const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: {}, push: simulado }
+const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: { EDUGRID_DEMO_ESCRITURA: 'si' }, push: simulado }
 /** Mismo servidor sin llaves VAPID: el push queda apagado. */
 const sinLlaves: Entorno = { ...entorno, push: undefined }
 const BASE = 'https://edugrid.test/api'
@@ -131,14 +131,16 @@ const nota = (id: string, extra: Partial<AppNotification> = {}): AppNotification
 })
 const n1 = nota('nt-push-1')
 await datos(a.token, { op: 'insert', tabla: 'notifications', filas: [n1] })
-const antes = (await datos(a.token)).notifications.length
+// Mensaje 115: la dirección ya no recibe la campana de otras personas; se cuenta en la base.
+const guardadas = async () => (await leerTodo(ejecutor, a.escuela.id)).notifications
+const antes = (await guardadas()).length
 enviados.length = 0
 r = await push('enviar', { notificaciones: [n1] }, a.token)
 assert.equal(r.status, 200, JSON.stringify(r.body))
 assert.deepEqual([r.body.notificaciones, r.body.enviados, r.body.fallidos], [1, 2, 0])
 assert.deepEqual(enviados.map((e) => e.endpoint).sort(), [sub('celular').endpoint, sub('tablet').endpoint])
 for (const e of enviados) assert.deepEqual(e.payload, { title: n1.title, body: n1.body, link: n1.link, tag: n1.id })
-const despues = (await datos(a.token)).notifications
+const despues = await guardadas()
 assert.equal(despues.length, antes, 'El push no crea notificaciones')
 assert.ok(despues.find((n) => n.id === n1.id)?.pushAt, 'La notificación queda marcada con pushAt')
 assert.equal(despues.find((n) => n.id === n1.id)?.title, n1.title)
@@ -169,7 +171,8 @@ ok('Título o destinatario cambiados, notificaciones que no existen o de un tipo
 
 // 9. Chat: la familia escribe a la dirección y le llega a su computadora
 const chat = nota('nt-chat-1', { userKey: ukAdmin, kind: 'chat', title: 'Mensaje de Rosa Prueba', body: 'Hola, ¿mañana hay clases?', link: '/docente/chat?c=ct-1' })
-await datos(familia.token, { op: 'insert', tabla: 'notifications', filas: [chat] })
+// La fila la deja la escuela: el chat con la dirección no existe en la app, aquí solo se prueba a quién llega el push.
+await datos(a.token, { op: 'insert', tabla: 'notifications', filas: [chat] })
 enviados.length = 0
 r = await push('enviar', { notificaciones: [chat] }, familia.token)
 assert.equal(r.body.enviados, 1)

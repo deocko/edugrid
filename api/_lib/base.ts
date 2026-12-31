@@ -22,9 +22,9 @@
  *   la base real, así que se detiene igual que si apuntara a producción (503, código
  *   «base-sin-comprobar»). En producción NO se detiene (sin cambios de comportamiento), pero
  *   /api/salud lo marca como alerta crítica y el flujo «Salud de producción» se pone en rojo.
- * - /api/salud trae el entorno (production / preview / development) y el host de la base sin
- *   usuario ni contraseña (más el nombre de la base y la huella), también cuando la guarda la
- *   detuvo, para comprobar la separación desde el celular.
+ * - /api/salud trae el entorno (production / preview / development), la huella y la separación, también
+ *   cuando la guarda lo detuvo. El host y el nombre de la base (sin usuario ni contraseña) solo se
+ *   muestran con el token de monitoreo: la ruta es pública (Mensajes 74 y 107).
  */
 import { createHash } from 'node:crypto'
 import { FaltaConfiguracion } from './db.js'
@@ -79,6 +79,16 @@ export function endpointDe(valor: string): { endpoint: string; base: string; hos
   return { endpoint, base, host: primera.startsWith('ep-') ? [endpoint, ...resto].join('.') : host }
 }
 
+/**
+ * EDUGRID_BASE_PRODUCCION ya leída. Un texto que no puede ser un endpoint «ep-…» ni un host (p. ej. «production» o
+ * «neondb») cuenta como si faltara: nunca coincidiría con nada y dejaría pasar como «separada» una vista previa que sí
+ * apunta a producción.
+ */
+const marcaProduccion = (valor: string) => {
+  const m = endpointDe(valor)
+  return m && (m.endpoint.startsWith('ep-') || m.endpoint.includes('.')) ? m : null
+}
+
 const huellaDe = (endpoint: string, base: string) => createHash('sha256').update(`${endpoint}/${base}`).digest('hex').slice(0, 10)
 
 /** Entorno de este servidor: VERCEL_ENV en Vercel; fuera de Vercel, EDUGRID_ENTORNO (por omisión development). */
@@ -105,13 +115,13 @@ export function elegirBase(v: Record<string, string | undefined>): BaseElegida {
   const nombre = actual.base || '(base por omisión)'
   const descripcion = `${actual.endpoint}/${nombre}`
   const huella = huellaDe(actual.endpoint, actual.base)
-  const prod = endpointDe(v.EDUGRID_BASE_PRODUCCION ?? '')
+  const prod = marcaProduccion(v.EDUGRID_BASE_PRODUCCION ?? '')
   const enVercel = Boolean((v.VERCEL_ENV ?? '').trim())
   let separacion: EstadoSeparacion
   if (!prod) {
     if (exigeComprobar(v, entorno))
       throw new FaltaConfiguracion(
-        `Esta ${nombreEntorno(entorno)} se detuvo para no tocar datos reales: falta EDUGRID_BASE_PRODUCCION y sin ella no se puede comprobar que no usa la base de PRODUCCIÓN. ` +
+        `Esta ${nombreEntorno(entorno)} se detuvo para no tocar datos reales: falta EDUGRID_BASE_PRODUCCION (o no es un endpoint ep-…) y sin ella no se puede comprobar que no usa la base de PRODUCCIÓN. ` +
           (enVercel
             ? 'En Vercel agrega EDUGRID_BASE_PRODUCCION (el endpoint ep-… de producción, sin contraseña) para Production y Preview, y vuelve a desplegar.'
             : 'Arráncalo con EDUGRID_BASE_PRODUCCION (el endpoint ep-… de producción, sin contraseña).'),
@@ -150,6 +160,7 @@ export function registrarBase(b: BaseElegida): void {
 /** Lo que /api/salud muestra de la base: nunca usuario, contraseña ni la cadena. */
 export interface DiagnosticoBase {
   entorno: string
+  /** Solo se entrega con el token de monitoreo (ver sinDireccion). */
   host: string
   nombre: string
   huella: string
@@ -183,11 +194,18 @@ export function baseParaSalud(v: Record<string, string | undefined>): Diagnostic
   }
 }
 
+/** Versión pública (sin token): sin host ni nombre de la base. La huella y el código bastan para comprobar la separación. */
+export function sinDireccion(d: DiagnosticoBase | null): Omit<DiagnosticoBase, 'host' | 'nombre'> | null {
+  if (!d) return null
+  const { host: _h, nombre: _n, ...publico } = d
+  return (void _h, void _n, publico)
+}
+
 /** Alerta crítica de /api/salud cuando producción no puede comprobar (o no coincide con) su base. */
 export function alertaBase(d: DiagnosticoBase | null): string | null {
   if (!d || d.entorno !== 'production') return null
   if (d.separacion === 'sin-comprobar')
-    return 'Falta EDUGRID_BASE_PRODUCCION en producción: las vistas previas no pueden comprobar que no usan la base real. Agrégala en Vercel (Production y Preview).'
+    return 'Falta EDUGRID_BASE_PRODUCCION en producción (o no es un endpoint ep-…): las vistas previas no pueden comprobar que no usan la base real. Agrégala en Vercel (Production y Preview).'
   if (d.separacion === 'produccion-no-coincide')
     return 'Producción usa una base distinta de la que dice EDUGRID_BASE_PRODUCCION: revisa DATABASE_URL y EDUGRID_BASE_PRODUCCION en Vercel.'
   return null

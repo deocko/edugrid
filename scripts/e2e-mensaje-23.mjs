@@ -53,7 +53,7 @@ const hastaResumen = async (page, admin = ADMIN) => {
   await page.getByLabel('Primaria').check()
   await page.getByLabel('Correo de contacto de la escuela').fill(`contacto.terminos.${sufijo}@example.com`)
   await page.getByRole('button', { name: 'Siguiente' }).click()
-  await page.getByText('Paso 2 de 4 · Administrador').waitFor()
+  await page.getByText('Paso 2 de 4 · Administración').waitFor()
   await page.getByLabel('Tu nombre').fill(admin.nombre)
   await page.getByLabel('Tu correo').fill(admin.correo)
   await page.getByLabel('Contraseña', { exact: true }).fill(admin.contrasena)
@@ -95,7 +95,7 @@ for (const [nombre, ruta, titulo] of [['términos y condiciones', '/terminos', '
   await nueva.waitForLoadState()
   if (!nueva.url().endsWith(`#${ruta}`)) fail(`«${nombre}» abrió ${nueva.url()}`)
   await nueva.locator('[data-titulo-acceso]').getByText(titulo).waitFor()
-  await nueva.locator('[data-borrador-legal]').getByText('BORRADOR — pendiente de revisión de abogado').waitFor()
+  await nueva.locator('[data-borrador-legal]').getByText('BORRADOR — pendiente de revisión legal').waitFor()
   const texto = await nueva.locator('[data-documento-legal]').innerText()
   for (const marcador of ['[RAZÓN SOCIAL]', '[DOMICILIO]', '[CORREO]', '[TELÉFONO]']) if (!texto.includes(marcador)) fail(`${ruta} no tiene ${marcador}`)
   const version = await nueva.locator('[data-version-terminos]').getAttribute('data-version-terminos')
@@ -232,9 +232,9 @@ await c.reload()
 await c.getByRole('button', { name: 'Entrar' }).waitFor()
 step('(c) el switch ES/EN cambia los textos del acceso (login, registro, demo, marco legal) y se conserva al recargar')
 
-// /privacidad (aviso de la escuela demo) sigue igual
+// /privacidad (aviso de la escuela demo) sigue igual; Mensaje 62: rotulado «Aviso de ejemplo (demo)»
 await c.goto(`${BASE}#/privacidad`)
-await c.getByRole('heading', { name: 'Aviso de privacidad' }).waitFor()
+await c.getByRole('heading', { name: 'Aviso de ejemplo (demo)' }).waitFor()
 await c.getByText('El Colegio Demo EDUGRID (escuela ficticia) es responsable').waitFor()
 step('/privacidad sigue intacta')
 

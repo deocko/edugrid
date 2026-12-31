@@ -77,7 +77,7 @@ export function DateInput({
           aria-invalid={visible ? true : undefined}
           aria-describedby={visible ? ayudaId : undefined}
           data-campo-fecha
-          className="block min-h-11 w-full rounded-xl border border-line bg-surface py-2 pl-3 pr-12 text-ink tabular-nums placeholder:text-muted focus:border-primary"
+          className="block min-h-11 w-full rounded-xl border border-line bg-surface py-2 pl-3 pr-12 text-ink tabular-nums placeholder:text-muted focus:border-trazo"
         />
         <button
           type="button"

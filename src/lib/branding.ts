@@ -1,50 +1,24 @@
 // Marca de cada escuela: logo y colores. EDUGRID queda como «by EDUGRID».
 // Los colores que elige la escuela se ajustan solos para que el texto se lea bien (WCAG AA).
 import type { Branding } from '../data/types'
+import { contrast, ensureContrast, isHex, mix } from './color.js'
+import { paletaDe, rubrosDePaleta, tonosPaleta, varsPaleta } from './paletas.js'
+import { cssRubros, tonosDeRubros, type Rubro, type TonoRubro } from './rubros.js'
+
+export { contrast, ensureContrast, isHex, mix }
 
 export const EDUGRID_PRIMARY = '#1769d2'
 export const EDUGRID_ACCENT = '#35c5d9'
 export const DEFAULT_BRANDING: Branding = { logo: null, primary: EDUGRID_PRIMARY, accent: EDUGRID_ACCENT }
 export const DEFAULT_PLACES = ['Puerta principal', 'Puerta de preescolar', 'Salón']
 
-type RGB = [number, number, number]
-const hexToRgb = (hex: string): RGB => {
-  const h = hex.replace('#', '')
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
-  const n = parseInt(full.slice(0, 6), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-const rgbToHex = ([r, g, b]: RGB) => `#${[r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`
-export const isHex = (s: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s.trim())
-
-const lum = (hex: string) => {
-  const [r, g, b] = hexToRgb(hex).map((v) => {
-    const c = v / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  }) as RGB
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-export const contrast = (a: string, b: string) => {
-  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m) as [number, number]
-  return (x + 0.05) / (y + 0.05)
-}
-/** Mezcla a con b: t=0 deja a, t=1 da b. */
-export const mix = (a: string, b: string, t: number) => {
-  const A = hexToRgb(a)
-  const B = hexToRgb(b)
-  return rgbToHex([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t])
-}
-/** Oscurece (o aclara) poco a poco hasta llegar al contraste pedido contra el fondo. */
-export function ensureContrast(color: string, bg: string, min: number) {
-  const toward = lum(bg) > 0.4 ? '#000000' : '#ffffff'
-  let c = color
-  for (let i = 1; i <= 20 && contrast(c, bg) < min; i++) c = mix(color, toward, i * 0.05)
-  return c
-}
-
 export interface BrandTokens {
   primary: string
   primaryHover: string
+  /** Texto sobre el color principal: blanco, u oscuro en las paletas claras (Mensaje 110). */
+  onPrimary: string
+  /** El principal como texto o enlace sobre fondo claro. */
+  link: string
   nav: string
   accentOnNav: string
   /**
@@ -55,8 +29,8 @@ export interface BrandTokens {
    */
   accentOnHero: string
   /**
-   * Mensaje 39: el mismo acento de texto, pero para las páginas públicas en modo claro (fondo blanco o
-   * #F3F6FA). También a 7:1; si no llega, se oscurece conservando el tono.
+   * Mensaje 39: el mismo acento de texto, pero para las páginas públicas en modo claro (fondo #E6F4F7
+   * y tarjetas #F9FBFD). También a 7:1; si no llega, se oscurece conservando el tono.
    */
   accentOnLight: string
   linkDark: string
@@ -70,9 +44,9 @@ const SURFACE_DARK = '#101d32'
 const TARJETAS_OSCURO = ['#6aa8f0', '#f07a7e', '#5fcf8f', '#f5a35e', '#b096f0', '#4fc9d9', '#ef86bb', '#e8bd45', '#8d9bea', '#a3b0c2']
 
 /** Fondos claros de la app sobre los que van enlaces y cifras con el color principal. */
-const SUPERFICIES_CLARAS = ['#f3f6fa', '#eef2f7']
+const SUPERFICIES_CLARAS = ['#f9fbfd', '#e6f4f7', '#e2f0f3']
 /** Fondos de las páginas públicas en modo claro (Mensaje 39). */
-const FONDOS_PUBLICOS_CLAROS = ['#ffffff', '#f3f6fa']
+const FONDOS_PUBLICOS_CLAROS = ['#f9fbfd', '#e6f4f7']
 /** Fondos oscuros donde van enlaces: superficies de la app y tarjetas pastel (20 % del tono, como `.dark [class*='subj-']`). */
 const SUPERFICIES_OSCURAS = [SURFACE_DARK, '#0a1322', '#172742', ...TARJETAS_OSCURO.map((c) => mix(SURFACE_DARK, c, 0.2))]
 
@@ -92,6 +66,22 @@ function contrasteGarantizado(color: string, bg: string, min: number) {
 }
 
 export function brandTokens(b: Branding): BrandTokens {
+  const paleta = paletaDe(b)
+  if (paleta) {
+    const [claro, oscuro] = [tonosPaleta(paleta, 'claro'), tonosPaleta(paleta, 'oscuro')]
+    return {
+      primary: claro.boton,
+      primaryHover: claro.botonHover,
+      onPrimary: claro.sobreBoton,
+      link: claro.enlace,
+      nav: claro.nav,
+      accentOnNav: claro.resalte,
+      accentOnHero: oscuro.acentoPublico,
+      accentOnLight: claro.acentoPublico,
+      linkDark: oscuro.enlace,
+      adjusted: false,
+    }
+  }
   const base = isHex(b.primary) ? b.primary : EDUGRID_PRIMARY
   const accent = isHex(b.accent) ? b.accent : EDUGRID_ACCENT
   // Texto blanco sobre el principal (botones) a 4.6:1, y el principal como enlace sobre el fondo de la app
@@ -102,6 +92,8 @@ export function brandTokens(b: Branding): BrandTokens {
   return {
     primary,
     primaryHover: mix(primary, '#000000', 0.15),
+    onPrimary: '#ffffff',
+    link: primary,
     nav,
     accentOnNav: ensureContrast(accent, nav, 4.6),
     accentOnHero: contrasteGarantizado(accent, nav, 7),
@@ -113,14 +105,33 @@ export function brandTokens(b: Branding): BrandTokens {
 
 export const isDefaultBranding = (b: Branding) => b.primary.toLowerCase() === EDUGRID_PRIMARY && b.accent.toLowerCase() === EDUGRID_ACCENT
 
+/** Bandas marinas (y menú «Según el tema») en modo oscuro, con el tono de la escuela. */
+export const navOscuro = (nav: string) => mix(nav, '#000000', 0.25)
+
+/** Los tonos de las tarjetas de una marca por rubro: los mismos en la app y en las vistas previas de Marca. */
+export function rubrosDeMarca(b: Branding): Record<Rubro, TonoRubro> {
+  const p = paletaDe(b)
+  if (p) return rubrosDePaleta(p)
+  if (isDefaultBranding(b)) return tonosDeRubros()
+  const t = brandTokens(b)
+  return tonosDeRubros(t.primary, t.accentOnNav, t.nav)
+}
+
 /** Hoja de estilos que reemplaza los tokens de color con los de la escuela. Vacía si usa los de EDUGRID. */
 export function brandCss(b: Branding) {
   if (isDefaultBranding(b)) return ''
+  const paleta = paletaDe(b)
+  if (paleta) {
+    const bloque = (tema: 'claro' | 'oscuro') => Object.entries(varsPaleta(paleta, tema)).map(([k, v]) => `${k}:${v}`).join(';')
+    return `:root{${bloque('claro')}}\n.dark{${bloque('oscuro')}}\n${cssRubros(rubrosDeMarca(b))}`
+  }
   const t = brandTokens(b)
   const infoBg = mix(t.primary, '#ffffff', 0.9)
   const infoBgDark = mix(t.primary, SURFACE_DARK, 0.75)
+  const navDark = navOscuro(t.nav)
   return `:root{--c-primary:${t.primary};--c-primary-hover:${t.primaryHover};--c-link:${t.primary};--c-info:${t.primary};--c-info-bg:${infoBg};--c-focus:${t.primary};--c-nav:${t.nav};--c-accent:${t.accentOnNav};--c-brand-navy:${t.nav};--c-brand-accent:${t.accentOnNav};--c-acento-publico:${t.accentOnLight}}
-.dark{--c-acento-publico:${t.accentOnHero};--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${mix(t.nav, '#000000', 0.25)}}`
+.dark{--c-acento-publico:${t.accentOnHero};--c-primary:${t.primary};--c-primary-hover:${mix(t.primary, '#ffffff', 0.12)};--c-link:${t.linkDark};--c-info:${t.linkDark};--c-info-bg:${infoBgDark};--c-focus:${t.accentOnNav};--c-nav:${navDark}}
+${cssRubros(rubrosDeMarca(b))}`
 }
 
 /** Convierte cualquier imagen (PNG, JPG, SVG) en PNG de máximo 480×240 px, conservando transparencia. */

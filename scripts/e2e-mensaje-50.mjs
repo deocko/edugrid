@@ -115,7 +115,7 @@ for (const c of casos) {
 // ── (b) Sin sesión: el flotante sigue abajo a la derecha y abre el panel.
 for (const c of [
   { nombre: 'publico-escritorio', viewport: { width: 1280, height: 800 }, colorScheme: 'light', ruta: '/iniciar-sesion' },
-  { nombre: 'publico-celular-oscuro', viewport: { width: 390, height: 844 }, colorScheme: 'dark', ruta: '/', extra: { isMobile: true, hasTouch: true } },
+  { nombre: 'publico-celular-oscuro', viewport: { width: 390, height: 844 }, colorScheme: 'dark', ruta: '/accesibilidad', extra: { isMobile: true, hasTouch: true } }, // Mensaje 62: en el inicio a 390 px va en la pastilla
 ]) {
   const { ctx, p } = await nuevo(c)
   await p.goto(`${BASE}#${c.ruta}`)

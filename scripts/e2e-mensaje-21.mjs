@@ -159,6 +159,7 @@ await dlg.locator('[data-fila="4"][data-estado="error"]').getByText('El grado «
 for (const n of [2, 3, 5]) await dlg.locator(`[data-fila="${n}"][data-estado="lista"]`).waitFor()
 await pPU.screenshot({ path: `${SALIDA}/04-vista-previa-importacion.png`, fullPage: true })
 await dlg.getByLabel(/consentimiento/).check()
+await dlg.locator('[data-confirmar-importacion] input').check() // Mensaje 68: confirmación explícita
 await dlg.getByRole('button', { name: 'Importar 3 filas válidas' }).click()
 await dlg.getByRole('heading', { name: 'Importación terminada' }).waitFor()
 await pPU.keyboard.press('Escape')

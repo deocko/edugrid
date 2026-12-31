@@ -23,7 +23,7 @@ const pad = (n, l = 2) => String(n).padStart(l, '0')
 const iso = (d) => d.toISOString().slice(0, 10)
 
 const girls = ['Valentina','Regina','Sofía','Camila','Ximena','Renata','María José','Natalia','Fernanda','Romina','Paula','Daniela','Isabella','Mariana','Andrea','Victoria','Lucía','Ana Paula','Emilia','Jimena']
-const boys = ['Santiago','Mateo','Sebastián','Leonardo','Emiliano','Diego','Iker','Rodrigo','Daniel','Alejandro','Emilio','Tomás','Gael','Andrés','Joaquín','Nicolás','Bruno','Julián','Luis Ángel','Patricio']
+const boys = ['Santiago','Mateo','Sebastián','Leonardo','Emiliano','Darío','Iker','Rodrigo','Daniel','Alejandro','Emilio','Tomás','Gael','Andrés','Joaquín','Nicolás','Bruno','Julián','Luis Ángel','Patricio']
 const adultsF = ['Laura','Gabriela','Adriana','Verónica','Claudia','Mónica','Alejandra','Patricia','Rocío','Karla','Elena','Silvia','Lorena','Beatriz','Carmen']
 const adultsM = ['Jorge','Ricardo','Arturo','Fernando','Javier','Eduardo','Héctor','Raúl','Óscar','Manuel','Sergio','Alberto','Roberto','Miguel','Gerardo']
 const surnames = ['Méndez','Ortega','Salinas','Herrera','Cervantes','Ibarra','Villalobos','Escobedo','Navarro','Robles','Aguilar','Quintero','Montes','Bautista','Carrillo','Zamora','Fuentes','Delgado','Lozano','Paredes','Rosales','Valdez','Cordero','Espinoza','Galindo','Treviño','Medina','Arellano','Sandoval','Barrera']
@@ -34,7 +34,7 @@ const today = new Date('2026-11-24T12:00:00')
 // Niveles, grados y grupos
 const levelDefs = [
   { level: 'maternal', grades: ['Maternal'], age: 2 },
-  { level: 'kinder', grades: ['1° de kinder', '2° de kinder', '3° de kinder'], age: 3 },
+  { level: 'kinder', grades: ['1° de kínder', '2° de kínder', '3° de kínder'], age: 3 },
   { level: 'primaria', grades: ['1° de primaria','2° de primaria','3° de primaria','4° de primaria','5° de primaria','6° de primaria'], age: 6 },
   { level: 'secundaria', grades: ['1° de secundaria','2° de secundaria','3° de secundaria'], age: 12 },
   { level: 'preparatoria', grades: ['1° de preparatoria','2° de preparatoria','3° de preparatoria'], age: 15 },
@@ -271,7 +271,7 @@ const announcements = [
   { id: 'av1', kind: 'aviso', title: 'Junta de Consejo Técnico: no hay clases', body: 'El viernes 27 de noviembre no habrá clases por la sesión de Consejo Técnico Escolar. Las actividades se reanudan el lunes 30.', audience: { type: 'escuela' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-20T09:00:00', requiresAck: true },
   { id: 'av2', kind: 'aviso', title: 'Festival de invierno', body: 'Les invitamos al festival de invierno el sábado 12 de diciembre a las 10:00 en el patio principal. Cada grupo presentará un número.', audience: { type: 'escuela' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-18T12:00:00', requiresAck: false },
   { id: 'av3', kind: 'aviso', title: 'Recordatorio de colegiatura de noviembre', body: 'La colegiatura de noviembre vence el día 10. Si ya pagaste, gracias. Puedes consultar tu estado de cuenta en el portal.', audience: { type: 'escuela' }, authorId: 'adm2', authorName: 'Lic. Andrés Cabrera', authorRole: 'admin', createdAt: '2026-11-05T08:00:00', requiresAck: false },
-  { id: 'av4', kind: 'aviso', title: 'Nuevo horario de entrada en kinder', body: 'A partir del lunes 30 de noviembre la entrada de kinder será de 8:15 a 8:30 por la puerta de preescolar.', audience: { type: 'nivel', level: 'kinder' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-19T10:00:00', requiresAck: true },
+  { id: 'av4', kind: 'aviso', title: 'Nuevo horario de entrada en kínder', body: 'A partir del lunes 30 de noviembre la entrada de kínder será de 8:15 a 8:30 por la puerta de preescolar.', audience: { type: 'nivel', level: 'kinder' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-19T10:00:00', requiresAck: true },
   { id: 'av5', kind: 'aviso', title: 'Feria de ciencias de primaria', body: 'Los grupos de 1° a 6° de primaria presentarán sus proyectos el jueves 3 de diciembre. Familias bienvenidas de 9:00 a 11:00.', audience: { type: 'nivel', level: 'primaria' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-19T12:00:00', requiresAck: false },
   { id: 'av6', kind: 'aviso', title: 'Campaña de vacunación en secundaria', body: 'El martes 1 de diciembre habrá campaña de vacunación para secundaria. Firma y entrega el formato de autorización.', audience: { type: 'nivel', level: 'secundaria' }, authorId: 'adm1', authorName: 'Mtra. Patricia Ruiz', authorRole: 'admin', createdAt: '2026-11-17T10:00:00', requiresAck: true },
 ]
@@ -414,6 +414,40 @@ for (let i = 1; i <= 10; i++) {
   groups.push({ id: `gr-car-isc-${i}A`, gradeId: `g-car-isc-${i}`, cycleId: cycle.id, name: 'A', homeroomTeacherId: '', room: '' })
 }
 
+// Mensaje 71: nivel superior visible en la demo. 1° semestre A de ISC con una docente titular, tres materias,
+// horario y cuatro estudiantes (DEMO, ficticios). Todo literal, sin azar: el resto de la semilla sale idéntico.
+// Sin CURP inventada («PENDIENTE», como en una importación sin CURP) y sin tutor: son estudiantes mayores de edad.
+const UNI_GRUPO = 'gr-car-isc-1A'
+const UNI_DOCENTE = 't17'
+teachers.push({ id: UNI_DOCENTE, firstName: 'Andrea', lastName: 'Villanueva Rocha', email: 'docente17@demo.edugrid.mx', phone: '55 0000 0017', specialty: 'Ingeniería en Sistemas Computacionales', active: true })
+groups.find((g) => g.id === UNI_GRUPO).homeroomTeacherId = UNI_DOCENTE
+const materiasUni = [
+  { name: 'Fundamentos de programación', color: 'azul' },
+  { name: 'Cálculo diferencial', color: 'morado' },
+  { name: 'Matemáticas discretas', color: 'turquesa' },
+]
+const idsMateriasUni = materiasUni.map((m, i) => {
+  const id = `s-universidad-${i + 1}`
+  subjects.push({ id, name: m.name, level: 'universidad', color: m.color })
+  assignments.push({ id: `a-uni-${i + 1}`, groupId: UNI_GRUPO, subjectId: id, teacherId: UNI_DOCENTE })
+  return id
+})
+// Lunes a viernes: una materia por bloque de 2 horas, de 7:00 a 13:00, en rotación.
+for (let dia = 1; dia <= 5; dia++)
+  ['07:00', '09:00', '11:00'].forEach((inicio, b) => {
+    const fin = `${String(Number(inicio.slice(0, 2)) + 1).padStart(2, '0')}:50`
+    schedule.push({ id: `h-uni-${dia}-${b + 1}`, groupId: UNI_GRUPO, subjectId: idsMateriasUni[(dia + b) % idsMateriasUni.length], teacherId: UNI_DOCENTE, day: dia, start: inicio, end: fin })
+  })
+const estudiantesUni = [
+  ['Daniela', 'Fuentes Arriaga', '2007-03-14', 'UNIQR001'],
+  ['Emiliano', 'Rangel Torres', '2007-07-02', 'UNIQR002'],
+  ['Ximena', 'Cervantes Lugo', '2006-11-21', 'UNIQR003'],
+  ['Santiago', 'Ibarra Medina', '2007-01-30', 'UNIQR004'],
+]
+estudiantesUni.forEach(([firstName, lastName, birthDate, qrCode], i) =>
+  students.push({ id: `al-uni-${i + 1}`, firstName, lastName, birthDate, curp: 'PENDIENTE', groupId: UNI_GRUPO, guardianIds: [], enrollmentId: `DEMO-U${String(i + 1).padStart(3, '0')}`, status: 'activo', createdAt: '2026-08-10T09:00:00', qrCode }),
+)
+
 // Mensaje 53: campus virtual de muestra para la demo (se ve solo con el interruptor «Campus virtual» prendido).
 // 4° de primaria A con la maestra Carmen (t14) y Regina Méndez Ortega (al1). Todo literal, sin azar: el resto de
 // la semilla sale idéntico. Los videos son búsquedas de YouTube (enlaces https que no apuntan a un video en particular).
@@ -472,7 +506,7 @@ homeworkSubmissions.push({ id: `en-demo-ciencias-${otraAlumna.id}`, homeworkId: 
 
 const db = {
   meta: {
-    seedVersion: 9,
+    seedVersion: 11,
     school: { id: 'esc1', name: 'Colegio Demo EDUGRID', shortName: 'Colegio Demo', cct: 'DEMO-CCT-0000', rvoe: 'DEMO-RVOE-0000', address: 'Av. Ejemplo 123, Col. Demostración, Ciudad de México (DEMO)', phone: '55 0000 0000', email: 'contacto@demo.edugrid.mx', demo: true },
     cfdiConfig: { rfcEmisor: 'DEMO123456T78', razonSocial: 'COLEGIO DEMO EDUGRID S.A. DE C.V.', regimenFiscal: '601', codigoPostal: '03100', serie: 'CFDI-DEMO', nextFolio: 1, pacProvider: 'demo', demo: true },
     branding: { logo: null, primary: '#1769d2', accent: '#35c5d9' },

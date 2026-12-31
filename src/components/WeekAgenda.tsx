@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Link } from 'react-router'
+import { useEstadoPantalla } from '../lib/regreso'
 import { todayISO } from '../lib/format'
 import { Icon } from './Icon'
 
@@ -10,6 +11,8 @@ export interface AgendaItem {
   tone: string
   /** Hora opcional que se muestra a la izquierda. */
   time?: string
+  /** Lo que abre al tocarlo (una tarea, un aviso…). Sin él, el cuadro es informativo. */
+  to?: string
 }
 
 const shift = (iso: string, days: number) => {
@@ -29,10 +32,10 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
  * Agenda semanal: una tira con los días de la semana (hoy marcado) y, al elegir un día, lo que hay
  * ese día. Las flechas cambian de semana y «Hoy» regresa al día actual.
  */
-export function WeekAgenda({ items }: { items: AgendaItem[] }) {
+export function WeekAgenda({ items, inicio }: { items: AgendaItem[]; /** Día con el que abre (la fecha de la tarjeta que se tocó). */ inicio?: string }) {
   const today = todayISO()
-  const [selected, setSelected] = useState(today)
-  const [week, setWeek] = useState(monday(today))
+  const [selected, setSelected] = useEstadoPantalla('agenda.dia', inicio ?? today)
+  const [week, setWeek] = useEstadoPantalla('agenda.semana', () => monday(inicio ?? today))
   const days = Array.from({ length: 7 }, (_, i) => shift(week, i))
   const count = (d: string) => items.filter((i) => i.date === d).length
   const list = items.filter((i) => i.date === selected).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
@@ -43,8 +46,8 @@ export function WeekAgenda({ items }: { items: AgendaItem[] }) {
   }
 
   return (
-    <section aria-label="Agenda de la semana" className="card-tint mb-5 rounded-3xl border p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label="Agenda de la semana" className="mosaico sombra-tarjeta mb-5">
+      <div className="banda flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="text-4xl leading-none font-extrabold tabular-nums text-heading sm:text-5xl">{Number(selected.slice(8, 10))}</span>
           <span className="leading-tight">
@@ -59,7 +62,7 @@ export function WeekAgenda({ items }: { items: AgendaItem[] }) {
           <button
             type="button"
             onClick={goToday}
-            className={`min-h-11 rounded-xl px-4 text-sm font-bold ${selected === today && week === monday(today) ? 'bg-info-bg text-link' : 'bg-primary text-on-primary hover:bg-primary-hover'}`}
+            className={`min-h-11 rounded-xl px-4 text-sm font-bold ${selected === today && week === monday(today) ? 'bg-surface-2 text-heading' : 'boton-claro bg-surface text-link'}`}
           >
             Hoy
           </button>
@@ -69,7 +72,8 @@ export function WeekAgenda({ items }: { items: AgendaItem[] }) {
         </div>
       </div>
 
-      <div role="group" aria-label="Días de la semana" className="mt-4 grid grid-cols-7 gap-1 sm:gap-2">
+      <div className="panel">
+      <div role="group" aria-label="Días de la semana" className="grid grid-cols-7 gap-1 sm:gap-2">
         {days.map((d) => {
           const isSel = d === selected
           const isToday = d === today
@@ -102,14 +106,25 @@ export function WeekAgenda({ items }: { items: AgendaItem[] }) {
             {list.map((i, idx) => (
               <li key={idx} className="flex gap-3">
                 {i.time !== undefined && <span className="w-12 shrink-0 pt-3 text-right text-sm font-semibold tabular-nums text-heading">{i.time}</span>}
-                <div className={`min-w-0 flex-1 rounded-2xl px-4 py-3 ${i.tone}`}>
-                  <p className="font-bold">{i.title}</p>
-                  <p className="text-sm">{i.detail}</p>
-                </div>
+                {i.to ? (
+                  <Link to={i.to} data-tarjeta={i.to} className={`flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-4 py-3 no-underline transition hover:brightness-95 ${i.tone}`}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold">{i.title}</span>
+                      <span className="block text-sm">{i.detail}</span>
+                    </span>
+                    <Icon name="derecha" size={18} className="shrink-0" />
+                  </Link>
+                ) : (
+                  <div className={`min-w-0 flex-1 rounded-2xl px-4 py-3 ${i.tone}`}>
+                    <p className="font-bold">{i.title}</p>
+                    <p className="text-sm">{i.detail}</p>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
         )}
+      </div>
       </div>
     </section>
   )

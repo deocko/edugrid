@@ -3,25 +3,25 @@ import { useNavigate } from 'react-router'
 import { Icon, type IconName } from '../components/Icon'
 import { buscar, indiceBusqueda, tiposPara, type Resultado, type TipoBusqueda } from '../lib/buscador'
 import { useIdioma } from '../lib/idioma'
-import type { SubjectColor } from '../data/types'
+import type { Rubro } from '../lib/rubros'
 import { useApp } from '../state/context'
+import { useAtrasCierra } from '../lib/regreso'
+import { useCierraDesde } from '../lib/useCierraDesde'
+import { BOTON_BARRA } from './botonBarra'
 
-/** Ícono y tono pastel (paleta accesible de materias) de cada tipo de resultado. */
-const ESTILO: Record<TipoBusqueda, { icon: IconName; color: SubjectColor }> = {
-  alumnos: { icon: 'alumnos', color: 'azul' },
-  familias: { icon: 'hijo', color: 'rosa' },
-  docentes: { icon: 'docente', color: 'morado' },
-  pagos: { icon: 'pagos', color: 'ambar' },
-  avisos: { icon: 'avisos', color: 'naranja' },
-  clases: { icon: 'horario', color: 'turquesa' },
+/** Ícono y color de sección de cada tipo de resultado. */
+const ESTILO: Record<TipoBusqueda, { icon: IconName; rubro: Rubro }> = {
+  alumnos: { icon: 'alumnos', rubro: 'personas' },
+  familias: { icon: 'hijo', rubro: 'personas' },
+  docentes: { icon: 'docente', rubro: 'personas' },
+  pagos: { icon: 'pagos', rubro: 'pagos' },
+  avisos: { icon: 'avisos', rubro: 'comunicacion' },
+  clases: { icon: 'horario', rubro: 'agenda' },
 }
 
 /** Sin filtro se ven los primeros de cada tipo; con filtro, más de ese tipo. */
 const POR_TIPO = 5
 const CON_FILTRO = 30
-
-/** Botones de la barra superior: todos del mismo alto, ícono y separación (Mensaje 32). Sin `display`: cada uso dice cuándo se ve. */
-export const BOTON_BARRA = 'h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-2.5 text-heading no-underline hover:bg-surface-2'
 
 /**
  * Mensaje 32: buscador global de la barra superior con filtros por tipo (chips, estilo Gmail). Busca en los datos
@@ -57,9 +57,12 @@ export function BuscadorGlobal() {
     hoja.current?.close()
   }
 
+  useAtrasCierra(hojaAbierta, cerrarHoja)
+  useCierraDesde('(min-width: 48rem)', cerrarHoja)
+
   return (
     <>
-      <div className="relative hidden min-w-0 flex-1 md:block md:max-w-md lg:max-w-xl" data-buscador="barra">
+      <div className="relative hidden min-w-0 flex-1 md:block lg:max-w-xl" data-buscador="barra">
         <PanelBusqueda modo="barra" campo={campo} />
       </div>
       <button type="button" onClick={abrirHoja} className={`${BOTON_BARRA} inline-flex md:hidden`} aria-label={tx.abrir} aria-haspopup="dialog" data-buscador-lupa>
@@ -144,7 +147,7 @@ function PanelBusqueda({ modo, campo, alCerrar }: { modo: 'barra' | 'hoja'; camp
               setFiltro(tipo)
               setActivo(0)
             }}
-            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold whitespace-nowrap ${
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold whitespace-nowrap ${
               on ? 'border-primary bg-primary text-on-primary' : 'border-line bg-surface text-heading hover:bg-surface-2'
             }`}
           >
@@ -186,8 +189,8 @@ function PanelBusqueda({ modo, campo, alCerrar }: { modo: 'barra' | 'hoja'; camp
                     className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${i === sel ? 'bg-surface-2' : ''}`}
                     data-resultado={r.tipo}
                   >
-                    <span aria-hidden="true" className={`subj-${est.color} inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--s-bg)] text-[var(--s-ink)]`}>
-                      <Icon name={est.icon} size={18} />
+                    <span aria-hidden="true" className={`rubro-${est.rubro} caja-icono caja-solida size-10`}>
+                      <Icon name={est.icon} size={24} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-heading">{r.titulo}</span>
@@ -228,7 +231,7 @@ function PanelBusqueda({ modo, campo, alCerrar }: { modo: 'barra' | 'hoja'; camp
         onFocus={() => setEnfocado(true)}
         onBlur={() => modo === 'barra' && setEnfocado(false)}
         onKeyDown={teclas}
-        className="h-11 w-full rounded-xl border border-line bg-surface-2 pr-3 pl-10 text-sm text-heading placeholder:text-muted focus:border-primary focus:bg-surface focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--c-focus)]"
+        className="h-11 w-full rounded-xl border border-line bg-surface-2 pr-3 pl-10 text-sm text-heading placeholder:text-muted focus:border-trazo focus:bg-surface focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--c-focus)]"
       />
     </div>
   )

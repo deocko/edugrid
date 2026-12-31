@@ -19,6 +19,8 @@ export interface Profile {
   phone: string
   /** ¿Puede capturar teléfono? (los alumnos no; la escuela usa el de sus tutores). */
   hasPhone: boolean
+  /** Mensaje 88: «Modo sencillo» guardado en su ficha (sin dato: no lo ha elegido). */
+  modoSencillo?: boolean
 }
 
 /**
@@ -30,7 +32,7 @@ export const avatarOf = (p?: { profilePhoto?: string | null }) => p?.profilePhot
 export function profileOf(db: Database, session: Session): Profile {
   const table = TABLE[session.role]
   const base = { table, id: session.personId, name: session.name, roleLabel: ROLE_LABEL[session.role], hasPhone: true }
-  const photos = (p?: { photo?: string | null; profilePhoto?: string | null }) => ({ profilePhoto: p?.profilePhoto ?? null, institutionalPhoto: p?.photo ?? null, avatar: avatarOf(p) })
+  const photos = (p?: { photo?: string | null; profilePhoto?: string | null; modoSencillo?: boolean }) => ({ profilePhoto: p?.profilePhoto ?? null, institutionalPhoto: p?.photo ?? null, avatar: avatarOf(p), modoSencillo: p?.modoSencillo })
   if (session.role === 'admin') {
     const s = db.staff.find((x) => x.id === session.personId)
     // D10: el personal con rol se ve con su rol (Caja / Cobranza…); el administrador, con su puesto.

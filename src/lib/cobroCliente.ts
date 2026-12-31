@@ -72,7 +72,8 @@ export function RecordatoriosAutomaticos() {
   const { db, session, cuenta, repo, act } = useStore()
   const listo = !!db && !!session
   useEffect(() => {
-    if (!listo || session?.role === 'docente') return
+    // Mensaje 59: con solo el campus no hay cobro (el servidor lo rechaza con 403), así que ni se pide.
+    if (!listo || session?.role === 'docente' || cuenta?.escuela.producto === 'campus') return
     const hoy = todayISO()
     const clave = `edugrid.recordatorios.${cuenta?.escuela.id ?? 'demo'}.${hoy}`
     try {
@@ -93,7 +94,7 @@ export function RecordatoriosAutomaticos() {
       const nuevos = recordatoriosAutomaticos(snap, hoy, nowISO()).map((r) => ({ ...r, email: { estado: 'demo' as const, para: [], at: nowISO(), motivo: 'Demo sin servidor: no se envía.' } }))
       if (nuevos.length) await act((rp) => rp.insert('reminders', nuevos)).catch(() => undefined)
     })()
-  }, [listo, session?.role, cuenta?.escuela.id, cuenta?.token, repo, act])
+  }, [listo, session?.role, cuenta?.escuela.id, cuenta?.escuela.producto, cuenta?.token, repo, act])
   return null
 }
 

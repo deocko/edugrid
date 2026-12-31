@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useEstadoPantalla } from '../../lib/regreso'
+import { Link, useSearchParams } from 'react-router'
 import { PersonAvatarButton, PersonPhotos } from '../../components/PersonPhotos'
 import { Badge, Button, Card, Field, Input, Modal, Notice, PageHeader, Table, Switch, TD, TH } from '../../components/ui'
 import type { Database, Teacher, TeachingAssignment } from '../../data/types'
@@ -50,14 +51,21 @@ const EMPTY: Draft = { firstName: '', lastName: '', specialty: '', email: '', ph
 
 export function Teachers() {
   const { db } = useApp()
-  const [editing, setEditing] = useState<Teacher | 'nuevo' | null>(null)
-  const [showInactive, setShowInactive] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const [elegida, setElegida] = useState<Teacher | 'nuevo' | null>(null)
+  // El buscador llega con la persona docente en la dirección.
+  const editing = elegida ?? db.teachers.find((t) => t.id === params.get('docente')) ?? null
+  const setEditing = (t: Teacher | 'nuevo' | null) => {
+    setElegida(t)
+    if (params.has('docente')) setParams({}, { replace: true })
+  }
+  const [showInactive, setShowInactive] = useEstadoPantalla('bajas', false)
   const [invitadas, setInvitadas] = useState<ResultadoInvitacion[]>([])
   const list = db.teachers.filter((t) => (showInactive ? !t.active : t.active))
 
   return (
     <>
-      <PageHeader title="Docentes" subtitle={plural(db.teachers.filter((t) => t.active).length, 'docente activo', 'docentes activos')} actions={<><Button icon="mas" onClick={() => setEditing('nuevo')}>Registrar docente</Button><ImportarExcel tipo="docentes" />
+      <PageHeader title="Docentes" subtitle={plural(db.teachers.filter((t) => t.active).length, 'docente activo', 'docentes activos')} actions={<Button icon="mas" onClick={() => setEditing('nuevo')}>Registrar docente</Button>} masAcciones={<><ImportarExcel tipo="docentes" />
         <BotonExportar
           datos={() => ({
             archivo: showInactive ? 'docentes-dados-de-baja' : 'docentes',
@@ -83,7 +91,7 @@ export function Teachers() {
             <tr>
               <th className={TH}>Docente</th>
               <th className={TH}>Grupos y materias</th>
-              <th className={`${TH} hidden md:table-cell`}>Contacto</th>
+              <th className={`${TH} hidden amplio:table-cell`}>Contacto</th>
               <th className={`${TH} text-right`}>Acciones</th>
             </tr>
           </thead>
@@ -114,9 +122,11 @@ export function Teachers() {
                   <td className={TD}>
                     {homeroom.length > 0 && <p className="text-sm">Titular: {homeroom.map((g) => groupLabel(db, g)).join(', ')}</p>}
                     <p className="text-xs text-muted" data-materias-docente>{subjects.length ? `${subjects.join(', ')} · ${plural(groups.size, 'grupo', 'grupos')}` : 'Sin materias asignadas'}</p>
+                    {/* En tableta el contacto va aquí: en su propia columna, el correo se partía en tres renglones. */}
+                    <p className="mt-1 hidden text-xs wrap-anywhere text-muted md:block amplio:hidden">{t.email} · {t.phone}</p>
                   </td>
-                  <td className={`${TD} hidden text-sm md:table-cell`}>
-                    <p className="break-all">{t.email}</p>
+                  <td className={`${TD} hidden text-sm amplio:table-cell`}>
+                    <p className="wrap-anywhere">{t.email}</p>
                     <p className="text-muted">{t.phone}</p>
                   </td>
                   <td className={`${TD} text-right`}>
@@ -204,7 +214,7 @@ function TeacherForm({ teacher, onDone }: { teacher: Teacher | null; onDone: (in
                       return (
                         <li key={m.id}>
                           <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-surface-2">
-                            <input type="checkbox" checked={elegida} onChange={() => toggleMateria(m.id)} className="size-5 shrink-0 accent-[var(--c-primary)]" />
+                            <input type="checkbox" checked={elegida} onChange={() => toggleMateria(m.id)} className="size-5 shrink-0 accent-trazo" />
                             <span className="min-w-0">
                               <span className="font-semibold text-heading">{m.name}</span>
                               {nueva && <span className="block text-xs text-muted">{libres ? `Se asignará en ${plural(libres, 'grupo', 'grupos')} sin docente de ${m.name}.` : 'Todos los grupos ya tienen docente de esta materia: queda en su ficha y la asignas por grupo.'}</span>}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Badge, Button, Card, Modal, Notice } from './ui'
+import { Badge, Button, Card, LinkButton, Modal, Notice } from './ui'
+import { useStore } from '../state/context'
 import { cuentaApi } from '../data/cuenta'
 import { formatDate, formatMoney } from '../lib/format'
 import { centavosCampusMensual, NOMBRE_PRODUCTO } from '../lib/productos'
@@ -12,6 +13,9 @@ import { CLAVE_ORDEN } from '../lib/suscripcionCliente'
  * quita (vuelve a solo gestión al final del ciclo pagado, no a la mitad).
  */
 export function TarjetaCampus({ panel, token, alCambiar, avisar }: { panel: PanelSuscripcion; token: string; alCambiar: () => Promise<void>; avisar: (ok: string, error: string) => void }) {
+  const { cuenta } = useStore()
+  // Mensaje 54: prueba de 30 días del campus (sin pagar todavía): en prueba o ya en solo lectura.
+  const prueba = cuenta?.escuela.campus && cuenta.escuela.campus.estado !== 'contratado' ? cuenta.escuela.campus : null
   const [ocupado, setOcupado] = useState(false)
   const [quitando, setQuitando] = useState(false)
   const alumnos = Math.max(1, panel.alumnosRegistrados || panel.suscripcion?.alumnos || 1)
@@ -33,7 +37,9 @@ export function TarjetaCampus({ panel, token, alCambiar, avisar }: { panel: Pane
         r.estado === 'programado' && r.campusBajaAt
           ? `Listo. El campus virtual sigue activo hasta el ${formatDate(r.campusBajaAt)}, cuando termina tu ciclo pagado; la renovación ya no lo cobrará.`
           : r.estado === 'al-renovar'
-            ? 'Listo. El campus virtual quedó en tu plan y se cobra a partir de la siguiente renovación.'
+            ? prueba && !panel.suscripcion
+              ? 'Listo. El campus virtual quedó en tu plan. Contrata gestión escolar + campus virtual para reactivarlo.'
+              : 'Listo. El campus virtual quedó en tu plan y se cobra a partir de la siguiente renovación.'
             : accion === 'agregar'
               ? 'Listo. El campus virtual ya está activo: aparece la pestaña Campus en todos los perfiles.'
               : 'Listo. Quitaste el campus virtual.'
@@ -58,7 +64,23 @@ export function TarjetaCampus({ panel, token, alCambiar, avisar }: { panel: Pane
         </p>
         <p className="text-sm" data-campus-mensual={campusMes}>
           Con {alumnos.toLocaleString('es-MX')} {alumnos === 1 ? 'alumno' : 'alumnos'}: <strong className="whitespace-nowrap">{formatMoney(campusMes)} al mes</strong>, IVA incluido.
+          {' '}En el plan anual se pagan los 12 meses del campus (<span className="whitespace-nowrap" data-campus-anual={campusMes * 12}>{formatMoney(campusMes * 12)}</span>): el campus no lleva el descuento anual ni el de Fundador.
         </p>
+
+        {prueba && (
+          <div className="grid gap-2" data-campus-prueba-suscripcion={prueba.estado}>
+            <Notice tone={prueba.estado === 'vencida' ? 'peligro' : 'info'}>
+              {prueba.estado === 'vencida'
+                ? `La prueba gratis de 30 días del campus terminó el ${formatDate(prueba.pruebaFinAt)}: el campus está en solo lectura. Al contratarlo y confirmarse el pago, se reactiva al instante con todo lo creado.`
+                : `El campus virtual está en prueba gratis hasta el ${formatDate(prueba.pruebaFinAt)} (${prueba.diasRestantes === 1 ? 'queda 1 día' : `quedan ${prueba.diasRestantes} días`}). Si no lo contratas, después queda en solo lectura.`}
+            </Notice>
+            {contratado !== 'base' && (
+              <LinkButton to="/contratar" icon="tarjeta" className="w-fit" data-contratar-campus>
+                Contratar {NOMBRE_PRODUCTO[contratado].toLowerCase()}
+              </LinkButton>
+            )}
+          </div>
+        )}
 
         {contratado === 'base' && (
           <>

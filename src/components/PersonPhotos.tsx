@@ -91,7 +91,7 @@ export function PersonPhotos({ table, id, name, photo = null, profilePhoto = nul
 
   return (
     <div className="mx-auto w-full max-w-[16rem]">
-      <div role="tablist" aria-label={`Fotos de ${name}`} className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-surface-2 p-1 text-sm font-semibold">
+      <div role="tablist" aria-label={`Fotos de ${name}`} className="mb-3 grid grid-cols-2 gap-1 rounded-3xl bg-surface-2 p-1 text-sm font-semibold">
         {slides.map((s, i) => (
           <button
             key={s.key}
@@ -100,7 +100,7 @@ export function PersonPhotos({ table, id, name, photo = null, profilePhoto = nul
             aria-selected={slide === i}
             aria-label={s.label}
             onClick={() => go(i)}
-            className={`min-h-9 rounded-full px-2 transition-colors ${slide === i ? 'bg-primary text-on-primary shadow-sm' : 'text-muted hover:text-heading'}`}
+            className={`min-h-11 rounded-full px-1.5 leading-tight transition-colors ${slide === i ? 'bg-primary text-on-primary shadow-sm' : 'text-muted hover:text-heading'}`}
           >
             {s.tab}
           </button>
@@ -129,7 +129,7 @@ export function PersonPhotos({ table, id, name, photo = null, profilePhoto = nul
       </div>
       <div className="mt-2 flex justify-center gap-1.5" aria-hidden="true">
         {slides.map((s, i) => (
-          <span key={s.key} className={`h-1.5 rounded-full transition-all ${slide === i ? 'w-5 bg-primary' : 'w-1.5 bg-line'}`} />
+          <span key={s.key} className={`h-1.5 rounded-full transition-all ${slide === i ? 'w-5 bg-trazo' : 'w-1.5 bg-line'}`} />
         ))}
       </div>
       {slide === 0 && <p className="mt-1 text-center text-xs text-muted">Desliza para ver la foto institucional.</p>}
@@ -167,7 +167,7 @@ export function PersonAvatarButton({ size = 40, ...p }: PersonPhotosProps & { si
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-full" aria-label={`Ver fotos de ${p.name}`}>
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full" aria-label={`Ver fotos de ${p.name}`}>
         <Avatar name={p.name} src={avatarOf(p)} size={size} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Fotos de ${p.name}`}>

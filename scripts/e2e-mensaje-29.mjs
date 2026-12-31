@@ -9,6 +9,26 @@
 // Nada se cobra ni se llama a Conekta: el servidor usa un Conekta simulado (EDUGRID_CONEKTA_SIMULADO, nunca en producción).
 // Las llaves de este archivo son inventadas. La prueba real contra Conekta se hace a mano con llaves de pruebas.
 import { createRequire } from 'node:module'
+import { createHmac } from 'node:crypto'
+// Mensaje 49: código TOTP (RFC 6238) de la app autenticadora para entrar al panel de la plataforma.
+const totp = (secreto, t = Date.now()) => {
+  const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  let bits = 0
+  let valor = 0
+  const bytes = []
+  for (const c of secreto.replace(/[^A-Z2-7]/g, '')) {
+    valor = (valor << 5) | B32.indexOf(c)
+    bits += 5
+    if (bits >= 8) {
+      bytes.push((valor >>> (bits - 8)) & 255)
+      bits -= 8
+    }
+  }
+  const contador = Buffer.alloc(8)
+  contador.writeBigUInt64BE(BigInt(Math.floor(t / 30000)))
+  const h = createHmac('sha1', Buffer.from(bytes)).update(contador).digest()
+  return String((h.readUInt32BE(h[h.length - 1] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0')
+}
 import { mkdirSync } from 'node:fs'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
@@ -287,6 +307,14 @@ await entrar(pp, PLATAFORMA, 'Plataforma-2026-ok', /#\/admin$/)
 await pp.goto(`${BASE}#/admin/ajustes`)
 await pp.locator('[data-liga-plataforma]').click()
 await pp.waitForURL(/#\/plataforma$/)
+// Mensaje 49: el panel pide segundo factor (alta con la app autenticadora) y las llaves viven en su pestaña.
+await pp.locator('[data-segundo-factor="alta"]').waitFor()
+await pp.getByRole('button', { name: 'Generar código QR' }).click()
+const secreto2fa = (await pp.locator('[data-secreto-2fa]').innerText()).trim()
+await pp.getByLabel('Código de 6 dígitos').fill(totp(secreto2fa))
+await pp.getByRole('button', { name: 'Activar' }).click()
+await pp.getByRole('button', { name: 'Ya los guardé, entrar al panel' }).click()
+await pp.getByRole('tab', { name: 'Conekta de EDUGRID' }).click()
 const panel = pp.locator('[data-plataforma]')
 await panel.waitFor()
 const fuenteInicial = await panel.locator('[data-fuente]').getAttribute('data-fuente')

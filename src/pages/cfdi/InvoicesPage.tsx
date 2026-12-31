@@ -17,7 +17,9 @@ export function InvoicesPage() {
   const paymentId = params.get('pago')
   const payment = db.payments.find((p) => p.id === paymentId)
   const [cancel, setCancel] = useState<Invoice | null>(null)
-  const [picker, setPicker] = useState(false)
+  // «Pagos sin factura» del inicio llega con ?facturar=1; la ventana se abre y se cierra sin dejar pasos de más en «atrás».
+  const picker = params.get('facturar') === '1'
+  const setPicker = (abrir: boolean) => setParams(abrir ? { facturar: '1' } : {}, { replace: true })
   const list = [...db.invoices].sort((a, b) => b.folio - a.folio)
   const uninvoiced = [...db.payments].filter((p) => !p.invoiceId && !p.cancelledAt).sort((a, b) => b.paidAt.localeCompare(a.paidAt)).slice(0, 15)
 
@@ -25,7 +27,7 @@ export function InvoicesPage() {
     <>
       <PageHeader
         title="Facturación"
-        subtitle={<span className="inline-flex flex-wrap items-center gap-2">Facturas electrónicas (CFDI 4.0) en modo demostración <DemoBadge /></span>}
+        subtitle={<>Facturas electrónicas (CFDI 4.0) en modo demostración <DemoBadge /></>}
         actions={
           <>
             <Button icon="factura" onClick={() => setPicker(true)}>Facturar un pago</Button>
@@ -57,14 +59,14 @@ export function InvoicesPage() {
         ) : (
           <ul className="divide-y divide-line">
             {list.map((inv) => (
-              <li key={inv.id} className="flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-between">
+              <li key={inv.id} className="flex flex-col gap-2 py-3 medio:flex-row medio:items-center medio:justify-between">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-heading">
                     {inv.serie}-{inv.folio} · {formatMoney(inv.total)}
                     {inv.status === 'vigente' ? <Badge tone="exito">Vigente</Badge> : <Badge tone="peligro">Cancelada</Badge>}
                   </p>
                   <p className="text-sm text-muted">{inv.receptorNombre} · {inv.receptorRfc} · {formatDateTime(inv.fecha)}</p>
-                  <p className="text-xs break-all text-muted">UUID {inv.uuid} · Alumno: {studentName(db.students.find((s) => s.id === inv.studentId))}</p>
+                  <p className="text-xs wrap-anywhere text-muted">UUID {inv.uuid} · Alumno: {studentName(db.students.find((s) => s.id === inv.studentId))}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   <InvoiceActions invoice={inv} />
@@ -76,8 +78,8 @@ export function InvoicesPage() {
         )}
       </Card>
 
-      <Modal open={!!payment} onClose={() => setParams({})} title="Emitir factura (demo)">
-        {payment && <EmitForm payment={payment} onDone={() => setParams({})} />}
+      <Modal open={!!payment} onClose={() => setParams({}, { replace: true })} title="Emitir factura (demo)">
+        {payment && <EmitForm payment={payment} onDone={() => setParams({}, { replace: true })} />}
       </Modal>
       <Modal open={picker} onClose={() => setPicker(false)} title="Elige el pago a facturar">
         {uninvoiced.length === 0 ? (
@@ -90,7 +92,7 @@ export function InvoicesPage() {
                   <p className="font-semibold text-heading">{studentName(db.students.find((s) => s.id === p.studentId))}</p>
                   <p className="text-xs text-muted">{db.charges.find((c) => c.id === p.chargeId)?.description} · {formatDate(p.paidAt)} · {formaDePago(p)}</p>
                 </div>
-                <Button variant="secundario" onClick={() => { setPicker(false); setParams({ pago: p.id }) }}>{formatMoney(p.amount)}</Button>
+                <Button variant="secundario" onClick={() => setParams({ pago: p.id }, { replace: true })} aria-label={`Facturar ${formatMoney(p.amount)}`}>Facturar {formatMoney(p.amount)}</Button>
               </li>
             ))}
           </ul>

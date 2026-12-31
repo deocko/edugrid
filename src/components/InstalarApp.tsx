@@ -11,6 +11,17 @@ const suscribirMovil = (fn: () => void) => {
 }
 const esMovil = () => window.matchMedia(CONSULTA_MOVIL).matches
 
+/** Mensaje 113: el alto real de la burbuja (cambia con el texto y el tamaño de letra), para que el botón del chat quede encima. */
+const medirAlto = (el: HTMLElement) => {
+  const raiz = document.documentElement.style
+  const o = new ResizeObserver(() => raiz.setProperty('--burbuja-alto', `${el.offsetHeight}px`))
+  o.observe(el)
+  return () => {
+    o.disconnect()
+    raiz.removeProperty('--burbuja-alto')
+  }
+}
+
 /**
  * Mensaje 25: burbuja «Instala EDUGRID en tu celular». Va dentro del shell con sesión (cualquier perfil),
  * solo en móvil, si la app no está instalada y si no la cerraron en los últimos 7 días.
@@ -51,6 +62,7 @@ export function InstalarApp() {
 
   return (
     <section
+      ref={medirAlto}
       role="dialog"
       aria-labelledby={tituloId}
       data-instalar-app={evento ? 'evento' : ios ? 'ios' : 'manual'}
@@ -78,7 +90,7 @@ export function InstalarApp() {
           type="button"
           onClick={() => cerrar()}
           aria-label="Cerrar: no mostrar en 7 días"
-          className="-mt-1 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-bg hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="-mt-1 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-bg hover:text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trazo"
         >
           <X size={20} aria-hidden />
         </button>
@@ -89,7 +101,7 @@ export function InstalarApp() {
           onClick={() => void tocarInstalar()}
           disabled={instalando}
           aria-label="Instalar EDUGRID"
-          className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+          className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trazo disabled:opacity-60"
         >
           {instalando ? 'Abriendo…' : 'Instalar'}
         </button>

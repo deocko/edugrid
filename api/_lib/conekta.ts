@@ -6,7 +6,7 @@
  *     de EDUGRID_CLAVE_CIFRADO, que solo vive en las variables del servidor. Se guarda en «conekta_escuela»
  *     (school_id + RLS) y NUNCA vuelve al navegador: la API devuelve solo estado, modo, la llave pública y
  *     los últimos 4 de la privada. Al guardarlas se prueban solas, se registra el aviso de pagos (webhook)
- *     y la escuela deja el modo demo.
+ *     y las familias ya ven el pago en línea.
  *   - Cuenta de EDUGRID (cobro de la suscripción a las escuelas, Mensaje 19): el administrador de la
  *     plataforma (EDUGRID_ADMINS_PLATAFORMA) puede guardar llaves en «conekta_plataforma». Si hay llaves
  *     guardadas, mandan; si no, CONEKTA_PRIVATE_KEY y VITE_CONEKTA_PUBLIC_KEY. Aquí solo se configuran.
@@ -250,7 +250,7 @@ export async function estadoEscuela(db: Ejecutor, escuela: string): Promise<Cone
   return g ? g.estado : SIN_CONFIGURAR
 }
 
-/** POST conekta-guardar — guarda (o cambia) las dos llaves, las prueba y, si conectan, deja el modo demo. */
+/** POST conekta-guardar — guarda (o cambia) las dos llaves, las prueba y, si conectan, enciende el pago en línea. */
 export async function guardarEscuela(db: Ejecutor, escuela: string, cuerpo: Record<string, unknown>, ctx: ContextoConekta): Promise<ConektaEstado> {
   const { publica, privada } = leerLlaves(cuerpo)
   const privadaCifrada = cifrar(privada, ctx.variables)
@@ -273,7 +273,7 @@ export async function probarEscuela(db: Ejecutor, escuela: string, ctx: Contexto
   return estado
 }
 
-/** POST conekta-borrar — borra las llaves: la escuela vuelve al modo demo. */
+/** POST conekta-borrar — borra las llaves: la escuela deja de ofrecer el pago en línea. */
 export async function borrarEscuela(db: Ejecutor, escuela: string, ahora: Date): Promise<ConektaEstado> {
   await enEscuela(db, escuela, [ESCUELA.borrar(escuela), publicarEnEscuela(escuela, null, ahora)])
   return SIN_CONFIGURAR
@@ -356,6 +356,14 @@ export async function borrarPlataforma(db: Ejecutor, v: Record<string, string | 
 
 // ───────────────────────── Cobro en línea con la cuenta de la escuela ─────────────────────────
 
+/** Mensaje 114: en producción, las llaves de prueba de Conekta no cobran dinero, así que no aplican pagos. */
+export const sinCobroReal = (modo: ModoConekta | undefined, v: Record<string, string | undefined>) => v.VERCEL_ENV === 'production' && modo === 'pruebas'
+const exigirCobroReal = (modo: ModoConekta | undefined, v: Record<string, string | undefined>) => {
+  if (sinCobroReal(modo, v)) throw new ErrorCuenta(409, 'La escuela todavía no activa el pago en línea. Paga con depósito o en la escuela.')
+}
+/** Conekta dice en cada orden si es de verdad (`livemode`). */
+const modoDeOrden = (o: Record<string, unknown>): ModoConekta => (o.livemode === false ? 'pruebas' : o.livemode === true ? 'real' : 'desconocido')
+
 type MetodoEnLinea = 'tarjeta' | 'spei' | 'oxxo'
 const esMetodo = (v: unknown): v is MetodoEnLinea => v === 'tarjeta' || v === 'spei' || v === 'oxxo'
 
@@ -389,6 +397,7 @@ export async function crearOrden(db: Ejecutor, q: QuienCobra, cuerpo: Record<str
   const metodo = cuerpo.metodo
   const datos = await leerTodo(db, q.escuela)
   if (!conektaConectada(datos.meta)) throw new ErrorCuenta(409, 'La escuela no tiene conectada su cuenta de Conekta.')
+  exigirCobroReal(datos.meta.conekta?.modo, ctx.variables)
   const cargo = datos.charges.find((c) => c.id === cuerpo.cargoId)
   if (!cargo || !puedePagarAlumno(datos, q, cargo.studentId)) throw new ErrorCuenta(404, 'No se encontró el cargo.')
   const saldo = chargeView(datos, cargo, hoyEnMexico(ctx.ahora)).balance
@@ -420,6 +429,7 @@ export async function crearOrden(db: Ejecutor, q: QuienCobra, cuerpo: Record<str
   if (r.estado === 401) throw new ErrorCuenta(502, 'Las llaves de Conekta de la escuela ya no son válidas. Avísale a la escuela.')
   if (r.estado < 200 || r.estado >= 300) throw new ErrorCuenta(502, 'Conekta no aceptó el pago. Prueba con otra forma de pago.')
   const o = r.cuerpo
+  exigirCobroReal(modoDeOrden(o), ctx.variables)
   const id = String(o.id ?? '')
   const pm = objeto(objeto((objeto(o.charges).data as unknown[] | undefined)?.[0]).payment_method)
   return {
@@ -435,6 +445,7 @@ export async function crearOrden(db: Ejecutor, q: QuienCobra, cuerpo: Record<str
 
 /** Consulta la orden en Conekta y, si ya está pagada, registra el pago (una sola vez) y emite su recibo. */
 async function aplicarOrden(db: Ejecutor, q: QuienCobra, ordenId: string, ctx: ContextoConekta & { cobro: ContextoCobro }) {
+  if (q.rol === 'docente') throw new ErrorCuenta(403, 'Los pagos los consultan la escuela, la familia o el alumno.')
   if (!/^ord_[\w-]{4,80}$/.test(ordenId)) throw new ErrorCuenta(400, 'Orden de Conekta inválida.')
   const privada = await llaveDeEscuela(db, q.escuela, ctx.variables)
   let r: RespuestaConekta
@@ -451,6 +462,8 @@ async function aplicarOrden(db: Ejecutor, q: QuienCobra, ordenId: string, ctx: C
   if (meta.escuela !== q.escuela) throw new ErrorCuenta(404, 'Esa orden no es de esta escuela.')
   if (o.payment_status !== 'paid') return { estado: o.payment_status === 'expired' || o.payment_status === 'canceled' ? ('rechazado' as const) : ('pendiente' as const) }
   const datos = await leerTodo(db, q.escuela)
+  exigirCobroReal(datos.meta.conekta?.modo, ctx.variables)
+  exigirCobroReal(modoDeOrden(o), ctx.variables)
   const cargo = datos.charges.find((c) => c.id === meta.cargoId)
   if (!cargo) throw new ErrorCuenta(404, 'El cargo de esa orden ya no existe.')
   if (q.rol === 'familia' || q.rol === 'alumno') if (!puedePagarAlumno(datos, q, cargo.studentId)) throw new ErrorCuenta(403, 'Esa orden no es de tus alumnos.')
@@ -472,7 +485,7 @@ async function aplicarOrden(db: Ejecutor, q: QuienCobra, ordenId: string, ctx: C
   await enEscuela(db, q.escuela, [
     { text: `insert into "payments" (school_id, id, data) values ($1, $2, $3::jsonb) on conflict (school_id, id) do nothing`, params: [q.escuela, pagoId, JSON.stringify(pago)] },
   ])
-  const recibo = await emitirRecibo(db, { ...q, rol: q.rol === 'docente' ? 'admin' : q.rol }, pagoId, ctx.cobro)
+  const recibo = await emitirRecibo(db, q, pagoId, ctx.cobro)
   return { estado: 'pagado' as const, pago, recibo }
 }
 

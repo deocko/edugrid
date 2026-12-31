@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Icon } from '../../components/Icon'
-import { Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
+import { Icon, IconoGigante } from '../../components/Icon'
+import { FilaEnlace } from '../../components/FilaEnlace'
+import { Avatar, Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
 import type { MetodoCobro, Payment, PaymentReceipt, PaymentReview, Student } from '../../data/types'
 import { BRAND_LABEL, formatExpiry, isExpired } from '../../lib/cards'
@@ -9,10 +10,11 @@ import { bankOf, formatClabe } from '../../lib/banco'
 import { alumnoPuedePagar, conektaConectada, formatoOxxo, METODO_COBRO_LABEL, metodosDisponibles } from '../../lib/cobro'
 import { formatoTamano, prepararComprobante, useCobro, type Comprobante } from '../../lib/cobroCliente'
 import { ahoraReal, formatDate, formatMoney, hoyReal, todayISO, uid } from '../../lib/format'
-import { studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
+import { combinedBalance, studentBalance, studentCharges, type ChargeView } from '../../lib/finance'
+import { avatarOf } from '../../lib/profile'
+import { rubroDeHijo } from '../../lib/rubros'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { pasarelaDeEscuela, type PasarelaCobro, type ResultadoCobro } from '../../cobro/pasarela'
-import { hayServidor } from '../../data/cuenta'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 
@@ -26,12 +28,20 @@ function listaMetodos(metodos: MetodoCobro[]): string {
   return partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} o ${partes.at(-1)}`
 }
 
+/** Para la tarjeta principal, en dos renglones de celular: «Paga con tarjeta, SPEI, OXXO, depósito o en la escuela.» */
+function pagaCon(metodos: MetodoCobro[]): string {
+  const t: Partial<Record<MetodoCobro, string>> = { tarjeta: 'tarjeta', spei: 'SPEI', oxxo: 'OXXO', deposito: 'depósito' }
+  const con = metodos.flatMap((m) => t[m] ?? [])
+  const partes = metodos.includes('efectivo') ? [...con, 'en la escuela'] : con
+  return `Paga ${con.length ? 'con ' : ''}${partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} o ${partes.at(-1)}`}.`
+}
+
 type Resultado = { tipo: 'pago'; pago: Payment; recibo: PaymentReceipt | null } | { tipo: 'revision'; review: PaymentReview }
 
-/** Pasarela de la escuela: su cuenta Conekta si ya la conectó; si no, la demo (Mensaje 29). */
+/** Pasarela de la escuela: su cuenta Conekta (Mensaje 29); la de demostración, solo en la demo pública (Mensaje 114). */
 function usePasarela(): PasarelaCobro {
-  const { db, cuenta } = useApp()
-  return pasarelaDeEscuela(db.meta, cuenta?.token, hayServidor())
+  const { esDemo, cuenta } = useApp()
+  return pasarelaDeEscuela(esDemo, cuenta?.token)
 }
 
 /** Orden con tarjeta que se mandó a la página de Conekta: al volver se confirma con el servidor. */
@@ -68,14 +78,14 @@ export function StudentPayments() {
 }
 
 function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno: boolean; puedePagar: boolean }) {
-  const { db, session } = useApp()
+  const { db, session, esDemo } = useApp()
   // E3: con la vista abierta (y con el diálogo de pago abierto) se vuelven a pedir los datos al abrir, cada 10 s
   // y al regresar a la pestaña: un depósito aprobado o rechazado, o un cambio en las formas de pago, se ve sin recargar.
   useDatosAlDia()
   const [paying, setPaying] = useState<{ charge: ChargeView; metodo?: MetodoCobro } | null>(null)
   const [hecho, setHecho] = useState<Resultado | null>(null)
   const [vuelta, setVuelta] = useState<'' | 'revisando' | 'pendiente' | 'fallo'>('')
-  const metodos = metodosDisponibles(db.meta)
+  const metodos = metodosDisponibles(db.meta, esDemo)
   const pasarela = usePasarela()
   const aplicarVuelta = useAplicarPago()
   const [params, setParams] = useSearchParams()
@@ -113,11 +123,13 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
   const recibos = db.paymentReceipts.filter((r) => ids.has(r.studentId)).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
   const subtitulo = esAlumno
     ? puedePagar
-      ? `Tus cargos. Puedes pagar ${listaMetodos(metodos.filter((m) => m !== 'tarjeta'))}.`
-      : 'Tus cargos y tu estado de cuenta. Los pagos los hace tu familia.'
+      ? pagaCon(metodos.filter((m) => m !== 'tarjeta'))
+      : 'Tus cargos. Los pagos los hace tu familia.'
     : metodos.length
-      ? `Consulta lo que falta y paga ${listaMetodos(metodos)}.`
+      ? pagaCon(metodos)
       : 'Consulta lo que falta. Para pagar, acude a la escuela.'
+
+  const total = combinedBalance(db, kids.map((k) => k.id))
 
   const charge = (c: ChargeView, metodo?: MetodoCobro) => {
     setHecho(null)
@@ -154,22 +166,22 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
         </div>
       )}
       {!esAlumno && metodos.includes('tarjeta') && !hasCards && pasarela.demo && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint rounded-2xl border p-4 shadow-sm">
+        <div data-extra="" className="mb-4 flex flex-wrap items-center justify-between gap-3 card-tint sombra-tarjeta rounded-[1.75rem] border p-4 sm:px-6">
           <p className="text-sm text-ink">Guarda una tarjeta para pagar desde aquí en un paso.</p>
           <LinkButton to="/familia/tarjetas" icon="tarjeta">Agregar tarjeta</LinkButton>
         </div>
       )}
       {reminders.length > 0 && (
-        <Card title="Recordatorios de la escuela" className="mb-4">
+        <div data-extra=""><Card title="Recordatorios de la escuela" className="mb-4">
           <ul className="divide-y divide-line" data-recordatorios>
             {reminders.map((r) => (
-              <li key={r.id} className="py-2 text-sm">
+              <li key={r.id}><FilaEnlace to={`/pagos/estado/${r.studentId}`} className="text-sm" abre="Estado de cuenta">
                 <p className="text-heading">{r.message}</p>
                 <p className="text-xs text-muted">{formatDate(r.createdAt)}{r.auto ? ' · Automático' : ''}{r.email?.estado === 'enviado' ? ' · Enviado por correo' : ''}</p>
-              </li>
+              </FilaEnlace></li>
             ))}
           </ul>
-        </Card>
+        </Card></div>
       )}
       {revisiones.length > 0 && (
         <Card title="Depósitos enviados" className="mb-4">
@@ -198,51 +210,66 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
         </Card>
       )}
       {kids.length === 0 && <EmptyState icon="pagos" title="No hay alumnado vinculado">{esAlumno ? 'Pide a la escuela que revise tu ficha.' : 'Pide a la escuela que vincule a tus hijas e hijos con tu cuenta para ver sus pagos.'}</EmptyState>}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {kids.map((k) => {
+      {/* Mensaje 101: la suma de todas las hijas e hijos. Con una sola persona sería la misma cifra de su tarjeta. */}
+      {kids.length > 1 && (
+        <section className="rubro-inicio solido sombra-tarjeta mb-4 flex items-end gap-2 overflow-hidden rounded-[1.75rem] p-5 sm:p-6">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg leading-snug font-extrabold tracking-tight text-heading">Por pagar</h2>
+            <p className="text-[2rem] leading-tight font-extrabold tracking-tight tabular-nums text-heading sm:text-5xl" data-total-por-pagar>{formatMoney(total.balance)}</p>
+            <p className="mt-1 text-sm text-muted">{total.balance > 0 ? 'Suma de lo pendiente de tus hijas e hijos.' : 'No hay nada pendiente de tus hijas e hijos.'}</p>
+          </div>
+          <IconoGigante name="cartera" size={112} className="-mr-10 -mb-9 size-24 sm:-mr-8 sm:size-32" />
+        </section>
+      )}
+      <div className="grid gap-4 medio:grid-cols-2">
+        {kids.map((k, indice) => {
           const bal = studentBalance(db, k.id)
           const pending = studentCharges(db, k.id).filter((c) => c.balance > 0)
           return (
-            <Card key={k.id} title={studentName(k)} action={<span className="text-sm text-muted">{groupLabel(db, k.groupId)}</span>}>
-              <p className="text-sm text-muted">Por pagar</p>
-              <p className={`text-2xl font-extrabold ${bal.overdue ? 'text-danger' : 'text-heading'}`}>{formatMoney(bal.balance)}</p>
-              {pending.length === 0 ? (
-                <p className="mt-3 text-sm font-semibold text-success">Estás al corriente. ¡Gracias!</p>
-              ) : (
-                <ul className="mt-3 divide-y divide-line">
+            <section key={k.id} className={`${kids.length > 1 ? rubroDeHijo(indice) : ''} mosaico sombra-tarjeta flex flex-col`} data-tarjeta-contenido>
+              <div className="banda">
+                <div className="flex items-center gap-3">
+                  <Avatar name={`${k.firstName} ${k.lastName}`} src={avatarOf(k)} size={52} />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading">{studentName(k)}</h2>
+                    <p className="text-sm text-muted">{groupLabel(db, k.groupId)}</p>
+                  </div>
+                </div>
+                <p className="mt-3 text-sm text-muted">Por pagar</p>
+                <p data-por-pagar-de={k.id} className="text-3xl leading-tight font-extrabold tracking-tight tabular-nums text-heading">{formatMoney(bal.balance)}</p>
+                {pending.length === 0 && <p className="mt-1 text-sm font-bold text-heading">Estás al corriente. ¡Gracias!</p>}
+              </div>
+              {pending.length > 0 && (
+                <ul className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
                   {pending.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm" data-cargo={c.id}>
-                      <div className="min-w-0">
-                        <p className="font-semibold text-heading">{c.description}</p>
-                        <p className="text-xs text-muted">Vence {formatDate(c.dueDate)}{c.paid > 0 ? ` · pagado ${formatMoney(c.paid)} de ${formatMoney(c.amount)}` : ''}</p>
+                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[1.25rem] bg-surface p-3.5 sencillo:text-base" data-cargo={c.id}>
+                      <div className="min-w-0 flex-1 basis-40">
+                        <p className="leading-snug font-bold text-heading">{c.description}</p>
+                        <p className="mt-0.5 text-xs text-muted">Vence {formatDate(c.dueDate)}{c.paid > 0 ? ` · pagado ${formatMoney(c.paid)} de ${formatMoney(c.amount)}` : ''}</p>
+                        <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold tabular-nums text-heading">{formatMoney(c.balance)}</span>
+                          {enRevision.has(c.id) && <Badge tone="info">En revisión</Badge>}
+                          {c.paid > 0 && <Badge tone="aviso">Pago parcial</Badge>}
+                          {!enRevision.has(c.id) && c.status === 'vencido' && <Badge tone="peligro">Vencido</Badge>}
+                          {!enRevision.has(c.id) && c.paid === 0 && c.status !== 'vencido' && <Badge tone="neutro">Por vencer</Badge>}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <p className="font-semibold text-heading">{formatMoney(c.balance)}</p>
-                          <span className="inline-flex flex-wrap justify-end gap-1">
-                            {enRevision.has(c.id) && <Badge tone="info">En revisión</Badge>}
-                            {c.paid > 0 && <Badge tone="aviso">Pago parcial</Badge>}
-                            {!enRevision.has(c.id) && c.status === 'vencido' && <Badge tone="peligro">Vencido</Badge>}
-                            {!enRevision.has(c.id) && c.paid === 0 && c.status !== 'vencido' && <Badge tone="neutro">Por vencer</Badge>}
-                          </span>
-                        </div>
-                        {/* «Pagar» siempre está para la familia: si falta algo, el diálogo explica qué. El alumno solo si la escuela lo permite. */}
-                        {puedePagar && (
-                          <Button icon="pagos" onClick={() => charge(c)} aria-label={`Pagar ${c.description} de ${k.firstName}`}>
-                            Pagar
-                          </Button>
-                        )}
-                      </div>
+                      {/* «Pagar» siempre está para la familia: si falta algo, el diálogo explica qué. El alumno solo si la escuela lo permite. */}
+                      {puedePagar && (
+                        <Button icon="pagos" className="min-h-12" onClick={() => charge(c)} aria-label={`Pagar ${c.description} de ${k.firstName}`}>
+                          Pagar
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
-              <LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="mt-4" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton>
-            </Card>
+              <div className="mt-auto px-2 pb-2 sm:px-3 sm:pb-3" data-extra=""><LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="min-h-12 w-full rounded-[1.25rem]!" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton></div>
+            </section>
           )
         })}
       </div>
-      <Card title="Recibos" className="mt-4">
+      <div data-extra=""><Card title="Recibos" className="mt-4">
         {recibos.length === 0 ? (
           <p className="text-sm text-muted">Aquí aparece el recibo de cada pago, en cuanto se registra.</p>
         ) : (
@@ -251,21 +278,20 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
               const s = db.students.find((x) => x.id === r.studentId)
               const c = db.charges.find((x) => x.id === r.chargeId)
               return (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-recibo={r.folio}>
+                <li key={r.id} data-recibo={r.folio}><FilaEnlace to={`/pagos/recibo/${r.id}`} className="text-sm" abre="Recibo"><div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-heading">{r.folio} · {formatMoney(r.amount)}</p>
                     <p className="text-xs text-muted">{formatDate(r.paidAt)} · {s ? s.firstName : ''} · {c?.description ?? ''}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     {r.status === 'cancelado' ? <Badge tone="peligro">Cancelado</Badge> : <Badge tone="exito">Vigente</Badge>}
-                    <LinkButton to={`/pagos/recibo/${r.id}`} variant="secundario" icon="factura">Ver recibo</LinkButton>
                   </div>
-                </li>
+                </div></FilaEnlace></li>
               )
             })}
           </ul>
         )}
-      </Card>
+      </Card></div>
       <Modal open={!!paying} onClose={() => setPaying(null)} title="Pagar">
         {paying && <PayDialog charge={paying.charge} inicial={paying.metodo} esAlumno={esAlumno} onDone={(r) => { setPaying(null); setHecho(r) }} />}
       </Modal>
@@ -275,8 +301,8 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
 
 /** Diálogo de pago con las formas de pago que la escuela tiene activas. */
 function PayDialog({ charge, inicial, esAlumno, onDone }: { charge: ChargeView; inicial?: MetodoCobro; esAlumno: boolean; onDone: (r: Resultado) => void }) {
-  const { db } = useApp()
-  const metodos = metodosDisponibles(db.meta)
+  const { db, esDemo } = useApp()
+  const metodos = metodosDisponibles(db.meta, esDemo)
   const [metodo, setMetodo] = useState<MetodoCobro | null>(inicial && metodos.includes(inicial) ? inicial : (metodos[0] ?? null))
   const [habiaBanco] = useState(!!bankOf(db.meta))
   const banco = bankOf(db.meta)
@@ -611,9 +637,10 @@ function PayAtOxxo({ charge, monto, error, onDone }: PanelProps) {
 }
 
 function PayByDeposit({ charge, monto, error, onDone }: PanelProps) {
-  const { db, session, act } = useApp()
+  const { db, session, act, esDemo } = useApp()
   const { subirComprobante } = useCobro()
   const bank = bankOf(db.meta)!
+  const matricula = db.students.find((s) => s.id === charge.studentId)?.enrollmentId
   const [folio, setFolio] = useState('')
   const [archivo, setArchivo] = useState<Comprobante | null>(null)
   const [aviso, setAviso] = useState('')
@@ -661,6 +688,8 @@ function PayByDeposit({ charge, monto, error, onDone }: PanelProps) {
         <CopyRow label="Banco" value={bank.banco} />
         <CopyRow label="CLABE" value={bank.clabe} shown={formatClabe(bank.clabe)} mono />
         <CopyRow label="Beneficiario" value={bank.beneficiario} />
+        {!esDemo && bank.referencia && <CopyRow label="Concepto" value={bank.referencia} />}
+        {!esDemo && matricula && <CopyRow label="Matrícula" value={matricula} />}
       </dl>
       <label className="block text-sm font-semibold text-heading">
         Folio u operación del depósito

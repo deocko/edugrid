@@ -81,7 +81,7 @@ const correo: AdaptadorCorreo = { nombre: 'Buzón de prueba', demo: false, envia
 const entorno: Entorno = {
   ejecutor: () => ejecutor,
   semilla: () => semilla,
-  variables: { CONEKTA_PRIVATE_KEY: 'key_test_PRIVm45inventada0001', VITE_CONEKTA_PUBLIC_KEY: 'key_test_PUBm45inventada0001', EDUGRID_SIMULAR_PRUEBA: 'si' },
+  variables: { EDUGRID_DEMO_ESCRITURA: 'si', CONEKTA_PRIVATE_KEY: 'key_test_PRIVm45inventada0001', VITE_CONEKTA_PUBLIC_KEY: 'key_test_PUBm45inventada0001', EDUGRID_SIMULAR_PRUEBA: 'si' },
   ahora: () => new Date(reloj),
   correo,
   conekta: conektaSimulado(),

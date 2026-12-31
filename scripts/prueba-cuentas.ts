@@ -10,6 +10,7 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { hashContrasena, verificarContrasena } from '../api/_lib/cuentas'
 import { NOMBRES_TABLAS } from '../api/_lib/tablas'
+import { enEscuela } from '../api/_lib/servicio'
 import { TODAS_LAS_TABLAS } from '../src/data/escuelaNueva'
 import type { Database } from '../src/data/types'
 import type { InvitacionAdmin, InvitacionPublica, ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos'
@@ -23,7 +24,7 @@ const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Databa
 const pg = new PGlite()
 const ejecutor = ejecutorPglite(pg)
 let reloj = Date.parse('2026-11-25T10:00:00Z')
-const variables: Record<string, string | undefined> = { EDUGRID_SIMULAR_PRUEBA: 'si' }
+const variables: Record<string, string | undefined> = { EDUGRID_DEMO_ESCRITURA: 'si', EDUGRID_SIMULAR_PRUEBA: 'si' }
 const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables, ahora: () => new Date(reloj) }
 const BASE = 'https://edugrid.test/api'
 let pasos = 0
@@ -178,7 +179,8 @@ assert.equal(r.body.mensaje, 'Si el correo existe, recibirás una liga para rest
 assert.equal(r.body.ligas, undefined)
 assert.equal(r.body.demo, true)
 assert.ok(!JSON.stringify(r.body).includes('restablecer/'))
-assert.ok(avisos.some((x) => x.includes('Modo demo') && x.includes('dir@faro.demo')), 'el modo demo queda registrado en el log')
+assert.ok(avisos.some((x) => x.includes('Modo demo')), 'el modo demo queda registrado en el log')
+assert.ok(!avisos.some((x) => x.includes('dir@faro.demo')), 'sin el correo de la persona (Mensaje 115)')
 assert.ok(!avisos.some((x) => x.includes('/#/')), 'el log no guarda ligas')
 entorno.correo = buzonPrueba
 r = await cuenta('recuperar', { correo: 'dir@faro.demo' })
@@ -200,8 +202,8 @@ reloj += 61 * 60_000
 await cuenta('recuperar', { correo: 'dir@faro.demo' })
 const tokVence = ultimoToken('dir@faro.demo', 'restablecer')
 reloj += 61 * 60_000
-assert.equal((await cuenta('restablecer', { token: tokVence, contrasena: 'Otra-Mas-2026' })).status, 410) // vence en 1 hora
-ok('recuperar contraseña: la liga llega solo por correo, sirve una vez y vence en 1 hora; la pantalla no revela si el correo existe')
+assert.equal((await cuenta('restablecer', { token: tokVence, contrasena: 'Otra-Mas-2026' })).status, 410) // vence a los 30 minutos (Mensaje 65)
+ok('recuperar contraseña: la liga llega solo por correo, sirve una vez y vence a los 30 minutos; la pantalla no revela si el correo existe')
 
 // 6b. Resend: la llave sale de RESEND_API_KEY; sin llave, modo demo
 assert.equal(correoDe({}).demo, true)
@@ -320,6 +322,16 @@ reloj += 86_400_000
 const vencida = await entrarA()
 const adminA = vencida.token
 assert.equal(vencida.escuela.pruebaVencida, true)
+// Mensaje 54: una escuela nueva tiene prueba de campus; al terminar las dos pruebas sin pagar, la gestión queda
+// cerrada (las tablas de gestión llegan vacías y no se escribe nada) y el campus se consulta en solo lectura.
+assert.equal(vencida.escuela.campus?.estado, 'vencida')
+assert.equal(vencida.escuela.producto, 'campus')
+const datosVencida = await datos(adminA)
+assert.equal(datosVencida.status, 200)
+assert.equal((datosVencida.body as unknown as Database).payments.length, 0)
+assert.equal((await datos(adminA, { op: 'insert', tabla: 'students', filas: [{ id: 'st-vencida', firstName: 'X' }] })).status, 403)
+// Una escuela de antes del Mensaje 54 (sin prueba de campus registrada) sigue cerrada por completo (402).
+await enEscuela(ejecutor, a.escuela.id, [{ text: `update "suscripcion_estado" set campus_prueba_fin = null where school_id = $1`, params: [a.escuela.id] }])
 assert.equal((await datos(adminA)).status, 402)
 r = await cuenta('prueba', { accion: 'reiniciar' }, adminA)
 assert.equal((r.body as unknown as SesionPublica).escuela.diasRestantes, 30)
@@ -366,13 +378,13 @@ assert.equal((await cuenta('escuela', undefined, undefined, `?subdominio=${sanAn
 r = await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Secreta-2026', subdominio: 'san-angel' })
 assert.equal((r.body.sesion as SesionPublica).escuela.id, sanAngel.escuela.id)
 r = await cuenta('iniciar', { correo: 'dir@faro.demo', contrasena: 'Igual-En-Ambas-1', subdominio: 'san-angel' })
-assert.deepEqual([r.status, r.body.error], [401, 'Ese correo no tiene cuenta en esta escuela.'])
+assert.deepEqual([r.status, r.body.error], [401, 'El correo o la contraseña no son correctos para esta escuela.'])
 r = await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Mala-Contra-1', subdominio: 'san-angel' })
-assert.deepEqual([r.status, r.body.error], [401, 'El correo o la contraseña no son correctos.'])
+assert.deepEqual([r.status, r.body.error], [401, 'El correo o la contraseña no son correctos para esta escuela.'], 'mismo texto que con un correo ajeno: no revela quién tiene cuenta (Mensaje 107)')
 assert.equal((await cuenta('iniciar', { correo: 'dir@sanangel.example.com', contrasena: 'Secreta-2026', subdominio: 'no-existe-x' })).status, 404)
 r = await cuenta('iniciar', { correo: 'dir@faro.demo', contrasena: 'Igual-En-Ambas-1' })
 assert.equal((r.body.elegir as unknown[]).length, 2, 'sin subdominio el login genérico sigue preguntando la escuela')
-ok('la dirección resuelve la escuela solo por subdominio y trae su marca (logo y colores); el login queda fijado a ella («Ese correo no tiene cuenta en esta escuela.») y sin subdominio sigue como antes')
+ok('la dirección resuelve la escuela solo por subdominio y trae su marca (logo y colores); el login queda fijado a ella (mismo texto con un correo ajeno que con una contraseña mala) y sin subdominio sigue como antes')
 
 r = await cuenta('subdominio', { subdominio: 'san-angel-2' }, sanAngel.token)
 assert.deepEqual([r.status, r.body.error, r.body.sugerencia], [409, 'Ese subdominio ya está en uso, elige otro.', 'san-angel-3'])
@@ -403,7 +415,7 @@ for (const [id, min] of [['demo', 1], ['colegio-prueba-subdominio-a1b2c3', 2], [
 // Ni las llaves de Conekta ni la columna del proveedor de terminal (Mensaje 29): la 11.
 // Las del campus virtual (Mensaje 47) ya las creó la 1 en esta base; la 18 les pone RLS e índices sin fallar.
 await ej2.consulta('drop table "payment_receipts", "payment_reviews", "staff_roles", "role_assignments", "carreras"')
-assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+assert.deepEqual(await migrar(ej2), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27]) // la 21 no existe: el cotizador (PR #62) quedó en la 27
 assert.equal((await ej2.consulta(`select count(*)::int as n from pg_class where relname in ('payment_receipts', 'payment_reviews', 'adjuntos', 'staff_roles', 'role_assignments', 'respaldo_config', 'respaldos', 'carreras', 'push_subscriptions', 'conekta_escuela', 'conekta_plataforma', 'monitoreo_escuelas', 'cursos', 'materiales_curso') and relrowsecurity and relforcerowsecurity`))[0]?.n, 14)
 // La columna del proveedor de terminal sale sola del pago guardado (generada, opcional).
 await ej2.consulta(`insert into "payments" (school_id, id, data) values ('demo', 'pg-m29', '{"id":"pg-m29","method":"tarjeta","terminalProveedor":"clip"}'::jsonb)`)

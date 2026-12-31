@@ -13,12 +13,16 @@
  * - CopiaPendiente: no hay destino configurado. El respaldo sigue funcionando y queda marcado
  *   «pendiente de configurar»; /api/salud lo muestra como aviso. Nunca se inventan llaves.
  *
+ * Mensaje 66: cifrado opcional AES-256-GCM (EDUGRID_S3_CLAVE_CIFRADO), verificación de cada copia
+ * (se lee de vuelta), retención de copias diarias y semanales, y alertas a la bitácora de la plataforma.
+ * Pasos para configurar R2 y restaurar: docs/RESPALDOS-R2.md.
+ *
  * Cada copia es el MISMO paquete (manifiesto con escuela, fecha, formato y migración vigente +
  * datos + comprobantes) comprimido con gzip, en respaldos/<escuela>/<fecha>_<id>.json.gz.
  * Los comprobantes que algún día pasen a R2/S3 (adjuntos con almacen='r2'/'s3') viajan como hoy en
  * el paquete con su «clave»; este mensaje no los migra.
  */
-import { createHash, createHmac } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
@@ -32,6 +36,8 @@ export interface CopiaExterna {
   /** Para mostrar: «Cloudflare R2 / S3 (bucket)», «Carpeta del servidor» o «Pendiente de configurar». */
   readonly nombre: string
   readonly configurada: boolean
+  /** Mensaje 66: el paquete se guarda cifrado (AES-256-GCM con EDUGRID_S3_CLAVE_CIFRADO). */
+  readonly cifrada?: boolean
   /** Por qué no está configurada (solo en CopiaPendiente). */
   readonly motivo?: string
   guardar(clave: string, cuerpo: Uint8Array): Promise<void>
@@ -44,10 +50,27 @@ export interface CopiaExterna {
 
 export class CopiaNoDisponible extends Error {}
 
-// ───────────── Retención ─────────────
+// ───────────── Retención (Mensaje 66) ─────────────
 
-/** Se conservan al menos los últimos 10 paquetes por escuela y todos los de los últimos 30 días. */
-export const RETENCION = { minimo: 10, dias: 30 } as const
+/**
+ * Por escuela se conservan: todo lo de las últimas 24 horas, la copia más nueva de cada uno de los
+ * últimos `diarias` días con copia y la más nueva de cada una de las últimas `semanales` semanas
+ * (lunes a domingo, UTC). Lo demás se borra del almacenamiento externo después de cada copia buena.
+ * Se puede cambiar con EDUGRID_S3_RETENCION_DIARIAS y EDUGRID_S3_RETENCION_SEMANALES.
+ */
+export interface Retencion {
+  diarias: number
+  semanales: number
+}
+export const RETENCION: Retencion = { diarias: 7, semanales: 4 }
+
+export function retencionDe(v: Record<string, string | undefined>): Retencion {
+  const n = (x: string | undefined, porOmision: number) => {
+    const k = Number((x ?? '').trim())
+    return x?.trim() && Number.isInteger(k) && k >= 1 && k <= 365 ? k : porOmision
+  }
+  return { diarias: n(v.EDUGRID_S3_RETENCION_DIARIAS, RETENCION.diarias), semanales: n(v.EDUGRID_S3_RETENCION_SEMANALES, RETENCION.semanales) }
+}
 
 const fechaClave = (iso: string) => iso.replace(/\.\d+Z$/, 'Z').replace(/:/g, '-')
 export const prefijoEscuela = (escuela: string) => `respaldos/${escuela}/`
@@ -58,11 +81,95 @@ export function fechaDeClave(clave: string): Date | null {
   return m ? new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`) : null
 }
 
-/** Claves que la retención borra: las de más de 30 días que no estén entre las 10 más nuevas. */
-export function aDepurar(claves: string[], ahora: Date): string[] {
-  const limite = ahora.getTime() - RETENCION.dias * 86_400_000
+/** Lunes (UTC) de la semana de una fecha, como aaaa-mm-dd. */
+const semanaDe = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7))).toISOString().slice(0, 10)
+
+/** Claves de paquetes que la retención borra (nunca la más nueva ni las de las últimas 24 horas). */
+export function aDepurar(claves: string[], ahora: Date, r: Retencion = RETENCION): string[] {
   const ordenadas = claves.filter((c) => fechaDeClave(c)).sort().reverse()
-  return ordenadas.filter((c, i) => i >= RETENCION.minimo && (fechaDeClave(c)?.getTime() ?? 0) < limite)
+  const quedan = new Set<string>(ordenadas.slice(0, 1))
+  const dias = new Set<string>()
+  const semanas = new Set<string>()
+  for (const c of ordenadas) {
+    const f = fechaDeClave(c)!
+    if (ahora.getTime() - f.getTime() < 86_400_000) quedan.add(c)
+    const dia = f.toISOString().slice(0, 10)
+    if (!dias.has(dia) && dias.size < r.diarias) {
+      dias.add(dia)
+      quedan.add(c)
+    }
+    const semana = semanaDe(f)
+    if (!semanas.has(semana) && semanas.size < r.semanales) {
+      semanas.add(semana)
+      quedan.add(c)
+    }
+  }
+  return ordenadas.filter((c) => !quedan.has(c))
+}
+
+// ───────────── Cifrado (Mensaje 66) ─────────────
+
+/**
+ * Con EDUGRID_S3_CLAVE_CIFRADO (32 caracteres o más) cada paquete se cifra ANTES de salir del
+ * servidor con AES-256-GCM: quien tenga acceso al bucket sin la clave no puede leerlo, y cualquier
+ * cambio al archivo se detecta al descifrar. El objeto lleva la clave del paquete como dato
+ * autenticado, así que un archivo movido a la carpeta de otra escuela tampoco se descifra.
+ * Formato: «EDGC1» + iv (12) + etiqueta (16) + datos cifrados (el gzip del paquete).
+ * Sin la variable el bucket privado (llaves de acceso mínimas) es la protección; /api/salud lo dice.
+ */
+const MAGIA = Buffer.from('EDGC1')
+export const MIN_CLAVE_CIFRADO = 32
+const llaveDe = (secreto: string) => createHash('sha256').update(`edugrid-copia-externa:${secreto}`).digest()
+export const estaCifrado = (b: Uint8Array) => b.length > MAGIA.length + 28 && Buffer.from(b.subarray(0, MAGIA.length)).equals(MAGIA)
+
+export function cifrarCopia(cuerpo: Uint8Array, secreto: string, clave: string): Uint8Array {
+  const iv = randomBytes(12)
+  const c = createCipheriv('aes-256-gcm', llaveDe(secreto), iv)
+  c.setAAD(Buffer.from(clave))
+  const datos = Buffer.concat([c.update(cuerpo), c.final()])
+  return new Uint8Array(Buffer.concat([MAGIA, iv, c.getAuthTag(), datos]))
+}
+
+export function descifrarCopia(cuerpo: Uint8Array, secreto: string, clave: string): Uint8Array {
+  const b = Buffer.from(cuerpo)
+  const d = createDecipheriv('aes-256-gcm', llaveDe(secreto), b.subarray(MAGIA.length, MAGIA.length + 12))
+  d.setAAD(Buffer.from(clave))
+  d.setAuthTag(b.subarray(MAGIA.length + 12, MAGIA.length + 28))
+  try {
+    return new Uint8Array(Buffer.concat([d.update(b.subarray(MAGIA.length + 28)), d.final()]))
+  } catch {
+    throw new CopiaNoDisponible('La copia cifrada no se pudo descifrar: la clave EDUGRID_S3_CLAVE_CIFRADO no corresponde o el archivo fue alterado.')
+  }
+}
+
+/**
+ * Envuelve un destino: cifra los paquetes (.json.gz) al guardar y los descifra al leer. Las copias
+ * viejas sin cifrar se siguen leyendo igual. Los .sha256 de junto van tal cual (son la huella del
+ * paquete sin cifrar, la que compara la restauración).
+ */
+export class CopiaCifrada implements CopiaExterna {
+  readonly configurada = true
+  readonly cifrada = true
+  readonly nombre: string
+  constructor(
+    private readonly base: CopiaExterna,
+    private readonly secreto: string,
+  ) {
+    this.nombre = `${base.nombre} · cifrada`
+  }
+  guardar(clave: string, cuerpo: Uint8Array) {
+    return this.base.guardar(clave, clave.endsWith('.json.gz') ? cifrarCopia(cuerpo, this.secreto, clave) : cuerpo)
+  }
+  listar(prefijo: string) {
+    return this.base.listar(prefijo)
+  }
+  async leer(clave: string) {
+    const b = await this.base.leer(clave)
+    return b && clave.endsWith('.json.gz') && estaCifrado(b) ? descifrarCopia(b, this.secreto, clave) : b
+  }
+  borrar(clave: string) {
+    return this.base.borrar(clave)
+  }
 }
 
 export const comprimir = (paquete: unknown): Uint8Array => gzipSync(Buffer.from(JSON.stringify(paquete)))
@@ -233,10 +340,15 @@ export function copiaExternaDe(v: Record<string, string | undefined>): CopiaExte
     secreto: (v.EDUGRID_S3_SECRET_ACCESS_KEY ?? '').trim(),
   }
   const algunaS3 = Object.entries(s3).some(([k, x]) => k !== 'region' && x)
-  if (s3.endpoint && s3.bucket && s3.llave && s3.secreto) return new CopiaS3(s3)
+  const secretoCifrado = (v.EDUGRID_S3_CLAVE_CIFRADO ?? '').trim()
+  // Mensaje 66: una clave de cifrado corta no se acepta en silencio (la copia quedaría débil): pendiente con motivo.
+  if (secretoCifrado && secretoCifrado.length < MIN_CLAVE_CIFRADO)
+    return new CopiaPendiente(`EDUGRID_S3_CLAVE_CIFRADO debe tener al menos ${MIN_CLAVE_CIFRADO} caracteres (genérala con «openssl rand -base64 48»).`)
+  const conCifrado = (c: CopiaExterna) => (secretoCifrado ? new CopiaCifrada(c, secretoCifrado) : c)
+  if (s3.endpoint && s3.bucket && s3.llave && s3.secreto) return conCifrado(new CopiaS3(s3))
   if (algunaS3) return new CopiaPendiente('Falta completar las variables EDUGRID_S3_* (endpoint, bucket y las dos llaves).')
   const dir = (v.EDUGRID_RESPALDO_DIR ?? '').trim()
-  if (dir && !v.VERCEL) return new CopiaCarpeta(dir)
+  if (dir && !v.VERCEL) return conCifrado(new CopiaCarpeta(dir))
   if (dir) return new CopiaPendiente('En Vercel el disco se borra: la copia externa necesita R2/S3 (variables EDUGRID_S3_*).')
   return new CopiaPendiente('Falta configurar el destino externo (Cloudflare R2 con las variables EDUGRID_S3_*).')
 }

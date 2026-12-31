@@ -5,7 +5,7 @@ const FACE: Record<CardBrand | 'none', string> = {
   visa: 'linear-gradient(135deg, #0b2a6b 0%, #1769d2 55%, #35c5d9 120%)',
   mastercard: 'linear-gradient(135deg, #141414 0%, #2f2f35 60%, #4a3a2a 120%)',
   amex: 'linear-gradient(135deg, #0b4f5c 0%, #0e8fa0 60%, #6fd3c5 130%)',
-  none: 'linear-gradient(135deg, #101d32 0%, #2b3d5c 70%, #4b5b72 130%)',
+  none: 'linear-gradient(135deg, var(--color-navy) 0%, color-mix(in srgb, var(--color-navy) 85%, #ffffff) 100%)',
 }
 
 function BrandMark({ brand }: { brand: CardBrand | null }) {

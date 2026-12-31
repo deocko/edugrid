@@ -18,6 +18,8 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { enEscuela, insertarFilas, leerTodo } from '../api/_lib/servicio'
 import { NOMBRES_TABLAS } from '../api/_lib/tablas'
+import { soloLoSuyo } from '../api/_lib/roles'
+import { filtrarPerfil } from '../api/_lib/perfiles'
 import { filtrarCampus, sinCampus, TABLAS_CAMPUS_PRODUCTO } from '../api/_lib/campus'
 import type { Course, CourseMaterial, Database, Homework, HomeworkSubmission, TableName } from '../src/data/types'
 import type { ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos'
@@ -25,7 +27,7 @@ import type { ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database
 const pg = new PGlite()
 const ejecutor = ejecutorPglite(pg)
-const variables: Record<string, string | undefined> = { EDUGRID_SIMULAR_PRUEBA: 'si' }
+const variables: Record<string, string | undefined> = { EDUGRID_DEMO_ESCRITURA: 'si', EDUGRID_SIMULAR_PRUEBA: 'si' }
 const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables, ahora: () => new Date('2026-12-07T16:00:00Z') }
 const BASE = 'https://edugrid.test/api'
 const log = console.log
@@ -55,8 +57,11 @@ log('Mensaje 51: /api/datos filtrado por producto (solo campus)')
 const registrar = async (nombre: string, correo: string, producto: 'campus' | 'ambos' | 'base') => {
   const r = await cuenta<SesionPublica>('registro', { producto, escuela: { nombre, niveles: ['primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: `Dirección ${nombre}`, correo, contrasena: 'Campus-2026' }, aceptaTerminos: true })
   assert.equal(r.status, 201, JSON.stringify(r.body))
-  assert.equal(r.body.escuela.producto, producto)
-  return r.body
+  // Mensaje 54: estas pruebas son de los derechos sin prueba de campus (como las escuelas de antes del Mensaje 54).
+  await enEscuela(ejecutor, r.body.escuela.id, [{ text: `update "suscripcion_estado" set campus_prueba_fin = null where school_id = $1`, params: [r.body.escuela.id] }])
+  const s = (await cuenta<SesionPublica>('sesion', undefined, r.body.token)).body
+  assert.equal(s.escuela.producto, producto)
+  return s
 }
 const grupo = 'gr-primaria-1A'
 const materia = 's-primaria-1'
@@ -123,6 +128,8 @@ assert.equal((await cuenta('campus-material-archivo', undefined, marta.token, `?
 ok('solo campus: la docente crea curso, video, PDF y tarea; la alumna entrega; la docente califica 9; la familia consulta y no entrega')
 
 // ── 1. GET con solo el campus
+/** Mensaje 115: la dirección no recibe el chat ni la campana de otras personas. */
+const DE_CADA_QUIEN: TableName[] = ['notifications', 'chatThreads', 'chatMessages']
 const VACIAS: TableName[] = ['gradeRecords', 'closures', 'attendance', 'concepts', 'charges', 'payments', 'reminders', 'paymentReceipts', 'paymentReviews', 'cards', 'invoices', 'announcements', 'receipts', 'events', 'notifications', 'checkins', 'studentUpdates', 'chatThreads', 'chatMessages', 'audit', 'schedule', 'rooms']
 const completo = await leerTodo(ejecutor, C.escuela.id)
 for (const t of VACIAS) assert.ok((completo[t] as unknown[]).length > 0, `en la base sí hay ${t}`)
@@ -135,7 +142,9 @@ for (const [quien, s] of [['dirección', C], ['docente', ana], ['alumna', regina
   assert.equal(db.homeworkSubmissions[0]!.score, 9)
   assert.deepEqual(db.courses.map((c) => c.id), [curso.id])
   assert.equal(db.courseMaterials.length, 2)
-  for (const t of ['groups', 'grades', 'subjects', 'teachers', 'assignments', 'students', 'guardians', 'staff'] as const) assert.ok(db[t].length > 0, `${quien}: ${t} (referencia del aula)`)
+  for (const t of ['groups', 'grades', 'subjects', 'teachers', 'assignments', 'students', 'guardians'] as const) assert.ok(db[t].length > 0, `${quien}: ${t} (referencia del aula)`)
+  // El personal es de la pantalla «Usuarios y roles» de la dirección: los demás perfiles no lo reciben (perfiles.ts).
+  assert.equal(db.staff.length > 0, quien === 'dirección', `${quien}: personal`)
   assert.equal(db.meta.bank, undefined, `${quien}: sin datos bancarios`)
   assert.equal(db.meta.cobro, undefined)
   assert.equal(db.meta.cfdiConfig?.rfcEmisor ?? '', '')
@@ -179,9 +188,9 @@ ok(`solo campus POST: ${rechazos.length} cambios de gestión (cargos, asistencia
 // ── 4. ambos y base: exactamente lo mismo que antes.
 for (const s of [A, B]) {
   const db = sinMetricas((await datos(s.token)).body)
-  const esperado = sinMetricas(filtrarCampus(await leerTodo(ejecutor, s.escuela.id), s))
+  const esperado = sinMetricas(soloLoSuyo(filtrarCampus(await leerTodo(ejecutor, s.escuela.id), s), s))
   assert.deepEqual(db, esperado, `${s.escuela.producto}: misma respuesta que antes del Mensaje 51`)
-  for (const t of VACIAS) assert.ok((db[t] as unknown[]).length > 0, `${s.escuela.producto}: ${t} llega`)
+  for (const t of VACIAS) if (!DE_CADA_QUIEN.includes(t)) assert.ok((db[t] as unknown[]).length > 0, `${s.escuela.producto}: ${t} llega`)
   assert.ok(db.homework.some((h) => h.id === tareaGestion.id))
   assert.equal(db.meta.bank?.banco, 'Banco DEMO')
   for (const op of [
@@ -192,8 +201,8 @@ for (const s of [A, B]) {
     assert.equal((await datos(s.token, op)).status, 200, `${s.escuela.producto}: ${JSON.stringify(op).slice(0, 60)}`)
 }
 const anaA = await invitar(A, 'docente', 't-ana', 'ana@m51-ambos.example.com')
-assert.deepEqual(sinMetricas((await datos(anaA.token)).body), sinMetricas(filtrarCampus(await leerTodo(ejecutor, A.escuela.id), anaA)), 'docente de ambos: igual que antes')
-ok('«ambos» y «base»: la dirección y la docente reciben exactamente lo de antes (todas las tablas, banco) y escriben cargos y tareas sin curso como siempre')
+assert.deepEqual(sinMetricas((await datos(anaA.token)).body), sinMetricas(filtrarPerfil(filtrarCampus(await leerTodo(ejecutor, A.escuela.id), anaA), anaA)), 'docente de ambos: lo de su perfil')
+ok('«ambos» y «base»: la dirección recibe exactamente lo de antes (todas las tablas, banco), la docente lo de su perfil, y la dirección escribe cargos y tareas sin curso como siempre')
 
 // ── 5. Demo pública sin sesión: sinCampus, como hoy.
 const publica = (await datos()).body

@@ -9,12 +9,13 @@ const html = readFileSync(new URL('index.html', dist), 'utf8')
 let fallas = 0
 const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) fallas++ }
 
-/** Texto exacto pedido en el Mensaje 56, con la respuesta 2 del Mensaje 57 (ajuste del 12 dic) (la fuente para las dos copias: la visible y la del JSON-LD). */
+/** Texto exacto pedido en el Mensaje 56, con la respuesta 2 del Mensaje 57 (ajuste del 12 dic) y las 1 y 4 del Mensaje 71 (solo campus virtual) (la fuente para las dos copias: la visible y la del JSON-LD). */
 const ESPERADAS = [
-  ['¿Qué es EDUGRID?', 'EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con aula virtual y campus virtual como módulos opcionales.'],
+  ['¿Qué es EDUGRID?', // Mensaje 75: la respuesta es la definición única, palabra por palabra.
+    'EDUGRID es una plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas, de educación inicial a superior.'],
   ['¿Para qué escuelas es EDUGRID?', 'Para escuelas en México, públicas y privadas, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.'],
   ['¿EDUGRID es el mismo proyecto que otros llamados EduGrid?', 'No. EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países.'],
-  ['¿EDUGRID incluye aula virtual?', 'Sí, como módulo opcional: cursos con materiales, tareas y calificaciones, y un campus virtual para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela.'],
+  ['¿EDUGRID incluye campus virtual?', 'Sí, como módulo opcional: el campus virtual reúne cursos con materiales, tareas y calificaciones para que la escuela también exista en línea. Solo entran las personas que la propia escuela da de alta.'],
   ['¿Cómo empiezo a usar EDUGRID en mi escuela?', 'Puedes registrar tu escuela desde esta página y conocer la plataforma con tus propios grupos. La migración de tus datos desde Excel está incluida en la implementación.'],
 ]
 
@@ -24,7 +25,8 @@ const texto = (s) => s.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#x27|#3
 // 1. HTML prerenderizado: la sección, su h2 y cada pregunta como h3 con su respuesta en <p>.
 const inicio = html.indexOf('data-inicio-estatico')
 ok(inicio > 0, 'el inicio sigue prerenderizado')
-const seccion = html.slice(html.indexOf('data-inicio-preguntas'), html.indexOf('</section>', html.indexOf('data-inicio-preguntas')))
+// Mensaje 64: las preguntas terminan donde empieza la tarjeta de contacto (que también lleva h3 + p).
+const seccion = html.slice(html.indexOf('data-inicio-preguntas'), html.indexOf('data-inicio-contacto', html.indexOf('data-inicio-preguntas')))
 ok(html.indexOf('data-inicio-preguntas') > inicio, 'la sección de preguntas está dentro del HTML prerenderizado')
 ok(html.indexOf('data-inicio-preguntas') < html.indexOf('data-pie-publico'), 'la sección va antes del pie de página')
 ok(/<h2 id="inicio-preguntas"[^>]*>Preguntas frecuentes<\/h2>/.test(seccion), 'h2 «Preguntas frecuentes»')

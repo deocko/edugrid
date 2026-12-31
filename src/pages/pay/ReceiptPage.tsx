@@ -64,7 +64,7 @@ export function ReceiptPage() {
     <>
       <PageHeader
         title={`Recibo ${r.folio}`}
-        subtitle={<span className="inline-flex flex-wrap items-center gap-2">{db.meta.school.name}{demo && <DemoBadge />}</span>}
+        subtitle={<>{db.meta.school.name} {demo && <DemoBadge />}</>}
         actions={
           <>
             <Button variant="secundario" icon="descargar" onClick={() => void descargar()} disabled={busy} className="no-print">{busy ? 'Generando…' : 'Descargar PDF'}</Button>
@@ -93,7 +93,7 @@ export function ReceiptPage() {
         </div>
       </Card>
       <p className="mt-4 text-sm no-print">
-        <LinkButton to={`/pagos/estado/${r.studentId}`} variant="fantasma" icon="izquierda">Estado de cuenta</LinkButton>
+        <LinkButton to={`/pagos/estado/${r.studentId}`} variant="fantasma" icon="factura">Ver estado de cuenta</LinkButton>
       </p>
     </>
   )

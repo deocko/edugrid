@@ -4,12 +4,13 @@
 // del cubo y el turquesa de GRID se conservan) sobre fondos oscuros.
 import { ISO_GRAY_D, ISO_NAVY_D, ISO_VIEWBOX, LOGO_CYAN, LOGO_CYAN_D, LOGO_GRAY, LOGO_GRAY_D, LOGO_NAVY, LOGO_NAVY_D, LOGO_VIEWBOX } from './logoPaths'
 
-/** auto: a color en modo claro e invertida en modo oscuro. */
-export type LogoTone = 'auto' | 'color' | 'invertida'
+/** auto: a color en modo claro e invertida en modo oscuro. menu: a color o invertida según el fondo del menú (menuColor.ts). */
+export type LogoTone = 'auto' | 'color' | 'invertida' | 'menu'
 
 function inkClass(tone: LogoTone) {
   if (tone === 'invertida') return 'fill-white'
   if (tone === 'color') return ''
+  if (tone === 'menu') return 'fill-[var(--c-menu-logo)]'
   return 'dark:fill-white'
 }
 

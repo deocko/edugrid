@@ -1,26 +1,30 @@
 import { Link } from 'react-router'
-import { Card, DemoBadge } from '../components/ui'
+import { Card, DemoBadge, PageHeader } from '../components/ui'
 import { useStore } from '../state/context'
+import { useTituloPagina } from '../lib/titulo'
 import { SchoolLogo } from '../brand/SchoolBrand'
 
 export function Privacy() {
-  const { session } = useStore()
+  const { session, esDemo } = useStore()
+  const titulo = esDemo ? 'Aviso de ejemplo (demo)' : 'Aviso de privacidad'
+  useTituloPagina(titulo)
   return (
-    <div className={session ? '' : 'min-h-dvh bg-bg px-4 py-6'}>
-      <div className="mx-auto max-w-3xl">
+    <div className={session ? '' : 'min-h-dvh bg-bg px-4 py-6 pb-24'}>
+      <div className={session ? '' : 'mx-auto max-w-3xl'}>
         {!session && (
           <div className="mb-6 flex items-center justify-between gap-3">
-            <SchoolLogo height={30} />
-            <Link to="/" className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">
+            <Link to="/" aria-label="EDUGRID, ir al inicio" className="inline-flex no-underline" data-logo-inicio><SchoolLogo height={30} /></Link>
+            <Link to="/" className="liga-solida -mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">
               Volver al inicio
             </Link>
           </div>
         )}
-        <h1 className="text-2xl font-extrabold text-heading sm:text-3xl">Aviso de privacidad</h1>
+        {/* Mensaje 62: es el aviso del Colegio Demo, no el de EDUGRID (ese está en /aviso-privacidad). */}
+        {session ? <PageHeader title={titulo} /> : <h1 className="text-2xl font-extrabold text-heading sm:text-3xl">{titulo}</h1>}
         <p className="mt-1 flex flex-wrap items-center gap-2 text-muted">
           <DemoBadge /> Texto de ejemplo para la demo. Cada escuela debe publicar su propio aviso con apoyo legal.
         </p>
-        <Card className="mt-5 space-y-4 text-ink">
+        <Card className={`mt-5 space-y-4 text-ink ${session ? 'amplio:columns-2 amplio:gap-10 [&>section]:break-inside-avoid' : ''}`}>
           <section>
             <h2 className="font-bold text-heading">¿Quién cuida tus datos?</h2>
             <p>El Colegio Demo EDUGRID (escuela ficticia) es responsable de los datos personales del alumnado, las familias y el personal. EDUGRID es la plataforma que la escuela usa para guardarlos de forma segura.</p>

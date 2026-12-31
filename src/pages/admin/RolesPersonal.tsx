@@ -103,7 +103,7 @@ export function RolesPersonal() {
             {roles.map((r) => {
               const gente = personasCon(r.id)
               return (
-                <li key={r.id} className="card-tint rounded-2xl border p-4 shadow-sm" data-rol={r.nombre}>
+                <li key={r.id} className="card-tint sombra-tarjeta rounded-[1.75rem] border p-4" data-rol={r.nombre}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-heading">{r.nombre}</p>
@@ -222,7 +222,7 @@ function EditorRol({ rol, onListo }: { rol: StaffRole | null; onListo: (mensaje:
         <legend className="mb-2 text-sm font-semibold text-heading">Plantilla</legend>
         <div className="grid gap-2">
           {PLANTILLAS_ORDEN.map((p) => (
-            <label key={p} className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${plantilla === p ? 'border-primary bg-surface-2' : 'border-line'}`}>
+            <label key={p} className={`flex cursor-pointer gap-3 rounded-xl border p-3 text-sm ${plantilla === p ? 'border-trazo bg-surface-2' : 'border-line'}`}>
               <input type="radio" name="plantilla" value={p} checked={plantilla === p} onChange={() => elegir(p)} className="mt-1" />
               <span>
                 <span className="block font-semibold text-heading">{PLANTILLAS[p].nombre}</span>

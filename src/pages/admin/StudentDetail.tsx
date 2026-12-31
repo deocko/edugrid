@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CurpField } from '../../components/CurpField'
 import { errorCurp, normalizarCurp } from '../../lib/importar'
 import { useParams } from 'react-router'
+import { FilaEnlace, TituloEnlace } from '../../components/FilaEnlace'
+import { rutaTarea } from '../../lib/destinos'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { AccessDenied } from '../../components/guards'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
-import { Badge, Button, Card, DemoBadge, Field, Input, LinkButton, Modal, Notice, PageHeader, Select } from '../../components/ui'
+import { Badge, Button, Card, Field, Input, LinkButton, Modal, Notice, PageHeader, Select, TituloCompleto } from '../../components/ui'
 import type { HomeworkSubmission, Student } from '../../data/types'
 import { ArchivoEntrega } from '../../components/EntregaTarea'
 import { NOMBRE_FORMATO } from '../../lib/entregas'
@@ -44,11 +46,7 @@ export function StudentDetail() {
     <>
       <PageHeader
         title={studentName(student)}
-        subtitle={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            {groupLabel(db, student.groupId)} · {ageFrom(student.birthDate)} años · Matrícula {student.enrollmentId} <DemoBadge soloDemo />
-          </span>
-        }
+        subtitle={`${groupLabel(db, student.groupId)} · ${ageFrom(student.birthDate)} años · Matrícula ${student.enrollmentId}`}
         actions={
           isAdmin ? (
             <>
@@ -59,6 +57,7 @@ export function StudentDetail() {
           ) : undefined
         }
       />
+      <TituloCompleto>{studentName(student)}</TituloCompleto>
       {student.status === 'baja' && (
         <div className="mb-4">
           <Notice tone="aviso">
@@ -72,7 +71,7 @@ export function StudentDetail() {
       <Modal open={modal === 'baja'} onClose={() => setModal(null)} title={student.status === 'activo' ? 'Dar de baja' : 'Reactivar inscripción'}>
         <Withdraw student={student} onDone={() => setModal(null)} />
       </Modal>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 medio:grid-cols-2 amplio:grid-cols-3">
         <Card title="Datos generales">
           <div className="mb-4"><PersonPhotos table="students" id={student.id} name={studentName(student)} photo={student.photo} profilePhoto={student.profilePhoto} /></div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
@@ -90,10 +89,10 @@ export function StudentDetail() {
             <dd className="text-heading" data-salon>{roomName(group)}</dd>
           </dl>
         </Card>
-        <Card title="Familia" className="lg:col-span-2">
-          <ul className="space-y-3">
+        <Card title="Familia" className="amplio:col-span-2">
+          <ul className="divide-y divide-line">
             {guardians.map((g) => (
-              <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <li key={g.id}><FilaEnlace to={`/admin/familias?familia=${g.id}`} className="text-sm"><div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-semibold text-heading">
                     {g.firstName} {g.lastName} <span className="font-normal text-muted">· {g.relation}</span>
@@ -101,7 +100,7 @@ export function StudentDetail() {
                   <p className="text-muted">{g.phone}{isAdmin && g.email ? ` · ${g.email}` : ''}</p>
                 </div>
                 {g.consentAt ? <Badge tone="exito">Consentimiento firmado</Badge> : <Badge tone="aviso">Consentimiento pendiente</Badge>}
-              </li>
+              </div></FilaEnlace></li>
             ))}
           </ul>
           {isAdmin && (
@@ -114,20 +113,15 @@ export function StudentDetail() {
         <Card title="Asistencia reciente">
           <AttendanceList db={db} studentId={student.id} limit={6} />
         </Card>
-        {isAdmin && <QrCard studentId={student.id} />}
-        <Card title="Día a día" className={isAdmin ? 'lg:col-span-2' : 'lg:col-span-3'}>
+        <Card title="Día a día" className="amplio:col-span-2">
           <DayLog db={db} studentId={student.id} days={3} />
         </Card>
-        <Card title="Calificaciones" className="lg:col-span-2" action={<ReportCardButton studentId={student.id} />}>
+        {isAdmin && <QrCard studentId={student.id} />}
+        <Card title="Calificaciones" className={isAdmin ? 'amplio:col-span-2' : 'medio:col-span-full'} action={<ReportCardButton studentId={student.id} />}>
           <GradesTable db={db} studentId={student.id} />
         </Card>
         {isAdmin && <EntregasAlumno studentId={student.id} />}
       </div>
-      <p className="mt-4 text-sm">
-        <LinkButton to={isAdmin ? '/admin/alumnos' : '/docente'} variant="fantasma" icon="izquierda">
-          Volver
-        </LinkButton>
-      </p>
     </>
   )
 }
@@ -145,7 +139,7 @@ function EntregasAlumno({ studentId }: { studentId: string }) {
   const entregas = db.homeworkSubmissions.filter((e) => e.studentId === studentId).sort((a, b) => b.at.localeCompare(a.at))
   const puedeBorrar = !session.permisos
   return (
-    <Card title="Entregas de tareas" className="lg:col-span-3">
+    <Card title="Entregas de tareas" className="medio:col-span-full">
       {entregas.length === 0 ? (
         <p className="text-sm text-muted">Todavía no hay entregas en línea.</p>
       ) : (
@@ -153,9 +147,9 @@ function EntregasAlumno({ studentId }: { studentId: string }) {
           {entregas.map((e) => {
             const tarea = db.homework.find((h) => h.id === e.homeworkId)
             return (
-              <li key={e.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+              <li key={e.id} className="tarjeta-tocable flex flex-wrap items-start justify-between gap-2 py-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-heading">{tarea?.title ?? 'Tarea'} · versión {e.version}</p>
+                  <p className="font-semibold text-heading">{tarea ? <TituloEnlace to={rutaTarea(session, tarea)}>{tarea.title} · versión {e.version}</TituloEnlace> : `Tarea · versión ${e.version}`}</p>
                   <p className="text-sm text-muted">
                     {NOMBRE_FORMATO[e.kind]} · {formatDateTime(e.at)} · entregó {e.submittedBy.role === 'familia' ? `su familia (${e.submittedBy.name})` : e.submittedBy.name}
                     {e.late ? ' · fuera de tiempo' : ''} · {e.status === 'revisada' ? 'revisada' : 'entregada'}

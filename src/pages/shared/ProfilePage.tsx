@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router'
 import { ElegirPerfil } from '../cuenta/ElegirPerfil'
 import { useState, type FormEvent } from 'react'
+import { InterruptorCampusDemo } from '../../components/InterruptorCampusDemo'
+import { InterruptorSencillo } from '../../components/InterruptorSencillo'
 import { Icon } from '../../components/Icon'
 import { Avatar, Badge, Button, Card, Field, FilePickButton, Input, Notice, PageHeader } from '../../components/ui'
 import { compressAvatar } from '../../lib/photo'
@@ -57,8 +59,10 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="Mi perfil" subtitle={esDemo ? 'Tu avatar y tus datos de contacto. Los cambios se guardan en esta demo.' : 'Tu avatar y tus datos de contacto.'} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_1fr]">
+      <PageHeader title="Mi perfil" subtitle={esDemo ? 'Tu avatar y tus datos de contacto en esta demo.' : 'Tu avatar y tus datos de contacto.'} />
+      <InterruptorSencillo />
+      <InterruptorCampusDemo />
+      <div className="grid gap-4 medio:grid-cols-[minmax(0,20rem)_1fr]">
         <Card title="Tu avatar">
           <div className="flex flex-col items-center text-center">
             <Avatar name={p.name} src={p.avatar} size={120} />
@@ -76,8 +80,8 @@ export function ProfilePage() {
             </div>
             {photoError && <div className="mt-3 w-full text-left"><Notice tone="peligro">{photoError}</Notice></div>}
           </div>
-          <p className="mt-3 text-center text-xs text-muted">Pon una foto tuya o una imagen que te guste para sentir la app tuya. La dirección puede verla.</p>
-          <div className="mt-5 flex items-center gap-3 rounded-2xl bg-surface-2 p-3">
+          <p className="mt-3 text-center text-xs text-muted" data-extra="">Pon una foto tuya o una imagen que te guste para sentir la app tuya. La dirección puede verla.</p>
+          <div className="mt-5 flex items-center gap-3 rounded-2xl bg-surface-2 p-3" data-extra="">
             <Avatar name={p.name} src={p.institutionalPhoto} size={56} />
             <div className="min-w-0 text-sm">
               <p className="font-bold text-heading">Foto institucional</p>
@@ -96,7 +100,7 @@ export function ProfilePage() {
                 <Icon name="candado" size={16} className="text-muted" />
                 {p.name}
               </p>
-              <p className="mt-1 text-xs text-muted">Para corregir tu nombre u otros datos oficiales, pídelo a la dirección.</p>
+              <p className="mt-1 text-xs text-muted" data-extra="">Para corregir tu nombre u otros datos oficiales, pídelo a la dirección.</p>
             </div>
             <Field label={isStudent ? 'Correo personal (opcional)' : 'Correo electrónico'} hint={isStudent ? undefined : 'Aquí te llegan los avisos y recibos.'}>
               {(id) => (

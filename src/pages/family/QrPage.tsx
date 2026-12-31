@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { QrCode } from '../../components/QrCode'
 import { Avatar, Badge, Card, EmptyState, Notice, PageHeader, Tabs } from '../../components/ui'
 import { checkinsOfDay, presenceOf } from '../../lib/presence'
@@ -10,7 +10,7 @@ import { useApp } from '../../state/context'
 export function QrPage() {
   const { db, session } = useApp()
   const kids = visibleStudents(db, session)
-  const [who, setWho] = useState(kids[0]?.id ?? '')
+  const [who, setWho] = useEstadoPantalla('de-quien', kids[0]?.id ?? '')
   const st = kids.find((k) => k.id === who) ?? kids[0]
   if (!st) return <EmptyState icon="hijo" title="No hay alumnado vinculado a tu cuenta">Pide a la escuela que vincule a tu hija o hijo con tu cuenta para ver su credencial.</EmptyState>
   const today = checkinsOfDay(db, st.id)
@@ -19,9 +19,9 @@ export function QrPage() {
 
   return (
     <>
-      <PageHeader title={mine ? 'Mi credencial QR' : 'Credencial QR'} subtitle="Muéstrala en la entrada: la primera lectura del día registra la entrada y la siguiente, la salida." />
+      <PageHeader title={mine ? 'Mi credencial QR' : 'Credencial QR'} subtitle="Primera lectura del día, entrada; la siguiente, salida." />
       {kids.length > 1 && <Tabs label="Credencial de" value={st.id} onChange={setWho} options={kids.map((k) => ({ value: k.id, label: k.firstName }))} />}
-      <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
+      <div className="grid gap-4 medio:grid-cols-[auto_1fr]">
         <Card className="flex flex-col items-center text-center">
           <Avatar name={studentName(st)} src={st.photo} size={72} />
           <p className="mt-2 text-lg font-bold text-heading">{studentName(st)}</p>

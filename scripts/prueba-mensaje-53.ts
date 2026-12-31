@@ -17,7 +17,7 @@ import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, manejarDatos, type Entorno } from '../api/_lib/http'
 import { enEscuela } from '../api/_lib/servicio'
 import { barFor, hubFor, navFor } from '../src/layout/nav'
-import { NOMBRE_PRODUCTO, RUTA_CAMPUS, rutaPermitida } from '../src/lib/productos'
+import { RUTA_CAMPUS, rutaPermitida } from '../src/lib/productos'
 import { cursosVisibles, estadoCampus, materialesDe, promedioCampus, rutaCurso, tareasDelCurso } from '../src/lib/campus'
 import { datosDemo, demoSinCampus, muestraCampus, productoDemo, sinMuestra, type SemillaDemo } from '../src/lib/demoCampus'
 import { panelEn, panelEs } from '../src/lib/idiomaPanel'
@@ -109,17 +109,16 @@ assert.deepEqual(demoSinCampus(prendido), apagado, 'apagarlo devuelve exactament
 assert.deepEqual(apagado, sinMuestra(semilla), 'campus apagado = los datos de la demo de hoy, idénticos')
 ok('campus prendido: Campus en los 4 perfiles, aula con cursos, materiales, tarea y calificación (9.5 de Regina en Español, al control escolar)')
 
-// Textos del botón: nombres oficiales del derecho.
-assert.equal(panelEs.campusDemo.etiqueta(true), 'Campus virtual: activado')
-assert.equal(panelEs.campusDemo.etiqueta(false), 'Campus virtual: desactivado')
-assert.ok(panelEs.campusDemo.explica.includes(`«${NOMBRE_PRODUCTO.base}»`) && panelEs.campusDemo.explica.includes(`«${NOMBRE_PRODUCTO.ambos}»`))
+// Textos de la tarjeta de «Más»/«Configuración» (Mensaje 89).
+assert.equal(panelEs.campusDemo.nombre, 'Campus virtual')
+assert.equal(panelEs.campusDemo.abrir, 'Abrir el campus')
 assert.deepEqual(Object.keys(panelEn.campusDemo), Object.keys(panelEs.campusDemo))
-ok('el botón dice «Campus virtual: activado / desactivado» y explica «Gestión escolar» ↔ «Gestión escolar + campus virtual»')
+ok('la tarjeta dice «Campus virtual» y «Abrir el campus», en español e inglés')
 
 // ───────────── 3–4. API: nada se escribe; la escuela real no cambia ─────────────
 const pg = new PGlite()
 const ejecutor = ejecutorPglite(pg)
-const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => copia(semilla) as Database, variables: { EDUGRID_SIMULAR_PRUEBA: 'si' }, ahora: () => new Date('2026-12-07T21:00:00Z') }
+const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => copia(semilla) as Database, variables: { EDUGRID_DEMO_ESCRITURA: 'si', EDUGRID_SIMULAR_PRUEBA: 'si' }, ahora: () => new Date('2026-12-07T21:00:00Z') }
 const BASE = 'https://edugrid.test/api'
 const datos = async (token?: string, cuerpo?: unknown) => {
   const headers: Record<string, string> = { 'content-type': 'application/json' }
@@ -160,16 +159,19 @@ const reg = await manejarCuenta(
 )
 assert.equal(reg.status, 201)
 const s = (await reg.json()) as SesionPublica
-assert.equal(s.escuela.producto, 'base')
+// Mensaje 54: una escuela nueva con solo gestión tiene el campus en prueba de 30 días (se ve la pestaña Campus);
+// su derecho contratado sigue en «base» y no hay interruptor de la demo.
+assert.equal(s.escuela.producto, 'ambos')
+assert.equal(s.escuela.campus?.estado, 'prueba')
 assert.ok(!('campusDemo' in s) && !('campusDemo' in s.escuela), 'la sesión de una escuela real no trae el interruptor')
-assert.ok(!navFor({ role: 'admin', producto: s.escuela.producto, conCuenta: true }).some((i) => i.to === RUTA_CAMPUS), 'escuela real base: sin Campus')
-assert.equal(rutaPermitida(s.escuela.producto, RUTA_CAMPUS), false)
+assert.ok(navFor({ role: 'admin', producto: s.escuela.producto, conCuenta: true }).some((i) => i.to === RUTA_CAMPUS), 'escuela real base en prueba del campus: con Campus')
+assert.equal(rutaPermitida(s.escuela.producto, RUTA_CAMPUS), true)
 assert.equal(await productoGuardado(s.escuela.id), 'base')
 const real = await datos(s.token)
 assert.equal(real.status, 200)
 assert.equal((real.body.courses ?? []).length, 0)
 assert.equal(await productoGuardado(s.escuela.id), 'base')
-ok('escuela real «base»: sin Campus ni interruptor, su producto sigue en «base»')
+ok('escuela real «base»: sin interruptor, con el campus en prueba (Mensaje 54) y su producto guardado sigue en «base»')
 
 log(`Mensaje 53: ${pasos} pasos en verde`)
 await pg.close()

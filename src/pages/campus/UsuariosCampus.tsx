@@ -4,6 +4,7 @@
 // Ruta `/admin/usuarios-campus`: solo con producto «campus» (rutaPermitida); con gestión se usan Alumnado, Docentes,
 // Familias y Ciclos y grupos. Las reglas viven en src/lib/usuariosCampus.ts.
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { Link } from 'react-router'
 import { Badge, Button, Card, EmptyState, Field, Input, LinkButton, Modal, Notice, PageHeader, Select, Switch, Table, Tabs, TD, TH } from '../../components/ui'
 import { ColorPicker, SubjectTag } from '../../components/Subject'
@@ -71,7 +72,7 @@ function OpcionesGrupo({ db }: { db: Database }) {
 
 export function UsuariosCampus() {
   const { db, session } = useApp()
-  const [seccion, setSeccion] = useState<SeccionCampus>('grupos')
+  const [seccion, setSeccion] = useEstadoPantalla<SeccionCampus>('seccion', 'grupos')
   const [invitadas, setInvitadas] = useState<ResultadoInvitacion[]>([])
   const [aviso, setAviso] = useState('')
   const cuenta: Record<SeccionCampus, number> = {
@@ -91,7 +92,7 @@ export function UsuariosCampus() {
     <div data-usuarios-campus>
       <PageHeader
         title="Usuarios del campus"
-        subtitle="Da de alta a tu gente para usar el aula virtual: grupos, materias, docentes, alumnado y familias. Cada persona recibe una invitación por correo para entrar."
+        subtitle="Da de alta a tu gente. Entran con una invitación por correo."
         actions={<LinkButton to={RUTA_CAMPUS} variant="secundario" icon="campus">Ir al Campus</LinkButton>}
       />
       <ol className="mb-4 flex flex-wrap gap-2 text-sm text-muted" aria-label="Pasos para abrir el aula" data-pasos-campus>
@@ -451,7 +452,7 @@ function FormDocente({ docente, onDone }: { docente: Teacher | null; onDone: Lis
                       return (
                         <li key={g.id}>
                           <label className={`flex min-h-11 items-center gap-2 rounded-xl px-2 ${otra ? 'text-muted' : 'cursor-pointer hover:bg-surface-2'}`}>
-                            <input type="checkbox" checked={marcada(x)} disabled={!!otra} onChange={() => alternar(x)} className="size-5 shrink-0 accent-[var(--c-primary)]" />
+                            <input type="checkbox" checked={marcada(x)} disabled={!!otra} onChange={() => alternar(x)} className="size-5 shrink-0 accent-trazo" />
                             <span>{groupLabel(db, g)}{otra ? ` (la da ${teacherName(db, otra.teacherId)})` : ''}</span>
                           </label>
                         </li>
@@ -714,7 +715,7 @@ function FormFamilia({ familia, onDone }: { familia: Guardian | null; onDone: Li
           {opciones.map((s) => (
             <li key={s.id}>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-surface-2">
-                <input type="checkbox" checked={hijos.includes(s.id)} onChange={() => alternar(s.id)} className="size-5 accent-[var(--c-primary)]" />
+                <input type="checkbox" checked={hijos.includes(s.id)} onChange={() => alternar(s.id)} className="size-5 accent-trazo" />
                 <span className="min-w-0"><span className="font-semibold text-heading">{studentName(s)}</span> <span className="text-sm text-muted">· {groupLabel(db, s.groupId)}</span></span>
               </label>
             </li>
@@ -723,7 +724,7 @@ function FormFamilia({ familia, onDone }: { familia: Guardian | null; onDone: Li
         </ul>
       </fieldset>
       <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
-        <input type="checkbox" checked={form.consent} disabled={!!familia?.consentAt} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 accent-[var(--c-primary)]" />
+        <input type="checkbox" checked={form.consent} disabled={!!familia?.consentAt} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 accent-trazo" />
         <span>La madre, padre, tutora o tutor leyó el <Link to="/privacidad" className="font-semibold text-link underline" target="_blank">aviso de privacidad</Link> y da su consentimiento.</span>
       </label>
       <MensajeError texto={error} />

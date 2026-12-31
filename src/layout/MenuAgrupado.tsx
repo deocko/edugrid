@@ -109,14 +109,14 @@ export function MenuAgrupado({
   const contador = (items: NavItem[]) => items.reduce((n, i) => n + (contadores[i.to] ?? 0), 0)
 
   /**
-   * Ícono del grupo: los módulos centrales llevan el ícono más visible (blanco, sobre fondo y con borde del acento).
+   * Ícono del grupo: los módulos centrales llevan el ícono más visible (el texto más fuerte del menú, sobre fondo y con borde del acento).
    * El ícono no se pinta con el acento: con marcas de acento oscuro no llegaría a 3:1 (auditoría del Mensaje 32).
    */
   const iconoGrupo = (g: NavGroup, activo: boolean) => (
     <span
       aria-hidden="true"
       className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg ${
-        activo ? 'bg-primary text-nav-active' : g.destacado ? 'bg-white/10 text-white ring-1 ring-cyan/70' : 'text-nav-ink'
+        activo ? 'bg-primary text-nav-active' : g.destacado ? 'bg-menu-hover text-menu-strong ring-1 ring-cyan/70' : 'text-menu-ink'
       }`}
     >
       <Icon name={g.icon} size={g.destacado ? 20 : 19} />
@@ -140,7 +140,7 @@ export function MenuAgrupado({
       data-de-grupo={dentro ? g.id : undefined}
       className={({ isActive }) =>
         `relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold no-underline ${
-          isActive ? 'bg-primary text-nav-active shadow-sm' : 'text-nav-ink hover:bg-white/10 hover:text-white'
+          isActive ? 'bg-primary text-nav-active shadow-sm' : 'text-menu-ink hover:bg-menu-hover hover:text-menu-strong'
         }`
       }
     >
@@ -169,7 +169,7 @@ export function MenuAgrupado({
                   onClick={navegar}
                   data-menu-foco
                   aria-label={it.label}
-                  className={({ isActive }) => `relative mx-auto flex size-12 items-center justify-center rounded-xl no-underline ${isActive ? 'bg-primary text-nav-active' : 'text-nav-ink hover:bg-white/10 hover:text-white'}`}
+                  className={({ isActive }) => `relative mx-auto flex size-12 items-center justify-center rounded-xl no-underline ${isActive ? 'bg-primary text-nav-active' : 'text-menu-ink hover:bg-menu-hover hover:text-menu-strong'}`}
                 >
                   <Icon name={it.icon} size={22} />
                 </NavLink>
@@ -196,18 +196,18 @@ export function MenuAgrupado({
                 aria-expanded={abiertoF}
                 aria-controls={panel}
                 onClick={() => setFlotante(abiertoF ? null : g.id)}
-                className={`relative mx-auto flex size-12 items-center justify-center rounded-xl ${activo ? 'bg-white/10' : 'hover:bg-white/10'}`}
+                className={`relative mx-auto flex size-12 items-center justify-center rounded-xl ${activo ? 'bg-menu-hover' : 'hover:bg-menu-hover'}`}
               >
                 {iconoGrupo(g, activo)}
-                {n > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-cyan ring-2 ring-nav" />}
+                {n > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-menu-aviso ring-2 ring-menu" />}
               </button>
               {!abiertoF && <Tip texto={g.label} />}
               <div
                 id={panel}
                 hidden={!abiertoF}
-                className="absolute top-0 left-full z-50 ml-2 w-64 rounded-2xl border border-white/10 bg-nav p-2 shadow-[0_12px_32px_rgb(0_0_0/0.35)]"
+                className="absolute top-0 left-full z-50 ml-2 w-64 rounded-2xl border border-menu-line bg-menu p-2 shadow-[0_12px_32px_rgb(0_0_0/0.35)]"
               >
-                <p className="px-3 pt-1 pb-2 text-xs font-bold tracking-wide text-white uppercase">{g.label}</p>
+                <p className="px-3 pt-1 pb-2 text-xs font-bold tracking-wide text-menu-strong uppercase">{g.label}</p>
                 <ul className="space-y-0.5" aria-label={t.panel.menuUi.opcionesDe(g.label)}>
                   {g.items.map((it) => (
                     <li key={it.to}>{enlace(it, g, true)}</li>
@@ -231,7 +231,7 @@ export function MenuAgrupado({
               aria-controls={panel}
               onClick={() => alternar(g.id)}
               className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm ${
-                activo ? 'bg-white/10 font-bold text-white' : 'font-semibold text-nav-ink hover:bg-white/10 hover:text-white'
+                activo ? 'bg-menu-hover font-bold text-menu-strong' : 'font-semibold text-menu-ink hover:bg-menu-hover hover:text-menu-strong'
               }`}
             >
               {iconoGrupo(g, activo)}
@@ -239,7 +239,7 @@ export function MenuAgrupado({
               {!estaAbierto && pildora(n)}
               <Icon name="abajo" size={16} className={`transition-transform duration-200 motion-reduce:transition-none ${estaAbierto ? 'rotate-180' : ''}`} />
             </button>
-            <ul id={panel} hidden={!estaAbierto} aria-labelledby={`${panel}-boton`} className="mt-1 ml-6 space-y-0.5 border-l border-white/15 pl-2">
+            <ul id={panel} hidden={!estaAbierto} aria-labelledby={`${panel}-boton`} className="mt-1 ml-6 space-y-0.5 border-l border-menu-line pl-2">
               {g.items.map((it) => (
                 <li key={it.to} data-activo={esRutaActiva(it, pathname) ? '' : undefined}>
                   {enlace(it, g, true)}

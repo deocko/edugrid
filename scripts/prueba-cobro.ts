@@ -20,7 +20,7 @@ const ejecutor = ejecutorPglite(new PGlite())
 const reloj = Date.parse('2026-11-25T16:00:00Z')
 const buzon: Mensaje[] = []
 const correo: AdaptadorCorreo = { nombre: 'Buzón de prueba', demo: false, enviar: async (m) => (buzon.push(...m), m.map((x) => ({ para: x.para, enviado: true }))) }
-const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: {}, ahora: () => new Date(reloj), correo }
+const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables: { EDUGRID_DEMO_ESCRITURA: 'si' }, ahora: () => new Date(reloj), correo }
 const BASE = 'https://edugrid.test/api'
 const log = console.log
 console.warn = () => undefined
@@ -44,8 +44,14 @@ const datos = async (token?: string, cuerpo?: unknown) => {
 assert.equal(serieDeCiclo('Ciclo 2026-2027'), 'R2627')
 assert.match(referenciaUnica('DEMO-SPEI', '2026-11-24'), /^DEMO-SPEI-20261124-[A-Z2-9]{5}$/)
 assert.match(referenciaOxxo(), /^93\d{12}$/)
-assert.deepEqual(metodosDisponibles({}), ['tarjeta', 'oxxo', 'efectivo'])
-assert.deepEqual(metodosDisponibles({ bank: { banco: 'B', clabe: '002180000123456789', beneficiario: 'X' }, cobro: { metodos: { tarjeta: true, spei: true, oxxo: false, efectivo: true, deposito: true }, alumnosPagan: false } }), ['tarjeta', 'spei', 'deposito', 'efectivo'])
+assert.deepEqual(metodosDisponibles({}, true), ['tarjeta', 'oxxo', 'efectivo'])
+assert.deepEqual(metodosDisponibles({ bank: { banco: 'B', clabe: '002180000123456789', beneficiario: 'X' }, cobro: { metodos: { tarjeta: true, spei: true, oxxo: false, efectivo: true, deposito: true }, alumnosPagan: false } }, true), ['tarjeta', 'spei', 'deposito', 'efectivo'])
+// Mensaje 114: en una escuela real, tarjeta, SPEI y OXXO piden su cuenta Conekta; el pago de demostración es solo de la demo.
+const bancoReal = { banco: 'B', clabe: '002180000123456789', beneficiario: 'X' }
+assert.deepEqual(metodosDisponibles({}, false), ['efectivo'])
+assert.deepEqual(metodosDisponibles({ bank: bancoReal }, false), ['deposito', 'efectivo'])
+assert.deepEqual(metodosDisponibles({ bank: bancoReal, conekta: { estado: 'error' } as never }, false), ['deposito', 'efectivo'])
+assert.deepEqual(metodosDisponibles({ conekta: { estado: 'conectada' } as never }, false), ['tarjeta', 'spei', 'oxxo', 'efectivo'])
 ok('sin datos bancarios no se ofrecen SPEI ni depósito; un método apagado no aparece')
 
 // Escuela de prueba con un alumno, su mamá (con correo) y cargos

@@ -1,6 +1,7 @@
 // Estado de la suscripción de la Escuela a EDUGRID (Mensaje 40). Lo calculan igual el servidor (para
 // bloquear en la API) y la app (para el banner y el panel). Nunca se bloquea el acceso a los datos:
 // en «suspendida» o «cancelada» solo se bloquean altas de alumnos, cobros en línea y cargos nuevos.
+import type { CfdiPublico } from './facturacion'
 import type { DocumentoAceptable } from '../data/legal/tipos.js'
 import type { PlanPago } from './planes.js'
 import type { CotizacionProducto, Producto } from './productos.js'
@@ -179,6 +180,8 @@ export interface ResultadoContratacion {
   pago?: PagoSuscripcion
   aceptaciones?: AceptacionGuardada[]
   correo?: { enviado: boolean; motivo?: string }
+  /** Mensaje 67: comprobante (CFDI) del pago; null si ni siquiera se pudo registrar. */
+  factura?: CfdiPublico | null
   suscripcion?: ResumenSuscripcion
 }
 

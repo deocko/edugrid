@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useEstadoPantalla } from '../../lib/regreso'
+import { Link, useSearchParams } from 'react-router'
 import { PersonAvatarButton, PersonPhotos } from '../../components/PersonPhotos'
-import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Switch } from '../../components/ui'
 import type { Guardian, Student } from '../../data/types'
 import { nowISO, plural, uid } from '../../lib/format'
 import { groupLabel, studentName } from '../../lib/scope'
@@ -19,21 +20,30 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** Familias: dar de alta a mamá, papá o tutor y vincularlos con uno o varios hijos. */
 export function Families() {
   const { db } = useApp()
-  const [q, setQ] = useState('')
-  const [editing, setEditing] = useState<Guardian | 'nuevo' | null>(null)
+  const [q, setQ] = useEstadoPantalla('buscar', '')
+  const [params, setParams] = useSearchParams()
+  const [sinFirma, setSinFirma] = useEstadoPantalla('sin-firma', params.get('consentimiento') === 'pendiente')
+  const [elegida, setElegida] = useState<Guardian | 'nuevo' | null>(null)
+  // El buscador y el expediente llegan con la familia en la dirección.
+  const editing = elegida ?? db.guardians.find((g) => g.id === params.get('familia')) ?? null
+  const setEditing = (g: Guardian | 'nuevo' | null) => {
+    setElegida(g)
+    if (params.has('familia')) setParams({}, { replace: true })
+  }
   const [done, setDone] = useState('')
   const [invitadas, setInvitadas] = useState<ResultadoInvitacion[]>([])
   const list = useMemo(() => {
     const term = q.trim().toLowerCase()
     return [...db.guardians]
       .map((g) => ({ g, kids: db.students.filter((s) => s.status === 'activo' && s.guardianIds.includes(g.id)) }))
+      .filter(({ g, kids }) => !sinFirma || (!g.consentAt && kids.length > 0))
       .filter(({ g, kids }) => !term || `${g.firstName} ${g.lastName} ${g.phone} ${kids.map(studentName).join(' ')}`.toLowerCase().includes(term))
       .sort((a, b) => a.g.lastName.localeCompare(b.g.lastName))
-  }, [db, q])
+  }, [db, q, sinFirma])
 
   return (
     <>
-      <PageHeader title="Familias" subtitle="Madres, padres, tutoras y tutores. Una misma persona puede tener varias hijas e hijos en la escuela." actions={<><Button icon="mas" onClick={() => setEditing('nuevo')}>Dar de alta familia</Button><ImportarExcel tipo="familias" />
+      <PageHeader title="Familias" subtitle="Madres, padres, tutoras y tutores de tu alumnado." actions={<Button icon="mas" onClick={() => setEditing('nuevo')}>Dar de alta familia</Button>} masAcciones={<><ImportarExcel tipo="familias" />
         <BotonExportar
           datos={() => ({
             archivo: 'familias',
@@ -55,19 +65,20 @@ export function Families() {
         <div className="mb-3 max-w-sm">
           <Field label="Buscar por nombre, teléfono o hija o hijo">{(id) => <Input id={id} type="search" value={q} onChange={(e) => setQ(e.target.value)} />}</Field>
         </div>
+        <Switch className="mb-3" checked={sinFirma} onChange={setSinFirma} label="Solo las que no han firmado su consentimiento" />
         <p className="mb-2 text-sm text-muted">{plural(list.length, 'familia', 'familias')}{list.length > 80 ? ' · se muestran las primeras 80; Exportar incluye todas' : ''}</p>
         {list.length === 0 ? (
-          <EmptyState icon="hijo" title={q.trim() ? 'No encontramos familias con esa búsqueda' : 'Aún no hay familias registradas'}>{q.trim() ? 'Prueba con otro nombre, teléfono o el nombre de su hija o hijo.' : 'Da de alta a la madre, padre, tutora o tutor, o impórtalos desde Excel.'}</EmptyState>
+          <EmptyState icon="hijo" title={q.trim() ? 'No encontramos familias con esa búsqueda' : sinFirma ? 'Todas las familias ya firmaron' : 'Aún no hay familias registradas'}>{sinFirma && !q.trim() ? 'Quita el filtro para ver todas las familias.' : q.trim() ? 'Prueba con otro nombre, teléfono o el nombre de su hija o hijo.' : 'Da de alta a la madre, padre, tutora o tutor, o impórtalos desde Excel.'}</EmptyState>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line ancho:grid ancho:grid-cols-2 ancho:gap-x-12">
             {list.slice(0, 80).map(({ g, kids }) => (
               <li key={g.id} className="flex flex-wrap items-center gap-3 py-3">
                 <PersonAvatarButton table="guardians" id={g.id} name={`${g.firstName} ${g.lastName}`} photo={g.photo} profilePhoto={g.profilePhoto} size={40} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-48">
                   <p className="font-semibold text-heading">{g.firstName} {g.lastName} <span className="font-normal text-muted">· {g.relation}</span></p>
-                  <p className="text-sm text-muted">{g.phone}{g.email ? ` · ${g.email}` : ''}</p>
-                  <p className="mt-1 flex flex-wrap gap-1">
-                    {kids.length === 0 ? <Badge tone="aviso">Sin hijas ni hijos vinculados</Badge> : kids.map((k) => <Link key={k.id} to={`/alumnos/${k.id}`} className="no-underline"><Badge tone="info">{k.firstName} · {groupLabel(db, k.groupId)}</Badge></Link>)}
+                  <p className="text-sm wrap-anywhere text-muted">{g.phone}{g.email ? ` · ${g.email}` : ''}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-1">
+                    {kids.length === 0 ? <Badge tone="aviso">Sin hijas ni hijos vinculados</Badge> : kids.map((k) => <Link key={k.id} to={`/alumnos/${k.id}`} className="inline-flex min-h-11 items-center no-underline [&>span]:whitespace-normal" aria-label={`Expediente de ${studentName(k)}`}><Badge tone="info">{k.firstName} · {groupLabel(db, k.groupId)}</Badge></Link>)}
                     {!g.consentAt && <Badge tone="aviso">Falta consentimiento</Badge>}
                   </p>
                 </div>
@@ -171,7 +182,7 @@ function FamilyForm({ guardian, onDone }: { guardian: Guardian | null; onDone: (
           {options.map((s) => (
             <li key={s.id}>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 hover:bg-surface-2">
-                <input type="checkbox" checked={kids.includes(s.id)} onChange={() => toggle(s.id)} className="size-5 accent-[var(--c-primary)]" />
+                <input type="checkbox" checked={kids.includes(s.id)} onChange={() => toggle(s.id)} className="size-5 accent-trazo" />
                 <span className="min-w-0"><span className="font-semibold text-heading">{studentName(s)}</span> <span className="text-sm text-muted">· {groupLabel(db, s.groupId)}</span></span>
               </label>
             </li>
@@ -180,7 +191,7 @@ function FamilyForm({ guardian, onDone }: { guardian: Guardian | null; onDone: (
         </ul>
       </fieldset>
       <label className="flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
-        <input type="checkbox" checked={form.consent} disabled={!!guardian?.consentAt} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 accent-[var(--c-primary)]" />
+        <input type="checkbox" checked={form.consent} disabled={!!guardian?.consentAt} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 size-5 accent-trazo" />
         <span>La madre, padre, tutora o tutor leyó el <Link to="/privacidad" className="font-semibold text-link underline" target="_blank">aviso de privacidad</Link> y da su consentimiento.</span>
       </label>
       {error && <Notice tone="peligro">{error}</Notice>}
