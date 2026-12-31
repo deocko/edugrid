@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Navigate } from 'react-router'
 import { Button, Card, EmptyState, Field, Input, LinkButton, Notice, PageHeader } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
 import type { PaymentCard } from '../../data/types'
@@ -6,8 +7,13 @@ import { BRAND_LABEL, TEST_CARDS, cardLength, cvvLength, detectBrand, digits, fo
 import { nowISO, todayISO, uid } from '../../lib/format'
 import { useApp } from '../../state/context'
 
-/** Tarjetas de la familia: alta con vista previa que se gira, y lista de tarjetas guardadas. */
+/** Mensaje 114: estas tarjetas de prueba solo sirven para el pago de demostración, así que solo existen en la demo pública. */
 export function FamilyCards() {
+  return useApp().esDemo ? <TarjetasDemo /> : <Navigate to="/familia/pagos" replace />
+}
+
+/** Tarjetas de la familia: alta con vista previa que se gira, y lista de tarjetas guardadas. */
+function TarjetasDemo() {
   const { db, session } = useApp()
   const mine = db.cards.filter((c) => c.guardianId === session.personId).sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || b.createdAt.localeCompare(a.createdAt))
   const [adding, setAdding] = useState(mine.length === 0)

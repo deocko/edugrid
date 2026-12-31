@@ -6,7 +6,7 @@ import { SIN_CONFIGURAR, type ConektaEstado } from '../../lib/conekta'
 import { Card, LinkButton, LoadingState, Notice, PageHeader, Switch } from '../../components/ui'
 import type { CobroConfig, MetodoCobro } from '../../data/types'
 import { bankOf } from '../../lib/banco'
-import { cobroDe, METODO_COBRO_LABEL, METODOS_COBRO, requiereBanco } from '../../lib/cobro'
+import { cobroDe, METODO_COBRO_LABEL, METODOS_COBRO, requiereBanco, requiereConekta } from '../../lib/cobro'
 import { schoolLevels } from '../../lib/scope'
 import { useApp } from '../../state/context'
 
@@ -23,7 +23,7 @@ const DESCRIPCION: Record<MetodoCobro, string> = {
  * preparatoria y universidad pueden pagar sus propios cargos. El dinero siempre va a la cuenta de la escuela.
  */
 export function CobroSettings() {
-  const { db, act } = useApp()
+  const { db, act, esDemo } = useApp()
   const cfg = cobroDe(db.meta)
   const banco = !!bankOf(db.meta)
   const [ok, setOk] = useState('')
@@ -45,7 +45,8 @@ export function CobroSettings() {
         <Card title="Formas de pago" className="h-fit medio:col-span-3">
           <ul className="divide-y divide-line" data-metodos-cobro>
             {METODOS_COBRO.map((m) => {
-              const faltaBanco = requiereBanco(m) && !banco
+              const faltaConekta = !esDemo && requiereConekta(m) && !conektaConectada(db.meta)
+              const faltaBanco = !faltaConekta && requiereBanco(m) && !banco
               return (
                 <li key={m} className="py-2">
                   <Switch
@@ -56,6 +57,7 @@ export function CobroSettings() {
                       <>
                         {DESCRIPCION[m]}
                         {faltaBanco && cfg.metodos[m] && <span className="mt-1 block font-semibold text-warning" data-falta-banco={m}>No se ofrece todavía: faltan los datos bancarios de la escuela.</span>}
+                        {faltaConekta && cfg.metodos[m] && <span className="mt-1 block font-semibold text-warning" data-falta-conekta={m}>No se ofrece todavía: falta conectar la cuenta de Conekta de la escuela.</span>}
                       </>
                     }
                   />
@@ -88,18 +90,20 @@ export function CobroSettings() {
 
 /**
  * Cobro en línea (Mensaje 29): la escuela conecta SU cuenta Conekta pegando sus dos llaves. El servidor
- * cifra la privada, prueba la conexión y, si conecta, tarjeta, SPEI y OXXO dejan el modo demo solos.
+ * cifra la privada, prueba la conexión y, si conecta, las familias ya ven tarjeta, SPEI y OXXO.
  * Solo el Administrador de la escuela ve y cambia las llaves.
  */
 function CobroEnLinea() {
-  const { db, cuenta, session, repo } = useApp()
+  const { db, cuenta, session, repo, esDemo } = useApp()
   const conectada = conektaConectada(db.meta)
   const esAdministrador = session.role === 'admin' && !cuenta?.rol
   const intro = (
     <p className="text-sm">
       Tarjeta, SPEI y OXXO se cobran con <strong>Conekta</strong>, con la cuenta de la escuela: el dinero llega directo a ella.{' '}
       {conectada ? (
-        <>La cuenta de la escuela está <strong>conectada</strong>.</>
+        <>La cuenta de la escuela está <strong>conectada</strong>.{db.meta.conekta?.modo === 'pruebas' && ' Con llaves de prueba, las familias no ven el pago en línea en edugrid.mx: guarda las llaves reales para cobrar.'}</>
+      ) : !esDemo ? (
+        <span data-sin-conekta>Mientras no esté conectada, las familias pagan con depósito o en la escuela, y tú registras el pago.</span>
       ) : (
         <>Por ahora están en <strong data-modo-demo>modo demo</strong>: no se hace ningún cargo real y el pago se confirma con un botón de simulación.</>
       )}
@@ -154,7 +158,7 @@ function LlavesEscuela({ onCambio }: { onCambio: () => void }) {
       onProbar={() => tras(cuentaApi.conektaProbar(token))}
       onBorrar={() => tras(cuentaApi.conektaBorrar(token))}
       textoBorrar="Borrar llaves"
-      avisoBorrar="Llaves borradas. El cobro en línea volvió al modo demo."
+      avisoBorrar="Llaves borradas. Las familias ya no ven el pago en línea; pueden pagar con depósito o en la escuela."
     />
   )
 }

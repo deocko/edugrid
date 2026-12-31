@@ -17,6 +17,7 @@ import {
   guardarPlataforma,
   probarEscuela,
   probarPlataforma,
+  sinCobroReal,
   type ClienteConekta,
   type ContextoConekta,
 } from './conekta.js'
@@ -559,7 +560,8 @@ async function manejarDatosSinRegistro(req: Request, entorno: Entorno): Promise<
         // Mensaje 51: después, por producto (con solo el campus, solo la lista TABLAS_CAMPUS_PRODUCTO).
         // Mensaje 59: con solo la gestión («base»), sin cursos, materiales ni tareas de curso; «ambos», igual que siempre.
         // Docente, familia y alumnado reciben solo lo de su perfil (perfiles.ts); el personal con rol, sus áreas (roles.ts).
-        const todo = filtrarProducto(filtrarPerfil(filtrarCampus(await leerTodo(db, escuela, { soloCicloActivo }), sesion), sesion), sesion)
+        const completo = await leerTodo(db, escuela, { soloCicloActivo })
+        const todo = filtrarProducto(filtrarPerfil(filtrarCampus(completo, sesion), sesion, sinCobroReal(completo.meta.conekta?.modo, entorno.variables)), sesion)
         return medido(db, h, escuela, inicio, permisos ? filtrarDatos(todo, permisos) : todo, soloCicloActivo)
       }
       // Mensaje 54: con la prueba del campus vencida, el campus es de solo lectura (también para la dirección).

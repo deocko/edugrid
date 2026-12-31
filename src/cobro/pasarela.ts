@@ -5,10 +5,9 @@
  * La forma sigue a Conekta (una orden con su cargo por tarjeta, SPEI o efectivo en OXXO). `ConektaDemo` no
  * llama a Conekta, no mueve dinero y no usa llaves. Mensaje 29: cuando la escuela conectó su cuenta (sus
  * llaves, cifradas en el servidor), `pasarelaDeEscuela` usa `ConektaEnLinea`, que pide al servidor cada
- * orden; la llave privada nunca llega al navegador. Sin llaves (o sin servidor), sigue la demo.
+ * orden; la llave privada nunca llega al navegador. Mensaje 114: `ConektaDemo` solo existe en la demo pública.
  */
-import type { Meta } from '../data/types'
-import { conektaConectada, referenciaOxxo, referenciaUnica } from '../lib/cobro'
+import { referenciaOxxo, referenciaUnica } from '../lib/cobro'
 import { ConektaEnLinea } from './conektaEnLinea'
 
 export type MetodoEnLinea = 'tarjeta' | 'spei' | 'oxxo'
@@ -78,8 +77,7 @@ export class ConektaDemo implements PasarelaCobro {
 }
 
 /**
- * Pasarela de colegiaturas de la escuela: la cuenta Conekta de la escuela si ya la conectó (y hay servidor);
- * si no, la demo. Si la escuela borra sus llaves, vuelve sola a la demo.
+ * Pasarela de colegiaturas: en la demo pública, la de demostración; en una escuela real, siempre la cuenta Conekta
+ * de la escuela (sin ella, el servidor rechaza la orden y la app no ofrece el pago en línea: `metodosDisponibles`).
  */
-export const pasarelaDeEscuela = (meta?: Partial<Meta>, token?: string, hayServidor = false): PasarelaCobro =>
-  meta && hayServidor && conektaConectada(meta) ? new ConektaEnLinea(token) : new ConektaDemo()
+export const pasarelaDeEscuela = (esDemo: boolean, token?: string): PasarelaCobro => (esDemo ? new ConektaDemo() : new ConektaEnLinea(token))
