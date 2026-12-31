@@ -239,18 +239,22 @@ if (process.env.QA_SERVIDOR !== '1') {
         if (o.a11y) await abrirYcerrar(page, 'contraste alto y letra muy grande 360', { ancho: 360, completo: true, como: 'escape' })
         await ctx.close()
       }
-      const { ctx, page } = await contexto('claro', { instalar: true })
-      await page.setViewportSize({ width: 390, height: 800 })
-      await page.goto(`${BASE}#/demo`)
-      await page.getByRole('button', { name: ROLES.familia }).click()
-      const burbuja = page.locator('[data-instalar-app]')
-      await burbuja.waitFor()
-      await cuadros(page)
-      const [a, b] = [await burbuja.boundingBox(), await page.locator('[data-boton-chat]').boundingBox()]
-      if (b.y + b.height > a.y) falla(`el botón se encima con la burbuja de instalar (${Math.round(b.y + b.height)} y ${Math.round(a.y)} px)`)
-      await page.locator('[data-boton-chat]').tap({ position: { x: 10, y: 28 } })
-      await page.locator('[data-panel-chat]').waitFor()
-      await ctx.close()
+      // La burbuja crece con la letra: el botón siempre queda encima de ella.
+      for (const a11y of [undefined, { letra: 'muy-grande' }]) {
+        const { ctx, page } = await contexto('claro', { instalar: true, a11y })
+        await page.setViewportSize({ width: 390, height: 800 })
+        await page.goto(`${BASE}#/demo`)
+        await page.getByRole('button', { name: ROLES.familia }).click()
+        const burbuja = page.locator('[data-instalar-app]')
+        await burbuja.waitFor()
+        await cuadros(page)
+        const [a, b] = [await burbuja.boundingBox(), await page.locator('[data-boton-chat]').boundingBox()]
+        const aire = a.y - b.y - b.height
+        if (aire < 4 || aire > 40) falla(`el botón queda a ${Math.round(aire)} px de la burbuja de instalar${a11y ? ' con letra muy grande' : ''} (burbuja de ${Math.round(a.height)} px)`)
+        await page.locator('[data-boton-chat]').tap({ position: { x: 10, y: 28 } })
+        await page.locator('[data-panel-chat]').waitFor()
+        await ctx.close()
+      }
     }),
   )
 } else {

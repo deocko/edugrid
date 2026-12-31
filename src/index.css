@@ -811,7 +811,7 @@ body:has(.boton-accesibilidad) .chat-ayuda {
   }
   /* Mientras se ve la burbuja «Instala EDUGRID», el botón va encima de ella. */
   body:has([data-instalar-app]) .chat-ayuda:not([data-abierto]) {
-    --chat-abajo: 15rem;
+    --chat-abajo: calc(5.75rem + var(--burbuja-alto, 9rem) + 0.75rem);
   }
 }
 /* La media insignia que no se ve se recorta aquí: así nunca ensancha la página. */
