@@ -6,6 +6,7 @@ import { QrCode } from '../components/QrCode'
 import { Badge, Button, Card, Field, Input, LoadingState, Modal, Notice, Select, Stat, TD, TH, Table, Tabs, Textarea, type Tone } from '../components/ui'
 import { cuentaApi, ErrorApi, hayServidor } from '../data/cuenta'
 import { NOMBRE_PERFIL, PERFIL_DE_ROL } from '../data/cuentaTipos'
+import type { ContactoAyuda } from '../lib/contactoAyuda'
 import type { ConektaPlataforma } from '../lib/conekta'
 import { blobDeArchivo, ETIQUETA_ESTADO_CFDI, MOTIVOS_CANCELACION_SAT, TONO_ESTADO_CFDI, type CfdiPublico, type EstadoFacturacionPublico } from '../lib/facturacion'
 import { saveFile } from '../lib/env'
@@ -229,7 +230,7 @@ function SegundoFactor({ token, estado, onPase }: { token: string; estado: Estad
 
 // ───────────────────────── Panel ─────────────────────────
 
-type Pestana = 'escuelas' | 'activacion' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'push' | 'facturas' | 'demo'
+type Pestana = 'escuelas' | 'contactos' | 'activacion' | 'errores' | 'bitacora' | 'emergencia' | 'conekta' | 'push' | 'facturas' | 'demo'
 
 function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduca: () => void }) {
   const [pestana, setPestana] = useState<Pestana>('escuelas')
@@ -268,6 +269,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
         onChange={setPestana}
         options={[
           { value: 'escuelas', label: 'Escuelas' },
+          { value: 'contactos', label: 'Contactos' },
           { value: 'activacion', label: 'Activación' },
           { value: 'errores', label: 'Registro de errores' },
           { value: 'bitacora', label: 'Bitácora' },
@@ -280,6 +282,7 @@ function Panel({ token, pase, onCaduca }: { token: string; pase: string; onCaduc
       />
       {error && <div role="alert"><Notice tone="peligro">{error}</Notice></div>}
       {pestana === 'escuelas' && (tablero ? <TabEscuelas t={tablero} onRecargar={() => void cargarTablero()} onFolio={verFolio} /> : !error && <LoadingState label="Cargando escuelas…" />)}
+      {pestana === 'contactos' && <TabContactos token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'activacion' && <TabActivacion token={token} pase={pase} onFallo={fallo} />}
       {pestana === 'errores' && <TabErrores token={token} pase={pase} escuelas={tablero?.escuelas ?? []} folioInicial={folioInicial} onFallo={fallo} />}
       {pestana === 'bitacora' && <TabBitacora token={token} pase={pase} onFallo={fallo} />}
@@ -510,6 +513,65 @@ function TabErrores({ token, pase, escuelas, folioInicial, onFallo }: { token: s
         )}
       </Modal>
     </div>
+  )
+}
+
+/** Mensaje 113: personas que dejaron sus datos en el chat de ayuda. Primero las pendientes. */
+function TabContactos({ token, pase, onFallo }: { token: string; pase: string; onFallo: (e: unknown) => void }) {
+  const [r, setR] = useState<{ contactos: ContactoAyuda[]; pendientes: number } | null>(null)
+  const [porBorrar, setPorBorrar] = useState<ContactoAyuda | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const cargar = useCallback(() => cuentaApi.plataformaContactos(token, pase).then(setR, onFallo), [token, pase, onFallo])
+  useEffect(() => void cargar(), [cargar])
+  const cambiar = async (id: string, accion: 'atendido' | 'pendiente' | 'borrar') => {
+    setOcupado(true)
+    try {
+      await cuentaApi.plataformaContacto(token, pase, id, accion)
+      setPorBorrar(null)
+      await cargar()
+    } catch (e) {
+      setPorBorrar(null)
+      onFallo(e)
+    } finally {
+      setOcupado(false)
+    }
+  }
+  if (!r) return <LoadingState label="Cargando contactos…" />
+  return (
+    <Card title={`Contactos del chat de ayuda (${r.pendientes} por atender)`}>
+      <p className="mb-3 text-xs text-muted">Personas que pidieron que EDUGRID las contacte. Usa sus datos solo para eso y bórralos cuando ya no hagan falta.</p>
+      {r.contactos.length === 0 ? (
+        <p className="text-sm text-ink">Todavía nadie ha dejado sus datos.</p>
+      ) : (
+        <ul className="divide-y divide-line" data-contactos>
+          {r.contactos.map((c) => (
+            <li key={c.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between" data-contacto-id={c.id}>
+              <div className="min-w-0 text-sm text-ink [overflow-wrap:anywhere]">
+                <p className="flex flex-wrap items-center gap-2 font-semibold text-heading">
+                  {c.nombre}
+                  <Badge tone={c.atendido ? 'exito' : 'aviso'}>{c.atendido ? 'Atendido' : 'Por atender'}</Badge>
+                </p>
+                <p>{c.escuela}</p>
+                <p className="flex flex-wrap gap-x-4">
+                  {c.correo && <a href={`mailto:${c.correo}`} className="inline-flex min-h-11 items-center font-semibold text-link underline">{c.correo}</a>}
+                  {c.telefono && <a href={`tel:${c.telefono.replace(/[^+\d]/g, '')}`} className="inline-flex min-h-11 items-center font-semibold text-link underline">{c.telefono}</a>}
+                </p>
+                {c.mensaje && <p className="mt-1">«{c.mensaje}»</p>}
+                <p className="mt-1 text-xs text-muted">{fechaHora(c.creado)}</p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button variant="secundario" icon="check" disabled={ocupado} onClick={() => void cambiar(c.id, c.atendido ? 'pendiente' : 'atendido')}>{c.atendido ? 'Marcar por atender' : 'Marcar atendido'}</Button>
+                <Button variant="peligro" disabled={ocupado} onClick={() => setPorBorrar(c)}>Borrar</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Modal open={porBorrar !== null} onClose={() => setPorBorrar(null)} title="¿Borrar este contacto?">
+        <p className="mb-4 text-sm text-ink">Se borran los datos de {porBorrar?.nombre}. No se pueden recuperar.</p>
+        <Button variant="peligro" disabled={ocupado} onClick={() => porBorrar && void cambiar(porBorrar.id, 'borrar')}>Borrar contacto</Button>
+      </Modal>
+    </Card>
   )
 }
 

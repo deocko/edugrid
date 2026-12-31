@@ -108,6 +108,7 @@ import { IA_NO_DISPONIBLE } from '../../src/lib/ia.js'
 import { contarVisita, delSitio, esRobot, leerVisitas } from './visitas.js'
 import { contandoFallos, ipDe, limiteGeneral, limitesActivos, mismoSecreto, reservar, tomarCupo, type NombreTope, type TopesGenerales } from './limites.js'
 import { conSesionEnCookie, tokenDe } from './sesionCookie.js'
+import { cambiarContacto, guardarContacto, leerContacto, listarContactos } from './contactos.js'
 import { idValido, revisarValor } from './entradas.js'
 
 export interface Entorno {
@@ -691,6 +692,8 @@ async function leerCuerpo(req: Request): Promise<Record<string, unknown>> {
  *   POST suscripcion-cancelar · suscripcion-reanudar · suscripcion-reenviar
  *   POST suscripcion-simular  (solo desarrollo y vista previa) Mueve fechas para probar avisos y suspensión.
  *   POST suscripcion-campus   (Mensaje 48) { accion: 'agregar' | 'quitar' } — añade (prorrateado) o quita el campus virtual.
+ *   POST contacto-ayuda       (Mensaje 113, sin sesión) Guarda los datos que una persona deja en el chat de ayuda.
+ *   GET  plataforma-contactos / POST plataforma-contacto   (administrador de la plataforma) Los lee, marca o borra.
  *   Mensaje 99 — IA del campus (ia.ts; sin EDUGRID_IA_LLAVE, ia-estado responde «no disponible» y lo demás 404):
  *   GET  ia-estado       Si la IA existe y está encendida para este perfil; a la administración, también uso y tope del mes.
  *   POST ia-config       (administrador) Enciende o apaga la IA y cambia el tope mensual.
@@ -789,6 +792,8 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
         if (accion === 'plataforma-logs') return responder(h, 200, await listarLogs(ctx, url.searchParams))
         if (accion === 'plataforma-log') return responder(h, 200, await detalleLog(ctx, url.searchParams.get('folio')))
         if (accion === 'plataforma-bitacora') return responder(h, 200, await leerBitacora(ctx))
+        // Mensaje 113: datos que se dejaron en el chat de ayuda.
+        if (accion === 'plataforma-contactos') return responder(h, 200, await listarContactos(ctx))
         // Mensaje 69: estado de las llaves VAPID (sin valores).
         if (accion === 'plataforma-push') return responder(h, 200, await diagnosticoPushPanel(ctx, entorno.push))
         // Mensaje 74: panel de activación (correo, copia externa, push, respaldos y base de pruebas) con el paso que falta.
@@ -819,6 +824,7 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
           const tope = await apartar(['factor', `${ctx.sesion.escuela.id}|${ctx.sesion.usuario.id}`])
           return responder(h, 200, await contandoFallos([tope], (e) => e === 400 || e === 429, () => (accion === 'plataforma-2fa-activar' ? activarFactor(ctx, c.codigo) : entrarFactor(ctx, c.codigo))))
         }
+        if (accion === 'plataforma-contacto') return responder(h, 200, await cambiarContacto(ctx, c))
         if (accion === 'plataforma-salir') return responder(h, 200, await salirPanel(ctx))
         if (accion === 'plataforma-factura-reintentar' || accion === 'plataforma-factura-cancelar') {
           const admin = await exigirPanel(ctx)
@@ -976,6 +982,15 @@ async function manejarCuentaSinRegistro(req: Request, entorno: Entorno): Promise
     // reCAPTCHA v3 antes de registrar una escuela o aceptar una invitación (Mensaje 23).
     if (accion === 'registro' || accion === 'aceptar') await exigirRecaptcha(entorno.recaptcha ?? recaptchaDe(v), cuerpo.recaptcha, req, accion)
     switch (accion) {
+      // Mensaje 113: chat de ayuda. Solo el campo trampa, que una persona no ve, se responde como si se guardara.
+      case 'contacto-ayuda': {
+        const datos = leerContacto(cuerpo)
+        if (!delSitio(req, v.EDUGRID_ORIGENES)) return responder(h, 403, { error: 'Abre EDUGRID en tu navegador para dejar tus datos.' })
+        if (cuerpo.sitio) return responder(h, 201, { ok: true })
+        await apartar(['contactoIp', ip], ['contactoSitio', 'sitio'])
+        await guardarContacto(db, datos, op.ahora())
+        return responder(h, 201, { ok: true })
+      }
       case 'registro': {
         const datos = leerRegistro(cuerpo)
         const tope = await apartar(['registroIp', ip])

@@ -11,6 +11,17 @@ const suscribirMovil = (fn: () => void) => {
 }
 const esMovil = () => window.matchMedia(CONSULTA_MOVIL).matches
 
+/** Mensaje 113: el alto real de la burbuja (cambia con el texto y el tamaño de letra), para que el botón del chat quede encima. */
+const medirAlto = (el: HTMLElement) => {
+  const raiz = document.documentElement.style
+  const o = new ResizeObserver(() => raiz.setProperty('--burbuja-alto', `${el.offsetHeight}px`))
+  o.observe(el)
+  return () => {
+    o.disconnect()
+    raiz.removeProperty('--burbuja-alto')
+  }
+}
+
 /**
  * Mensaje 25: burbuja «Instala EDUGRID en tu celular». Va dentro del shell con sesión (cualquier perfil),
  * solo en móvil, si la app no está instalada y si no la cerraron en los últimos 7 días.
@@ -51,6 +62,7 @@ export function InstalarApp() {
 
   return (
     <section
+      ref={medirAlto}
       role="dialog"
       aria-labelledby={tituloId}
       data-instalar-app={evento ? 'evento' : ios ? 'ios' : 'manual'}

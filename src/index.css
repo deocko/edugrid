@@ -780,6 +780,86 @@ html.a11y-sin-movimiento .boton-a11y:focus-visible {
   }
 }
 
+/*
+  Mensaje 113 — chat de ayuda. En reposo solo asoma media insignia por la orilla derecha: cabe en el margen de la pantalla
+  y en el relleno de las tarjetas. Al pasar el cursor, enfocarlo o tocarlo sale completa. --chat-abajo es la distancia al
+  piso: encima del botón de accesibilidad en el sitio y encima del menú de abajo en la app.
+*/
+.chat-ayuda {
+  --chat-abajo: 1rem;
+  --chat-lado: 56px;
+  bottom: calc(env(safe-area-inset-bottom) + var(--chat-abajo));
+}
+html.modo-sencillo .chat-ayuda {
+  --chat-lado: 64px;
+}
+body:has(.boton-accesibilidad) .chat-ayuda {
+  --chat-abajo: 4.75rem;
+}
+@media (max-width: 639.98px) {
+  body:has([data-accesibilidad='pastilla']) .chat-ayuda {
+    --chat-abajo: 1rem;
+  }
+  /* El sello de Google (registro e invitación) ocupa esa esquina. */
+  body:has(.grecaptcha-badge) .chat-ayuda {
+    --chat-abajo: 5.25rem;
+  }
+}
+@media (max-width: 1023.98px) {
+  body:has([data-barra-inferior]) .chat-ayuda {
+    --chat-abajo: 5.75rem;
+  }
+  /* Mientras se ve la burbuja «Instala EDUGRID», el botón va encima de ella. */
+  body:has([data-instalar-app]) .chat-ayuda:not([data-abierto]) {
+    --chat-abajo: calc(5.75rem + var(--burbuja-alto, 9rem) + 0.75rem);
+  }
+}
+/* La media insignia que no se ve se recorta aquí: así nunca ensancha la página. */
+.chat-asoma {
+  width: calc(var(--chat-lado) + 16px);
+  padding-block: 12px;
+  margin-block: -12px;
+  overflow-x: clip;
+}
+.chat-boton {
+  width: var(--chat-lado);
+  height: var(--chat-lado);
+  transform: translateX(50%);
+  transition: transform 200ms ease-out;
+}
+.chat-boton:active,
+.chat-ayuda:not([data-reposo]) .chat-boton:focus-visible {
+  transform: translateX(-8px);
+}
+@media (hover: hover) {
+  .chat-boton:hover {
+    transform: translateX(-8px);
+  }
+}
+/* Junto al panel de accesibilidad estorbaría, y el panel de la plataforma no es para el público. */
+body:has([data-panel-accesibilidad]) .chat-asoma {
+  visibility: hidden;
+}
+body:has([data-marco-plataforma]) .chat-ayuda {
+  display: none;
+}
+.chat-panel {
+  height: min(38rem, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--chat-abajo) - 0.75rem));
+  transform-origin: bottom right;
+  animation: chat-abre 180ms ease-out;
+}
+@keyframes chat-abre {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+@media print {
+  .chat-ayuda {
+    display: none !important;
+  }
+}
+
 /* Mensaje 46: el inicio estático de dist/index.html (para buscadores) no se ve cuando la dirección abre otra
    pantalla; public/tema.js pone esta clase antes de pintar y React monta encima como siempre. */
 html.sin-inicio-estatico [data-inicio-estatico] {

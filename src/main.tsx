@@ -15,6 +15,7 @@ import { VERSION_APP } from './lib/version'
 // Mensaje 41: opciones de accesibilidad (se aplican antes del primer dibujo) y su botón en todas las páginas.
 import './lib/accesibilidad'
 import { BotonAccesibilidadFlotante } from './components/BotonAccesibilidad'
+import { ChatAyuda } from './components/ChatAyuda'
 import { precargarPantallaInicial, precargarSiguientes } from './pantallas'
 
 // Mensaje 86: la app recuerda la posición de cada pantalla (src/lib/regreso.ts); el navegador no debe moverla por su cuenta.
@@ -33,6 +34,8 @@ const montar = () =>
         <AvisoVersion />
         {/* Mensaje 50: el flotante solo sin sesión; con sesión está en el encabezado (AppShell). */}
         <BotonAccesibilidadFlotante />
+        {/* Mensaje 113: chat de ayuda con el logo, asomado a la mitad; en el sitio público y con sesión. */}
+        <ChatAyuda />
       </StoreProvider>
     </StrictMode>,
   )

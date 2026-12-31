@@ -38,6 +38,8 @@
     "prueba:familias-color": "node scripts/e2e-mensaje-112.mjs",
     "prueba:qr": "node scripts/e2e-mensaje-104.mjs",
     "prueba:colores": "esbuild scripts/prueba-mensaje-83.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-83.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-83.mjs && esbuild scripts/prueba-mensaje-95.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-95.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-95.mjs && esbuild scripts/prueba-mensaje-108.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-108.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-108.mjs && esbuild scripts/prueba-mensaje-110.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-110.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-110.mjs && esbuild scripts/prueba-mensaje-111.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-111.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-111.mjs",
+    "prueba:chat-datos": "esbuild scripts/prueba-mensaje-113.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/prueba-mensaje-113.mjs --log-level=warning && node node_modules/.tmp/prueba-mensaje-113.mjs",
+    "prueba:chat": "node scripts/e2e-mensaje-113.mjs",
     "prueba:carga": "node scripts/prueba-mensaje-96.mjs",
     "medir:carga": "node scripts/medir-carga.mjs",
     "prueba:etiquetas": "node scripts/e2e-mensaje-94.mjs",

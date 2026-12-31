@@ -39,6 +39,8 @@ jobs:
         run: npm run prueba:colores
       - name: Cada tarjeta tiene destino y su perfil lo puede abrir (Mensaje 86)
         run: npm run prueba:destinos
+      - name: Chat de ayuda, cifras vigentes, sin promesas y contactos solo para la plataforma (Mensaje 113)
+        run: npm run prueba:chat-datos
       - name: La semilla demo es determinista (regenerarla no cambia nada)
         run: npm run seed && git diff --exit-code src/data/seed.json
       - run: npm run build
@@ -46,7 +48,7 @@ jobs:
         run: npm run prueba:marca-google
       - name: Presupuesto de carga, cuánto baja cada pantalla para abrir (Mensaje 96)
         run: npm run prueba:carga
-      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px, altura (104 px en celular, 208 desde 640) y título únicos de la tarjeta principal, sin «Volver a…» y accesos directos abajo, opción QR en modo sencillo, colores sólidos, iconos y contraste de las tarjetas, las once paletas de color y la paleta de «Colores de tarjetas», contraídas y con vista previa (Mensajes 86 a 112)
+      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px, altura (104 px en celular, 208 desde 640) y título únicos de la tarjeta principal, sin «Volver a…» y accesos directos abajo, opción QR en modo sencillo, colores sólidos, iconos y contraste de las tarjetas, las once paletas de color y la paleta de «Colores de tarjetas», contraídas y con vista previa, y chat de ayuda asomado a la mitad (Mensajes 86 a 113)
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1
           npx vite preview --port 4186 --strictPort &
@@ -63,6 +65,7 @@ jobs:
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:paletas
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:colores-tarjetas
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:familias-color
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:chat
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:etiquetas
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:ancho
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome TABLA=1 npm run prueba:tarjeta-principal
@@ -77,11 +80,13 @@ jobs:
           npm run build:servidor
           npx esbuild servidor/index.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/servidor.mjs --log-level=warning
           PORT=3099 EDUGRID_IA_SIMULADA=si EDUGRID_SIMULAR_PRUEBA=si node node_modules/.tmp/servidor.mjs &
-          PORT=3098 EDUGRID_SIMULAR_PRUEBA=si node node_modules/.tmp/servidor.mjs &
+          PORT=3098 EDUGRID_SIMULAR_PRUEBA=si EDUGRID_ADMINS_PLATAFORMA=plataforma.m113@example.com EDUGRID_CLAVE_CIFRADO=clave-de-prueba-m113-inventada-012345678 node node_modules/.tmp/servidor.mjs &
           for p in 3098 3099; do for i in $(seq 30); do curl -sf -o /dev/null http://localhost:$p/api/salud && break; sleep 1; done; done
           QA_CANAL=chrome npm run prueba:ia
           # Mensaje 107: cabeceras, sesión en cookie, escape de texto y límite de intentos, con el mismo servidor.
           QA_CANAL=chrome npm run prueba:seguridad-navegador
+          # Mensaje 113: dejar datos en el chat de ayuda y verlos en el panel de la plataforma.
+          QA_SERVIDOR=1 QA_URL=http://localhost:3098/ QA_CANAL=chrome npm run prueba:chat
           # Mensaje 114: el pago de demostración solo existe en la demo pública; escuela real y demo, de 360 a 1280 px, claro y oscuro.
           QA_URL=http://localhost:3098/ QA_CANAL=chrome npm run prueba:pago-demo
 

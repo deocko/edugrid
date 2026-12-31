@@ -868,6 +868,34 @@ end $$`,
   using (current_setting('edugrid.limites', true) = 'si') with check (current_setting('edugrid.limites', true) = 'si')`,
     ],
   },
+  {
+    version: 26,
+    nombre: 'Mensaje 113: datos de contacto que se dejan en el chat de ayuda',
+    sql: [
+      // De la plataforma, no de una escuela (por eso sin school_id): quien escribe casi siempre todavía no tiene cuenta.
+      // Dejar los datos solo permite insertar; leerlos, marcarlos o borrarlos, solo el panel de la plataforma.
+      `create table if not exists "contactos_ayuda" (
+  id text primary key,
+  creado timestamptz not null default now(),
+  nombre text not null,
+  escuela text not null,
+  correo text not null default '',
+  telefono text not null default '',
+  mensaje text not null default '',
+  atendido timestamptz,
+  check (correo <> '' or telefono <> '')
+)`,
+      `create index if not exists "contactos_ayuda_creado" on "contactos_ayuda" (creado desc)`,
+      `alter table "contactos_ayuda" enable row level security`,
+      `alter table "contactos_ayuda" force row level security`,
+      `drop policy if exists dejar on "contactos_ayuda"`,
+      `create policy dejar on "contactos_ayuda" for insert with check (current_setting('edugrid.contactos', true) = 'si' and atendido is null)`,
+      `drop policy if exists solo_plataforma on "contactos_ayuda"`,
+      `create policy solo_plataforma on "contactos_ayuda"
+  using (current_setting('edugrid.plataforma', true) = 'si')
+  with check (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (
