@@ -3,7 +3,7 @@
 // y cada par de texto y fondo llega al menos a 4.5:1 (lo revisa prueba-mensaje-110).
 //
 // No se guarda nada nuevo: elegir una paleta guarda su color base y su acento como los de la marca de la escuela
-// (`meta.branding`), y la paleta está en uso mientras esos dos colores sigan siendo los suyos. Así la reconocen también el
+// (`meta.branding`), y la paleta está en uso mientras esos dos colores sigan siendo suyos (Mensaje 112: como principal, cualquiera de los seis). Así la reconocen también el
 // acceso con la dirección de la escuela y los PDF. Si la escuela cambia uno de los dos, vuelve a mandar su color propio.
 import { contrast, luminancia, mix } from './color.js'
 import type { Rubro, TonoRubro } from './rubros.js'
@@ -32,6 +32,8 @@ export interface Paleta {
   enlace: number
   /** De dónde sale el tinte de los fondos claros. */
   tinte: number
+  /** Mensaje 112: cuál de los seis va al frente (botones y tarjeta de inicio). Sin él, el que le da nombre. */
+  principal?: number
 }
 
 const normal = { menu: PROFUNDO, resalte: ACENTO, boton: BASE, botonOscuro: BASE, enlace: BASE, tinte: BASE }
@@ -49,12 +51,21 @@ export const PALETAS: readonly Paleta[] = [
   { id: 'naranja', nombre: 'Naranja', colores: [['Naranja', '#f07a1f'], ['Nogal', '#4a1f0a'], ['Óxido', '#8f3a0c'], ['Mandarina', '#bf420e'], ['Durazno', '#ffd0a6'], ['Ámbar', '#ffb938']], ...normal, enlace: MEDIO },
 ]
 
-/** La paleta que corresponde a una marca, o null si usa la de EDUGRID o colores propios. */
-export const paletaDe = (b: { primary: string; accent: string }): Paleta | null =>
-  PALETAS.find((p) => p.colores[BASE]![1] === b.primary.toLowerCase() && p.colores[ACENTO]![1] === b.accent.toLowerCase()) ?? null
+/** Mensaje 112: la misma paleta con otro de sus seis colores al frente. Menús, fondos y enlaces no cambian. */
+const conPrincipal = (p: Paleta, i: number): Paleta => (i === BASE ? p : { ...p, principal: i, boton: i, botonOscuro: i })
 
-/** Lo que se guarda en la marca de la escuela al elegir una paleta. */
-export const coloresDeMarca = (p: Paleta) => ({ primary: p.colores[BASE]![1], accent: p.colores[ACENTO]![1] })
+/**
+ * La paleta que corresponde a una marca, o null si usa la de EDUGRID o colores propios. El acento dice cuál es (no se repite
+ * entre familias) y el principal, qué color va al frente.
+ */
+export function paletaDe(b: { primary: string; accent: string }): Paleta | null {
+  const p = PALETAS.find((x) => x.colores[ACENTO]![1] === b.accent.toLowerCase())
+  const i = p ? p.colores.findIndex(([, hex]) => hex === b.primary.toLowerCase()) : -1
+  return p && i >= 0 ? conPrincipal(p, i) : null
+}
+
+/** Lo que se guarda en la marca de la escuela al elegir una paleta, con uno de sus colores al frente. */
+export const coloresDeMarca = (p: Paleta, principal = BASE) => ({ primary: p.colores[principal]![1], accent: p.colores[ACENTO]![1] })
 
 const BLANCO = '#ffffff'
 const NEGRO = '#000000'
@@ -114,7 +125,7 @@ const LUZ_TENUE = 0.045
 const hechos = new Map<string, TonosPaleta>()
 
 export function tonosPaleta(p: Paleta, tema: 'claro' | 'oscuro'): TonosPaleta {
-  const clave = `${p.id} ${tema}`
+  const clave = `${p.id} ${p.principal ?? BASE} ${tema}`
   const ya = hechos.get(clave)
   if (ya) return ya
   const c = (i: number) => p.colores[i]![1]
@@ -180,18 +191,20 @@ export function tenueClaro(solido: string): string {
   return luminancia(c) < 0.86 ? conLuz(c, 0.86) : c
 }
 
-/** Tarjetas por rubro: los seis colores tal cual y dos mezclas de ellos. */
+/** Tarjetas por rubro: los seis colores tal cual y dos mezclas de ellos. El que va al frente cambia de lugar con el base. */
 export function rubrosDePaleta(p: Paleta): Record<Rubro, TonoRubro> {
   const c = (i: number) => p.colores[i]![1]
+  const frente = p.principal ?? BASE
+  const lugar = (i: number) => c(i === BASE ? frente : i === frente ? BASE : i)
   const [claro, oscuro] = [tonosPaleta(p, 'claro'), tonosPaleta(p, 'oscuro')]
   const t = (solido: string) => tonoSolido(solido, claro, oscuro, (sobreOscuro) => (sobreOscuro ? c(p.resalte === BASE ? BASE : ACENTO) : c(MEDIO)))
   return {
-    inicio: t(c(BASE)),
-    personas: t(c(MEDIO)),
-    academico: t(c(APOYO)),
-    agenda: t(c(CLARO)),
-    comunicacion: t(c(ACENTO)),
-    pagos: t(c(PROFUNDO)),
+    inicio: t(lugar(BASE)),
+    personas: t(lugar(MEDIO)),
+    academico: t(lugar(APOYO)),
+    agenda: t(lugar(CLARO)),
+    comunicacion: t(lugar(ACENTO)),
+    pagos: t(lugar(PROFUNDO)),
     acceso: t(mix(c(APOYO), c(PROFUNDO), 0.4)),
     sistema: t(mix(mix(c(MEDIO), '#808080', 0.35), c(PROFUNDO), 0.2)),
   }

@@ -323,6 +323,7 @@ async function configurar() {
     await lado.getByText('Guardado: Según el tema').waitFor()
     await debe('el menú lateral con su opción', lateral(), CLARO)
     await debe('la barra después de cambiar el menú lateral', barra(), VERDE)
+    await page.locator('[data-colores-tarjetas] [data-abrir-familia=verde]').click()
     await page.getByRole('radiogroup', { name: 'Fondo de las tarjetas' }).getByRole('radio', { name: 'Verde bandera, de Verde' }).click()
     await page.getByText('Guardado: Tarjetas: Verde').waitFor()
     await debe('la barra después de cambiar las tarjetas', barra(), VERDE)

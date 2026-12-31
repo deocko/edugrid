@@ -43,7 +43,7 @@ jobs:
         run: npm run prueba:marca-google
       - name: Presupuesto de carga, cuánto baja cada pantalla para abrir (Mensaje 96)
         run: npm run prueba:carga
-      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px, altura (104 px en celular, 208 desde 640) y título únicos de la tarjeta principal, sin «Volver a…» y accesos directos abajo, opción QR en modo sencillo, colores sólidos, iconos y contraste de las tarjetas, las once paletas de color y la paleta de «Colores de tarjetas» (Mensajes 86 a 111)
+      - name: Recorrido de tarjetas, barra de abajo y menú lateral por perfil en el navegador, a 390 px y escritorio, claro y oscuro, ajuste a lo ancho de 360 a 1280 px, altura (104 px en celular, 208 desde 640) y título únicos de la tarjeta principal, sin «Volver a…» y accesos directos abajo, opción QR en modo sencillo, colores sólidos, iconos y contraste de las tarjetas, las once paletas de color y la paleta de «Colores de tarjetas», contraídas y con vista previa (Mensajes 86 a 112)
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1.56.1
           npx vite preview --port 4186 --strictPort &
@@ -59,6 +59,7 @@ jobs:
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:solidas
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:paletas
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:colores-tarjetas
+          QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:familias-color
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:etiquetas
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome npm run prueba:ancho
           QA_URL=http://localhost:4186/edugrid/ QA_CANAL=chrome TABLA=1 npm run prueba:tarjeta-principal
