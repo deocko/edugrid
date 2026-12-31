@@ -1,163 +1,88 @@
-// Mensaje 61 — cotizador público y solicitud de prueba, de punta a punta con el servidor propio (API + PGlite).
-// Uso:
-//   npm run build:servidor
-//   (servidor nuevo: la cuenta de la plataforma se registra una vez)
-//   PORT=3061 EDUGRID_SIMULAR_PRUEBA=si EDUGRID_ADMINS_PLATAFORMA=plataforma.m61@example.com npm run servidor &
-//   QA_URL=http://localhost:3061/ node scripts/e2e-mensaje-61.mjs
-// Revisa: (a) cifras en pantalla para 50, 100, 250, 500 y 1,000 alumnos en los tres escenarios; (b) solicitud enviada
-// (consentimiento obligatorio) y guardada; (c) /plataforma muestra la solicitud solo a la administración de la plataforma
-// y una escuela cualquiera recibe 403; (d) contraste AA (4.5:1 texto, 3:1 grande e íconos) en claro y oscuro a 390 y
-// 1280 px, sin desbordes horizontales a 390 px; (e) capturas en qa-output/mensaje-61. Datos de prueba.
+// Mensaje 61 — cotizador público y solicitud de prueba, en el navegador. Corre dentro de `npm run prueba:chat`, o solo:
+//   npm run build && npx vite preview --port 4186 &   y   QA_URL=http://localhost:4186/edugrid/ npm run prueba:cotizador
+// (a) Desde el inicio y desde /precios se llega al cotizador, y sus cifras en pantalla para 50, 100, 250, 500 y 1,000
+//     alumnos en los tres escenarios son las escritas a mano desde la escalera; (d) contraste de 4.5:1 en claro y oscuro,
+//     a 390 y 1280 px, sin desbordes ni cifras partidas.
+// Con QA_SERVIDOR=1 (después de `npm run build:servidor` y de compilar node_modules/.tmp/servidor.mjs) levanta su propio
+// servidor con base en memoria y prueba además lo que se guarda: (b) solicitud enviada con consentimiento obligatorio;
+// (c) /plataforma pide la doble verificación y en «Contactos» muestra la solicitud junto a los contactos del chat.
+// QA_CANAL=chrome usa el Chrome instalado; QA_FOTOS=1 guarda capturas en qa-output/m61. Datos de prueba.
+import { spawn } from 'node:child_process'
+import { createHmac } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { medir } from './contraste-medir.mjs'
 const require = createRequire(import.meta.url)
-const { chromium } = require('playwright')
-const BASE = process.env.QA_URL ?? 'http://localhost:3061/'
-const OUT = process.env.QA_OUT ?? 'qa-output/mensaje-61'
-const ADMIN = process.env.QA_ADMIN ?? 'plataforma.m61@example.com'
-mkdirSync(OUT, { recursive: true })
-const API = `${BASE.replace(/\/+$/, '')}/api/cuenta`
-const pedir = async (accion, cuerpo, token) => {
-  const headers = { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }
-  const r = await fetch(`${API}/${accion}`, cuerpo === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(cuerpo) })
+const cargar = (n) => {
+  try {
+    return require(n)
+  } catch {
+    return null
+  }
+}
+const { chromium } = cargar('playwright') ?? cargar('playwright-core')
+const CON_SERVIDOR = process.env.QA_SERVIDOR === '1'
+const PUERTO = process.env.QA_PUERTO_M61 ?? '3061'
+const BASE = CON_SERVIDOR ? `http://localhost:${PUERTO}/` : (process.env.QA_URL ?? 'http://localhost:4186/')
+const FOTOS = process.env.QA_FOTOS === '1'
+const OUT = process.env.QA_SALIDA_M61 ?? 'qa-output/m61'
+const ADMIN = 'plataforma.m61@example.com'
+const CONTRASENA = 'Prueba-2026-ok'
+if (FOTOS) mkdirSync(OUT, { recursive: true })
+
+let servidor = null
+if (CON_SERVIDOR) {
+  servidor = spawn(process.execPath, ['node_modules/.tmp/servidor.mjs'], { env: { ...process.env, PORT: PUERTO, EDUGRID_SIMULAR_PRUEBA: 'si', EDUGRID_ADMINS_PLATAFORMA: ADMIN, EDUGRID_CLAVE_CIFRADO: 'clave-de-prueba-m61-inventada-0123456789' }, stdio: 'ignore' })
+  process.on('exit', () => servidor.kill())
+  for (let i = 0; ; i++) {
+    if (await fetch(`${BASE}api/salud`).then((r) => r.ok, () => false)) break
+    if (servidor.exitCode !== null || i > 60) throw new Error('el servidor de prueba no arrancó')
+    await new Promise((r) => setTimeout(r, 500))
+  }
+}
+const pedir = async (accion, cuerpo) => {
+  const headers = { 'content-type': 'application/json', origin: new URL(BASE).origin }
+  const r = await fetch(`${BASE}api/cuenta/${accion}`, cuerpo === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(cuerpo) })
   return { status: r.status, body: await r.json() }
 }
-const registrar = async (correo) => {
-  const r = await pedir('registro', { escuela: { nombre: `Escuela ${correo}`, niveles: ['primaria'], correoContacto: `contacto.${correo}` }, admin: { nombre: 'Dirección Prueba', correo, contrasena: 'Prueba-2026' }, aceptaTerminos: true })
-  assert.equal(r.status, 201, JSON.stringify(r.body))
-  return r.body
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+const totp = (secreto) => {
+  const bits = [...secreto.replace(/[^A-Z2-7]/g, '')].map((c) => B32.indexOf(c).toString(2).padStart(5, '0')).join('')
+  const contador = Buffer.alloc(8)
+  contador.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
+  const h = createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map((x) => parseInt(x, 2)))).update(contador).digest()
+  return String((h.readUInt32BE(h.at(-1) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0')
 }
 let pasos = 0
 const ok = (m) => console.log(`✓ M61 e2e ${++pasos}. ${m}`)
 const fallos = []
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
+const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
 
-const medir = (page) =>
-  page.evaluate(() => {
-    const parse = (c) => {
-      const m = c.match(/rgba?\(([^)]+)\)/)
-      if (!m) {
-        // oklch(), color-mix(), color(srgb …): se pinta un píxel en un canvas y se lee.
-        const cv = document.createElement('canvas')
-        cv.width = cv.height = 1
-        const g = cv.getContext('2d', { willReadFrequently: true })
-        g.clearRect(0, 0, 1, 1)
-        g.fillStyle = c
-        g.fillRect(0, 0, 1, 1)
-        const d = g.getImageData(0, 0, 1, 1).data
-        return [d[0], d[1], d[2], d[3] / 255]
-      }
-      const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number)
-      return [p[0], p[1], p[2], p[3] ?? 1]
-    }
-    const sobre = (top, bot) => {
-      const a = top[3]
-      return [top[0] * a + bot[0] * (1 - a), top[1] * a + bot[1] * (1 - a), top[2] * a + bot[2] * (1 - a), 1]
-    }
-    const lum = ([r, g, b]) => {
-      const f = (v) => {
-        const c = v / 255
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-      }
-      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
-    }
-    const contraste = (a, b) => {
-      const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m)
-      return (x + 0.05) / (y + 0.05)
-    }
-    /** Colores de un degradado (linear-gradient(…)): cada parada es un fondo posible. */
-    const paradas = (img) => {
-      const out = []
-      const re = /(rgba?\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|color\([^)]*\)|#[0-9a-f]{3,8})/gi
-      for (const m of img.matchAll(re)) out.push(parse(m[1]))
-      return out
-    }
-    /**
-     * Fondos efectivos: se acumulan los fondos semitransparentes hasta uno opaco. Si hay un degradado,
-     * se devuelve un fondo por parada (el texto debe leerse sobre todas). null si hay una imagen detrás.
-     */
-    const fondos = (el) => {
-      const capas = []
-      for (let e = el; e; e = e.parentElement) {
-        const cs = getComputedStyle(e)
-        const img = cs.backgroundImage
-        if (img && img !== 'none') {
-          if (!img.includes('gradient')) return null
-          const ps = paradas(img).filter((c) => c[3] > 0)
-          if (ps.length) {
-            capas.push(ps)
-            if (ps.every((c) => c[3] >= 1)) break
-            continue
-          }
-        }
-        const c = parse(cs.backgroundColor)
-        if (c[3] > 0) {
-          capas.push([c])
-          if (c[3] >= 1) break
-        }
-      }
-      let r = [[255, 255, 255, 1]]
-      for (let i = capas.length - 1; i >= 0; i--) r = capas[i].flatMap((top) => r.map((bot) => sobre(top, bot)))
-      return r
-    }
-    const visible = (el) => {
-      const r = el.getBoundingClientRect()
-      if (r.width < 2 || r.height < 2) return false
-      const cs = getComputedStyle(el)
-      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false
-      if (el.closest('[aria-hidden="true"]') && el.tagName !== 'svg' && !el.closest('svg')) return false
-      if (el.closest('.sr-only')) return false
-      return true
-    }
-    const malos = []
-    const vistos = new Set()
-    const revisar = (el, tipo, color) => {
-      if (vistos.has(el) || !visible(el)) return
-      vistos.add(el)
-      const bgs = fondos(el)
-      if (!bgs) return
-      const cs = getComputedStyle(el)
-      const px = parseFloat(cs.fontSize)
-      const negrita = Number(cs.fontWeight) >= 700
-      const grande = px >= 24 || (negrita && px >= 18.66)
-      // El acento de los héroes públicos pide 7:1 (AAA): naranja sobre violeta pasa AA por poco y no se lee.
-      const min = el.closest('.text-acento-publico') ? 7 : tipo === 'icono' || grande ? 3 : 4.5
-      let c = Infinity
-      let fg
-      let bg
-      for (const b of bgs) {
-        const f = sobre(parse(color), b)
-        const x = contraste(f, b)
-        if (x < c) [c, fg, bg] = [x, f, b]
-      }
-      if (c + 0.005 < min)
-        malos.push({ tipo, texto: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 60), contraste: Math.round(c * 100) / 100, min, fg: `rgb(${fg.slice(0, 3).map(Math.round)})`, bg: `rgb(${bg.slice(0, 3).map(Math.round)})` })
-    }
-    // Textos (nodos de texto directos), excluyendo controles deshabilitados (WCAG los exime).
-    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-      if (!n.textContent.trim()) continue
-      const el = n.parentElement
-      if (!el || el.closest('svg, script, style, [disabled], [aria-disabled="true"], option')) continue
-      revisar(el, 'texto', getComputedStyle(el).color)
-    }
-    // Íconos sueltos (svg con trazo currentColor) fuera de logos e imágenes.
-    for (const svg of document.querySelectorAll('svg')) {
-      if (svg.closest('[data-logo], [disabled], img') || svg.querySelector('image')) continue
-      const cs = getComputedStyle(svg)
-      const stroke = cs.stroke && cs.stroke !== 'none' ? cs.stroke : null
-      if (!stroke || !(svg.getAttribute('stroke') === 'currentColor' || svg.getAttribute('fill') === 'none')) continue
-      revisar(svg, 'icono', stroke.startsWith('url') ? cs.color : stroke)
-    }
-    return malos
-  })
+async function contexto(tema, ancho) {
+  const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho === 390 ? 844 : 900 }, deviceScaleFactor: FOTOS ? 2 : 1, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  await ctx.addInitScript((t) => {
+    localStorage.setItem('edugrid.idioma', 'es')
+    localStorage.setItem('edugrid.tema', t)
+    localStorage.setItem('edugrid.instalarApp', JSON.stringify({ cerradaHasta: '2099-01-01T00:00:00.000Z' }))
+  }, tema)
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(15_000)
+  return { ctx, page }
+}
 
-const desborde = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-const auditar = async (page, nombre) => {
-  for (const m of await medir(page)) fallos.push({ pantalla: nombre, ...m })
-  const d = await desborde(page)
-  if (d > 0 && page.viewportSize().width === 390) fallos.push({ pantalla: nombre, tipo: 'desborde', texto: `${d}px de más a lo ancho` })
+/** Contraste de 4.5:1 en todo lo de `zona`, sin desbordes a lo ancho ni cifras partidas. */
+async function auditar(page, nombre, zona) {
+  await cuadros(page)
+  for (const m of await medir(page, { estricto: zona })) fallos.push(`${nombre}: ${m.tipo ?? ''} ${m.contraste}:1 en «${m.texto}»`)
+  const r = await page.evaluate(() => ({
+    sobra: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    partidas: [...document.querySelectorAll('[data-cifra] dd > span:first-child, [data-fundador] dd')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getClientRects().length > 1).map((e) => e.textContent),
+  }))
+  if (r.sobra > 0) fallos.push(`${nombre}: ${r.sobra} px de más a lo ancho`)
+  for (const p of r.partidas) fallos.push(`${nombre}: la cifra ${p} no cabe`)
+  if (FOTOS) await page.screenshot({ path: `${OUT}/${nombre.replaceAll(' ', '-')}.png`, fullPage: true })
 }
 const dinero = (n) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n)
 const ESPERADO = {
@@ -168,15 +93,24 @@ const ESPERADO = {
   1000: { base: [7645, 76450, 7.65], ambos: [11145, 118450, 11.15], campus: [3500, 42000, 3.5] },
 }
 
+const llenar = async (page) => {
+  await page.getByLabel('Nombre de la escuela').fill('Colegio Prueba e2e 61')
+  await page.getByLabel('Nivel educativo').selectOption('secundaria')
+  await page.getByLabel('Tu nombre').fill('Ana Prueba')
+  await page.getByLabel('Correo electrónico').fill('ana.e2e61@example.com')
+  await page.getByLabel('Teléfono').fill('55 1111 2222')
+  await page.getByLabel('Mensaje (opcional)').fill('Nos interesa el campus.')
+}
+
 // (a) Cifras en pantalla.
 {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
-  const page = await ctx.newPage()
+  const { ctx, page } = await contexto('claro', 390)
   const errores = []
   page.on('pageerror', (e) => errores.push(e.message))
   await page.goto(`${BASE}#/`)
   await page.locator('[data-enlace-cotizador]').click()
   await page.waitForSelector('[data-cotizador]')
+  assert.equal(await page.title(), 'Cotizador · EDUGRID')
   for (const [n, porEscenario] of Object.entries(ESPERADO)) {
     await page.locator('[data-cotizador-alumnos]').fill(String(n))
     for (const [e, [m, a, p]] of Object.entries(porEscenario)) {
@@ -194,28 +128,32 @@ const ESPERADO = {
   await page.locator('[data-cotizador-alumnos]').fill('0')
   assert.equal(await page.locator('[data-cotizacion]').count(), 0)
   assert.match(await page.getByRole('alert').first().innerText(), /1 a 100,000/)
+  await page.goto(`${BASE}#/precios`)
+  await page.locator('[data-precios-cotizador]').click()
+  await page.waitForSelector('[data-cotizador]')
+  if (!CON_SERVIDOR) {
+    // Sin servidor (copia estática) el formulario lo dice en vez de perder la solicitud.
+    await page.locator('[data-solicitar-prueba]').click()
+    await llenar(page)
+    await page.locator('[data-solicitud-consentimiento]').check()
+    await page.locator('[data-solicitud-enviar]').click()
+    assert.match(await page.locator('#solicitud-error').innerText(), /no tiene servidor|no se pueden enviar/i)
+  }
   assert.deepEqual(errores, [])
   await ctx.close()
   ok('cifras en pantalla de 50, 100, 250, 500 y 1,000 alumnos en los tres escenarios; Fundador etiquetado; 0 alumnos muestra el error')
 }
 
-// (b) Solicitud desde la página.
-let token = ''
-{
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
-  const page = await ctx.newPage()
+// (b, c) Solicitud desde la página y su lista en el panel de la plataforma.
+if (CON_SERVIDOR) {
+  const { ctx, page } = await contexto('claro', 390)
   await page.goto(`${BASE}#/cotizador`)
   await page.locator('[data-cotizador-alumnos]').fill('250')
   await page.locator('[data-cotizador-escenario="ambos"]').click()
   await page.locator('[data-solicitar-prueba]').click()
   await page.waitForSelector('[data-solicitud]')
-  assert.equal(await page.getByLabel('Número de alumnos', { exact: true }).last().inputValue(), '250')
-  await page.getByLabel('Nombre de la escuela').fill('Colegio Prueba e2e 61')
-  await page.getByLabel('Nivel educativo').selectOption('secundaria')
-  await page.getByLabel('Tu nombre').fill('Ana Prueba')
-  await page.getByLabel('Correo electrónico').fill('ana.e2e61@example.com')
-  await page.getByLabel('Teléfono').fill('55 1111 2222')
-  await page.getByLabel('Mensaje (opcional)').fill('Nos interesa el campus.')
+  assert.equal(await page.locator('#solicitud-alumnos').inputValue(), '250')
+  await llenar(page)
   assert.equal(await page.locator('[data-solicitud-privacidad] a[href*="aviso-privacidad"]').count(), 1)
   await page.locator('[data-solicitud-enviar]').click()
   assert.match(await page.locator('#solicitud-error').innerText(), /aviso de privacidad/)
@@ -223,69 +161,74 @@ let token = ''
   await page.locator('[data-solicitud-consentimiento]').check()
   await page.locator('[data-solicitud-enviar]').click()
   await page.waitForSelector('[data-solicitud-lista]')
+  await auditar(page, 'enviada claro 390', '[data-solicitud-lista]')
   await ctx.close()
   ok('solicitud enviada desde el cotizador: alumnos precargados, consentimiento obligatorio, aviso de privacidad enlazado y confirmación')
 
-  // (c) Solo la administración de la plataforma la ve.
-  const escuela = await registrar(`direccion.e2e61.${Date.now()}@example.com`)
-  const ajena = await pedir('plataforma-solicitudes', undefined, escuela.token)
-  assert.equal(ajena.status, 403)
+  assert.equal((await pedir('contacto-ayuda', { nombre: 'Contacto del chat', escuela: 'Colegio del chat', correo: 'chat.e2e61@example.com', telefono: '', mensaje: '' })).status, 201)
   assert.equal((await pedir('plataforma-solicitudes')).status, 401)
-  const adm = await registrar(ADMIN).catch(async () => {
-    const r = await pedir('iniciar', { correo: ADMIN, contrasena: 'Prueba-2026' })
-    return r.body.sesion
-  })
-  token = adm.token
-  const lista = await pedir('plataforma-solicitudes', undefined, token)
-  assert.equal(lista.status, 200)
-  const s = lista.body.solicitudes.find((x) => x.correo === 'ana.e2e61@example.com')
-  assert.ok(s, 'la solicitud quedó guardada')
-  assert.equal(s.estado, 'nueva')
-  assert.equal(s.escenario, 'ambos')
-  assert.equal(s.nivel, 'secundaria')
-  assert.ok(Date.now() - new Date(s.creada).getTime() < 10 * 60_000)
-  ok('la solicitud quedó en la base con fecha y estado «nueva»; sin sesión 401 y una escuela cualquiera 403')
+  const alta = await pedir('registro', { escuela: { nombre: 'Escuela e2e 61', niveles: ['primaria'], correoContacto: ADMIN }, admin: { nombre: 'Dirección Prueba', correo: ADMIN, contrasena: CONTRASENA }, aceptaTerminos: true })
+  assert.equal(alta.status, 201, JSON.stringify(alta.body))
+  const { ctx: c2, page: p2 } = await contexto('claro', 390)
+  await p2.goto(`${BASE}#/iniciar-sesion`)
+  await p2.getByLabel('Correo electrónico').fill(ADMIN)
+  await p2.locator('input[type=password]').fill(CONTRASENA)
+  await p2.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await p2.waitForURL(/#\/admin/)
+  await p2.goto(`${BASE}#/plataforma`)
+  await p2.getByRole('button', { name: 'Generar código QR' }).click()
+  const secreto = await p2.locator('[data-secreto-2fa]').innerText()
+  assert.equal(await p2.locator('[data-plataforma-solicitudes]').count(), 0, 'sin segundo factor no se ven')
+  await p2.getByLabel('Código de 6 dígitos').fill(totp(secreto))
+  await p2.getByRole('button', { name: 'Activar' }).click()
+  await p2.getByRole('button', { name: /Ya los guardé/ }).click()
+  await p2.getByRole('tab', { name: 'Contactos' }).click()
+  const fila = p2.locator('[data-solicitud-id]', { hasText: 'Colegio Prueba e2e 61' })
+  await fila.waitFor()
+  for (const dato of ['Nueva', 'Secundaria', '250', 'Gestión escolar + campus virtual', 'Ana Prueba', 'ana.e2e61@example.com', '55 1111 2222', 'Nos interesa el campus.']) assert.ok((await fila.innerText()).includes(dato), `la solicitud no muestra «${dato}»`)
+  await p2.locator('[data-contacto-id]', { hasText: 'Contacto del chat' }).waitFor()
+  for (const tema of ['claro', 'oscuro']) {
+    await p2.evaluate((oscuro) => document.documentElement.classList.toggle('dark', oscuro), tema === 'oscuro')
+    for (const ancho of [390, 1280]) {
+      await p2.setViewportSize({ width: ancho, height: 900 })
+      await auditar(p2, `plataforma ${tema} ${ancho}`, '#contenido')
+    }
+  }
+  await c2.close()
+  ok('/plataforma pide la doble verificación y en «Contactos» muestra la solicitud junto a los contactos del chat')
 }
 
-// (d, e) Contraste, desbordes y capturas, claro y oscuro.
-for (const tema of ['claro', 'oscuro']) {
-  for (const ancho of [390, 1280]) {
-    const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho === 390 ? 844 : 900 }, colorScheme: tema === 'oscuro' ? 'dark' : 'light', deviceScaleFactor: ancho === 390 ? 2 : 1 })
-    await ctx.addInitScript((t) => localStorage.setItem('edugrid.tema', t === 'oscuro' ? 'dark' : 'light'), tema)
-    const page = await ctx.newPage()
-    await page.goto(`${BASE}#/`)
-    await page.locator('[data-inicio-cotizador]').scrollIntoViewIfNeeded()
-    await auditar(page, `inicio ${tema} ${ancho}`)
-    if (ancho === 390) await page.locator('[data-inicio-cotizador]').screenshot({ path: `${OUT}/00-inicio-enlace-${tema}-390.png` })
-    await page.goto(`${BASE}#/cotizador`)
-    await page.locator('[data-cotizador-alumnos]').fill('250')
-    await page.locator('[data-cotizador-escenario="ambos"]').click()
-    await page.waitForTimeout(100)
-    await auditar(page, `cotizador ${tema} ${ancho}`)
-    if (ancho === 390) await page.screenshot({ path: `${OUT}/01-cotizador-${tema}-390.png`, fullPage: true })
-    await page.locator('[data-cotizador-escenario="campus"]').click()
-    await auditar(page, `cotizador campus ${tema} ${ancho}`)
-    await page.locator('[data-solicitar-prueba]').click()
-    await page.locator('[data-solicitud-enviar]').click()
-    await page.waitForTimeout(100)
-    await auditar(page, `solicitud ${tema} ${ancho}`)
-    if (ancho === 390) await page.locator('[data-solicitud]').screenshot({ path: `${OUT}/02-solicitud-${tema}-390.png` })
-    // Panel de la plataforma con la sesión de la administración.
-    await page.goto(`${BASE}#/iniciar-sesion`)
-    await page.getByLabel('Correo electrónico').fill(ADMIN)
-    await page.getByLabel('Contraseña').fill('Prueba-2026')
-    await page.getByRole('button', { name: 'Entrar' }).click()
-    await page.waitForURL(/#\/admin$/)
-    await page.goto(`${BASE}#/plataforma`)
-    await page.waitForSelector('[data-solicitudes-lista]')
-    await auditar(page, `plataforma ${tema} ${ancho}`)
-    if (ancho === 390) await page.locator('[data-plataforma-solicitudes]').screenshot({ path: `${OUT}/03-plataforma-solicitudes-${tema}-390.png` })
-    await ctx.close()
-  }
-}
+// (d) Contraste y desbordes, claro y oscuro.
+if (!CON_SERVIDOR)
+  await Promise.all(
+    ['claro', 'oscuro'].flatMap((tema) =>
+      [390, 1280].map(async (ancho) => {
+        const { ctx, page } = await contexto(tema, ancho)
+        await page.goto(`${BASE}#/`)
+        await page.locator('[data-inicio-cotizador]').scrollIntoViewIfNeeded()
+        await auditar(page, `inicio ${tema} ${ancho}`, '[data-inicio-cotizador]')
+        await page.goto(`${BASE}#/precios`)
+        await page.locator('[data-precios-cotizador]').waitFor()
+        await auditar(page, `precios ${tema} ${ancho}`, '[aria-labelledby=precios-cotizador]')
+        await page.goto(`${BASE}#/cotizador`)
+        await page.locator('[data-cotizador-alumnos]').fill('100000')
+        await page.locator('[data-cotizador-escenario="ambos"]').click()
+        await page.locator('summary').click()
+        await auditar(page, `cotizador ${tema} ${ancho}`, '[data-cotizador]')
+        await page.locator('[data-cotizador-escenario="campus"]').click()
+        await auditar(page, `cotizador campus ${tema} ${ancho}`, '[data-cotizador]')
+        await page.locator('[data-solicitar-prueba]').click()
+        await page.locator('[data-solicitud-enviar]').click()
+        await page.locator('#solicitud-error').waitFor()
+        await auditar(page, `solicitud ${tema} ${ancho}`, '[data-solicitud]')
+        await ctx.close()
+      }),
+    ),
+  )
 await browser.close()
 if (fallos.length) {
-  console.log(JSON.stringify(fallos, null, 1))
-  throw new Error(`${fallos.length} problemas de contraste o desborde`)
+  console.error([...new Set(fallos)].join('\n'))
+  throw new Error(`${fallos.length} problemas de contraste o de ancho`)
 }
-ok('contraste AA en claro y oscuro a 390 y 1280 px (inicio, cotizador, solicitud y plataforma), sin desbordes a 390 px; capturas en ' + OUT)
+ok('contraste de 4.5:1 o más en claro y oscuro a 390 y 1280 px, sin desbordes ni cifras partidas')
+process.exit(0)

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { DayLog } from '../../components/DayLog'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { AccessDenied } from '../../components/guards'
 import { ScheduleView } from '../../components/ScheduleView'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
-import { Card, EmptyState, LinkButton, PageHeader, Tabs } from '../../components/ui'
+import { Card, EmptyState, LinkButton, PageHeader, Tabs, TituloCompleto } from '../../components/ui'
 import { formatMoney } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
 import { canSeeStudent, groupLabel, studentName } from '../../lib/scope'
@@ -22,8 +22,10 @@ export function ChildPage() {
   const { db, session, log } = useApp()
   // E3: el saldo «Por pagar» y lo demás de la ficha se ven al día sin recargar.
   useDatosAlDia()
-  const [params] = useSearchParams()
-  const [view, setView] = useState<View>(VIEWS.includes(params.get('vista') as View) ? (params.get('vista') as View) : 'calificaciones')
+  // Mensaje 86: la pestaña vive en la dirección: al volver (o al llegar desde otra tarjeta) se abre la que toca.
+  const [params, setParams] = useSearchParams()
+  const view: View = VIEWS.includes(params.get('vista') as View) ? (params.get('vista') as View) : 'calificaciones'
+  const setView = (vista: View) => setParams({ vista }, { replace: true })
   const student = db.students.find((s) => s.id === id)
   const allowed = canSeeStudent(db, session, id)
   const logged = useRef('')
@@ -40,8 +42,9 @@ export function ChildPage() {
 
   return (
     <>
-      <PageHeader title={studentName(student)} subtitle={groupLabel(db, student.groupId)} />
-      <Tabs label="Información escolar" value={view} onChange={setView} options={[{ value: 'dia', label: 'Día a día' }, { value: 'calificaciones', label: 'Calificaciones' }, { value: 'asistencia', label: 'Asistencia' }, { value: 'tareas', label: 'Tareas' }, { value: 'horario', label: 'Horario' }, { value: 'pagos', label: 'Pagos' }]} />
+      <PageHeader title={studentName(student)} subtitle={groupLabel(db, student.groupId)} dato />
+      <TituloCompleto>{studentName(student)}</TituloCompleto>
+      <div data-extra=""><Tabs label="Información escolar" value={view} onChange={setView} options={[{ value: 'dia', label: 'Día a día' }, { value: 'calificaciones', label: 'Calificaciones' }, { value: 'asistencia', label: 'Asistencia' }, { value: 'tareas', label: 'Tareas' }, { value: 'horario', label: 'Horario' }, { value: 'pagos', label: 'Pagos' }]} /></div>
       {view === 'dia' && <Card title={`Día a día de ${student.firstName}`} action={<LinkButton to="/familia/qr" variant="secundario" icon="qr">Ver su QR</LinkButton>}><DayLog db={db} studentId={student.id} /></Card>}
       {view === 'calificaciones' && <Card title="Boleta del ciclo 2026-2027" action={<ReportCardButton studentId={student.id} />}><GradesTable db={db} studentId={student.id} /></Card>}
       {view === 'asistencia' && <Card title={`Asistencia de ${student.firstName}`}><AttendanceList db={db} studentId={student.id} limit={20} /></Card>}
@@ -52,7 +55,7 @@ export function ChildPage() {
           ) : (
             <>
               {/* Mensaje 41: la familia entrega en nombre de su hija o hijo; queda registrado quién entregó. */}
-              <p className="mb-2 text-sm text-muted">Puedes entregar en nombre de {student.firstName} cuando la tarea se entrega en línea. Quedará registrado que la entregó su familia.</p>
+              <p className="mb-2 text-sm text-muted" data-extra="">Puedes entregar en nombre de {student.firstName} cuando la tarea se entrega en línea. Quedará registrado que la entregó su familia.</p>
               <ul className="divide-y divide-line">
                 {homework.map((h) => (
                   <li key={h.id} className="py-3">
@@ -77,7 +80,6 @@ export function ChildPage() {
           <LinkButton to={`/pagos/estado/${student.id}`} className="mt-4" icon="pagos">Ver estado de cuenta</LinkButton>
         </Card>
       )}
-      <div className="mt-4"><LinkButton to="/familia" variant="fantasma" icon="izquierda">Volver a mis hijas e hijos</LinkButton></div>
     </>
   )
 }

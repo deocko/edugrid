@@ -1,11 +1,14 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Isotipo, Logo } from '../../brand/Logo'
+import { Isotipo } from '../../brand/Logo'
+import { LogoAnimado } from '../../brand/LogoAnimado'
 import { Icon } from '../../components/Icon'
 import { IdiomaSwitch } from '../../components/IdiomaSwitch'
 import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { useIdioma } from '../../lib/idioma'
-import { BOTON_PUBLICO } from '../../lib/modulosPublicos'
+import { BotonAccesibilidadPastilla } from '../../components/BotonAccesibilidad'
+import { ContadorVisitas } from './ContadorVisitas'
+import { BOTON_PUBLICO, MODULOS_PUBLICOS, rutaModulo } from '../../lib/modulosPublicos'
 
 /**
  * Encabezado de las páginas públicas de edugrid.mx (inicio, Mensaje 35, y páginas de módulo, Mensaje 36):
@@ -21,10 +24,10 @@ export function EncabezadoPublico() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de página
   }, [pathname])
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface text-heading shadow-md dark:border-transparent dark:bg-nav dark:text-white">
+    <header className="sticky top-0 z-30 border-b border-line bg-bg text-heading shadow-md dark:border-transparent dark:bg-nav dark:text-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         <Link to="/" className="order-1 inline-flex shrink-0 no-underline" aria-label="EDUGRID">
-          <Logo height={34} tone="auto" />
+          <LogoAnimado height={34} lugar="publico" />
         </Link>
         {/* Celular: logo + «Iniciar sesión» arriba; lema e interruptores en la segunda fila. */}
         <span aria-hidden="true" className="order-3 basis-full sm:hidden" />
@@ -34,6 +37,7 @@ export function EncabezadoPublico() {
         <div className="order-5 flex items-center gap-1.5 rounded-full bg-surface px-1.5 shadow-sm ring-1 ring-line sm:order-3 sm:ml-auto dark:ring-0" data-tema-acceso>
           <IdiomaSwitch />
           <ThemeSwitch className="" />
+          <BotonAccesibilidadPastilla />
         </div>
         <Link
           to="/iniciar-sesion"
@@ -51,29 +55,43 @@ export function EncabezadoPublico() {
 /**
  * Pie de las páginas públicas: derechos, aviso de privacidad y términos. Mensaje 44: el padding inferior deja
  * libre la esquina del botón flotante de accesibilidad (abajo a la derecha, 1rem + 3.5rem de alto), para que
- * nunca tape los enlaces legales al llegar al final de la página.
+ * nunca tape los enlaces legales al llegar al final de la página. Mensaje 84: al final, el contador de visitas
+ * (la página «No encontramos esta página» lo quita: una dirección que no existe no es una visita).
  */
-export function PiePublico() {
+export function PiePublico({ contador = true }: { contador?: boolean }) {
   const { t } = useIdioma()
   const I = t.inicio
   return (
-    <footer className="border-t border-line bg-surface" data-pie-publico>
-      <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] text-sm text-muted sm:flex-row sm:justify-between sm:px-6">
+    <footer className="border-t border-line bg-bg dark:bg-surface" data-pie-publico>
+      <div className="mx-auto flex max-w-7xl flex-col items-center gap-3 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] text-sm text-muted sm:px-6 lg:flex-row lg:flex-wrap lg:justify-between">
         <span className="flex items-center gap-2">
           <Isotipo size={20} />
           {I.derechos(new Date().getFullYear())}
         </span>
+        {/* Mensaje 73: precios, preguntas frecuentes y los módulos, enlazados desde el pie de toda página pública. */}
+        <nav aria-label={I.pieExplorar} className="flex flex-wrap justify-center gap-x-4 gap-y-1" data-pie-explorar>
+          {/* Mensaje 75: «Quiénes somos», con la definición única de EDUGRID. */}
+          <Link to="/quienes-somos" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-quienes>{I.pieQuienes}</Link>
+          <Link to="/precios" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-precios>{t.precios.enlace}</Link>
+          <Link to="/preguntas-frecuentes" className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-preguntas>{I.preguntasTitulo}</Link>
+          {MODULOS_PUBLICOS.map((m) => (
+            <Link key={m.id} to={rutaModulo(m.id)} className="inline-flex min-h-11 items-center font-semibold text-link underline" data-pie-modulo={m.id}>
+              {I.tarjetas[m.id]}
+            </Link>
+          ))}
+        </nav>
         <nav aria-label={I.legal} className="flex flex-wrap justify-center gap-x-4 gap-y-1">
           <Link to="/aviso-privacidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.avisoPrivacidad}</Link>
           <Link to="/terminos" className="inline-flex min-h-11 items-center font-semibold text-link underline">{I.terminos}</Link>
           <Link to="/accesibilidad" className="inline-flex min-h-11 items-center font-semibold text-link underline">{t.accesibilidad.enlacePie}</Link>
         </nav>
+        {contador && <ContadorVisitas className="lg:basis-full" />}
       </div>
     </footer>
   )
 }
 
-/** Franja con las 3 acciones del inicio: «Iniciar sesión», «Explorar Plataforma» y «Acceder a Demostración». */
+/** Franja con las 3 acciones del inicio: «Iniciar sesión», «Prueba 30 días gratis» y «Acceder a la demostración». */
 export function AccionesPublicas() {
   const { t } = useIdioma()
   const I = t.inicio

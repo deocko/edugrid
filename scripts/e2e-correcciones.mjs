@@ -80,7 +80,7 @@ step(`Cada uno de los ${active.length} docentes es titular de un solo grupo; nin
 await as('familia', '/avisos')
 const avisos = await page.locator('main').innerText()
 for (const t of ['Feria de ciencias de primaria', 'Junta de Consejo Técnico']) if (!avisos.includes(t)) fail(`Laura no ve «${t}»`)
-for (const t of ['Nuevo horario de entrada en kinder', 'Campaña de vacunación en secundaria']) if (avisos.includes(t)) fail(`Laura ve «${t}» y no le corresponde`)
+for (const t of ['Nuevo horario de entrada en kínder', 'Campaña de vacunación en secundaria']) if (avisos.includes(t)) fail(`Laura ve «${t}» y no le corresponde`)
 await page.getByRole('tab', { name: /Mensajes de grupo/ }).click()
 const mensajes = await page.locator('main').innerText()
 if (!mensajes.includes('Recuerden que el viernes 27 no hay clases')) fail('Laura no ve el mensaje de 2° de primaria A')
@@ -112,7 +112,7 @@ const lvl = (s) => d1.grades.find((g) => g.id === d1.groups.find((x) => x.id ===
 const activeSt = d1.students.filter((s) => s.status === 'activo')
 const expected = {
   'Junta de Consejo Técnico: no hay clases': familiesOf(activeSt).size,
-  'Nuevo horario de entrada en kinder': familiesOf(activeSt.filter((s) => ['kinder', 'maternal'].includes(lvl(s)))).size,
+  'Nuevo horario de entrada en kínder': familiesOf(activeSt.filter((s) => ['kinder', 'maternal'].includes(lvl(s)))).size,
   'Campaña de vacunación en secundaria': familiesOf(activeSt.filter((s) => lvl(s) === 'secundaria')).size,
 }
 for (const [title, n] of Object.entries(expected)) {
@@ -355,24 +355,22 @@ if (!reg.profilePhoto?.startsWith('data:image/jpeg') || reg.photo !== seed.stude
 await page.setViewportSize({ width: 1280, height: 900 })
 step('Mi perfil: se abre desde la barra lateral y desde «Más», guarda foto, correo y teléfono; la foto institucional no cambia')
 
-// 19. Dirección elige el color de las tarjetas y del menú de abajo para toda la escuela
+// 19. Dirección elige el color de las tarjetas para toda la escuela; el menú de abajo no cambia (Mensaje 87)
 await page.setViewportSize({ width: 390, height: 844 })
 await as('familia', '/avisos', { reset: true })
 const barBg = () => page.getByRole('navigation', { name: 'Navegación principal' }).last().locator('ul').evaluate((e) => getComputedStyle(e).backgroundColor)
 const before = await barBg()
-if (/0\.95|255, 255, 255/.test(before)) fail('El menú de abajo no toma el color de las tarjetas')
 await as('admin', '/admin/configuracion')
-await page.getByRole('radiogroup', { name: 'Fondo de las tarjetas' }).getByRole('radio', { name: 'Verde' }).click()
-await page.getByText('Guardado: Tarjetas: Verde').waitFor()
-await page.getByRole('radiogroup', { name: 'Fondo del menú de abajo' }).getByRole('radio', { name: /Sin color/ }).click()
-await page.getByText('Guardado: Menú: sin color').waitFor()
+await page.locator('[data-colores-tarjetas] [data-abrir-familia=verde]').click()
+await page.getByRole('radiogroup', { name: 'Fondo de las tarjetas' }).getByRole('radio', { name: 'Verde bandera, de Verde' }).click()
+await page.getByText('Guardado: Tarjetas: Verde bandera (Verde)').waitFor()
 const look = (await db()).meta.appearance
-if (look.cards !== 'verde' || look.menu !== 'blanco') fail('No se guardaron los colores de tarjetas y menú')
+if (look.cards !== '#1b7f4b') fail('No se guardó el color de las tarjetas')
 await as('familia', '/avisos')
 const after = await barBg()
-if (after === before || !/0\.95|255, 255, 255/.test(after)) fail(`El menú de abajo no quedó en blanco (${after})`)
+if (after !== before) fail(`El menú de abajo cambió de color (${before} → ${after})`)
 await page.setViewportSize({ width: 1280, height: 900 })
-step('Dirección elige el color de tarjetas y del menú de abajo; el menú toma el color de las tarjetas por omisión')
+step('Dirección elige el color de las tarjetas y el menú de abajo conserva el suyo')
 
 if (errors.length) fail(`Errores en la página: ${errors.join(' | ')}`)
 await browser.close()

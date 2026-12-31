@@ -3,10 +3,12 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Isotipo } from '../brand/Logo'
 import { Icon } from '../components/Icon'
 import { useIdioma } from '../lib/idioma'
+import { useDescripcionPagina, useTituloPagina } from '../lib/titulo'
 import { ANCHOS_MODULO, MODULOS_PUBLICOS, capturaFuncion, rutaFuncion, rutaModulo, srcsetWebp } from '../lib/modulosPublicos'
 import { PistaCarrusel } from './publico/Carrusel'
 import { FLECHA_CELULAR, FLECHA_LADO, useCarrusel } from './publico/useCarrusel'
 import { AccionesPublicas, EncabezadoPublico, PiePublico } from './publico/MarcoPublico'
+import { descripcionPublica } from '../lib/paginasPublicas'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -106,6 +108,8 @@ export function Modulo() {
     [I, navigate],
   )
   const c = useCarrusel({ total: TOTAL, indice, alLlegar })
+  useTituloPagina(indice >= 0 ? I.tarjetas[MODULOS_PUBLICOS[indice]!.id] : null)
+  useDescripcionPagina(indice >= 0 ? descripcionPublica(rutaModulo(MODULOS_PUBLICOS[indice]!.id)) : null)
 
   if (indice < 0) return <Navigate to="/" replace />
   const m = MODULOS_PUBLICOS[indice]!
@@ -241,6 +245,8 @@ export function FuncionModulo() {
     [I, m, navigate],
   )
   const c = useCarrusel({ total: m?.funciones.length ?? 1, indice: i, alLlegar })
+  const nombreFuncion = m && i >= 0 ? I.modulos[m.id].funciones[i]?.nombre : undefined
+  useTituloPagina(m && nombreFuncion ? `${nombreFuncion} · ${I.tarjetas[m.id]}` : null)
 
   if (!m) return <Navigate to="/" replace />
   const f = m.funciones[i]

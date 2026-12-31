@@ -78,7 +78,9 @@ const GESTION = ['/admin/alumnos', '/admin/calificaciones', '/docente/asistencia
 for (const role of ROLES) {
   const base = navFor({ role, producto: 'base', conCuenta: true }).map((i) => i.to)
   assert.ok(!base.includes(RUTA_CAMPUS), `${role} base: sin Campus`)
-  assert.deepEqual(base, navFor({ role }).map((i) => i.to), `${role}: sin derecho = base (menú de hoy sin cambios)`)
+  assert.deepEqual(base, navFor({ role, conCuenta: true }).map((i) => i.to), `${role}: sin derecho = base (menú de hoy sin cambios)`)
+  // Mensaje 114: «Mis tarjetas» (tarjetas de prueba) solo existe en la demo pública; lo demás es igual.
+  assert.deepEqual(base, navFor({ role }).map((i) => i.to).filter((r) => r !== '/familia/tarjetas'), `${role}: con cuenta, el mismo menú que la demo`)
   assert.ok(!barFor({ role, producto: 'base', conCuenta: true }).some((i) => i.to === RUTA_CAMPUS))
   const ambos = navFor({ role, producto: 'ambos', conCuenta: true }).map((i) => i.to)
   assert.deepEqual(ambos.filter((r) => r !== RUTA_CAMPUS), base, `${role} ambos: base + Campus`)
@@ -125,7 +127,7 @@ const correo: AdaptadorCorreo = { nombre: 'Buzón de prueba', demo: false, envia
 const entorno: Entorno = {
   ejecutor: () => ejecutor,
   semilla: () => semilla,
-  variables: { CONEKTA_PRIVATE_KEY: 'key_test_PRIVm48inventada0001', VITE_CONEKTA_PUBLIC_KEY: 'key_test_PUBm48inventada0001', EDUGRID_SIMULAR_PRUEBA: 'si' },
+  variables: { EDUGRID_DEMO_ESCRITURA: 'si', CONEKTA_PRIVATE_KEY: 'key_test_PRIVm48inventada0001', VITE_CONEKTA_PUBLIC_KEY: 'key_test_PUBm48inventada0001', EDUGRID_SIMULAR_PRUEBA: 'si' },
   ahora: () => new Date(reloj),
   correo,
   conekta: conektaSimulado(),
@@ -142,13 +144,18 @@ const datos = async (token: string, cuerpo?: unknown) => {
   const r = await manejarDatos(new Request(`${BASE}/datos`, cuerpo === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(cuerpo) }), entorno)
   return { status: r.status, body: (await r.json()) as Database & { error?: string } }
 }
-const registrar = (nombre: string, correoAdmin: string, producto?: unknown) =>
-  cuenta<SesionPublica>('registro', {
+const registrar = async (nombre: string, correoAdmin: string, producto?: unknown) => {
+  const r = await cuenta<SesionPublica>('registro', {
     aceptaTerminos: true,
     ...(producto === undefined ? {} : { producto }),
     escuela: { nombre, niveles: ['primaria'], correoContacto: 'contacto@example.com' },
     admin: { nombre: 'Dirección DEMO', correo: correoAdmin, contrasena: 'Campus-2026-ok' },
   })
+  if (r.status !== 201) return r
+  // Mensaje 54: estas pruebas son de los derechos sin prueba de campus (como las escuelas de antes del Mensaje 54).
+  await enEscuela(ejecutor, r.body.escuela.id, [{ text: `update "suscripcion_estado" set campus_prueba_fin = null where school_id = $1`, params: [r.body.escuela.id] }])
+  return { status: r.status, body: (await cuenta<SesionPublica>('sesion', undefined, r.body.token)).body }
+}
 const alumnos = async (tok: string, n: number) => {
   const db0 = (await datos(tok)).body
   const filas: Student[] = Array.from({ length: n }, (_, i) => ({ id: `st-${i + 1}`, firstName: 'Ana', lastName: `Prueba ${i + 1}`, birthDate: '2015-01-01', curp: '', groupId: db0.groups[0]!.id, guardianIds: [], enrollmentId: `M48-${i + 1}`, status: 'activo', createdAt: '2026-11-01', qrCode: `q-m48-${i + 1}` }))

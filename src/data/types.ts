@@ -27,6 +27,8 @@ export interface StaffMember {
   photo?: string | null
   /** Avatar: la foto o imagen que la persona elige para su cuenta (JPEG reducido, data URL). */
   profilePhoto?: string | null
+  /** Mensaje 88: eligió el «Modo sencillo» (se guarda aquí si su cuenta puede cambiar su ficha). */
+  modoSencillo?: boolean
 }
 
 export interface Cycle {
@@ -119,6 +121,8 @@ export interface Teacher {
   photo?: string | null
   /** Avatar: la foto o imagen que la persona elige para su cuenta (JPEG reducido, data URL). */
   profilePhoto?: string | null
+  /** Mensaje 88: eligió el «Modo sencillo» (se guarda aquí si su cuenta puede cambiar su ficha). */
+  modoSencillo?: boolean
 }
 
 export interface Guardian {
@@ -137,6 +141,8 @@ export interface Guardian {
   photo?: string | null
   /** Avatar: la foto o imagen que la persona elige para su cuenta (JPEG reducido, data URL). */
   profilePhoto?: string | null
+  /** Mensaje 88: eligió el «Modo sencillo» (se guarda aquí si su cuenta puede cambiar su ficha). */
+  modoSencillo?: boolean
 }
 
 export interface Student {
@@ -158,6 +164,8 @@ export interface Student {
   photo?: string | null
   /** Avatar que elige el propio alumno. No reemplaza la foto institucional. */
   profilePhoto?: string | null
+  /** Mensaje 88: eligió el «Modo sencillo» (se guarda aquí si su cuenta puede cambiar su ficha). */
+  modoSencillo?: boolean
   /** Correo personal opcional del alumno (secundaria, preparatoria y universidad). */
   email?: string
 }
@@ -591,8 +599,8 @@ export interface Meta {
   branding?: Branding
   /** Catálogo de lugares donde se escanean entradas y salidas. */
   checkinPlaces?: string[]
-  /** Colores de tarjetas y del menú de abajo. Si falta, se usan los de cada sección. */
-  appearance?: Appearance
+  /** Colores de las tarjetas y de los menús. Lo guardado puede venir incompleto: leerlo con appearanceOf. */
+  appearance?: Partial<Appearance>
   /** Datos bancarios para que las familias paguen por transferencia. Sin ellos, la transferencia no se ofrece. */
   bank?: BankInfo
   /** Cómo cobra la escuela a las familias (Configuración → Cobro). Sin configurar se usan los valores por omisión. */
@@ -636,10 +644,17 @@ export interface BankInfo {
   referencia: string
 }
 
-/** Fondo pastel de tarjetas y menú: el de cada sección, uno fijo de la paleta o blanco. */
 export interface Appearance {
-  cards: 'seccion' | 'blanco' | SubjectColor
-  menu: 'tarjetas' | 'blanco' | SubjectColor
+  /** Color de las tarjetas: el de cada sección, sin color o uno de la paleta de tarjetas (Mensaje 111, lib/tarjetas.ts). */
+  cards: 'seccion' | 'blanco' | `#${string}`
+  /** Menú lateral (Mensaje 95): opuesto al tema, igual al tema o de un color de la escuela. */
+  menuLateral: 'contraste' | 'tema' | 'propio'
+  /** Color del menú lateral con «propio». Si falta, es el color principal de la marca. */
+  menuColor?: string
+  /** Menú de abajo del celular (Mensaje 97): las mismas opciones, aparte del menú lateral. */
+  menuAbajo: 'contraste' | 'tema' | 'propio'
+  /** Color del menú de abajo con «propio». Si falta, es el color principal de la marca. */
+  menuAbajoColor?: string
 }
 
 /** Rol del personal creado por la escuela (Mensaje 22). Los permisos son por área de la matriz. */

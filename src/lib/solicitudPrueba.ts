@@ -43,7 +43,10 @@ export const telefonoValido = (t: string) => {
 
 export type CampoSolicitud = 'escuela' | 'nivel' | 'alumnos' | 'nombre' | 'correo' | 'telefono' | 'mensaje' | 'consentimiento'
 
-const texto = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '')
+// Los caracteres de control no se guardan (Postgres rechaza el nulo dentro de jsonb); el mensaje conserva sus renglones.
+// eslint-disable-next-line no-control-regex -- justo eso se quita
+const sinControl = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, ' ') : '')
+const texto = (v: unknown) => sinControl(v).replace(/\s+/g, ' ').trim()
 
 /** Revisa la solicitud. Devuelve los datos limpios o el primer campo con problema. */
 export function validarSolicitud(c: Record<string, unknown>): { ok: true; datos: DatosSolicitud } | { ok: false; campo: CampoSolicitud } {
@@ -51,7 +54,7 @@ export function validarSolicitud(c: Record<string, unknown>): { ok: true; datos:
   const nombre = texto(c.nombre)
   const correo = texto(c.correo).toLowerCase()
   const telefono = texto(c.telefono)
-  const mensaje = typeof c.mensaje === 'string' ? c.mensaje.trim() : ''
+  const mensaje = sinControl(c.mensaje).trim()
   const alumnos = alumnosDelCotizador(typeof c.alumnos === 'number' || typeof c.alumnos === 'string' ? c.alumnos : '')
   if (escuela.length < 2 || escuela.length > LIMITES.escuela) return { ok: false, campo: 'escuela' }
   if (!esNivelSolicitud(c.nivel)) return { ok: false, campo: 'nivel' }

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { IconoCaja } from '../../components/Icon'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { Room } from '../../data/types'
 import { plural, uid } from '../../lib/format'
@@ -19,22 +20,23 @@ export function Rooms() {
 
   return (
     <>
-      <PageHeader title="Aulas" subtitle="Salones y espacios de la escuela, su cupo y el grupo que los ocupa." actions={<Button icon="mas" onClick={() => setEditing('nueva')}>Agregar aula</Button>} />
+      <PageHeader title="Aulas" subtitle="Salones y espacios, su cupo y el grupo que los ocupa." actions={<Button icon="mas" onClick={() => setEditing('nueva')}>Agregar aula</Button>} />
       {freeGroups.length > 0 && <div className="mb-4"><Notice tone="aviso">{plural(freeGroups.length, 'grupo no tiene', 'grupos no tienen')} aula asignada: {freeGroups.map((g) => groupLabel(db, g)).join(', ')}.</Notice></div>}
       {rooms.length === 0 && (
         <EmptyState icon="aula" title="Aún no hay aulas registradas" action={<Button icon="mas" onClick={() => setEditing('nueva')}>Crear aula</Button>}>
           Registra los salones y espacios de la escuela con su cupo. Después asigna a cada grupo su aula para ver la ocupación y evitar sobrecupos.
         </EmptyState>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 amplio:grid-cols-3 ancho:grid-cols-4">
         {rooms.map((r) => {
           const gs = groupsIn(r)
           const n = studentsIn(r)
           const over = n > r.capacity
           return (
             <Card key={r.id} as="article">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+              <div className="flex items-start gap-3">
+                <IconoCaja name="aula" size={30} medida="size-12" />
+                <div className="min-w-0 flex-1">
                   <h2 className="font-bold text-heading">{r.name}</h2>
                   <p className="text-sm text-muted">{KIND[r.kind]} · {r.floor} · cupo {r.capacity}</p>
                 </div>

@@ -29,15 +29,19 @@ const L = [
   ['asistencia-bitacora', 'admin', '/admin/bitacora'],
   ['administracion-usuarios', 'admin', '/admin/permisos'],
   ['administracion-procesos', 'admin', '/pagos'],
-  ['administracion-recursos', 'admin', '/admin/aulas'],
+  // Mensaje 62: la captura de Recursos muestra las aulas sin el aviso de grupos sin aula (es un estado de la demo, no la función).
+  ['administracion-recursos', 'admin', '/admin/aulas', 'sinAvisoAulas'],
   ['administracion-reportes', 'admin', '/admin'],
 ]
 const br = await chromium.launch()
 const ctx = await br.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 1.25 })
 const p = await ctx.newPage()
 await p.goto(B)
+// Mensaje 62: SOLO=administracion-recursos (separadas por coma) vuelve a tomar solo esas capturas.
+const SOLO = (process.env.SOLO ?? '').split(',').filter(Boolean)
 let v = 0
 for (const [name, who, ruta, accion] of L) {
+  if (SOLO.length && !SOLO.includes(name)) continue
   await p.evaluate((s) => localStorage.setItem('edugrid.demo.sesion', s), JSON.stringify(S[who]))
   await p.goto(`${B}?v=${++v}#${ruta}`)
   await p.waitForLoadState('networkidle')
@@ -49,6 +53,12 @@ for (const [name, who, ruta, accion] of L) {
       if (t1) await s.selectOption(t1[0])
     }
     await p.waitForTimeout(400)
+  }
+  if (accion === 'sinAvisoAulas') {
+    await p.evaluate(() => {
+      for (const n of document.querySelectorAll('main [role="status"], main p, main div')) if (/aula asignada/.test(n.textContent ?? '') && n.children.length <= 2 && n.closest('main > div, main')) { n.closest('.mb-4')?.remove() }
+    })
+    if (await p.getByText(/aula asignada/).count()) throw new Error('El aviso de grupos sin aula sigue en la captura')
   }
   await p.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 80 })
   console.log('✓', name)

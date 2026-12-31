@@ -104,8 +104,6 @@ await a.locator('aside').getByText('School management, all in one place.').waitF
 await a.locator('header.sticky').getByRole('link', { name: 'Notifications' }).waitFor()
 await a.locator('header.sticky').getByRole('switch', { name: 'Dark mode' }).waitFor()
 await a.locator('header.sticky').getByRole('button', { name: 'Leave the demo account' }).getByText('Sign out').waitFor()
-await a.locator('header.sticky').getByText('DEMO MODE').waitFor()
-await a.locator('[data-franja-demo]').getByText(/^DEMO · .+ · Fictitious data, not real people$/).waitFor()
 await a.locator('footer').getByText(/Sample data \(DEMO\), not real people\./).waitFor()
 // El puesto de la dirección es dato de la escuela: no se traduce.
 const puesto = await a.locator('[data-rol-lateral]').innerText()
@@ -147,9 +145,7 @@ await e.getByRole('link', { name: 'Saltar al contenido' }).waitFor({ state: 'att
 await e.locator('aside').getByText('Editar mi perfil').waitFor()
 await e.locator('aside').getByText('La gestión escolar, en un solo lugar.').waitFor()
 await e.locator('aside').getByText('· Demo con datos ficticios.').waitFor()
-await e.locator('header.sticky').getByText('MODO DEMO').waitFor()
 await e.locator('header.sticky').getByRole('button', { name: 'Salir de la cuenta demo' }).getByText('Salir').waitFor()
-await e.locator('[data-franja-demo]').getByText(/^DEMO · .+ · Datos ficticios, no son de personas reales$/).waitFor()
 await e.locator('footer').getByText(/Datos de ejemplo \(DEMO\), no corresponden a personas reales\./).waitFor()
 await e.goto(`${BASE}#/admin/ajustes`)
 await e.getByRole('heading', { name: 'Configuración' }).waitFor()

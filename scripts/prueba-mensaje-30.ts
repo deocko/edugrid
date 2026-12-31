@@ -23,6 +23,7 @@ import { leerMonitoreo, olvidarMediciones } from '../api/_lib/monitoreo'
 import type { AdaptadorCorreo, Mensaje } from '../api/_lib/correo'
 import type { PaqueteRespaldo } from '../api/_lib/respaldo'
 import type { SesionPublica } from '../src/data/cuentaTipos'
+import { enEscuela, insertarFilas, leerTodo } from '../api/_lib/servicio'
 import type { Database } from '../src/data/types'
 import type { RegistroRespaldo } from '../src/lib/respaldo'
 
@@ -143,14 +144,10 @@ assert.equal(copiaExternaDe({ EDUGRID_S3_BUCKET: 'b' }).configurada, false)
 assert.equal(copiaExternaDe({ EDUGRID_RESPALDO_DIR: '/tmp/x', VERCEL: '1' }).configurada, false)
 assert.equal(copiaExternaDe({ EDUGRID_RESPALDO_DIR: '/tmp/x' }).nombre, 'Carpeta del servidor')
 assert.equal(copiaExternaDe({ EDUGRID_S3_ENDPOINT: 'https://a.r2.cloudflarestorage.com', EDUGRID_S3_BUCKET: 'b', EDUGRID_S3_ACCESS_KEY_ID: 'k', EDUGRID_S3_SECRET_ACCESS_KEY: 's' }).configurada, true)
-// Retención: al menos 10 paquetes y todo lo de los últimos 30 días.
+// Retención: desde el Mensaje 66 son copias diarias y semanales (se prueba en prueba-mensaje-66).
 const dias = (n: number) => claveDe('x', new Date(Date.parse('2026-12-31T08:00:00Z') - n * 86_400_000).toISOString(), `rsp-${n}`)
-const hoy = new Date('2026-12-31T09:00:00Z')
-assert.deepEqual(aDepurar([0, 1, 2].map(dias), hoy), [])
-// 12 paquetes cada 5 días: se borran solo los 2 más viejos (los únicos que no están entre los 10 más nuevos, y tienen más de 30 días).
-assert.deepEqual(aDepurar(Array.from({ length: 12 }, (_, i) => dias(i * 5)), hoy), [dias(50), dias(55)])
-assert.deepEqual(aDepurar(Array.from({ length: 40 }, (_, i) => dias(i)), hoy), Array.from({ length: 10 }, (_, i) => dias(30 + i)))
-ok('copia externa: firma SigV4 igual al ejemplo de Amazon; el adaptador R2/S3 guarda, lista con páginas, lee y borra; sin variables queda «pendiente»; retención 10 paquetes o 30 días')
+assert.deepEqual(aDepurar([0, 1, 2].map(dias), new Date('2026-12-31T09:00:00Z')), [])
+ok('copia externa: firma SigV4 igual al ejemplo de Amazon; el adaptador R2/S3 guarda, lista con páginas, lee y borra; sin variables queda «pendiente»')
 
 // Flujo completo con la API y Postgres en memoria.
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database
@@ -160,7 +157,7 @@ const reloj = Date.parse('2026-12-02T08:00:00Z')
 const buzon: Mensaje[] = []
 const correo: AdaptadorCorreo = { nombre: 'Buzón de prueba', demo: false, enviar: async (m) => (buzon.push(...m), m.map((x) => ({ para: x.para, enviado: true }))) }
 const carpeta = mkdtempSync(join(tmpdir(), 'edugrid-m30-'))
-const variables: Record<string, string | undefined> = { EDUGRID_CORREO_ALERTAS: 'alertas@edugrid.test' }
+const variables: Record<string, string | undefined> = { EDUGRID_DEMO_ESCRITURA: 'si', EDUGRID_CORREO_ALERTAS: 'alertas@edugrid.test' }
 const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables, ahora: () => new Date(reloj), correo, copiaExterna: new CopiaCarpeta(carpeta) }
 const BASE = 'https://edugrid.test/api'
 const pedir = async (ruta: 'datos' | `cuenta/${string}`, token?: string, cuerpo?: unknown, conEntorno: Entorno = entorno) => {
@@ -194,10 +191,11 @@ async function escuelaDePrueba(letra: string): Promise<{ token: string; id: stri
       filas('students', 5, (i) => ({ firstName: `SECRETO-${letra}-${i}`, lastName: 'DEMO', groupId: '', guardianIds: [], status: 'activo', qrCode: `${letra}${i}` })),
       filas('charges', 5, (i) => ({ studentId: `${letra}-students-${i}`, amount: 1000 + i, dueDate: '2026-12-10', concept: `Colegiatura ${letra}` })),
       filas('payments', 3, (i) => ({ chargeId: `${letra}-charges-${i}`, amount: 1000 + i, at: '2026-12-01T10:00:00' })),
-      filas('chatMessages', 2, (i) => ({ threadId: `${letra}-hilo`, text: `Mensaje privado de ${letra} ${i}`, at: '2026-12-01T10:00:00' })),
     ],
   })
   assert.equal(lote.status, 200, JSON.stringify(lote.body))
+  // Mensaje 115: la dirección no escribe en el chat; se guarda directo en la base.
+  await enEscuela(ejecutor, s.escuela.id, [insertarFilas(s.escuela.id, 'chatMessages', filas('chatMessages', 2, (i) => ({ threadId: `${letra}-hilo`, text: `Mensaje privado de ${letra} ${i}`, at: '2026-12-01T10:00:00' })).filas)])
   const adj = await pedir('cuenta/cobro-adjunto', s.token, { nombre: `ticket-${letra}.png`, tipo: 'image/png', datos: `data:image/png;base64,${Buffer.from(`PNG ${letra}`).toString('base64')}` })
   assert.equal(adj.status, 201, JSON.stringify(adj.body))
   return { token: s.token, id: s.escuela.id, adjunto: String(adj.body.id) }
@@ -361,8 +359,8 @@ ok('un respaldo automático que falla (copia externa o el respaldo mismo) o que 
   // 2. API directa con ids de B: alumnos, cargos, pagos y mensajes.
   for (const [tabla, id] of [['students', 'B-students-0'], ['charges', 'B-charges-0'], ['payments', 'B-payments-0'], ['chatMessages', 'B-chatMessages-0']] as const) {
     const u = await pedir('datos', A.token, { op: 'update', tabla, id, cambios: { intruso: 'A' } })
-    assert.equal(u.status, 404, `A pudo cambiar ${tabla} de B`)
-    assert.equal((await pedir('datos', A.token, { op: 'remove', tabla, id })).status, 200)
+    assert.equal(u.status, tabla === 'chatMessages' ? 403 : 404, `A pudo cambiar ${tabla} de B`)
+    assert.equal((await pedir('datos', A.token, { op: 'remove', tabla, id })).status, tabla === 'chatMessages' ? 403 : 200)
   }
   // Un «upsert» con el id de B crea la fila en A (su escuela), nunca toca la de B.
   assert.equal((await pedir('datos', A.token, { op: 'upsert', tabla: 'students', filas: [{ id: 'B-students-1', firstName: 'Intruso de A' }] })).status, 200)
@@ -370,7 +368,7 @@ ok('un respaldo automático que falla (copia externa o el respaldo mismo) o que 
   assert.equal(deB.students.length, 5)
   assert.equal(deB.charges.length, 5)
   assert.equal(deB.payments.length, 3)
-  assert.equal(deB.chatMessages.length, 2)
+  assert.equal((await leerTodo(ejecutor, B.id)).chatMessages.length, 2)
   assert.ok(deB.students.every((x) => x.firstName.startsWith('SECRETO-B') && !('intruso' in x)))
   // 3. Comprobantes y respaldos de B por su id: 404.
   assert.equal((await pedir(`cuenta/cobro-adjunto?id=${encodeURIComponent(B.adjunto)}` as `cuenta/${string}`, A.token)).status, 404)

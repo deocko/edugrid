@@ -1,11 +1,13 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
-import { consultasResumen, productoDe, resumenDe } from './suscripcion.js'
+import { campusDe, consultasResumen, productoDe, resumenDe } from './suscripcion.js'
+import { finPruebaCampus } from '../../src/lib/campusPrueba.js'
 import { esProducto, PRODUCTO_PREDETERMINADO } from '../../src/lib/productos.js'
 import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAceptacion, insertarFilas, type AceptacionTerminos } from './servicio.js'
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
-import { mensajeConLiga, type AdaptadorCorreo } from './correo.js'
+import { mensajeConLiga, type AdaptadorCorreo, type ResultadoEnvio } from './correo.js'
+import type { Cupo, Reserva } from './limites.js'
 import { datosEscuelaNueva } from '../../src/data/escuelaNueva.js'
 import {
   CONTRASENA_MINIMA,
@@ -40,7 +42,9 @@ export class ErrorCuenta extends Error {
 const DIA = 86_400_000
 export const DURACION_SESION_MS = 14 * DIA
 export const DURACION_INVITACION_MS = 7 * DIA
-export const DURACION_RECUPERACION_MS = 60 * 60 * 1000
+/** Mensaje 65: vigencia corta de la liga para crear contraseña nueva (antes 1 hora). */
+export const MINUTOS_RECUPERACION = 30
+export const DURACION_RECUPERACION_MS = MINUTOS_RECUPERACION * 60 * 1000
 export const DIAS_PRUEBA = 30
 
 const CORREO_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
@@ -211,6 +215,13 @@ where s.school_id = $1 and s.token = $2`,
   const suscripcion = resumenDe(susFilas ?? [], susEstado?.[0], op.ahora())
   const fin = e.trial_ends_at && !suscripcion ? fecha(e.trial_ends_at) : null
   const restante = fin ? fin.getTime() - op.ahora().getTime() : null
+  const pruebaVencida = restante !== null && restante <= 0
+  // Mensaje 54: prueba de 30 días del campus. Mientras dura (o ya vencida, en solo lectura) el campus se muestra
+  // aunque el derecho sea solo gestión. Si además terminó la prueba de la gestión sin pagar nada, lo único que se
+  // abre es el campus (en solo lectura) y la suscripción para contratar: la sesión usa el derecho «campus».
+  const campus = campusDe(susFilas ?? [], susEstado?.[0], op.ahora())
+  let producto = productoDe(susFilas ?? [], susEstado?.[0], op.ahora())
+  if (campus && campus.estado !== 'contratado') producto = pruebaVencida ? 'campus' : producto === 'base' ? 'ambos' : producto
   return {
     token,
     expiraAt: fecha(fila.expira_at).toISOString(),
@@ -223,10 +234,11 @@ where s.school_id = $1 and s.token = $2`,
       subdominio: String(e.subdominio ?? ''),
       trialEndsAt: fin ? fin.toISOString() : null,
       diasRestantes: restante === null ? null : Math.max(0, Math.ceil(restante / DIA)),
-      pruebaVencida: restante !== null && restante <= 0,
+      pruebaVencida,
       suscripcion,
-      // Mensaje 48: derecho de producto que la escuela usa hoy (gestión, campus o ambos).
-      producto: productoDe(susFilas ?? [], susEstado?.[0], op.ahora()),
+      // Mensaje 48: derecho de producto que la escuela usa hoy (gestión, campus o ambos), con la prueba del campus (Mensaje 54).
+      producto,
+      campus,
     },
     puedeSimularPrueba: op.puedeSimularPrueba,
     contacto: op.contacto,
@@ -283,7 +295,7 @@ export type ResultadoInicio = { sesion: SesionPublica } | { elegir: { id: string
 export async function iniciarSesion(db: Ejecutor, cuerpo: { correo?: unknown; contrasena?: unknown; escuela?: unknown; subdominio?: unknown }, op: Opciones): Promise<ResultadoInicio> {
   const correo = normalizarCorreo(cuerpo.correo)
   const contrasena = typeof cuerpo.contrasena === 'string' ? cuerpo.contrasena : ''
-  const incorrecto = new ErrorCuenta(401, 'El correo o la contraseña no son correctos.')
+  let incorrecto = new ErrorCuenta(401, 'El correo o la contraseña no son correctos.')
   if (!correoValido(correo) || !contrasena) throw incorrecto
   await asegurarEsquema(db)
   // Entrar por la dirección de una escuela (<subdominio>.edugrid.mx): el inicio queda fijado a ESA escuela.
@@ -291,6 +303,8 @@ export async function iniciarSesion(db: Ejecutor, cuerpo: { correo?: unknown; co
   if (typeof cuerpo.subdominio === 'string' && cuerpo.subdominio) {
     fijada = await idPorSubdominio(db, limpiarSubdominio(cuerpo.subdominio))
     if (!fijada) throw new ErrorCuenta(404, 'Esta escuela no existe.')
+    // Mensaje 107: el mismo texto si el correo no es de esta escuela o si la contraseña no es; así no revela quién tiene cuenta.
+    incorrecto = new ErrorCuenta(401, 'El correo o la contraseña no son correctos para esta escuela.')
   }
   const [filas] = await enContexto(db, { 'edugrid.correo': correo }, [
     {
@@ -302,10 +316,6 @@ where u.correo = $1 and u.estado = 'activo' order by e.creada`,
   ])
   // Fijada a una escuela: solo cuenta la cuenta de esa escuela (sin decir si el correo existe en otras).
   const candidatas = (filas ?? []).filter((f) => !fijada || f.school_id === fijada)
-  if (fijada && candidatas.length === 0) {
-    await verificarContrasena(contrasena, null)
-    throw new ErrorCuenta(401, 'Ese correo no tiene cuenta en esta escuela.')
-  }
   if (candidatas.length === 0) {
     await verificarContrasena(contrasena, null)
     throw incorrecto
@@ -410,7 +420,8 @@ export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opcio
     { text: `insert into "perfiles" (school_id, id, usuario_id, tipo, personal_id) values ($1, $2, $3, 'administrador', $4)`, params: [escuela, perfilId, usuarioId, adminId] },
     // Mensaje 48: el derecho elegido al registrarse (gestión, gestión + campus o solo campus). Misma escuela,
     // mismos roles y mismo login: solo cambia lo que se muestra y lo que se cobrará al contratar.
-    { text: `insert into "suscripcion_estado" (school_id, producto) values ($1, $2)`, params: [escuela, esProducto(d.producto) ? d.producto : PRODUCTO_PREDETERMINADO] },
+    // Mensaje 54: el campus virtual nace en prueba de 30 días naturales junto con la gestión, sin costo ni datos de pago.
+    { text: `insert into "suscripcion_estado" (school_id, producto, campus_prueba_fin) values ($1, $2, $3)`, params: [escuela, esProducto(d.producto) ? d.producto : PRODUCTO_PREDETERMINADO, finPruebaCampus(ahora)] },
     ses.consulta,
   ]
   try {
@@ -521,10 +532,13 @@ export async function cambiarSubdominio(db: Ejecutor, sesion: SesionPublica, val
 export async function simularPrueba(db: Ejecutor, sesion: SesionPublica, accion: unknown, op: Opciones): Promise<SesionPublica> {
   if (!op.puedeSimularPrueba) throw new ErrorCuenta(403, 'Simular la prueba solo se puede en desarrollo o en la vista previa.')
   if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede hacerlo.')
-  if (accion !== 'vencer' && accion !== 'reiniciar') throw new ErrorCuenta(400, 'Acción desconocida.')
+  if (accion !== 'vencer' && accion !== 'reiniciar' && accion !== 'vencer-campus') throw new ErrorCuenta(400, 'Acción desconocida.')
   const ahora = op.ahora().getTime()
-  const fin = accion === 'vencer' ? new Date(ahora - 60_000) : new Date(ahora + DIAS_PRUEBA * DIA)
-  await enEscuela(db, sesion.escuela.id, [{ text: `update "escuelas" set trial_ends_at = $2 where school_id = $1`, params: [sesion.escuela.id, fin] }])
+  const fin = accion === 'reiniciar' ? new Date(ahora + DIAS_PRUEBA * DIA) : new Date(ahora - 60_000)
+  // Mensaje 54: las dos pruebas nacen juntas; «vencer» y «reiniciar» mueven las dos. «vencer-campus» vence solo la
+  // del campus (para probar el solo lectura con la gestión intacta). Solo escuelas con prueba de campus registrada.
+  const campus = { text: `update "suscripcion_estado" set campus_prueba_fin = $2, actualizado = now() where school_id = $1 and campus_prueba_fin is not null`, params: [sesion.escuela.id, fin] }
+  await enEscuela(db, sesion.escuela.id, accion === 'vencer-campus' ? [campus] : [{ text: `update "escuelas" set trial_ends_at = $2 where school_id = $1`, params: [sesion.escuela.id, fin] }, campus])
   return sesionObligatoria(db, sesion.token, op)
 }
 
@@ -536,6 +550,10 @@ export interface Ligas {
   correo: AdaptadorCorreo
   /** ¿Se devuelven las ligas a la pantalla? Solo con correo demo y fuera de producción. */
   mostrar: boolean
+  /** Mensaje 115: aparta correos del tope diario de la escuela. Sin él (correo demo, que no envía), no hay tope. */
+  cupo?: (n: number) => Promise<Cupo>
+  /** Mensaje 115: tope de reenvíos de una misma invitación (lanza 429). */
+  apartarReenvio?: (id: string) => Promise<Reserva>
 }
 
 const ligaInvitacion = (l: Ligas, token: string) => `${l.app}/#/invitacion/${encodeURIComponent(token)}`
@@ -713,6 +731,11 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
   const expira = new Date(ahora.getTime() + DURACION_INVITACION_MS)
   const consultas: Consulta[] = []
   const envios: Inv[] = []
+  // Mensaje 115: las que pasan del tope de hoy se registran ya vencidas (nadie recibió su liga). Así se mandan después
+  // con «Reenviar» o al volver a invitar, y no se pierde a nadie.
+  const porEnviar = [...porCorreo.values()].filter((i) => i.cambio && (i.nueva || i.vencida))
+  const cupo = await ligas.cupo?.(porEnviar.length)
+  const sinCupo = new Set(cupo ? porEnviar.slice(cupo.otorgado) : [])
   for (const inv of porCorreo.values()) {
     if (!inv.cambio) continue
     const extra = JSON.stringify(inv.extra)
@@ -725,19 +748,29 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
         },
         {
           text: `insert into "invitaciones" (school_id, id, correo, nombre, tipo, ${REFERENCIA[inv.principal.tipo].columna}, token, expira_at, extra) values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
-          params: [escuela, inv.id, inv.correo, inv.nombre, inv.principal.tipo, inv.principal.ref, huella(inv.token), expira, extra],
+          params: [escuela, inv.id, inv.correo, inv.nombre, inv.principal.tipo, inv.principal.ref, huella(inv.token), sinCupo.has(inv) ? ahora : expira, extra],
         },
       )
-    } else if (inv.vencida) {
+    } else if (inv.vencida && !sinCupo.has(inv)) {
       inv.token = nuevoToken(escuela)
       consultas.push({ text: `update "invitaciones" set extra = $3::jsonb, token = $4, expira_at = $5 where school_id = $1 and id = $2 and usada_at is null`, params: [escuela, inv.id, extra, huella(inv.token), expira] })
     } else consultas.push({ text: `update "invitaciones" set extra = $3::jsonb where school_id = $1 and id = $2 and usada_at is null`, params: [escuela, inv.id, extra] })
-    if (inv.token) envios.push(inv)
+    if (inv.token && !sinCupo.has(inv)) envios.push(inv)
   }
-  if (consultas.length) await enEscuela(db, escuela, consultas)
+  try {
+    if (consultas.length) await enEscuela(db, escuela, consultas)
+  } catch (e) {
+    await cupo?.devolver(envios.length)
+    throw e
+  }
+  for (const inv of sinCupo) {
+    if (inv.resultado === undefined) continue
+    resultados[inv.resultado] = { ...resultados[inv.resultado]!, estado: 'sin-cupo', motivo: mensajeTope(cupo!.tope, true) }
+  }
 
   const mensajes = envios.map((inv) => mensajeInvitacion(sesion.escuela.nombre, inv.correo, inv.nombre, [inv.principal, ...inv.extra], ligaInvitacion(ligas, inv.token!)))
   const enviados = mensajes.length ? await ligas.correo.enviar(mensajes) : []
+  await cupo?.devolver(envios.length - enviados.filter((e) => e.enviado).length)
   envios.forEach((inv, k) => {
     if (inv.resultado === undefined) return
     const e = enviados[k]
@@ -749,19 +782,29 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
   return resultados
 }
 
-/** Invitaciones de la escuela con su estado, para las listas de Alumnos, Docentes y Familias. */
-export async function listarInvitaciones(db: Ejecutor, sesion: SesionPublica, op: Opciones): Promise<InvitacionAdmin[]> {
+/** Texto del tope diario de invitaciones (Mensaje 115). `registrada`: la invitación quedó guardada sin enviarse. */
+export const mensajeTope = (tope: number, registrada: boolean): string =>
+  `Tu escuela ya mandó las ${tope.toLocaleString('es-MX')} invitaciones por correo que puede enviar hoy. ${registrada ? 'Esta quedó registrada sin enviarse: mañana' : 'Mañana'} puedes mandarla con «Reenviar».`
+
+/**
+ * Invitaciones de la escuela con su estado, para las listas de Alumnos, Docentes y Familias. `ve`: los perfiles que
+ * incluye el área de quien consulta (Mensaje 115); el administrador, todos.
+ */
+export async function listarInvitaciones(db: Ejecutor, sesion: SesionPublica, op: Opciones, ve: (t: TipoPerfil) => boolean = () => true): Promise<InvitacionAdmin[]> {
   if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede ver las invitaciones.')
   const escuela = sesion.escuela.id
   const [filas] = await enEscuela(db, escuela, [
     { text: `select * from "invitaciones" where school_id = $1 order by created_at desc limit 2000`, params: [escuela] },
   ])
   const ahora = op.ahora().getTime()
-  return (filas ?? []).map((f) => ({
+  return (filas ?? []).flatMap((f) => {
+    const perfiles = perfilesDeFila(f).filter((p) => ve(p.tipo))
+    return perfiles.length ? [{ f, perfiles }] : []
+  }).map(({ f, perfiles }) => ({
     id: String(f.id),
     correo: String(f.correo),
     nombre: String(f.nombre),
-    perfiles: perfilesDeFila(f).map((p) => ({ tipo: p.tipo, referencia: p.ref })),
+    perfiles: perfiles.map((p) => ({ tipo: p.tipo, referencia: p.ref })),
     estado: f.usada_at ? 'aceptada' : fecha(f.expira_at).getTime() <= ahora ? 'expirada' : 'pendiente',
     creadaAt: fecha(f.created_at).toISOString(),
     expiraAt: fecha(f.expira_at).toISOString(),
@@ -770,7 +813,7 @@ export async function listarInvitaciones(db: Ejecutor, sesion: SesionPublica, op
 }
 
 /** Reenvía una invitación pendiente o vencida: liga nueva (la anterior deja de servir) y 7 días más. */
-export async function reenviarInvitacion(db: Ejecutor, sesion: SesionPublica, id: unknown, ligas: Ligas, op: Opciones): Promise<ResultadoInvitacion> {
+export async function reenviarInvitacion(db: Ejecutor, sesion: SesionPublica, id: unknown, ligas: Ligas, op: Opciones, puede: (t: TipoPerfil) => boolean = () => true): Promise<ResultadoInvitacion> {
   if (sesion.perfil?.tipo !== 'administrador') throw new ErrorCuenta(403, 'Solo la administración de la escuela puede enviar invitaciones.')
   if (typeof id !== 'string' || !id) throw new ErrorCuenta(400, 'Falta la invitación.')
   const escuela = sesion.escuela.id
@@ -778,12 +821,21 @@ export async function reenviarInvitacion(db: Ejecutor, sesion: SesionPublica, id
   const f = filas?.[0]
   if (!f) throw new ErrorCuenta(404, 'Esa invitación no existe en tu escuela.')
   if (f.usada_at) throw new ErrorCuenta(409, 'Esa invitación ya se aceptó.')
+  const perfiles = perfilesDeFila(f)
+  if (!perfiles.every((p) => puede(p.tipo))) throw new ErrorCuenta(403, 'Tu rol no incluye a esta persona.')
+  // Mensaje 115: los topes se revisan antes de cambiar la liga; si no alcanza, la que ya tiene sigue sirviendo.
+  const reserva = await ligas.apartarReenvio?.(id)
+  const cupo = await ligas.cupo?.(1)
+  if (cupo && !cupo.otorgado) {
+    await reserva?.devolver()
+    throw new ErrorCuenta(429, mensajeTope(cupo.tope, false), { tope: cupo.tope })
+  }
   const token = nuevoToken(escuela)
   await enEscuela(db, escuela, [
     { text: `update "invitaciones" set token = $3, expira_at = $4 where school_id = $1 and id = $2 and usada_at is null`, params: [escuela, id, huella(token), new Date(op.ahora().getTime() + DURACION_INVITACION_MS)] },
   ])
-  const perfiles = perfilesDeFila(f)
   const [e] = await ligas.correo.enviar([mensajeInvitacion(sesion.escuela.nombre, String(f.correo), String(f.nombre), perfiles, ligaInvitacion(ligas, token))])
+  if (!e?.enviado) await cupo?.devolver(1)
   return {
     tipo: perfiles[0]!.tipo,
     referencia: perfiles[0]!.ref,
@@ -824,7 +876,9 @@ where i.school_id = $1 and i.token = $2 and i.tipo = 'administrador'`,
 }
 
 export async function verInvitacion(db: Ejecutor, token: unknown, op: Opciones): Promise<InvitacionPublica> {
-  return (await buscarInvitacion(db, token, op)).publica
+  const { publica } = await buscarInvitacion(db, token, op)
+  // Mensaje 115: una liga usada o vencida ya no muestra el correo de la persona.
+  return publica.estado === 'vigente' ? publica : { ...publica, correo: '', cuentaActiva: false }
 }
 
 /**
@@ -913,8 +967,10 @@ values ($1, $2, $3, (select p.id from "perfiles" p where p.school_id = $1 and p.
 /**
  * Manda la liga para crear una contraseña nueva a cada escuela donde ese correo
  * tiene cuenta. Responde igual exista o no la cuenta (no revela quién está registrado).
+ * Devuelve el resultado de cada envío SOLO para el registro de errores (Mensaje 65);
+ * la respuesta a la pantalla nunca lo usa.
  */
-export async function recuperar(db: Ejecutor, correoBruto: unknown, ligas: Ligas, op: Opciones): Promise<void> {
+export async function recuperar(db: Ejecutor, correoBruto: unknown, ligas: Ligas, op: Opciones): Promise<ResultadoEnvio[]> {
   const correo = normalizarCorreo(correoBruto)
   if (!correoValido(correo)) throw new ErrorCuenta(400, 'Escribe un correo con formato válido.')
   await asegurarEsquema(db)
@@ -947,11 +1003,11 @@ export async function recuperar(db: Ejecutor, correoBruto: unknown, ligas: Ligas
         parrafos: [`Pediste crear una contraseña nueva para entrar a ${String(c.escuela)} en EDUGRID.`],
         boton: 'Crear contraseña nueva',
         liga,
-        pie: 'La liga vence en 1 hora y solo se puede usar una vez. Si no fuiste tú, ignora este correo: tu contraseña no cambia.',
+        pie: `La liga vence en ${MINUTOS_RECUPERACION} minutos y solo se puede usar una vez. Si no fuiste tú, ignora este correo: tu contraseña no cambia.`,
       }),
     )
   }
-  if (mensajes.length) await ligas.correo.enviar(mensajes)
+  return mensajes.length ? ligas.correo.enviar(mensajes) : []
 }
 
 /** Con la liga de recuperación: pone la contraseña nueva, cierra las demás sesiones y entra. */
@@ -970,14 +1026,25 @@ export async function restablecer(db: Ejecutor, cuerpo: { token?: unknown; contr
   const usuarioId = String(f.usuario_id)
   const hash = await hashContrasena(contrasena)
   const ses = nuevoToken(escuela)
-  await enEscuela(db, escuela, [
-    { text: `update "usuarios" set hash_contrasena = $3, estado = 'activo' where school_id = $1 and id = $2`, params: [escuela, usuarioId, hash] },
-    { text: `update "recuperaciones" set usada_at = $3 where school_id = $1 and id = $2`, params: [escuela, String(f.id), ahora] },
-    { text: `update "sesiones" set cerrada_at = $3 where school_id = $1 and usuario_id = $2 and cerrada_at is null`, params: [escuela, usuarioId, ahora] },
-    {
-      text: `insert into "sesiones" (school_id, id, usuario_id, perfil_id, token, expira_at) values ($1, $3, $2, ${PRIMER_PERFIL}, $4, $5)`,
-      params: [escuela, usuarioId, nuevoId('ses'), huella(ses), new Date(ahora.getTime() + DURACION_SESION_MS)],
-    },
-  ])
+  try {
+    await enEscuela(db, escuela, [
+      // Mensaje 65: un solo uso aunque lleguen dos peticiones a la vez. Se «gasta» la liga primero y solo si
+      // seguía sin usar y vigente; si otra petición ya la gastó, todo el lote se deshace (410).
+      {
+        text: `with u as (update "recuperaciones" set usada_at = $3 where school_id = $1 and id = $2 and usada_at is null and expira_at > $3 returning 1)
+select edugrid_exigir(count(*), 'Liga de recuperación ya usada o vencida.') from u`,
+        params: [escuela, String(f.id), ahora],
+      },
+      { text: `update "usuarios" set hash_contrasena = $3, estado = 'activo' where school_id = $1 and id = $2`, params: [escuela, usuarioId, hash] },
+      { text: `update "sesiones" set cerrada_at = $3 where school_id = $1 and usuario_id = $2 and cerrada_at is null`, params: [escuela, usuarioId, ahora] },
+      {
+        text: `insert into "sesiones" (school_id, id, usuario_id, perfil_id, token, expira_at) values ($1, $3, $2, ${PRIMER_PERFIL}, $4, $5)`,
+        params: [escuela, usuarioId, nuevoId('ses'), huella(ses), new Date(ahora.getTime() + DURACION_SESION_MS)],
+      },
+    ])
+  } catch (e) {
+    if (typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P0002') throw invalida
+    throw e
+  }
   return sesionObligatoria(db, ses, op)
 }

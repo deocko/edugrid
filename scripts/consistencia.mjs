@@ -92,7 +92,7 @@ check('2 4° de primaria sin ecuaciones lineales ni carta formal, ≤3 por día'
 
 // 3. Familia Ortega Salinas no ve la feria de secundaria
 const avisos = await text('familia', '/avisos')
-check('3 Familia ve solo los avisos de sus niveles (Feria de primaria sí; kinder y secundaria no)', avisos.includes('Feria de ciencias de primaria') && !avisos.includes('Nuevo horario de entrada en kinder') && !avisos.includes('Campaña de vacunación en secundaria') && avisos.includes('Festival de invierno'))
+check('3 Familia ve solo los avisos de sus niveles (Feria de primaria sí; kinder y secundaria no)', avisos.includes('Feria de ciencias de primaria') && !avisos.includes('Nuevo horario de entrada en kínder') && !avisos.includes('Campaña de vacunación en secundaria') && avisos.includes('Festival de invierno'))
 
 // 4. Selector de docente
 const ctx = await browser.newContext()
@@ -102,12 +102,8 @@ await page.waitForLoadState('networkidle')
 const opt = await page.locator('#cuenta-docente option:checked').innerText()
 check('4 Selector Docente: «Carmen Escobedo Salinas · 4° de primaria A (titular)»', opt === 'Carmen Escobedo Salinas · 4° de primaria A (titular)', opt)
 
-// 7. Restablecer datos demo con confirmación
-await page.getByRole('button', { name: 'Restablecer datos demo' }).click()
-const q = await page.getByText('¿Seguro que quieres restablecer los datos demo?').isVisible()
-await page.getByRole('button', { name: 'Sí, restablecer' }).click()
-await page.getByText('Listo: los datos demo se restablecieron').waitFor({ timeout: 5000 })
-check('7 Restablecer pide confirmación y muestra éxito', q)
+// 7. Mensaje 62: la demo pública es de solo lectura: sin «Restablecer datos demo» ni la etiqueta del origen de datos.
+check('7 Demo sin «Restablecer datos demo» ni «Datos: …»', (await page.getByRole('button', { name: 'Restablecer datos demo' }).count()) === 0 && (await page.getByTestId('origen-datos').count()) === 0 && (await page.locator('[data-demo-solo-lectura]').isVisible()))
 await ctx.close()
 
 // Promedio de Regina (dato de referencia). Mensaje 32: el expediente ahora lleva antes un resumen (asistencia, próxima actividad).
@@ -118,11 +114,11 @@ const fac = await text('admin', '/facturacion')
 const xml = await text('admin', '/facturacion', async (p) => { await p.getByRole('button', { name: /XML/ }).first().click() })
 check('5 Factura CFDI-DEMO-1 emitida, XML visible, avisos de pruebas y configuración incompleta', xml.includes('cfdi:Comprobante') && fac.includes('CFDI-DEMO-1') && fac.includes('Modo de pruebas') && fac.includes('Configuración incompleta') && seed.invoices[0]?.xml.includes('Rfc="DEMO123456T78"') && seed.invoices[0]?.xml.includes('UsoCFDI="G03"') && seed.invoices[0]?.xml.includes('MetodoPago="PUE"') && seed.invoices[0]?.xml.includes('RegimenFiscal="601"'))
 
-// 8. Etiqueta de módulo en cada vista
+// 8. Módulo de cada vista, para el lector de pantalla (Mensaje 94: ya no se ve)
 const modulos = [['admin', '/admin', 'EDUGRID Admin'], ['docente', '/docente', 'EDUGRID Academy'], ['familia', '/familia', 'EDUGRID Family'], ['regina', '/alumno', 'EDUGRID Student'], ['familia', '/avisos', 'EDUGRID Connect'], ['admin', '/pagos', 'EDUGRID Pay'], ['admin', '/facturacion', 'EDUGRID Pay'], ['familia', '/familia/pagos', 'EDUGRID Pay']]
 const malos = []
 for (const [w, r, m] of modulos) if (!(await text(w, r)).startsWith(m)) malos.push(r)
-check('8 Cada vista muestra su módulo', malos.length === 0, malos.join(', '))
+check('8 Cada vista dice su módulo al lector de pantalla', malos.length === 0, malos.join(', '))
 
 // 9. Lenguaje claro
 const cal = await text('docente', '/docente/calificaciones')

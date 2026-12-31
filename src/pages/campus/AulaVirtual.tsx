@@ -1,14 +1,20 @@
 // Mensaje 47 — Campus virtual, Fase 1: el aula virtual de la escuela (cursos, materiales, tareas y calificaciones).
 // Ocupa la pestaña Campus (`#/modulo/campus`) que prepara el Mensaje 48, sin cambiar la pestaña ni las rutas.
 // Acceso cerrado: solo con la cuenta de EDUGRID de la escuela; en la demo pública no hay campus.
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { Badge, Button, Card, EmptyState, Field, FilePickButton, Input, LinkButton, Notice, PageHeader, Select, Tabs, Textarea, type Tone } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, FilePickButton, Input, LinkButton, Notice, PageHeader, Select, Tabs, Textarea, type Tone, TituloCompleto } from '../../components/ui'
 import { Icon } from '../../components/Icon'
 import { SubjectTag } from '../../components/Subject'
 import { DateInput } from '../../components/DateInput'
 import { TareaConEntrega } from '../../components/EntregaTarea'
-import { EntregasDeTarea, FormatosEntrega } from '../academy/HomeworkPage'
+import { TituloEnlace } from '../../components/FilaEnlace'
+import { hubFor } from '../../layout/nav'
+import { useIdioma } from '../../lib/idioma'
+import { rutaTarea } from '../../lib/destinos'
+import { useEstadoPantalla } from '../../lib/regreso'
+import { EstadoTareaCampus } from './EstadoTareaCampus'
+import { FormatosEntrega } from '../academy/HomeworkPage'
 import type { Course, CourseMaterial, CourseMaterialKind, Database, FormatoEntrega, Homework, Session, Student } from '../../data/types'
 import {
   ACEPTAR_MATERIAL,
@@ -25,7 +31,6 @@ import {
   revisarMaterial,
   rutaCurso,
   tareasDelCurso,
-  type EstadoCampus,
 } from '../../lib/campus'
 import { useCampus } from '../../lib/campusCliente'
 import { entregasDe, FORMATOS, NOMBRE_FORMATO } from '../../lib/entregas'
@@ -33,25 +38,23 @@ import { formatoTamano } from '../../lib/entregasCliente'
 import { formatDate, nowISO, plural, todayISO, uid } from '../../lib/format'
 import { formatScore, groupLabel, levelOfGroup, studentName, subjectName, teacherName } from '../../lib/scope'
 import { useApp, useStore } from '../../state/context'
+import { BannerIA } from '../../components/BannerIA'
+import { perezosa } from '../../lib/perezosa'
+import { useIA } from '../../state/useIA'
+import { AvisoCampusSoloLectura } from '../../components/BannerCampusPrueba'
+import { useCampusSoloLectura } from '../../state/useCampusSoloLectura'
 import { RUTA_USUARIOS_CAMPUS } from '../../lib/productos'
 import { puedeAbrir } from '../../lib/roles'
 import { useDatosAlDia } from '../../state/useAlDia'
 
+/** Mensaje 99: el panel de borradores con IA se descarga solo si la escuela la tiene encendida. */
+const PanelIA = perezosa(() => import('./PanelIA'), 'PanelIA')
+
 const SUBTITULO: Record<Session['role'], string> = {
-  admin: 'Los cursos en línea de tu escuela: materiales, tareas y calificaciones de cada materia y grupo.',
-  docente: 'Tus cursos en línea: comparte materiales, deja tareas y califícalas. La calificación pasa al control escolar.',
-  familia: 'Los cursos de tus hijas e hijos, sus tareas pendientes y sus calificaciones. Solo consulta.',
-  alumno: 'Tus cursos: abre los materiales y entrega tus tareas en el formato que pida tu maestra o maestro.',
-}
-
-const ESTADO: Record<EstadoCampus, { texto: string; tono: Tone }> = {
-  pendiente: { texto: 'Pendiente', tono: 'aviso' },
-  entregada: { texto: 'Entregada', tono: 'info' },
-  calificada: { texto: 'Calificada', tono: 'exito' },
-}
-
-function EstadoTareaCampus({ estado }: { estado: EstadoCampus }) {
-  return <span data-estado-campus={estado}><Badge tone={ESTADO[estado].tono}>{ESTADO[estado].texto}</Badge></span>
+  admin: 'Cursos en línea con materiales, tareas y calificaciones.',
+  docente: 'Comparte materiales, deja tareas y califícalas.',
+  familia: 'Los cursos de tus hijas e hijos. Solo consulta.',
+  alumno: 'Abre los materiales de tus cursos y entrega tus tareas.',
 }
 
 /** ¿Puede esta sesión crear o cambiar el curso? La dirección (con «Tareas» si tiene rol) o su docente. */
@@ -76,12 +79,16 @@ function AvisoCampusDemo() {
 
 /** Pantalla para quien entra sin la cuenta de su escuela (demo pública): el campus no está abierto. */
 function CampusCerrado() {
+  const { session, esDemo } = useStore()
+  const { t } = useIdioma()
+  // Mensaje 89: en la demo, el campus se activa en «Más»/«Configuración».
+  const opciones = esDemo && session ? hubFor(session, t.panel) : null
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center" data-campus-cerrado>
       <span className="rounded-full bg-surface-2 p-4 text-muted"><Icon name="candado" size={28} /></span>
       <h1 className="text-xl font-bold text-heading">El campus virtual es solo para tu escuela</h1>
-      <p className="text-muted">Para ver cursos, materiales y tareas entra con la cuenta que te dio tu escuela. La demo pública no incluye el campus.</p>
-      <LinkButton to="/" variant="secundario">Volver a mi inicio</LinkButton>
+      <p className="text-muted">Para ver cursos, materiales y tareas entra con la cuenta que te dio tu escuela.{opciones && ` En la demo puedes ver un campus de muestra: activa «${t.panel.campusDemo.nombre}» en «${opciones.label}».`}</p>
+      {opciones ? <LinkButton to={opciones.to} variant="secundario">Ir a «{opciones.label}»</LinkButton> : <LinkButton to="/" variant="secundario">Ir a mi inicio</LinkButton>}
     </div>
   )
 }
@@ -99,11 +106,13 @@ function ListaCursos() {
   useDatosAlDia(20_000)
   const cursos = cursosVisibles(db, session)
   const hijos = session.role === 'familia' ? alumnosDeLaSesion(db, session) : []
-  const [hijoId, setHijoId] = useState(hijos[0]?.id ?? '')
+  const [hijoId, setHijoId] = useEstadoPantalla('hijo', hijos[0]?.id ?? '')
   const hijo = hijos.find((h) => h.id === hijoId) ?? hijos[0]
   const alumno = session.role === 'alumno' ? alumnosDeLaSesion(db, session)[0] : session.role === 'familia' ? hijo : undefined
   const lista = alumno ? cursos.filter((c) => c.groupId === alumno.groupId) : cursos
-  const puedeCrear = !esDemo && (session.role === 'docente' || (session.role === 'admin' && (!session.permisos || session.permisos.tareas === 'total')))
+  // Mensaje 54: con la prueba del campus vencida, nadie crea cursos (solo lectura).
+  const soloLectura = useCampusSoloLectura()
+  const puedeCrear = !esDemo && !soloLectura && (session.role === 'docente' || (session.role === 'admin' && (!session.permisos || session.permisos.tareas === 'total')))
   return (
     <div data-campus data-aula-virtual>
       <PageHeader
@@ -112,8 +121,9 @@ function ListaCursos() {
         actions={usuariosCampus(session) ? <LinkButton to={RUTA_USUARIOS_CAMPUS} variant="secundario" icon="alumnos">Usuarios del campus</LinkButton> : undefined}
       />
       <AvisoCampusDemo />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className={`grid h-fit gap-4 ${puedeCrear ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+      <BannerIA />
+      <div className="grid gap-4 medio:grid-cols-3">
+        <div className={`grid h-fit gap-4 ${puedeCrear ? 'medio:col-span-2' : 'medio:col-span-3'}`}>
           {hijos.length > 1 && (
             <Tabs label="Hija o hijo" value={hijo?.id ?? ''} onChange={setHijoId} options={hijos.map((h) => ({ value: h.id, label: h.firstName }))} />
           )}
@@ -150,7 +160,7 @@ function TarjetaCurso({ db, curso, alumno }: { db: Database; curso: Course; alum
   const pendientes = alumno ? tareas.filter((t) => estadoCampus(db, t, alumno.id, hoy).estado === 'pendiente').length : 0
   const destino = alumno ? `${rutaCurso(curso.id)}?alumno=${encodeURIComponent(alumno.id)}` : rutaCurso(curso.id)
   return (
-    <Link to={destino} className="card-tint block h-full rounded-2xl border p-4 no-underline shadow-sm hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary" data-curso={curso.id}>
+    <Link to={destino} className="solido sombra-tarjeta tarjeta-viva block h-full rounded-[1.75rem] p-4 no-underline" data-curso={curso.id}>
       <div className="flex items-start justify-between gap-2">
         <p className="font-bold text-heading">{curso.name}</p>
         <Icon name="derecha" size={18} />
@@ -238,6 +248,7 @@ export function CursoPage() {
 
 function DetalleCurso() {
   const { db, session, esDemo } = useApp()
+  const soloLectura = useCampusSoloLectura()
   const { cursoId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   useDatosAlDia()
@@ -250,7 +261,8 @@ function DetalleCurso() {
     )
   // Mensaje 53: en la demo, quien da el curso lo ve como docente, pero sin agregar ni quitar nada.
   const docente = editaCurso(db, session, curso)
-  const editor = docente && !esDemo
+  // Mensaje 54: con la prueba del campus vencida, se consulta pero no se agrega ni se quita nada.
+  const editor = docente && !esDemo && !soloLectura
   const enCurso = alumnosDeLaSesion(db, session).filter((s) => s.groupId === curso.groupId)
   const alumno = enCurso.find((s) => s.id === params.get('alumno')) ?? enCurso[0]
   const materiales = materialesDe(db, curso.id)
@@ -259,10 +271,12 @@ function DetalleCurso() {
     <div data-campus data-curso-detalle={curso.id}>
       <PageHeader
         title={curso.name}
-        subtitle={`${subjectName(db, curso.subjectId)} · ${groupLabel(db, curso.groupId)} · ${teacherName(db, curso.teacherId)}`}
-        actions={<LinkButton to="/modulo/campus" variant="secundario" icon="izquierda">Mis cursos</LinkButton>}
+        subtitle={`${groupLabel(db, curso.groupId)} · ${teacherName(db, curso.teacherId)}`}
       />
       <AvisoCampusDemo />
+      <AvisoCampusSoloLectura />
+      {!curso.name.includes(subjectName(db, curso.subjectId)) && <p className="mb-2 text-sm font-semibold text-muted">Materia: {subjectName(db, curso.subjectId)}</p>}
+      <TituloCompleto>{curso.name}</TituloCompleto>
       {curso.description && <p className="mb-4 whitespace-pre-wrap text-ink">{curso.description}</p>}
       {session.role === 'familia' && (
         <div className="mb-4 grid gap-3">
@@ -272,8 +286,8 @@ function DetalleCurso() {
           <Notice tone="info" icon="ojo">Vista de consulta para la familia{alumno ? ` de ${studentName(alumno)}` : ''}: las tareas las entrega la alumna o el alumno con su cuenta.</Notice>
         </div>
       )}
-      <div className={`grid gap-4 ${editor ? 'lg:grid-cols-3' : ''}`}>
-        <div className={`grid h-fit gap-4 ${editor ? 'lg:col-span-2' : ''}`}>
+      <div className={`grid gap-4 ${editor ? 'medio:grid-cols-3' : ''}`}>
+        <div className={`grid h-fit gap-4 ${editor ? 'medio:col-span-2' : ''}`}>
           <Card title={`Materiales (${materiales.length})`}>
             {materiales.length === 0 ? (
               <p className="text-sm text-muted">{editor ? 'Agrega el primer material: un enlace de video, un PDF o una imagen, o un texto.' : 'Tu maestra o maestro todavía no comparte materiales.'}</p>
@@ -292,7 +306,7 @@ function DetalleCurso() {
               <ol className="divide-y divide-line" data-tareas-curso>
                 {tareas.map((t) => (
                   <li key={t.id} className="py-3">
-                    {docente ? <TareaDocente tarea={t} /> : session.role === 'alumno' && alumno ? <TareaAlumno tarea={t} alumno={alumno} /> : alumno ? <TareaFamilia tarea={t} alumno={alumno} /> : null}
+                    {docente ? <TareaDocente tarea={t} /> : session.role === 'admin' ? <TareaConsulta tarea={t} /> : session.role === 'alumno' && alumno ? <TareaAlumno tarea={t} alumno={alumno} /> : alumno ? <TareaFamilia tarea={t} alumno={alumno} /> : null}
                   </li>
                 ))}
               </ol>
@@ -306,7 +320,19 @@ function DetalleCurso() {
           </div>
         )}
       </div>
+      {docente && session.role === 'docente' && !soloLectura && <IAdelCurso curso={curso} />}
     </div>
+  )
+}
+
+/** Sin llave en el servidor o con la IA apagada no se dibuja nada. */
+function IAdelCurso({ curso }: { curso: Course }) {
+  const { estado } = useIA()
+  if (!estado.disponible || !estado.activa) return null
+  return (
+    <Suspense fallback={null}>
+      <PanelIA key={curso.id} curso={curso} />
+    </Suspense>
   )
 }
 
@@ -525,17 +551,17 @@ function NuevaTarea({ curso }: { curso: Course }) {
 
 /** Tarea para la persona docente: cuántas entregas hay, cuántas faltan por calificar y la revisión con calificación. */
 function TareaDocente({ tarea }: { tarea: Homework }) {
-  const { db, act, esDemo } = useApp()
-  const [abierta, setAbierta] = useState(false)
+  const { db, act, esDemo, session } = useApp()
+  const soloLectura = useCampusSoloLectura()
   const alumnado = db.students.filter((s) => s.groupId === tarea.groupId && s.status === 'activo')
   const ultimas = alumnado.map((s) => entregasDe(db, tarea.id, s.id)[0]).filter((e) => !!e)
   const porCalificar = ultimas.filter((e) => typeof e.score !== 'number').length
   const conEntregas = db.homeworkSubmissions.some((e) => e.homeworkId === tarea.id)
   return (
-    <div data-tarea-curso={tarea.id}>
+    <div data-tarea-curso={tarea.id} className="tarjeta-tocable">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-semibold text-heading">{tarea.title}</p>
+          <p className="font-semibold text-heading" data-calificar-tarea={tarea.id}><TituloEnlace to={rutaTarea(session, tarea)}>{tarea.title}</TituloEnlace></p>
           <p className="text-sm text-muted">Entrega {formatDate(tarea.dueDate)} · se entrega como {(tarea.formats ?? []).map((f) => NOMBRE_FORMATO[f].toLowerCase()).join(', ')}</p>
           {tarea.description && <p className="mt-1 text-sm whitespace-pre-wrap">{tarea.description}</p>}
           <p className="mt-1 flex flex-wrap gap-2">
@@ -544,11 +570,20 @@ function TareaDocente({ tarea }: { tarea: Homework }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
-          <Button variant="secundario" icon="calificaciones" onClick={() => setAbierta(true)} data-calificar-tarea={tarea.id}>Entregas y calificación</Button>
-          {!conEntregas && !esDemo && <Button variant="fantasma" icon="borrar" onClick={() => void act((repo) => repo.remove('homework', tarea.id), { action: 'Eliminó tarea del campus', detail: tarea.title })}>Eliminar</Button>}
+          {!conEntregas && !esDemo && !soloLectura && <Button variant="fantasma" icon="borrar" onClick={() => void act((repo) => repo.remove('homework', tarea.id), { action: 'Eliminó tarea del campus', detail: tarea.title })}>Eliminar</Button>}
         </div>
       </div>
-      {abierta && <EntregasDeTarea tarea={tarea} open onClose={() => setAbierta(false)} />}
+    </div>
+  )
+}
+
+/** Tarea para el personal que solo consulta el campus. */
+function TareaConsulta({ tarea }: { tarea: Homework }) {
+  const { session } = useApp()
+  return (
+    <div data-tarea-curso={tarea.id} className="tarjeta-tocable">
+      <p className="font-semibold text-heading"><TituloEnlace to={rutaTarea(session, tarea)}>{tarea.title}</TituloEnlace></p>
+      <p className="text-sm text-muted">Entrega {formatDate(tarea.dueDate)}</p>
     </div>
   )
 }
@@ -570,14 +605,14 @@ function TareaAlumno({ tarea, alumno }: { tarea: Homework; alumno: Student }) {
 
 /** Tarea para la familia: solo consulta (estado, fecha y calificación), sin entregar ni calificar. */
 function TareaFamilia({ tarea, alumno }: { tarea: Homework; alumno: Student }) {
-  const { db } = useApp()
+  const { db, session } = useApp()
   const e = useMemo(() => estadoCampus(db, tarea, alumno.id, todayISO()), [db, tarea, alumno.id])
   const ultima = entregasDe(db, tarea.id, alumno.id)[0]
   return (
-    <div data-tarea-familia={tarea.id}>
+    <div data-tarea-familia={tarea.id} className="tarjeta-tocable">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-semibold text-heading">{tarea.title}</p>
+          <p className="font-semibold text-heading"><TituloEnlace to={rutaTarea(session, tarea, alumno.id)}>{tarea.title}</TituloEnlace></p>
           <p className="text-sm text-muted">Entrega {formatDate(tarea.dueDate)}</p>
           {tarea.description && <p className="mt-1 text-sm whitespace-pre-wrap">{tarea.description}</p>}
         </div>

@@ -1,10 +1,20 @@
 // Textos del cotizador público y de la solicitud de prueba (Mensaje 61). Español e inglés, como el resto del sitio
 // público. Reglas: lenguaje incluyente sin @, x ni e; sin prometer facturación, validez oficial ni seguridad absoluta.
-import type { Producto } from './productos'
+import { DESCUENTO_FUNDADOR, LIMITE_ALUMNOS, MESES_COBRADOS_ANUAL, TRAMOS } from './planes'
+import { TARIFA_CAMPUS_CENTAVOS, type Producto } from './productos'
 import type { CampoSolicitud, NivelSolicitud } from './solicitudPrueba'
 
 const dineroEs = (n: number) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n)
 const dineroEn = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'MXN', currencyDisplay: 'narrowSymbol' }).format(n)
+
+// Las cifras de los textos salen de las tarifas con que cobra el servidor (planes.ts y productos.ts): no se escriben a mano.
+const PCT = Math.round(DESCUENTO_FUNDADOR * 100)
+const CAMPUS = TARIFA_CAMPUS_CENTAVOS / 100
+const TOPE = LIMITE_ALUMNOS.toLocaleString('en-US')
+const tramos = (dinero: (n: number) => string, primero: (n: number, d: string) => string, medio: (a: number, b: number, d: string) => string, ultimo: (n: number, d: string) => string) =>
+  TRAMOS.map((x, i) => (i === 0 ? primero(x.hasta, dinero(x.tarifaCentavos / 100)) : Number.isFinite(x.hasta) ? medio(x.desde, x.hasta, dinero(x.tarifaCentavos / 100)) : ultimo(x.desde, dinero(x.tarifaCentavos / 100))))
+const listaEs = tramos(dineroEs, (n, d) => `los primeros ${n} a ${d}`, (a, b, d) => `del ${a} al ${b} a ${d}`, (n, d) => `del ${n} en adelante a ${d}`)
+const listaEn = tramos(dineroEn, (n, d) => `the first ${n} at ${d}`, (a, b, d) => `${a} to ${b} at ${d}`, (n, d) => `${n} and up at ${d}`)
 
 export const cotizadorEs = {
   enlaceInicioTitulo: 'Calcula cuánto cuesta EDUGRID para tu escuela',
@@ -14,7 +24,7 @@ export const cotizadorEs = {
   subtitulo: 'Precio con IVA incluido para tu escuela, según el número de alumnos y lo que quieras usar.',
   alumnos: 'Número de alumnos',
   alumnosAyuda: 'Alumnado inscrito en el ciclo. Puedes ajustarlo después.',
-  alumnosError: 'Escribe un número entero de 1 a 100,000.',
+  alumnosError: `Escribe un número entero de 1 a ${TOPE}.`,
   escenario: '¿Qué necesitas?',
   escenarios: {
     base: { nombre: 'Solo gestión escolar', detalle: 'Alumnado, calificaciones, asistencia, comunicación con familias y pagos.' },
@@ -25,19 +35,19 @@ export const cotizadorEs = {
   anual: 'Plan anual',
   porAlumno: 'Por alumno al mes',
   ivaIncluido: 'IVA incluido',
-  anualGestion: '10 mensualidades por 12 meses',
+  anualGestion: `${MESES_COBRADOS_ANUAL} mensualidades por 12 meses`,
   anualCampus: '12 meses (el campus no tiene descuento anual)',
-  anualAmbos: 'Gestión: 10 mensualidades por 12 meses. Campus: 12 meses.',
+  anualAmbos: `Gestión: ${MESES_COBRADOS_ANUAL} mensualidades por 12 meses. Campus: 12 meses.`,
   promedio: 'Promedio con IVA incluido',
   fundadorEtiqueta: 'Promoción de lanzamiento',
   fundadorTitulo: 'Piloto Fundador',
-  fundadorTexto: '50 % de descuento el primer año en la gestión escolar, solo para las primeras 5 escuelas.',
+  fundadorTexto: `${PCT}\u00a0% de descuento el primer año en la gestión escolar, solo para las primeras 5 escuelas.`,
   fundadorCampus: 'El campus virtual se cobra a precio normal.',
   fundadorNoAplica: 'El Piloto Fundador aplica solo a la gestión escolar; en «Solo campus virtual» no hay descuento.',
   fundadorMensual: 'Mensualidad el primer año',
   fundadorAnual: 'Plan anual el primer año',
   escalera: 'Cómo se calcula la gestión escolar',
-  escaleraTexto: 'Cada alumno paga la tarifa de su tramo y se suman: los primeros 50 a $19.90, del 51 al 150 a $14.00, del 151 al 300 a $10.00, del 301 al 500 a $7.00, del 501 al 900 a $5.00 y del 901 en adelante a $3.50, al mes e IVA incluido. El campus virtual cuesta $3.50 por alumno al mes.',
+  escaleraTexto: `Cada alumno paga la tarifa de su tramo y se suman: ${listaEs.slice(0, -1).join(', ')} y ${listaEs.at(-1)}, al mes e IVA incluido. El campus virtual cuesta ${dineroEs(CAMPUS)} por alumno al mes.`,
   aviso: 'Cotización de referencia. El precio final se confirma al contratar, con el número de alumnos registrado.',
   resumenLector: (alumnos: number, escenario: string, mensual: number) => `${alumnos} alumnos, ${escenario}: ${dineroEs(mensual)} al mes, IVA incluido.`,
   // Solicitud
@@ -64,7 +74,7 @@ export const cotizadorEs = {
     varios: 'Varios niveles',
   } as Record<NivelSolicitud, string>,
   telefonoAyuda: '10 dígitos.',
-  mensajeAyuda: 'Por ejemplo, qué te gustaría revisar en la prueba.',
+  mensajeAyuda: 'Por ejemplo, qué te gustaría revisar en la prueba. No escribas datos de alumnas ni alumnos.',
   privacidadAntes: 'Usaremos estos datos solo para comunicarnos contigo sobre la prueba. Consulta el',
   privacidadEnlace: 'aviso de privacidad',
   consentimiento: 'Leí el aviso de privacidad y acepto que EDUGRID use estos datos para comunicarse conmigo sobre la prueba.',
@@ -78,14 +88,14 @@ export const cotizadorEs = {
   errores: {
     escuela: 'Escribe el nombre de la escuela.',
     nivel: 'Elige el nivel educativo.',
-    alumnos: 'Escribe un número entero de 1 a 100,000.',
+    alumnos: `Escribe un número entero de 1 a ${TOPE}.`,
     nombre: 'Escribe tu nombre.',
     correo: 'Escribe un correo válido.',
     telefono: 'Escribe un teléfono de 10 dígitos.',
     mensaje: 'El mensaje puede tener hasta 1,000 caracteres.',
     consentimiento: 'Para enviar la solicitud, marca la casilla del aviso de privacidad.',
   } as Record<CampoSolicitud, string>,
-  repetida: 'Ya recibimos tu solicitud. Nos comunicaremos contigo pronto.',
+  repetida: 'Ya recibimos tu solicitud. Nos comunicaremos contigo.',
   volverInicio: 'Volver al inicio',
 }
 
@@ -97,7 +107,7 @@ export const cotizadorEn: typeof cotizadorEs = {
   subtitulo: 'Price with VAT included for your school, based on the number of students and what you want to use.',
   alumnos: 'Number of students',
   alumnosAyuda: 'Students enrolled this school year. You can adjust it later.',
-  alumnosError: 'Enter a whole number from 1 to 100,000.',
+  alumnosError: `Enter a whole number from 1 to ${TOPE}.`,
   escenario: 'What do you need?',
   escenarios: {
     base: { nombre: 'School management only', detalle: 'Students, grades, attendance, family communication and payments.' },
@@ -108,19 +118,19 @@ export const cotizadorEn: typeof cotizadorEs = {
   anual: 'Yearly plan',
   porAlumno: 'Per student per month',
   ivaIncluido: 'VAT included',
-  anualGestion: '10 monthly payments for 12 months',
+  anualGestion: `${MESES_COBRADOS_ANUAL} monthly payments for 12 months`,
   anualCampus: '12 months (the campus has no yearly discount)',
-  anualAmbos: 'Management: 10 monthly payments for 12 months. Campus: 12 months.',
+  anualAmbos: `Management: ${MESES_COBRADOS_ANUAL} monthly payments for 12 months. Campus: 12 months.`,
   promedio: 'Average, VAT included',
   fundadorEtiqueta: 'Launch promotion',
   fundadorTitulo: 'Founding Pilot',
-  fundadorTexto: '50% off school management for the first year, only for the first 5 schools.',
+  fundadorTexto: `${PCT}% off school management for the first year, only for the first 5 schools.`,
   fundadorCampus: 'The virtual campus is charged at the regular price.',
   fundadorNoAplica: 'The Founding Pilot applies to school management only; “Virtual campus only” has no discount.',
   fundadorMensual: 'Monthly, first year',
   fundadorAnual: 'Yearly plan, first year',
   escalera: 'How school management is priced',
-  escaleraTexto: 'Each student pays the rate of their tier and the tiers add up: the first 50 at $19.90, 51 to 150 at $14.00, 151 to 300 at $10.00, 301 to 500 at $7.00, 501 to 900 at $5.00 and 901 and up at $3.50, per month with VAT included. The virtual campus costs $3.50 per student per month.',
+  escaleraTexto: `Each student pays the rate of their tier and the tiers add up: ${listaEn.slice(0, -1).join(', ')} and ${listaEn.at(-1)}, per month with VAT included. The virtual campus costs ${dineroEn(CAMPUS)} per student per month.`,
   aviso: 'Reference quote. The final price is confirmed when you subscribe, with the number of students registered.',
   resumenLector: (alumnos, escenario, mensual) => `${alumnos} students, ${escenario}: ${dineroEn(mensual)} per month, VAT included.`,
   solicitar: 'Request a free 30-day trial',
@@ -146,7 +156,7 @@ export const cotizadorEn: typeof cotizadorEs = {
     varios: 'Several levels',
   },
   telefonoAyuda: '10 digits.',
-  mensajeAyuda: 'For example, what you would like to try during the trial.',
+  mensajeAyuda: 'For example, what you would like to try during the trial. Do not include student data.',
   privacidadAntes: 'We will use these details only to contact you about the trial. Read the',
   privacidadEnlace: 'privacy notice',
   consentimiento: 'I read the privacy notice and agree that EDUGRID may use these details to contact me about the trial.',
@@ -160,13 +170,13 @@ export const cotizadorEn: typeof cotizadorEs = {
   errores: {
     escuela: 'Enter the school name.',
     nivel: 'Choose the education level.',
-    alumnos: 'Enter a whole number from 1 to 100,000.',
+    alumnos: `Enter a whole number from 1 to ${TOPE}.`,
     nombre: 'Enter your name.',
     correo: 'Enter a valid email.',
     telefono: 'Enter a 10-digit phone number.',
     mensaje: 'The message can be up to 1,000 characters.',
     consentimiento: 'To send the request, check the privacy notice box.',
   },
-  repetida: 'We already received your request. We will contact you soon.',
+  repetida: 'We already received your request. We will contact you.',
   volverInicio: 'Back to home',
 }

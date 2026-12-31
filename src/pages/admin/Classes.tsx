@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { Button, Card, EmptyState, Field, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { ScheduleSlot } from '../../data/types'
 import { DAYS, uid } from '../../lib/format'
@@ -13,7 +14,9 @@ const overlaps = (a: { start: string; end: string }, b: { start: string; end: st
 /** Clases: qué materia da cada docente en cada grupo y en qué horario. */
 export function Classes() {
   const { db, act } = useApp()
-  const [groupId, setGroupId] = useState(db.groups[0]?.id ?? '')
+  const [params, setParams] = useSearchParams()
+  const groupId = db.groups.find((g) => g.id === params.get('grupo'))?.id ?? db.groups[0]?.id ?? ''
+  const setGroupId = (grupo: string) => setParams({ grupo }, { replace: true })
   const [teachersOpen, setTeachersOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const group = db.groups.find((g) => g.id === groupId)
@@ -33,16 +36,16 @@ export function Classes() {
         </div>
         {group && <p className="mt-2 text-sm text-muted">Titular: {homeroomName(db, group)} · Aula: {roomName(group)}</p>}
       </Card>
-      <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
+      <div className="grid gap-4 amplio:grid-cols-[2fr_3fr]">
         <Card title="Materias y docentes" action={<Button variant="secundario" icon="docente" onClick={() => setTeachersOpen(true)}>Cambiar docentes</Button>}>
           {assignments.length === 0 ? (
             <EmptyState icon="libro" title="Este grupo no tiene materias">Asígnalas con «Cambiar docentes» o desde la ficha de cada docente.</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
               {assignments.map((a) => (
-                <li key={a.id} className="flex justify-between gap-2 py-2.5">
+                <li key={a.id} className="flex flex-wrap justify-between gap-x-2 py-2.5">
                   <SubjectTag db={db} id={a.subjectId} className="font-semibold text-heading" />
-                  <span className="text-right text-sm text-muted">{teacherName(db, a.teacherId)} · {slots.filter((s) => s.subjectId === a.subjectId).length} h/sem</span>
+                  <span className="ml-auto text-right text-sm text-muted">{teacherName(db, a.teacherId)} · {slots.filter((s) => s.subjectId === a.subjectId).length} h/sem</span>
                 </li>
               ))}
             </ul>

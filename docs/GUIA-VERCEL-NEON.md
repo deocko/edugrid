@@ -107,7 +107,7 @@ Los respaldos de cada escuela viven en la tabla `respaldos`, dentro de Neon: si 
 
 4. **Redeploy**. En «Configuración → Respaldo y almacenamiento» toca **Respaldar ahora** y revisa en R2 que aparezca `respaldos/<escuela>/<fecha>_<id>.json.gz`.
 
-**Retención:** por escuela se conservan **todos los paquetes de los últimos 30 días y, como mínimo, los últimos 10** (lo que sea mayor). Lo más viejo se borra solo al guardar uno nuevo.
+**Mensaje 66:** la guía completa y vigente (cifrado, retención diaria y semanal, alertas, restauración probada) está en [`docs/RESPALDOS-R2.md`](RESPALDOS-R2.md). **Retención:** desde el Mensaje 66 se conservan la copia más nueva de cada uno de los **últimos 7 días** y una por **semana** de las últimas 4 (más todo lo de las últimas 24 horas).
 
 **Restaurar desde la copia externa:** `GET /api/cuenta/respaldo-externa` lista las copias de la escuela y `POST /api/cuenta/respaldo-restaurar-externa` con `{ "clave": "…", "confirmacion": "RESTAURAR" }` restaura (solo el administrador, solo su escuela; antes guarda un respaldo de lo actual). La huella sha-256 es **obligatoria**: se compara con la del historial o, si la base se perdió, con el archivo `.sha256` que se guarda junto a cada copia; si no coincide o no hay huella, no se restaura. El paquete trae los datos y los comprobantes de la escuela; las cuentas y contraseñas no viajan en él (para perder Neon completo, Neon tiene además su propia restauración por fecha).
 
@@ -146,7 +146,7 @@ Solo si las necesitas, en **Settings → Environment Variables**:
 | `VAPID_PRIVATE_KEY` | la **Private Key** VAPID (márcala **Sensitive**) | Firma cada push. Nunca va en el código, en el PR ni en el chat. |
 | `VAPID_SUBJECT` | `mailto:contacto@edugrid.mx` | Contacto que Google, Apple y Mozilla ven en cada push. |
 
-**Llaves VAPID (push):** en cualquier computadora con Node corre `npx web-push generate-vapid-keys`; muestra «Public Key» y «Private Key». Pon las tres variables en **Production** y **Preview** y vuelve a desplegar. Si falta cualquiera, el push queda **apagado** sin romper nada: Configuración → Notificaciones lo dice, las notificaciones de la campana siguen igual y `/api/salud` responde `push: "apagado (faltan llaves VAPID)"`. Si cambias las llaves, cada persona tiene que volver a activar el interruptor en sus dispositivos.
+**Llaves VAPID (push):** en cualquier computadora con Node corre `npx web-push generate-vapid-keys`; muestra «Public Key» y «Private Key». Pon las tres variables en **Production** y **Preview** y vuelve a desplegar. Si falta cualquiera, el push queda **apagado** sin romper nada: Configuración → Notificaciones lo dice, las notificaciones de la campana siguen igual y `/api/salud` dice cuál falta (`push: "apagado (faltan VAPID_PRIVATE_KEY)"` y `pushDiagnostico`). Si cambias las llaves, cada dispositivo se vuelve a suscribir solo la próxima vez que abran la app. Pasos completos y prueba en teléfono: [PUSH-VAPID.md](PUSH-VAPID.md).
 
 Las contraseñas se guardan solo como hash (scrypt) en la tabla `usuarios`; los tokens de sesión, invitación y recuperación, solo como huella (sha-256). Ninguna llave va en el código.
 

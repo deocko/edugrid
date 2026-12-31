@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, EmptyState, LoadingState, Notice } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, LoadingState } from '../../components/ui'
 import { cuentaApi } from '../../data/cuenta'
 import { cotizadorEs } from '../../lib/idiomaCotizador'
 import type { EstadoSolicitud, SolicitudGuardada } from '../../lib/solicitudPrueba'
@@ -14,28 +14,17 @@ const fecha = (iso: string) =>
   new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' }).format(new Date(iso))
 
 /**
- * Solicitudes de prueba gratuita que llegan del cotizador público (Mensaje 61). Solo se muestra dentro de /plataforma
- * y el servidor solo las entrega a la administración de la plataforma (EDUGRID_ADMINS_PLATAFORMA). Solo lectura:
- * en esta fase no se envían correos ni se cambia el estado desde aquí.
+ * Solicitudes de prueba gratuita que llegan del cotizador público (Mensaje 61), junto a los contactos del chat de ayuda.
+ * El servidor solo las entrega con el pase del segundo factor. Solo lectura: en esta fase no se envían correos ni se
+ * cambia el estado desde aquí.
  */
-export function SolicitudesPrueba({ token }: { token: string }) {
+export function SolicitudesPrueba({ token, pase, onFallo }: { token: string; pase: string; onFallo: (e: unknown) => void }) {
   const [datos, setDatos] = useState<{ solicitudes: SolicitudGuardada[]; nuevas: number } | null>(null)
-  const [error, setError] = useState('')
-  const cargar = useCallback(async () => {
-    setError('')
-    try {
-      setDatos(await cuentaApi.plataformaSolicitudes(token))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudieron cargar las solicitudes.')
-    }
-  }, [token])
-  useEffect(() => {
-    void cargar()
-  }, [cargar])
+  const cargar = useCallback(() => cuentaApi.plataformaSolicitudes(token, pase).then(setDatos, onFallo), [token, pase, onFallo])
+  useEffect(() => void cargar(), [cargar])
 
   let cuerpo
-  if (error) cuerpo = <div role="alert"><Notice tone="peligro">{error}</Notice></div>
-  else if (!datos) cuerpo = <LoadingState label="Cargando solicitudes…" />
+  if (!datos) cuerpo = <LoadingState label="Cargando solicitudes…" />
   else if (datos.solicitudes.length === 0) cuerpo = <EmptyState icon="correo" title="Todavía no hay solicitudes">Las solicitudes del cotizador público aparecerán aquí.</EmptyState>
   else
     cuerpo = (
@@ -54,11 +43,11 @@ export function SolicitudesPrueba({ token }: { token: string }) {
               <Dato etiqueta="Contacto" valor={s.nombre} />
               <div className="min-w-0">
                 <dt className="text-muted">Correo</dt>
-                <dd><a href={`mailto:${s.correo}`} className="font-semibold break-all text-link underline">{s.correo}</a></dd>
+                <dd><a href={`mailto:${s.correo}`} className="inline-flex min-h-11 items-center font-semibold break-all text-link underline">{s.correo}</a></dd>
               </div>
               <div className="min-w-0">
                 <dt className="text-muted">Teléfono</dt>
-                <dd><a href={`tel:${s.telefono.replace(/[^\d+]/g, '')}`} className="font-semibold whitespace-nowrap text-link underline">{s.telefono}</a></dd>
+                <dd><a href={`tel:${s.telefono.replace(/[^\d+]/g, '')}`} className="inline-flex min-h-11 items-center font-semibold whitespace-nowrap text-link underline">{s.telefono}</a></dd>
               </div>
             </dl>
             {s.mensaje && <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm whitespace-pre-line break-words text-ink">{s.mensaje}</p>}
@@ -68,16 +57,15 @@ export function SolicitudesPrueba({ token }: { token: string }) {
     )
 
   return (
-    <section className="space-y-3" aria-labelledby="plataforma-solicitudes" data-plataforma-solicitudes>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="plataforma-solicitudes" className="text-lg font-bold text-heading">
-          Solicitudes de prueba{datos ? ` (${datos.nuevas} ${datos.nuevas === 1 ? 'nueva' : 'nuevas'})` : ''}
-        </h2>
-        <Button variant="secundario" icon="girar" onClick={() => void cargar()}>Actualizar</Button>
+    <Card title={`Solicitudes de prueba del cotizador${datos ? ` (${datos.nuevas} ${datos.nuevas === 1 ? 'nueva' : 'nuevas'})` : ''}`}>
+      <div data-plataforma-solicitudes>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 basis-60 text-xs text-muted">Escuelas que pidieron su prueba de 30 días desde el cotizador público. Usa sus datos solo para contactarlas.</p>
+          <Button variant="secundario" icon="girar" onClick={() => void cargar()}>Actualizar</Button>
+        </div>
+        {cuerpo}
       </div>
-      <p className="text-sm text-muted">Llegan del cotizador público. Solo la administración de la plataforma las ve; no se comparten con ninguna escuela.</p>
-      {cuerpo}
-    </section>
+    </Card>
   )
 }
 

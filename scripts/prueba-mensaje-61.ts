@@ -6,8 +6,8 @@
  *      a mano en el mensaje (no contra el código): mensual, anual y por alumno, más el Piloto Fundador.
  *   2. El cotizador usa la misma función que cobra (cotizarProducto): misma cifra en todos los casos de 1 a 1,200.
  *   3. Solicitud: se guarda con fecha y estado «nueva»; campos inválidos y sin consentimiento → 400 con el campo;
- *      campo trampa → «ok» sin guardar; más de 3 por correo en 24 h → 429.
- *   4. Lista: sin sesión 401, con sesión de una escuela cualquiera 403, administración de la plataforma 200.
+ *      campo trampa → «ok» sin guardar; más de 3 por correo en 24 h o de 10 por IP en una hora → 429; otro sitio → 403.
+ *   4. Lista: sin sesión 401, otra escuela 403, plataforma sin segundo factor 403 y con él 200; queda en la bitácora sin datos.
  *   5. RLS: con el rol de la app y sin «edugrid.plataforma» la tabla no deja leer nada.
  * Todos los datos son de prueba.
  */
@@ -16,8 +16,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ejecutorPglite } from '../servidor/pglite'
 import { manejarCuenta, type Entorno } from '../api/_lib/http'
-import { puedeUsarRol, ROL_APP } from '../api/_lib/esquema'
+import { MIGRACIONES, puedeUsarRol, ROL_APP } from '../api/_lib/esquema'
+import { TOPES } from '../api/_lib/limites'
+import { codigoActual } from '../api/_lib/plataforma'
 import { cotizacionPublica } from '../src/lib/cotizador'
+import { cotizadorEn, cotizadorEs } from '../src/lib/idiomaCotizador'
 import { cotizarProducto } from '../src/lib/productos'
 import type { Database } from '../src/data/types'
 import type { SesionPublica } from '../src/data/cuentaTipos'
@@ -86,27 +89,44 @@ for (let n = 1; n <= 1200; n++)
   }
 ok('de 1 a 1,200 alumnos el cotizador da lo mismo que cotizarProducto (lo que cobra el servidor) y que la escalera')
 
+// ── Textos: cifras de la escalera y nada que no se pueda prometer ──
+for (const [a, b, c] of TRAMOS) for (const t of [cotizadorEs, cotizadorEn]) assert.ok(t.escaleraTexto.includes(`$${(c / 100).toFixed(2)}`) && t.escaleraTexto.includes(String(b === Infinity ? a : b)), `${t.escaleraTexto}: falta ${a}`)
+assert.match(cotizadorEs.escaleraTexto, /los primeros 50 a \$19\.90, del 51 al 150 a \$14\.00, del 151 al 300 a \$10\.00, del 301 al 500 a \$7\.00, del 501 al 900 a \$5\.00 y del 901 en adelante a \$3\.50, al mes e IVA incluido\. El campus virtual cuesta \$3\.50 por alumno/)
+assert.match(cotizadorEs.anualAmbos, /10 mensualidades por 12 meses\. Campus: 12 meses/)
+assert.match(cotizadorEs.fundadorTexto, /^50\s% de descuento el primer año en la gestión escolar/)
+const PROHIBIDO = /24\s*[/x×]\s*7|100\s?%|segur[oa]|seguridad|secur|\bsafe|validez|oficial|official|garantiz|guarant|factura|invoice|®|™|whats\s?app|@|\b\d{10}\b|pronto|\bsoon\b|de inmediato|horario|minutos|horas|hours|Diego/i
+for (const t of [cotizadorEs, cotizadorEn]) {
+  const todo = JSON.stringify(t, (_k, v: unknown) => (typeof v === 'function' ? String(v) : v))
+  assert.ok(!PROHIBIDO.test(todo), `el cotizador dice «${PROHIBIDO.exec(todo)?.[0]}»`)
+}
+ok('textos en español e inglés: cifras de la escalera vigente, sin promesas, sin ® y sin datos de contacto inventados')
+
 // ── 3 a 5. API con PGlite ──
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database
 const pg = new PGlite()
 const ejecutor = ejecutorPglite(pg)
 const ADMIN = 'plataforma.m61@example.com'
-const variables: Record<string, string | undefined> = { EDUGRID_SIMULAR_PRUEBA: 'si', EDUGRID_ADMINS_PLATAFORMA: ADMIN }
-const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables, ahora: () => new Date('2026-12-13T16:00:00Z') }
+const variables: Record<string, string | undefined> = { EDUGRID_SIMULAR_PRUEBA: 'si', EDUGRID_ADMINS_PLATAFORMA: ADMIN, EDUGRID_CLAVE_CIFRADO: 'clave-de-prueba-m61-inventada-0123456789' }
+let ahora = Date.parse('2026-12-31T16:00:00Z')
+const entorno: Entorno = { ejecutor: () => ejecutor, semilla: () => semilla, variables, ahora: () => new Date(ahora) }
 console.log = (...a: unknown[]) => (String(a[0]).startsWith('[edugrid-correo') ? undefined : log(...a))
 console.warn = () => undefined
 type Resp<T> = { status: number; body: T & { error?: string; campo?: string } }
-const cuenta = async <T = Record<string, unknown>,>(accion: string, cuerpo?: unknown, token?: string): Promise<Resp<T>> => {
-  const headers: Record<string, string> = { 'content-type': 'application/json' }
-  if (token) headers.authorization = `Bearer ${token}`
+const cuenta = async <T = Record<string, unknown>,>(accion: string, cuerpo?: unknown, o: { token?: string; pase?: string; ip?: string; sitio?: string } = {}): Promise<Resp<T>> => {
+  const headers: Record<string, string> = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 Firefox/140.0', 'sec-fetch-site': o.sitio ?? 'same-origin', 'x-forwarded-for': o.ip ?? '10.61.0.1' }
+  if (o.token) headers.authorization = `Bearer ${o.token}`
+  if (o.pase) headers['x-edugrid-pase'] = o.pase
   const r = await manejarCuenta(new Request(`https://edugrid.test/api/cuenta/${accion}`, cuerpo === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(cuerpo) }), entorno)
   return { status: r.status, body: (await r.json()) as T & { error?: string; campo?: string } }
 }
+const total = async () => Number((await pg.query<{ n: number }>('select count(*)::int as n from "solicitudes_prueba"')).rows[0]!.n)
 
 const base = { escuela: 'Colegio Prueba Mensaje 61', nivel: 'primaria', alumnos: 250, nombre: 'Laura Prueba', correo: 'laura.m61@example.com', telefono: '55 1234 5678', mensaje: 'Queremos probar calificaciones.', escenario: 'ambos', consentimiento: true }
-const r1 = await cuenta<{ ok: boolean; id: string; estado: string }>('solicitud-prueba', base)
+const r1 = await cuenta<{ ok: boolean }>('solicitud-prueba', base)
 assert.equal(r1.status, 201, JSON.stringify(r1.body))
-assert.equal(r1.body.estado, 'nueva')
+assert.deepEqual([r1.body.ok, await total()], [true, 1])
+// El cotizador es la migración 27: la 21 quedó sin usar y las anteriores conservan su número.
+assert.deepEqual(MIGRACIONES.map((m) => m.version), [...Array.from({ length: 20 }, (_, i) => i + 1), 22, 23, 24, 25, 26, 27])
 for (const [campo, cambio] of [
   ['escuela', { escuela: ' ' }],
   ['nivel', { nivel: 'kinder' }],
@@ -123,15 +143,23 @@ for (const [campo, cambio] of [
   assert.equal(r.status, 400, `${campo}: ${JSON.stringify(r.body)}`)
   assert.equal(r.body.campo, campo)
 }
-const trampa = await cuenta<{ id: string }>('solicitud-prueba', { ...base, correo: 'robot@example.com', sitio: 'https://spam.example.com' })
+const trampa = await cuenta('solicitud-prueba', { ...base, correo: 'robot@example.com', sitio: 'https://spam.example.com' })
 assert.equal(trampa.status, 201)
-assert.equal(trampa.body.id, 'descartada')
-assert.equal((await cuenta('solicitud-prueba', base)).status, 201)
+assert.deepEqual(trampa.body, r1.body, 'la trampa responde igual que una solicitud buena')
+assert.equal((await cuenta('solicitud-prueba', { ...base, correo: 'x@example.com' }, { sitio: 'cross-site' })).status, 403)
+assert.equal(await total(), 1)
+assert.equal((await cuenta('solicitud-prueba', { ...base, nombre: 'Laura\u0000Prueba', mensaje: 'Uno\u0000\ndos' })).status, 201)
 assert.equal((await cuenta('solicitud-prueba', { ...base, correo: 'LAURA.m61@example.com ' })).status, 201)
 const repetida = await cuenta<{ repetida: boolean }>('solicitud-prueba', base)
 assert.equal(repetida.status, 429)
 assert.equal(repetida.body.repetida, true)
-ok('solicitud guardada con estado «nueva»; inválidas y sin consentimiento → 400 con el campo; trampa no guarda; 4.ª del mismo correo en 24 h → 429')
+// Tope por IP: ya van 4 de 10 (las inválidas, la trampa y otro sitio no cuentan). Otra red sigue pudiendo.
+for (let i = 4; i < TOPES.solicitudIp.tope; i++) assert.equal((await cuenta('solicitud-prueba', { ...base, correo: `ip${i}@example.com` })).status, 201)
+assert.equal((await cuenta('solicitud-prueba', { ...base, correo: 'ip-extra@example.com' })).status, 429)
+assert.equal((await cuenta('solicitud-prueba', { ...base, correo: 'otra-red@example.com' }, { ip: '10.61.0.2' })).status, 201)
+const GUARDADAS = 3 + (TOPES.solicitudIp.tope - 4) + 1
+assert.equal(await total(), GUARDADAS)
+ok('solicitud guardada con estado «nueva»; inválidas y sin consentimiento → 400 con el campo; trampa no guarda; 4.ª del mismo correo en 24 h y 11.ª de la misma red en una hora → 429; otro sitio → 403')
 
 const sinSesion = await cuenta('plataforma-solicitudes')
 assert.equal(sinSesion.status, 401)
@@ -140,31 +168,36 @@ const registrar = async (correo: string) => {
   assert.equal(r.status, 201, JSON.stringify(r.body))
   return r.body.token
 }
-const escuela = await registrar('direccion.m61@example.com')
-const ajena = await cuenta('plataforma-solicitudes', undefined, escuela)
+const token = await registrar('direccion.m61@example.com')
+const ajena = await cuenta('plataforma-solicitudes', undefined, { token })
 assert.equal(ajena.status, 403)
-assert.ok(!JSON.stringify(ajena.body).includes('laura'), 'la respuesta 403 no trae datos')
 const plataforma = await registrar(ADMIN)
-const lista = await cuenta<{ solicitudes: SolicitudGuardada[]; nuevas: number }>('plataforma-solicitudes', undefined, plataforma)
+const sinFactor = await cuenta<{ segundoFactor: string }>('plataforma-solicitudes', undefined, { token: plataforma })
+assert.deepEqual([sinFactor.status, sinFactor.body.segundoFactor], [403, 'requerido'], 'sin segundo factor no se ven')
+assert.ok(!JSON.stringify([ajena.body, sinFactor.body]).includes('laura'), 'la respuesta 403 no trae datos')
+const { secreto } = (await cuenta<{ secreto: string }>('plataforma-2fa-alta', {}, { token: plataforma })).body
+const { pase } = (await cuenta<{ pase: string }>('plataforma-2fa-activar', { codigo: codigoActual(secreto, new Date(ahora)) }, { token: plataforma })).body
+assert.equal((await cuenta('plataforma-solicitudes', undefined, { token, pase })).status, 403, 'el pase de otra persona no sirve')
+ahora += 1000
+const lista = await cuenta<{ solicitudes: SolicitudGuardada[]; nuevas: number }>('plataforma-solicitudes', undefined, { token: plataforma, pase })
 assert.equal(lista.status, 200, JSON.stringify(lista.body))
-assert.equal(lista.body.solicitudes.length, 3)
-assert.equal(lista.body.nuevas, 3)
-const s = lista.body.solicitudes.find((x) => x.id === r1.body.id)
-assert.ok(s)
-assert.equal(s.estado, 'nueva')
-assert.equal(s.creada, '2026-12-13T16:00:00.000Z')
-assert.equal(s.escuela, base.escuela)
-assert.equal(s.alumnos, 250)
-assert.equal(s.escenario, 'ambos')
-assert.equal(s.consentimiento, true)
+assert.deepEqual([lista.body.solicitudes.length, lista.body.nuevas], [GUARDADAS, GUARDADAS])
+const suyas = lista.body.solicitudes.filter((x) => x.correo === base.correo)
+assert.equal(suyas.length, 3)
+for (const s of suyas) assert.deepEqual([s.estado, s.creada, s.escuela, s.alumnos, s.escenario, s.consentimiento], ['nueva', '2026-12-31T16:00:00.000Z', base.escuela, 250, 'ambos', true])
+assert.ok(suyas.some((s) => s.nombre === 'Laura Prueba' && s.mensaje === 'Uno \ndos'), 'los caracteres de control no se guardan')
 assert.ok(!lista.body.solicitudes.some((x) => x.correo === 'robot@example.com'))
-ok('lista: sin sesión 401, escuela cualquiera 403 sin datos, administración de la plataforma 200 con fecha y estado')
+const bitacora = JSON.stringify((await pg.query('select accion, detalle from "bitacora_plataforma"')).rows)
+assert.ok(bitacora.includes('"solicitudes"') && !/laura|Colegio Prueba/i.test(bitacora), 'la consulta queda en la bitácora, sin datos')
+// Los contactos del chat de ayuda (Mensaje 113) siguen aparte y con el mismo pase.
+assert.equal((await cuenta('plataforma-contactos', undefined, { token: plataforma, pase })).status, 200)
+ok('lista: sin sesión 401, otra escuela 403, plataforma sin segundo factor 403 y con él 200; la consulta queda en la bitácora sin datos')
 
 if (await puedeUsarRol(ejecutor)) {
   const [, sinPermiso] = await ejecutor.transaccion([{ text: `set local role ${ROL_APP}` }, { text: 'select count(*)::int as n from "solicitudes_prueba"' }])
   assert.equal(Number(sinPermiso?.[0]?.n), 0)
   const [, , conPermiso] = await ejecutor.transaccion([{ text: `select set_config('edugrid.plataforma', 'si', true)` }, { text: `set local role ${ROL_APP}` }, { text: 'select count(*)::int as n from "solicitudes_prueba"' }])
-  assert.equal(Number(conPermiso?.[0]?.n), 3)
+  assert.equal(Number(conPermiso?.[0]?.n), GUARDADAS)
   await assert.rejects(ejecutor.transaccion([{ text: `set local role ${ROL_APP}` }, { text: `insert into "solicitudes_prueba" (id, data, estado) values ('sol-x', '{}'::jsonb, 'contactada')` }]))
   ok('RLS: con el rol de la app y sin permiso de plataforma no se lee ninguna solicitud ni se inserta otra que no sea «nueva»')
 } else log('  (PGlite sin rol de la app: se omite la revisión directa de RLS)')

@@ -10,6 +10,8 @@ import { BOTON_PUBLICO } from '../../lib/modulosPublicos'
 import type { Producto } from '../../lib/productos'
 import { tokenRecaptcha, useRecaptcha } from '../../lib/recaptcha'
 import { LIMITES, NIVELES_SOLICITUD, validarSolicitud, type CampoSolicitud } from '../../lib/solicitudPrueba'
+import { useDescripcionPagina, useTituloPagina } from '../../lib/titulo'
+import { descripcionPublica } from '../../lib/paginasPublicas'
 import { EncabezadoPublico, PiePublico } from './MarcoPublico'
 
 /** Cifra de una tarjeta: nunca se parte a la mitad en el celular (regla de Diego). */
@@ -22,6 +24,8 @@ const CIFRA = 'text-2xl font-extrabold whitespace-nowrap text-heading tabular-nu
 export function Cotizador() {
   const { idioma, t } = useIdioma()
   const C = t.cotizador
+  useTituloPagina(C.titulo)
+  useDescripcionPagina(descripcionPublica('/cotizador'))
   const [texto, setTexto] = useState('100')
   const [escenario, setEscenario] = useState<Producto>('base')
   const [abierto, setAbierto] = useState(false)
@@ -131,7 +135,7 @@ export function Cotizador() {
             <div>
               <button
                 type="button"
-                className={`${BOTON_PUBLICO} bg-[#35c5d9] text-[#101d32] hover:bg-[#5fd3e3]`}
+                className={`${BOTON_PUBLICO} bg-[#35c5d9] py-2 text-[#101d32] hover:bg-[#5fd3e3]`}
                 aria-expanded={abierto}
                 aria-controls="solicitud-prueba"
                 onClick={() => setAbierto(true)}
@@ -192,8 +196,7 @@ function Solicitud({ alumnos, escenario, onCerrar }: { alumnos: number | null; e
   async function enviar(e: FormEvent) {
     e.preventDefault()
     setError('')
-    const cuerpo = { ...v, alumnos: v.alumnos, escenario, consentimiento, sitio }
-    const r = validarSolicitud(cuerpo)
+    const r = validarSolicitud({ ...v, escenario, consentimiento })
     if (!r.ok) {
       setCampo(r.campo)
       setError(C.errores[r.campo])

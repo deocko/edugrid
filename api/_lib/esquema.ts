@@ -586,14 +586,323 @@ end $$`,
       `create index if not exists "materiales_curso_curso" on "materiales_curso" (school_id, (data->>'courseId'))`,
     ],
   },
-  // Mensaje 61. Es la 21: la 19 es del PR #60 (Mensaje 54) y la 20 del PR #61 (Mensaje 49), los dos abiertos. Como cada
-  // migración se aplica por número faltante, pueden llegar en cualquier orden; al fusionar, dejar 19 y 20 antes de esta.
+  // Mensaje 54.
   {
-    version: 21,
+    version: 19,
+    nombre: 'Prueba de 30 días del campus virtual (Mensaje 54): fin de la prueba del campus por escuela',
+    sql: [
+      // Fin de la prueba gratis del campus (alta + 30 días). Al vencer sin campus pagado, el campus queda en solo
+      // lectura. Las escuelas de antes de este mensaje quedan en null: sin prueba de campus, todo sigue como estaba.
+      `alter table "suscripcion_estado" add column if not exists campus_prueba_fin timestamptz`,
+    ],
+  },
+  // Mensaje 49. Va después de la 19 del campus en prueba (Mensaje 54).
+  {
+    version: 20,
+    nombre: 'Panel de plataforma (Mensaje 49): registro de errores con folio (90 días), bitácora del panel, segundo factor y métricas por escuela',
+    sql: [
+      // Un error del API por fila. Sin datos personales: escuela (id), folio, endpoint sin consulta, código, capa,
+      // severidad, diagnóstico y el mensaje técnico ya limpio (api/_lib/registro.ts). Sin llave foránea a la escuela:
+      // el error de una escuela que se dio de baja también sirve para soporte (y se borra solo a los 90 días).
+      `create table if not exists "registro_errores" (
+  folio text primary key,
+  at timestamptz not null default now(),
+  school_id text,
+  endpoint text not null,
+  metodo text not null,
+  estado integer not null,
+  codigo text,
+  capa text not null check (capa in ('usuario', 'aplicacion', 'base_de_datos', 'proveedor')),
+  severidad text not null check (severidad in ('aviso', 'error', 'critico')),
+  mensaje text not null,
+  traza text,
+  diagnostico text not null,
+  ms integer
+)`,
+      `create index if not exists "registro_errores_fecha" on "registro_errores" (at desc)`,
+      `create index if not exists "registro_errores_escuela" on "registro_errores" (school_id, at desc)`,
+      `alter table "registro_errores" enable row level security`,
+      `alter table "registro_errores" force row level security`,
+      // Cualquier petición puede ANOTAR su error; solo el panel de la plataforma lo lee; nadie lo edita; y borrar
+      // solo se puede lo que ya pasó de 90 días (retención).
+      `drop policy if exists anotar on "registro_errores"`,
+      `create policy anotar on "registro_errores" for insert with check (true)`,
+      `drop policy if exists leer_plataforma on "registro_errores"`,
+      `create policy leer_plataforma on "registro_errores" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+      `drop policy if exists retencion on "registro_errores"`,
+      `create policy retencion on "registro_errores" for delete
+  using (current_setting('edugrid.plataforma', true) = 'si' and at < now() - interval '90 days')`,
+      // Bitácora del panel: qué administrador (huella de su correo, nunca el correo), cuándo, qué escuela y qué
+      // vio; el acceso de emergencia lleva su justificación escrita. Nunca se edita ni se borra.
+      `create table if not exists "bitacora_plataforma" (
+  id text primary key,
+  at timestamptz not null default now(),
+  admin text not null,
+  accion text not null,
+  school_id text,
+  detalle text,
+  justificacion text
+)`,
+      `create index if not exists "bitacora_plataforma_fecha" on "bitacora_plataforma" (at desc)`,
+      `alter table "bitacora_plataforma" enable row level security`,
+      `alter table "bitacora_plataforma" force row level security`,
+      `drop policy if exists solo_plataforma_anotar on "bitacora_plataforma"`,
+      `create policy solo_plataforma_anotar on "bitacora_plataforma" for insert with check (current_setting('edugrid.plataforma', true) = 'si')`,
+      `drop policy if exists solo_plataforma_leer on "bitacora_plataforma"`,
+      `create policy solo_plataforma_leer on "bitacora_plataforma" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+      `create or replace function edugrid_bitacora_inmutable() returns trigger language plpgsql as $$
+begin
+  raise exception using errcode = '42501', message = 'La bitácora del panel de la plataforma no se puede editar ni borrar.';
+end $$`,
+      `drop trigger if exists bitacora_plataforma_inmutable on "bitacora_plataforma"`,
+      `create trigger bitacora_plataforma_inmutable before update or delete on "bitacora_plataforma" for each row execute function edugrid_bitacora_inmutable()`,
+      `drop trigger if exists bitacora_plataforma_sin_truncate on "bitacora_plataforma"`,
+      `create trigger bitacora_plataforma_sin_truncate before truncate on "bitacora_plataforma" for each statement execute function edugrid_bitacora_inmutable()`,
+      // Segundo factor (TOTP) de cada administrador de la plataforma: el secreto va CIFRADO (EDUGRID_CLAVE_CIFRADO),
+      // los códigos de respaldo solo como hash. «ultimo_paso» evita reusar un código; «fallos» bloquea por 15 min.
+      `create table if not exists "plataforma_2fa" (
+  admin text primary key,
+  secreto text,
+  pendiente text,
+  activo boolean not null default false,
+  respaldo jsonb not null default '[]'::jsonb,
+  ultimo_paso bigint not null default 0,
+  fallos integer not null default 0,
+  bloqueado_hasta timestamptz,
+  creado timestamptz not null default now(),
+  actualizado timestamptz not null default now()
+)`,
+      // Pase del panel tras el segundo factor: huella del pase, ligado a la huella de la sesión, con vencimiento.
+      `create table if not exists "plataforma_pases" (
+  token text primary key,
+  admin text not null,
+  sesion text not null,
+  expira_at timestamptz not null,
+  created_at timestamptz not null default now()
+)`,
+      ...['"plataforma_2fa"', '"plataforma_pases"'].flatMap((t) => [
+        `alter table ${t} enable row level security`,
+        `alter table ${t} force row level security`,
+        `drop policy if exists solo_plataforma on ${t}`,
+        `create policy solo_plataforma on ${t}
+  using (current_setting('edugrid.plataforma', true) = 'si')
+  with check (current_setting('edugrid.plataforma', true) = 'si')`,
+      ]),
+      // Tablero: el panel LEE metadatos de todas las escuelas (nombre, subdominio, fechas y suscripción).
+      // Nunca los datos de alumnos: el conteo sale de la función de abajo, escuela por escuela con su RLS.
+      ...['"escuelas"', '"suscripciones"', '"suscripcion_estado"'].flatMap((t) => [
+        `drop policy if exists para_plataforma on ${t}`,
+        `create policy para_plataforma on ${t} for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+      ]),
+      // Conteo de alumnos activos y último inicio de sesión por escuela: solo números y fechas. Fija
+      // «edugrid.escuela» en cada vuelta, así RLS sigue aplicando como en cualquier consulta de esa escuela.
+      `create or replace function edugrid_metricas_plataforma()
+returns table (escuela text, alumnos integer, ultima_sesion timestamptz) language plpgsql as $$
+declare e text;
+begin
+  for e in select x.school_id from "escuelas" x order by x.school_id loop
+    perform set_config('edugrid.escuela', e, true);
+    escuela := e;
+    select count(*)::int into alumnos from "students" s where s.school_id = e and coalesce(s.data->>'status', 'activo') <> 'baja';
+    select max(ss.created_at) into ultima_sesion from "sesiones" ss where ss.school_id = e;
+    return next;
+  end loop;
+  perform set_config('edugrid.escuela', '', true);
+end $$`,
+    ],
+  },
+  // Mensaje 67. Es la 22 y no la 21 a propósito: la 21 se apartó para el cotizador (PR #62), que quedó
+  // en la 27. Las migraciones se aplican por número faltante, así que el hueco no importa.
+  {
+    version: 22,
+    nombre: 'CFDI 4.0 de la suscripción con Facturama (Mensaje 67): datos fiscales de la escuela y comprobantes timbrados',
+    sql: [
+      // Datos fiscales de la escuela como RECEPTORA del CFDI de su suscripción (no son los de la escuela como emisora
+      // de las facturas a familias, que viven en cfdiConfig). Una fila por escuela.
+      `create table if not exists "datos_fiscales" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  rfc text not null,
+  razon_social text not null,
+  codigo_postal text not null check (codigo_postal ~ '^[0-9]{5}$'),
+  regimen text not null,
+  uso_cfdi text not null,
+  actualizado timestamptz not null default now()
+)`,
+      ...rls('"datos_fiscales"'),
+      // Un comprobante por pago de la suscripción. Solo «timbrado» (con UUID del PAC) es un CFDI válido; el XML y el
+      // PDF solo existen si hubo timbre. El error se guarda ya limpio (sin RFC, correos ni llaves). Sin llave foránea
+      // al pago a propósito: un CFDI timbrado se conserva aunque cambie el historial de pagos.
+      `create table if not exists "cfdi_suscripcion" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  pago_id text not null,
+  licencia_folio text not null,
+  total numeric(12, 2) not null,
+  estado text not null check (estado in ('timbrado', 'sin-datos', 'no-configurado', 'no-aplica', 'error', 'timbrando', 'cancelado', 'cancelacion-en-proceso')),
+  modo text check (modo in ('sandbox', 'produccion')),
+  facturama_id text,
+  uuid text,
+  serie text,
+  folio text,
+  xml text,
+  pdf text,
+  acuse text,
+  timbrado_at timestamptz,
+  intentos integer not null default 0,
+  error_tipo text,
+  error_texto text,
+  cancelacion jsonb,
+  created_at timestamptz not null default now(),
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id),
+  unique (school_id, pago_id),
+  check (estado not in ('timbrado', 'cancelado', 'cancelacion-en-proceso') or uuid is not null)
+)`,
+      `create unique index if not exists "cfdi_suscripcion_uuid" on "cfdi_suscripcion" (uuid) where uuid is not null`,
+      ...rls('"cfdi_suscripcion"'),
+      // El panel de la plataforma LEE los comprobantes de todas las escuelas (para descargar, reintentar y cancelar,
+      // que luego escriben con la escuela fijada, como cualquier otra consulta).
+      `drop policy if exists para_plataforma on "cfdi_suscripcion"`,
+      `create policy para_plataforma on "cfdi_suscripcion" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
+  {
+    version: 23,
+    nombre: 'Contador de visitas del sitio público (Mensaje 84): un solo total agregado',
+    sql: [
+      // Una sola fila, de la plataforma y no de una escuela (por eso sin school_id). Sin IP, navegador, página ni fila
+      // por visita: el total y, para el tope contra abusos, cuántas van en el minuto en curso.
+      `create table if not exists "visitas_publicas" (
+  id text primary key check (id = 'sitio'),
+  total bigint not null default 0,
+  minuto timestamptz,
+  en_minuto integer not null default 0
+)`,
+      // Antes de activar RLS: después nadie puede agregar ni borrar filas.
+      `insert into "visitas_publicas" (id) values ('sitio') on conflict (id) do nothing`,
+      `alter table "visitas_publicas" enable row level security`,
+      `alter table "visitas_publicas" force row level security`,
+      `drop policy if exists leer on "visitas_publicas"`,
+      `create policy leer on "visitas_publicas" for select using (true)`,
+      `drop policy if exists contar on "visitas_publicas"`,
+      `create policy contar on "visitas_publicas" for update
+  using (current_setting('edugrid.visitas', true) = 'si') with check (current_setting('edugrid.visitas', true) = 'si')`,
+    ],
+  },
+  {
+    version: 24,
+    nombre: 'Mensaje 99: IA del campus (interruptor y tope por escuela, uso con costo estimado y borradores del docente)',
+    sql: [
+      // Sin fila, la IA está apagada. Solo la administración la enciende (api/_lib/ia.ts).
+      `create table if not exists "ia_escuela" (
+  school_id text primary key references "escuelas" (school_id) on delete cascade,
+  activa boolean not null default false,
+  tope_mxn numeric(10,2) not null default 200 check (tope_mxn > 0),
+  apagada_mes text,
+  cambiado_por text,
+  cambiado_at timestamptz
+)`,
+      // Cada petición al proveedor, sin su texto: quién, qué tipo, tokens y costo estimado en pesos.
+      `create table if not exists "ia_uso" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  mes text not null,
+  creado timestamptz not null,
+  docente_id text not null,
+  docente text not null,
+  tipo text not null check (tipo in ('tarea', 'rubrica', 'retroalimentacion')),
+  proveedor text not null,
+  modelo text not null,
+  tokens_entrada integer not null default 0,
+  tokens_salida integer not null default 0,
+  costo_mxn numeric(12,4) not null default 0,
+  estado text not null check (estado in ('en-curso', 'lista', 'sin-respuesta', 'error')),
+  primary key (school_id, id)
+)`,
+      `create index if not exists "ia_uso_mes" on "ia_uso" (school_id, mes)`,
+      // Los borradores NO están en TABLAS (tablas.ts): nunca viajan por /api/datos. Solo los lee quien los pidió.
+      `create table if not exists "ia_borradores" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  docente_id text not null,
+  curso_id text not null,
+  tipo text not null check (tipo in ('tarea', 'rubrica', 'retroalimentacion')),
+  tema text not null,
+  nivel text not null,
+  titulo text not null,
+  contenido text not null,
+  estado text not null default 'propuesta' check (estado in ('propuesta', 'aprobada', 'descartada')),
+  generado_por text not null,
+  generado_at timestamptz not null,
+  editado_por text,
+  editado_at timestamptz,
+  aprobado_por text,
+  aprobado_at timestamptz,
+  descartado_por text,
+  descartado_at timestamptz,
+  destino_id text,
+  primary key (school_id, id)
+)`,
+      `create index if not exists "ia_borradores_docente" on "ia_borradores" (school_id, docente_id, curso_id)`,
+      ...rls('"ia_escuela"'),
+      ...rls('"ia_uso"'),
+      ...rls('"ia_borradores"'),
+    ],
+  },
+  {
+    version: 25,
+    nombre: 'Mensaje 107: conteo de intentos para el límite de peticiones (acceso, contraseña, registro y ligas)',
+    sql: [
+      // De la plataforma, no de una escuela (por eso sin school_id): se cuenta antes de saber quién es. La clave es una
+      // huella; nunca la IP ni el correo. Sin «edugrid.limites» en la transacción, nadie la lee ni la cambia.
+      `create table if not exists "limites_uso" (
+  clave text primary key,
+  cuenta integer not null default 0,
+  vence timestamptz not null
+)`,
+      `create index if not exists "limites_uso_vence" on "limites_uso" (vence)`,
+      `alter table "limites_uso" enable row level security`,
+      `alter table "limites_uso" force row level security`,
+      `drop policy if exists contar on "limites_uso"`,
+      `create policy contar on "limites_uso" for all
+  using (current_setting('edugrid.limites', true) = 'si') with check (current_setting('edugrid.limites', true) = 'si')`,
+    ],
+  },
+  {
+    version: 26,
+    nombre: 'Mensaje 113: datos de contacto que se dejan en el chat de ayuda',
+    sql: [
+      // De la plataforma, no de una escuela (por eso sin school_id): quien escribe casi siempre todavía no tiene cuenta.
+      // Dejar los datos solo permite insertar; leerlos, marcarlos o borrarlos, solo el panel de la plataforma.
+      `create table if not exists "contactos_ayuda" (
+  id text primary key,
+  creado timestamptz not null default now(),
+  nombre text not null,
+  escuela text not null,
+  correo text not null default '',
+  telefono text not null default '',
+  mensaje text not null default '',
+  atendido timestamptz,
+  check (correo <> '' or telefono <> '')
+)`,
+      `create index if not exists "contactos_ayuda_creado" on "contactos_ayuda" (creado desc)`,
+      `alter table "contactos_ayuda" enable row level security`,
+      `alter table "contactos_ayuda" force row level security`,
+      `drop policy if exists dejar on "contactos_ayuda"`,
+      `create policy dejar on "contactos_ayuda" for insert with check (current_setting('edugrid.contactos', true) = 'si' and atendido is null)`,
+      `drop policy if exists solo_plataforma on "contactos_ayuda"`,
+      `create policy solo_plataforma on "contactos_ayuda"
+  using (current_setting('edugrid.plataforma', true) = 'si')
+  with check (current_setting('edugrid.plataforma', true) = 'si')`,
+    ],
+  },
+  {
+    version: 27,
     nombre: 'Solicitudes de prueba gratuita desde el sitio público (solo las lee la administración de la plataforma)',
     sql: [
-      // No es de ninguna escuela (la escuela todavía no existe), así que no lleva school_id. Cualquiera puede dejar una
-      // solicitud nueva desde el sitio; solo la administración de la plataforma («edugrid.plataforma») puede leerlas.
+      // Mensaje 61. Se iba a numerar 21; ese número quedó sin usar y no se reutiliza. No es de ninguna escuela (la
+      // escuela todavía no existe), así que no lleva school_id. Cualquiera puede dejar una solicitud nueva desde el
+      // sitio; solo la administración de la plataforma («edugrid.plataforma») puede leerlas.
       `create table if not exists "solicitudes_prueba" (
   id text primary key,
   data jsonb not null,

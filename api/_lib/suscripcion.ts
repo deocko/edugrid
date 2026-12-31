@@ -13,9 +13,11 @@
  *   - Suspendida o cancelada: se ven y se exportan todos los datos; se bloquean altas de alumnos, cargos
  *     nuevos y cobros en línea a familias (402).
  */
+import { facturarPago } from './facturacion.js'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
 import { enContexto, enEscuela, type Operacion } from './servicio.js'
+import { limpiar } from './registro.js'
 import { ErrorCuenta } from './cuentas.js'
 import { llavesPlataforma, type ClienteConekta, type RespuestaConekta } from './conekta.js'
 import type { AdaptadorCorreo, Mensaje } from './correo.js'
@@ -25,6 +27,7 @@ import { DOCUMENTOS_ACEPTABLES, esDocumentoAceptable, hashDocumento, type Docume
 import { bandaDe, esPlan, LIMITE_ALUMNOS, sumarMeses, TARIFAS, tablaTarifas, tarifasParaEscuela, type CatalogoTarifas, type Cotizacion, type PlanPago, type TablaTarifas } from '../../src/lib/planes.js'
 import { conCampus, cotizarProducto, esProducto, incluyeCampus, PRODUCTO_PREDETERMINADO, prorrateoCampus, sinCampus, type Producto } from '../../src/lib/productos.js'
 import { modoDeLlave } from '../../src/lib/conekta.js'
+import { estadoCampusPrueba, type CampusSesion } from '../../src/lib/campusPrueba.js'
 import { pdfAcuerdos, pdfLicencia } from '../../src/lib/licenciaPdf.js'
 import {
   AVISOS,
@@ -56,6 +59,8 @@ export interface ContextoSuscripcion {
   puedeSimular?: boolean
   /** Solo pruebas: catálogo de tarifas (simular un cambio de tarifas). Si no, el de src/lib/planes.ts. */
   tarifas?: CatalogoTarifas
+  /** Mensaje 67 — solo pruebas: fetch simulado de Facturama. */
+  pedirFacturama?: typeof fetch
 }
 
 const DIA = 86_400_000
@@ -71,7 +76,7 @@ const objeto = (v: unknown): Record<string, unknown> => (typeof v === 'object' &
 // ───────────────────────── Lectura de la base ─────────────────────────
 
 const SQL_PAGOS = `select * from "suscripciones" where school_id = $1 order by periodo_fin desc, created_at desc`
-const SQL_ESTADO = `select fundadora, cancelada_at, avisos, producto, campus_baja_at from "suscripcion_estado" where school_id = $1`
+const SQL_ESTADO = `select fundadora, cancelada_at, avisos, producto, campus_baja_at, campus_prueba_fin from "suscripcion_estado" where school_id = $1`
 
 const productoDeFila = (v: unknown): Producto => (esProducto(v) ? v : PRODUCTO_PREDETERMINADO)
 
@@ -150,6 +155,24 @@ export function resumenDe(filas: Record<string, unknown>[], estado: Record<strin
 export function productoDe(filas: Record<string, unknown>[], estado: Record<string, unknown> | undefined, ahora: Date): Producto {
   const vigente = filas.find((f) => fecha(f.periodo_inicio) <= ahora && ahora < fecha(f.periodo_fin))
   return vigente ? productoDeFila(vigente.producto) : productoDeFila(estado?.producto)
+}
+
+/**
+ * Mensaje 54 — ¿el campus está pagado hoy? Un periodo pagado que cubre hoy e incluye el campus (también el pago del
+ * campus añadido a mitad del ciclo), o el último periodo con campus en sus días de gracia (la gracia no corta nada).
+ */
+export function campusPagado(filas: Record<string, unknown>[], estado: Record<string, unknown> | undefined, ahora: Date): boolean {
+  const vigentes = filas.filter((f) => fecha(f.periodo_inicio) <= ahora && ahora < fecha(f.periodo_fin))
+  if (vigentes.some((f) => incluyeCampus(productoDeFila(f.producto)))) return true
+  if (vigentes.length) return false
+  const r = resumenDe(filas, estado, ahora)
+  return r?.estado === 'en_gracia' && incluyeCampus(productoDeFila(filas[0]?.producto))
+}
+
+/** Mensaje 54 — estado de la prueba del campus (null: escuela sin prueba de campus registrada, de antes de este mensaje). */
+export function campusDe(filas: Record<string, unknown>[], estado: Record<string, unknown> | undefined, ahora: Date): CampusSesion | null {
+  const fin = estado?.campus_prueba_fin ? fecha(estado.campus_prueba_fin) : null
+  return estadoCampusPrueba(fin, campusPagado(filas, estado, ahora), ahora)
 }
 
 /** Consultas que leerSesion agrega a su transacción (no cuesta otra vuelta a la base). */
@@ -445,6 +468,12 @@ const NOMBRE_PRODUCTO: Record<Producto, string> = { base: 'gestión escolar', ca
 
 const esDuplicado = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === '23505'
 
+/** Mensaje 67: un pago de la suscripción por su id (para facturarlo). */
+export async function pagoPorId(db: Ejecutor, escuela: string, id: string): Promise<PagoSuscripcion | null> {
+  const [f] = await enEscuela(db, escuela, [{ text: `select * from "suscripciones" where school_id = $1 and id = $2`, params: [escuela, id] }])
+  return f?.[0] ? aPago(f[0]) : null
+}
+
 async function pagoPorOrden(db: Ejecutor, escuela: string, ordenId: string): Promise<PagoSuscripcion | null> {
   const [f] = await enEscuela(db, escuela, [{ text: `select * from "suscripciones" where school_id = $1 and orden_id = $2`, params: [escuela, ordenId] }])
   return f?.[0] ? aPago(f[0]) : null
@@ -536,7 +565,12 @@ export async function confirmarSuscripcion(db: Ejecutor, s: SesionPublica, orden
   }
   const acs = await aceptacionesDePago(db, escuela, pago)
   const correo = await enviarLicencia(db, escuela, s.escuela.nombre, pago, acs, ctx)
-  return { estado: 'pagado', pago: { ...pago, correoEstado: correo.enviado ? 'enviado' : 'pendiente', correoMotivo: correo.motivo ?? null }, aceptaciones: acs, correo, suscripcion: (await leerResumen(db, escuela, ctx.ahora)) ?? undefined }
+  // Mensaje 67: CFDI 4.0 del pago. Nunca tumba la confirmación: si el PAC falla, queda «error» para reintentar.
+  const factura = await facturarPago(db, escuela, pago, { variables: ctx.variables, ahora: ctx.ahora, pedir: ctx.pedirFacturama }).catch((e: unknown) => {
+    console.error('[edugrid-facturacion] no se pudo registrar el comprobante', escuela, e instanceof Error ? e.message : e)
+    return null
+  })
+  return { estado: 'pagado', pago: { ...pago, correoEstado: correo.enviado ? 'enviado' : 'pendiente', correoMotivo: correo.motivo ?? null }, aceptaciones: acs, correo, factura, suscripcion: (await leerResumen(db, escuela, ctx.ahora)) ?? undefined }
 }
 
 async function aceptacionesDePago(db: Ejecutor, escuela: string, p: PagoSuscripcion): Promise<AceptacionGuardada[]> {
@@ -598,7 +632,7 @@ export async function enviarLicencia(db: Ejecutor, escuela: string, nombreEscuel
     enviado = r?.enviado === true
     motivo = enviado ? undefined : ctx.correo.demo ? 'Modo demo: este servidor no tiene configurado el envío de correos.' : (r?.motivo ?? 'El correo no se pudo enviar.')
   } catch (e) {
-    console.error('[edugrid-suscripcion] No se pudo preparar el correo de la licencia', e)
+    console.error('[edugrid-suscripcion] No se pudo preparar el correo de la licencia', limpiar(e instanceof Error ? e.message : String(e)))
     motivo = 'No se pudo preparar el correo de la licencia.'
   }
   if (!enviado) console.warn(`[edugrid-suscripcion] Correo de la licencia ${p.licenciaFolio} (${escuela}) PENDIENTE: ${motivo} El pago y la licencia quedaron guardados; se reenvía desde Configuración → Suscripción.`)
@@ -699,7 +733,7 @@ export async function avisosDelDia(db: Ejecutor, ctx: ContextoSuscripcion) {
       const [pend] = await enEscuela(db, escuela, [{ text: `select * from "suscripciones" where school_id = $1 and correo_estado = 'pendiente' and correo_intentos < 5`, params: [escuela] }])
       for (const p of (pend ?? []).map(aPago)) if ((await enviarLicencia(db, escuela, nombre, p, await aceptacionesDePago(db, escuela, p), ctx)).enviado) licencias++
     } catch (e) {
-      console.error(`[edugrid-suscripcion] Avisos de ${escuela}`, e)
+      console.error(`[edugrid-suscripcion] Avisos de ${escuela}`, limpiar(e instanceof Error ? e.message : String(e)))
     }
   }
   return { escuelas: escuelas?.length ?? 0, enviados, enPanel, licenciasReenviadas: licencias }

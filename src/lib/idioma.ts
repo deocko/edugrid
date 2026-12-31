@@ -8,11 +8,25 @@ import { useSyncExternalStore } from 'react'
 import { panelEn, panelEs } from './idiomaPanel'
 import { contratacionEn, contratacionEs } from './idiomaContratacion'
 import { cotizadorEn, cotizadorEs } from './idiomaCotizador'
+import { preciosEn, preciosEs } from './idiomaPrecios'
 import type { TipoPerfil } from '../data/cuentaTipos'
 import type { Level } from '../data/types'
 
 export type Idioma = 'es' | 'en'
+/** Mensaje 64: categoría de cada pregunta frecuente del inicio. */
+export type CategoriaPregunta = 'general' | 'niveles' | 'soporte' | 'marca'
 const CLAVE = 'edugrid.idioma'
+
+/**
+ * Mensaje 75: definición única y citable de EDUGRID. Es la misma, palabra por palabra, en «Quiénes somos», en la
+ * respuesta a «¿Qué es EDUGRID?» (inicio y /preguntas-frecuentes) y en los datos estructurados de index.html
+ * (Organization, WebSite y el nodo FAQPage). Si cambia, cambiar index.html también: scripts/prueba-mensaje-75.ts
+ * lo comprueba sobre las páginas ya compiladas.
+ */
+export const DEFINICION_EDUGRID =
+  'EDUGRID es una plataforma mexicana de gestión escolar en línea para escuelas en México, públicas y privadas, de educación inicial a superior.'
+export const DEFINICION_EDUGRID_EN =
+  'EDUGRID is a Mexican online school management platform for schools in Mexico, public and private, from early childhood through higher education.'
 
 const es = {
   layout: {
@@ -20,6 +34,9 @@ const es = {
     /** Eslogan de las pantallas de acceso (Mensaje 17; sin «EDUGRID: » desde el Mensaje 33). Mismo texto que `eslogan` a propósito. */
     esloganAcceso: 'La gestión escolar, en un solo lugar.',
     irAIniciar: (escuela: string | null) => (escuela ? `${escuela}, ir a iniciar sesión` : 'EDUGRID, ir a iniciar sesión'),
+    /** Mensaje 62: el logo siempre lleva al inicio. */
+    irAlInicio: (escuela: string | null) => (escuela ? `${escuela}, ir al inicio` : 'EDUGRID, ir al inicio'),
+    terminos: 'Términos y condiciones',
     avisoPrivacidad: 'Aviso de privacidad',
     /** Nombre del interruptor claro/oscuro (M2). */
     modoOscuro: 'Modo oscuro',
@@ -58,8 +75,8 @@ const es = {
     o: 'o',
     verDemo: 'Ver demo',
     prueba30: '30 días de prueba gratis, sin tarjeta. ',
-    verDemoAyuda: '«Ver demo» abre el Colegio Demo con datos ficticios (DEMO), sin contraseña.',
-    privacidad: 'Privacidad',
+    verDemoAyuda: '«Ver demo» abre el Colegio Demo con datos de ejemplo (DEMO), sin contraseña.',
+    privacidad: 'Aviso de privacidad',
     errEscribeCorreoYContrasena: 'Escribe tu correo y tu contraseña.',
     errNoSePudoIniciar: 'No se pudo iniciar sesión.',
     errEscribeCorreo: 'Escribe el correo con el que entras.',
@@ -73,6 +90,8 @@ const es = {
   },
   demo: {
     cargando: 'Cargando la demo…',
+    /** Mensaje 62: título de la pestaña. */
+    tituloPestana: 'Demostración',
     volverACuenta: '← Iniciar sesión con tu cuenta',
     portal: 'Portal escolar',
     // Mensaje 17: identidad institucional (Colegio Demo sin logo propio)
@@ -85,9 +104,9 @@ const es = {
     introAntes: 'Todo conectado. Elige cómo entrar a la demo del ',
     introDespues: '.',
     avisoEtiqueta: 'ENTORNO DEMO',
-    aviso: 'Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y personas ficticias. No se requieren contraseñas.',
+    aviso: 'Esta es una versión de demostración de EDUGRID. Explora sus funcionalidades con información y personas de ejemplo. No se requieren contraseñas.',
     // Mensaje 53: el interruptor del campus dentro de la demo.
-    campus: 'Campus virtual: ya dentro de la demo, prende el botón «Campus virtual» del encabezado para ver cursos, materiales, tareas y calificaciones de muestra (de consulta). Apágalo para volver a «Gestión escolar».',
+    campus: 'Campus virtual: ya dentro de la demo, activa «Campus virtual» en «Más» (en administración, «Configuración») para ver cursos, materiales, tareas y calificaciones de muestra (de consulta). Desactívalo para volver a «Gestión escolar».',
     tarjetas: {
       admin: { name: 'Administración', title: 'Ingresar como administración.', description: 'Gestión institucional y control escolar: alumnado, docentes, grupos, inscripciones, pagos, reportes y configuración de la plataforma.' },
       docente: { name: 'Docente', title: 'Ingresar como docente.', description: 'Gestión académica de tus grupos: pase de lista, captura de calificaciones, asignación de tareas y seguimiento de cada estudiante.' },
@@ -98,7 +117,9 @@ const es = {
     entrando: 'Entrando…',
     restablecido: 'Listo: los datos demo se restablecieron. Todo volvió a como estaba al inicio.',
     cuidamos: 'Cuidamos los datos de niñas, niños y adolescentes.',
-    leeAviso: 'Lee el aviso de privacidad',
+    /** Mensaje 62: /privacidad es el aviso de ejemplo del Colegio Demo, no el aviso real de EDUGRID. */
+    leeAviso: 'Aviso de ejemplo (demo)',
+    soloLectura: 'Demo de solo lectura: puedes explorar y probar todo, pero los cambios no se guardan y se pierden al recargar.',
     datos: 'Datos:',
     seguroRestablecer: '¿Seguro que quieres restablecer los datos demo?',
     seBorran: 'Se borran los cambios que hiciste y se vuelven a cargar los datos de ejemplo.',
@@ -165,8 +186,8 @@ const es = {
     errConsentimiento: 'Marca el consentimiento de las familias para registrar al alumnado.',
     teProponemos: (s: string) => `Te proponemos «${s}».`,
     errCrear: 'No se pudo crear la escuela.',
-    niveles_: { maternal: 'Maternal', kinder: 'Kinder', primaria: 'Primaria', secundaria: 'Secundaria', preparatoria: 'Preparatoria', universidad: 'Universidad' } as Record<Level, string>,
-    tipos: { alumnos: ['alumna o alumno', 'alumnas y alumnos'], docentes: ['docente', 'docentes'], familias: ['familia', 'familias'] } as Record<'alumnos' | 'docentes' | 'familias', [string, string]>,
+    niveles_: { maternal: 'Maternal', kinder: 'Kínder', primaria: 'Primaria', secundaria: 'Secundaria', preparatoria: 'Preparatoria', universidad: 'Universidad' } as Record<Level, string>,
+    tipos: { alumnos: ['alumna o alumno', 'alumnas y alumnos'], docentes: ['docente', 'docentes'], familias: ['familia', 'familias'], grupos: ['grupo', 'grupos'] } as Record<'alumnos' | 'docentes' | 'familias' | 'grupos', [string, string]>,
   },
   terminos: {
     // El texto exacto lo pidió Diego (Mensaje 23).
@@ -234,6 +255,8 @@ const es = {
     licenciaTitulo: 'Licencia de Uso',
     licenciaSub: 'Se emite con folio tras cada pago',
     version: (v: string) => `Versión ${v}`,
+    /** Mensaje 71: enlaces a los documentos que se citan entre sí. */
+    relacionados: 'Documentos relacionados',
     borrador: 'BORRADOR — pendiente de revisión legal antes de la primera venta real. Los datos entre corchetes ([RAZÓN SOCIAL], [DOMICILIO], [CORREO], [TELÉFONO]) se completarán antes de publicarse.',
     soloEspanol: '',
   },
@@ -242,53 +265,86 @@ const es = {
   contratacion: contratacionEs,
   /** Mensaje 61: cotizador público y solicitud de prueba gratuita. */
   cotizador: cotizadorEs,
+  /** Mensaje 71: página pública de precios (/precios). */
+  precios: preciosEs,
   recaptcha: {
     errNoDisponible: 'No se pudo cargar la verificación de seguridad (reCAPTCHA). Revisa tu conexión e intenta de nuevo.',
   },
   /** Página de inicio pública de edugrid.mx (Mensaje 35). El lema sale de layout.esloganAcceso. */
   inicio: {
     legal: 'Documentos legales',
+    /** Mensaje 73: navegación del pie (precios, preguntas frecuentes y módulos). */
+    pieExplorar: 'Conoce EDUGRID',
+    /** Mensaje 75: enlace del pie a /quienes-somos. */
+    pieQuienes: 'Quiénes somos',
     iniciarSesion: 'Iniciar sesión',
-    /** Titular del héroe (Mensaje 44): sin «en un solo lugar», que ya dice el lema de la barra. */
-    titulo: 'Todo tu entorno educativo',
-    explorar: 'Explorar Plataforma',
-    demo: 'Acceder a Demostración',
+    /** Titular del héroe (Mensaje 81): la primera parte va en el color de acento y el resto en el principal. */
+    tituloResaltado: 'Gestiona todo',
+    tituloResto: 'en tu escuela',
+    subtitulo: 'Alumnos, pagos, calificaciones y comunicación con las familias, desde un solo lugar.',
+    /** Mensaje 62: título de la pestaña del inicio (igual al <title> de index.html). */
+    tituloPestana: 'EDUGRID · Administra tu escuela',
+    /** Mensaje 62: el botón lleva al registro, así que dice lo que es (mayúsculas en español). */
+    explorar: 'Prueba 30 días gratis',
+    demo: 'Acceder a la demostración',
     ilustracion: 'Maestras, maestros, familias y estudiantes, con su perro y su gato, frente a su escuela',
     franjaAntes: 'En',
     franjaResaltado: '1 plataforma',
     tarjetas: { academico: 'Académico', alumnos: 'Alumnado', asistencia: 'Asistencia', administracion: 'Administración' },
-    /** Descripción de una línea de cada tarjeta del inicio (Mensaje 44); /modulo/:id conserva la larga. */
     /** Mensaje 56: preguntas frecuentes del inicio. El texto en español debe coincidir palabra por palabra con el
      *  nodo FAQPage del JSON-LD de index.html (Google exige que el marcado sea igual al texto visible). */
     preguntasTitulo: 'Preguntas frecuentes',
     preguntas: [
       {
+        categoria: 'general',
         pregunta: '¿Qué es EDUGRID?',
-        respuesta: 'EDUGRID es una plataforma mexicana de gestión escolar en línea. Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, pagos y comunicación con las familias, con aula virtual y campus virtual como módulos opcionales.',
+        respuesta: DEFINICION_EDUGRID,
       },
       {
+        categoria: 'niveles',
         pregunta: '¿Para qué escuelas es EDUGRID?',
         respuesta: 'Para escuelas en México, públicas y privadas, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.',
       },
       {
+        categoria: 'marca',
         pregunta: '¿EDUGRID es el mismo proyecto que otros llamados EduGrid?',
         respuesta: 'No. EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países.',
       },
       {
-        pregunta: '¿EDUGRID incluye aula virtual?',
-        respuesta: 'Sí, como módulo opcional: cursos con materiales, tareas y calificaciones, y un campus virtual para que la escuela también exista en línea. Solo entra el alumnado y el personal dado de alta por la propia escuela.',
+        categoria: 'general',
+        pregunta: '¿EDUGRID incluye campus virtual?',
+        respuesta: 'Sí, como módulo opcional: el campus virtual reúne cursos con materiales, tareas y calificaciones para que la escuela también exista en línea. Solo entran las personas que la propia escuela da de alta.',
       },
       {
+        categoria: 'soporte',
         pregunta: '¿Cómo empiezo a usar EDUGRID en mi escuela?',
         respuesta: 'Puedes registrar tu escuela desde esta página y conocer la plataforma con tus propios grupos. La migración de tus datos desde Excel está incluida en la implementación.',
       },
-    ] as { pregunta: string; respuesta: string }[],
-    tarjetasDescripcion: {
-      academico: 'Gestiona cursos, materias y evaluación.',
-      alumnos: 'Consulta y administra la información del alumnado.',
-      asistencia: 'Controla y da seguimiento a la asistencia.',
-      administracion: 'Configura, organiza y gestiona la plataforma.',
+    ] as { categoria: CategoriaPregunta; pregunta: string; respuesta: string }[],
+    /** Mensaje 64: categorías del filtro de preguntas frecuentes (mayúscula solo al inicio, como se escribe en español). */
+    preguntasCategorias: { todos: 'Todos', general: 'General', niveles: 'Niveles escolares', soporte: 'Puesta en marcha', marca: 'Sobre la marca' } as Record<'todos' | CategoriaPregunta, string>,
+    preguntasFiltro: 'Filtrar preguntas por categoría',
+    /** Mensaje 79: contenido propio de /preguntas-frecuentes (la sección del inicio no lo muestra). `detalle[i]` amplía
+     *  la respuesta i de `preguntas` con datos que el sitio ya dice (definición, módulos, niveles, campus, registro,
+     *  migración desde Excel y prueba de 30 días). Sin precios, sin contacto y sin promesas nuevas. */
+    preguntasPagina: {
+      intro:
+        'Aquí respondemos con más detalle las dudas más comunes sobre EDUGRID: qué hace, para qué escuelas es, cómo se distingue de otros proyectos, qué incluye el campus virtual y cómo empezar en tu escuela.',
+      detalle: [
+        'Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, asistencia, pagos y comunicación con las familias. Se organiza en cuatro módulos: Académico (planeación, tareas, calificaciones y seguimiento), Alumnado (horario, tareas, calificaciones y credencial QR), Asistencia (pase de lista, entradas y salidas en tiempo real, avisos a las familias y bitácora) y Administración (usuarios y roles, cobros con recibo, aulas y espacios, y el tablero de la dirección).',
+        'Al registrar tu escuela eliges los niveles que atiende. La dirección da de alta al personal y asigna a cada quien un rol con los permisos que necesita; el personal docente publica tareas y captura calificaciones y asistencia; estudiantes y familias consultan horario, tareas y calificaciones, y las familias reciben un aviso cuando su hija o hijo entra o sale de la escuela.',
+        'El sitio oficial de EDUGRID es edugrid.mx. Cada escuela entra desde su propia dirección dentro del mismo dominio (nombre.edugrid.mx).',
+        'El campus virtual se puede contratar solo o junto con la gestión escolar, al mismo precio por alumno en los dos casos; el monto está en la página de precios. En él, el personal docente publica materiales y tareas, y el alumnado entrega en línea.',
+        'El registro tiene 4 pasos: Escuela, Administración, Cargar datos y Resumen. Al terminar, tu escuela tiene 30 días de prueba gratis, sin tarjeta. Subir tus listas desde Excel es opcional: cada persona con correo recibe una invitación, y también puedes hacerlo después desde Alumnado, Docentes o Familias. La migración de tu alumnado, docentes, familias y grupos desde Excel está incluida en la implementación. Si prefieres conocer la plataforma antes, abre la demostración con datos de ejemplo.',
+      ] as string[],
     },
+    /** Mensaje 71: sin correo ni WhatsApp reales todavía, la tarjeta no promete respuesta: lleva a precios y prueba.
+     *  Mensaje 77: redacción positiva, sin admitir que falta un canal de contacto ni inventar uno. */
+    contactoTitulo: '¿Aún tienes dudas?',
+    contactoTexto: 'Consulta los precios completos o prueba EDUGRID 30 días gratis, sin tarjeta, con tus propios grupos.',
+    contactoBoton: 'Ver precios y prueba gratuita',
+    /** Texto del botón cuando ya exista CORREO_CONTACTO (Inicio.tsx). */
+    contactoBotonCorreo: 'Contáctanos',
     /** Nombre accesible de cada tarjeta (enlace a su página de información, Mensaje 36). */
     verModulo: (modulo: string) => `${modulo}: ver información del módulo`,
     /** Páginas de información por módulo (/modulo/:id, Mensaje 36). Nombres en `tarjetas`. */
@@ -298,7 +354,7 @@ const es = {
       otrasFunciones: 'Más funciones del módulo',
       volverModulo: (modulo: string) => `Volver a ${modulo}`,
       capturaDe: (que: string) => `Captura de la demostración de EDUGRID: ${que}`,
-      capturaNota: 'Captura de la demostración, con datos ficticios.',
+      capturaNota: 'Captura de la demostración, con datos de ejemplo.',
       /** Carrusel de módulos (/modulo/:id, Mensaje 38). */
       carrusel: 'Módulos de EDUGRID',
       carruselAyuda: 'Desliza la imagen, usa las flechas o los puntos para ver otro módulo.',
@@ -323,7 +379,7 @@ const es = {
         imagen: 'Docente con lentes y tableta señalando una pantalla con un birrete y gráficas de avance',
       },
       alumnos: {
-        descripcion: 'Un espacio para la comunidad estudiantil donde pueden consultar, realizar y dar seguimiento a sus actividades.',
+        descripcion: 'Un espacio para la comunidad estudiantil donde puede consultar, realizar y dar seguimiento a sus actividades.',
         funciones: [
           { nombre: 'Horario', texto: 'Cada estudiante ve su horario de la semana con materias, docentes y recesos.', captura: 'Horario semanal de una alumna de 4° de primaria' },
           { nombre: 'Tareas', texto: 'Sus tareas pendientes de entregar, con la materia y la fecha de entrega.', captura: 'Lista de tareas pendientes de una alumna' },
@@ -333,31 +389,68 @@ const es = {
         imagen: 'Dos estudiantes con mochila, uno con el pulgar arriba y otra con una tableta, frente a una pantalla con su perfil y calendario',
       },
       asistencia: {
-        descripcion: 'Control y registro de la asistencia escolar del alumnado y el personal en tiempo real.',
+        descripcion: 'Control y registro de la asistencia escolar del alumnado en tiempo real.',
         funciones: [
           { nombre: 'Registro', texto: 'Pase de lista por grupo y fecha: asistió, retardo, falta o justificada, con la entrada por QR ya marcada.', captura: 'Pase de lista de 4° de primaria A' },
           { nombre: 'Reportes', texto: 'Quién está dentro, quién salió y quién no tiene registro hoy, por grupo y en tiempo real.', captura: 'Entradas y salidas del día con el escáner de credenciales' },
           { nombre: 'Alertas', texto: 'La familia recibe un aviso en cuanto su hija o hijo entra o sale de la escuela.', captura: 'Notificaciones de entrada a la escuela que recibe una familia' },
           { nombre: 'Bitácora', texto: 'Registro de accesos y cambios en la plataforma. Solo la dirección puede consultarlo.', captura: 'Bitácora de accesos y cambios' },
         ],
-        imagen: 'Docente con lentes y tableta frente a una lista de asistencia con palomitas y un lector de huella',
+        imagen: 'Docente con lentes y tableta frente a una lista de asistencia con palomitas y un lector de credenciales QR',
       },
       administracion: {
-        descripcion: 'Centraliza la gestión institucional, recursos y procesos administrativos de tu escuela.',
+        descripcion: 'Centraliza la gestión institucional, los recursos y los procesos administrativos de tu escuela.',
         funciones: [
           { nombre: 'Usuarios', texto: 'Da de alta al personal y asigna a cada quien un rol con los permisos que necesita.', captura: 'Roles y permisos del personal' },
           { nombre: 'Procesos', texto: 'Cobros, cuotas y pagos de las familias en un solo lugar, cada pago con su recibo.', captura: 'Pagos y cuotas: adeudos, cobranza del mes y alumnado con saldo vencido' },
-          { nombre: 'Recursos', texto: 'Administra las aulas y espacios de la escuela: su cupo y el grupo que los ocupa.', captura: 'Aulas y espacios de la escuela con su cupo' },
-          { nombre: 'Reportes', texto: 'Un tablero con el alumnado activo, la asistencia, cobranza y adeudos; cada cifra abre su detalle.', captura: 'Tablero de la dirección con alumnado, asistencia y cobranza' },
+          { nombre: 'Recursos', texto: 'Administra las aulas y los espacios de la escuela: su cupo y el grupo que los ocupa.', captura: 'Aulas y espacios de la escuela con su cupo' },
+          { nombre: 'Reportes', texto: 'Un tablero con el alumnado activo, la asistencia, la cobranza y los adeudos; cada cifra abre su detalle.', captura: 'Tablero de la dirección con alumnado, asistencia y cobranza' },
         ],
         imagen: 'Administradora en su escritorio con una laptop, frente a una pantalla con un engrane y gráficas',
       },
     },
     terminos: 'Términos y condiciones',
     avisoPrivacidad: 'Aviso de privacidad',
+    /** Mensaje 78: solo la marca, sin el nombre del dueño (que va en contratos, no en el sitio) y sin ®. */
     derechos: (anio: number) => `© ${anio} EDUGRID`,
+    /** Mensaje 84: contador discreto al final del pie público. */
+    visitas: (total: number) => `Visitas: ${total.toLocaleString('en-US')}`,
+  },
+  /** Mensaje 62: página de error para una ruta que no existe. */
+  noEncontrada: {
+    titulo: 'No encontramos esta página',
+    texto: 'La dirección no existe o cambió. Revisa que esté bien escrita o regresa al inicio.',
+    volver: 'Ir al inicio',
   },
   /** Mensaje 41: botón de accesibilidad (en todas las páginas) y página /accesibilidad. */
+  /** Mensaje 75: página pública /quienes-somos. La definición sale de DEFINICION_EDUGRID; el lema, de layout.esloganAcceso. */
+  quienes: {
+    titulo: 'Quiénes somos',
+    definicion: DEFINICION_EDUGRID,
+    lemaEtiqueta: 'Nuestro lema',
+    queHaceTitulo: 'Qué hace EDUGRID',
+    queHace:
+      'Reúne en un solo lugar el control escolar: alumnado, docentes, calificaciones, asistencia, pagos y comunicación con las familias, con el campus virtual como módulo opcional.',
+    paraQuienTitulo: 'Para qué escuelas es',
+    paraQuien:
+      'Para escuelas en México, públicas y privadas, desde educación inicial hasta educación superior: maternal, kínder, primaria, secundaria, preparatoria y universidad. Cada escuela trabaja en su propio espacio, con sus roles de dirección, docentes, estudiantes y familias.',
+    sitioTitulo: 'Dónde encontrarnos',
+    sitio: 'El sitio oficial de EDUGRID es edugrid.mx. Cada escuela entra desde su propia dirección dentro del mismo dominio (nombre.edugrid.mx).',
+    distincionTitulo: 'No confundir con otros proyectos',
+    distincion:
+      'EDUGRID, en edugrid.mx, es una plataforma mexicana independiente de gestión escolar. No está afiliada a otros proyectos o empresas con nombres parecidos en otros países.',
+    fichaTitulo: 'EDUGRID de un vistazo',
+    ficha: [
+      ['Nombre', 'EDUGRID'],
+      ['Qué es', 'Plataforma de gestión escolar en línea'],
+      ['País', 'México'],
+      ['Para', 'Escuelas públicas y privadas, de educación inicial a superior'],
+      ['Sitio oficial', 'edugrid.mx'],
+    ] as [string, string][],
+    fichaLema: 'Lema',
+  },
+  /** Mensaje 113: botón del chat de ayuda (el resto de sus textos, en idiomaAyuda.ts, se baja al abrirlo). */
+  chatAyuda: 'Abrir el chat de ayuda',
   accesibilidad: {
     boton: 'Opciones de accesibilidad',
     titulo: 'Accesibilidad',
@@ -421,6 +514,8 @@ const en: Textos = {
     eslogan: 'School management, all in one place.',
     esloganAcceso: 'School management, all in one place.',
     irAIniciar: (escuela) => (escuela ? `${escuela}, go to sign in` : 'EDUGRID, go to sign in'),
+    irAlInicio: (escuela) => (escuela ? `${escuela}, go to the home page` : 'EDUGRID, go to the home page'),
+    terminos: 'Terms and conditions',
     avisoPrivacidad: 'Privacy notice',
     modoOscuro: 'Dark mode',
     mostrar: 'Show',
@@ -458,8 +553,8 @@ const en: Textos = {
     o: 'or',
     verDemo: 'View demo',
     prueba30: '30-day free trial, no card required. ',
-    verDemoAyuda: '“View demo” opens Colegio Demo with fictitious data (DEMO), no password.',
-    privacidad: 'Privacy',
+    verDemoAyuda: '“View demo” opens Colegio Demo with sample data (DEMO), no password.',
+    privacidad: 'Privacy notice',
     errEscribeCorreoYContrasena: 'Enter your email and password.',
     errNoSePudoIniciar: 'Could not sign in.',
     errEscribeCorreo: 'Enter the email you sign in with.',
@@ -473,6 +568,7 @@ const en: Textos = {
   },
   demo: {
     cargando: 'Loading the demo…',
+    tituloPestana: 'Demo',
     volverACuenta: '← Sign in with your account',
     portal: 'School portal',
     identificador: 'Comprehensive school management platform',
@@ -483,8 +579,8 @@ const en: Textos = {
     introAntes: 'All connected. Choose how to enter the demo of ',
     introDespues: '.',
     avisoEtiqueta: 'DEMO ENVIRONMENT',
-    aviso: 'This is a demo version of EDUGRID. Explore its features with fictitious data and users. No passwords required.',
-    campus: 'Virtual campus: once inside the demo, turn on the “Virtual campus” switch in the header to browse sample courses, materials, homework and grades (view only). Turn it off to go back to “School management”.',
+    aviso: 'This is a demo version of EDUGRID. Explore its features with sample data and users. No passwords required.',
+    campus: 'Virtual campus: once inside the demo, turn on “Virtual campus” under “More” (“Settings” for administration) to browse sample courses, materials, homework and grades (view only). Turn it off to go back to “School management”.',
     tarjetas: {
       admin: { name: 'Administrator', title: 'Sign in as administrator.', description: 'Institutional management and school administration: students, teachers, groups, enrollment, payments, reports and platform settings.' },
       docente: { name: 'Teacher', title: 'Sign in as teacher.', description: 'Academic management of your groups: attendance, grade entry, homework assignments and follow-up on each student.' },
@@ -495,7 +591,8 @@ const en: Textos = {
     entrando: 'Signing in…',
     restablecido: 'Done: the demo data was reset. Everything is back to how it started.',
     cuidamos: 'We take care of children’s and young people’s data.',
-    leeAviso: 'Read the privacy notice',
+    leeAviso: 'Sample notice (demo)',
+    soloLectura: 'Read-only demo: you can explore and try everything, but changes are not saved and are lost when you reload.',
     datos: 'Data:',
     seguroRestablecer: 'Are you sure you want to reset the demo data?',
     seBorran: 'Your changes are deleted and the sample data is loaded again.',
@@ -562,7 +659,7 @@ const en: Textos = {
     teProponemos: (s) => `We suggest “${s}”.`,
     errCrear: 'Could not create the school.',
     niveles_: { maternal: 'Nursery', kinder: 'Kindergarten', primaria: 'Elementary', secundaria: 'Middle school', preparatoria: 'High school', universidad: 'University' },
-    tipos: { alumnos: ['student', 'students'], docentes: ['teacher', 'teachers'], familias: ['family', 'families'] },
+    tipos: { alumnos: ['student', 'students'], docentes: ['teacher', 'teachers'], familias: ['family', 'families'], grupos: ['group', 'groups'] },
   },
   terminos: {
     antes: 'I have read and accept the ',
@@ -629,21 +726,28 @@ const en: Textos = {
     licenciaTitulo: 'License of Use',
     licenciaSub: 'Issued with a folio after each payment',
     version: (v) => `Version ${v}`,
+    relacionados: 'Related documents',
     borrador: 'DRAFT — pending review by a lawyer before the first real sale. The data in brackets ([RAZÓN SOCIAL], [DOMICILIO], [CORREO], [TELÉFONO]) will be completed before publication.',
     soloEspanol: 'The legal text is available in Spanish only for now.',
   },
   panel: panelEn,
   contratacion: contratacionEn,
   cotizador: cotizadorEn,
+  precios: preciosEn,
   recaptcha: {
     errNoDisponible: 'The security check (reCAPTCHA) could not load. Check your connection and try again.',
   },
   inicio: {
     legal: 'Legal',
+    pieExplorar: 'Explore EDUGRID',
+    pieQuienes: 'About us',
     iniciarSesion: 'Sign in',
-    titulo: 'Your whole educational environment',
-    explorar: 'Explore the Platform',
-    demo: 'Try the Demo',
+    tituloResaltado: 'Manage everything',
+    tituloResto: 'at your school',
+    subtitulo: 'Students, payments, grades and communication with families, from a single place.',
+    tituloPestana: 'EDUGRID · Manage your school',
+    explorar: 'Try 30 days free',
+    demo: 'Try the demo',
     ilustracion: 'Teachers, families and students, with their dog and cat, in front of their school',
     franjaAntes: 'In',
     franjaResaltado: '1 platform',
@@ -651,32 +755,48 @@ const en: Textos = {
     preguntasTitulo: 'Frequently asked questions',
     preguntas: [
       {
+        categoria: 'general',
         pregunta: 'What is EDUGRID?',
-        respuesta: 'EDUGRID is a Mexican online school management platform. It brings school administration together in one place: students, teachers, grades, payments and communication with families, with a virtual classroom and a virtual campus as optional modules.',
+        respuesta: DEFINICION_EDUGRID_EN,
       },
       {
+        categoria: 'niveles',
         pregunta: 'Which schools is EDUGRID for?',
-        respuesta: 'For schools in Mexico, public and private, from early childhood education through higher education: nursery, kindergarten, primary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
+        respuesta: 'For schools in Mexico, public and private, from early childhood education through higher education: nursery, kindergarten, elementary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
       },
       {
+        categoria: 'marca',
         pregunta: 'Is EDUGRID the same project as others called EduGrid?',
         respuesta: 'No. EDUGRID, at edugrid.mx, is an independent Mexican school management platform. It is not affiliated with other projects or companies with similar names in other countries.',
       },
       {
-        pregunta: 'Does EDUGRID include a virtual classroom?',
-        respuesta: 'Yes, as an optional module: courses with materials, assignments and grades, plus a virtual campus so the school can also exist online. Only students and staff registered by the school itself can enter.',
+        categoria: 'general',
+        pregunta: 'Does EDUGRID include a virtual campus?',
+        respuesta: 'Yes, as an optional module: the virtual campus brings together courses with materials, homework and grades so the school can also exist online. Only people the school itself registers can sign in.',
       },
       {
+        categoria: 'soporte',
         pregunta: 'How do I start using EDUGRID at my school?',
         respuesta: 'You can register your school from this page and get to know the platform with your own groups. Migrating your data from Excel is included in the implementation.',
       },
     ],
-    tarjetasDescripcion: {
-      academico: 'Manage courses, subjects and assessment.',
-      alumnos: 'View and manage student information.',
-      asistencia: 'Track and follow up on attendance.',
-      administracion: 'Set up, organize and manage the platform.',
+    preguntasCategorias: { todos: 'All', general: 'General', niveles: 'School levels', soporte: 'Getting started', marca: 'About the brand' },
+    preguntasFiltro: 'Filter questions by category',
+    preguntasPagina: {
+      intro:
+        'Here we answer the most common questions about EDUGRID in more detail: what it does, which schools it is for, how it differs from other projects, what the virtual campus includes and how to get started at your school.',
+      detalle: [
+        'It brings school administration together in one place: students, teachers, grades, attendance, payments and communication with families. It is organized in four modules: Academics (planning, homework, grades and follow-up), Students (schedule, homework, grades and QR ID card), Attendance (daily attendance, real-time arrivals and departures, notices to families and activity log) and Administration (users and roles, payments with receipts, classrooms and spaces, and the leadership dashboard).',
+        'When you register your school you choose the levels it serves. Leadership adds staff and gives each person a role with the permissions they need; teachers post homework and record grades and attendance; students and families see schedules, homework and grades, and families get a notice when their child enters or leaves school.',
+        'The official EDUGRID website is edugrid.mx. Each school signs in from its own address within the same domain (name.edugrid.mx).',
+        'Your school can purchase the virtual campus on its own or together with school management, at the same price per student either way; the amount is on the pricing page. In it, teachers post materials and homework, and students submit online.',
+        'Registration has 4 steps: School, Administrator, Load data and Summary. When you finish, your school gets a 30-day free trial, no card required. Uploading your lists from Excel is optional: each person with an email receives an invitation, and you can also do it later from Students, Teachers or Families. Migrating your students, teachers, families and groups from Excel is included in the implementation. If you would rather get to know the platform first, open the demo with sample data.',
+      ],
     },
+    contactoTitulo: 'Still have questions?',
+    contactoTexto: 'See the full pricing or try EDUGRID free for 30 days, no card required, with your own groups.',
+    contactoBoton: 'See pricing and free trial',
+    contactoBotonCorreo: 'Contact us',
     verModulo: (modulo: string) => `${modulo}: see module information`,
     modulos: {
       volverInicioAria: 'Back to the home page',
@@ -684,7 +804,7 @@ const en: Textos = {
       otrasFunciones: 'More features in this module',
       volverModulo: (modulo: string) => `Back to ${modulo}`,
       capturaDe: (que: string) => `Screenshot of the EDUGRID demo: ${que}`,
-      capturaNota: 'Demo screenshot, with fictitious data.',
+      capturaNota: 'Demo screenshot, with sample data.',
       carrusel: 'EDUGRID modules',
       carruselAyuda: 'Swipe the image or use the arrows or dots to see another module.',
       anterior: 'Previous module',
@@ -697,10 +817,10 @@ const en: Textos = {
       funcionSiguiente: 'Next feature',
       posicionFuncion: (funcion: string, n: number, total: number) => `${funcion}, feature ${n} of ${total}`,
       academico: {
-        descripcion: 'Manage and follow up on the whole learning process, end to end.',
+        descripcion: 'Manage and follow the whole learning process from start to finish.',
         funciones: [
           { nombre: 'Planning', texto: 'Organize the school year on one calendar: events, terms and homework due dates for every group.', captura: 'School calendar with events, terms and homework' },
-          { nombre: 'Homework', texto: 'Post homework by group and subject, with instructions and a due date. Students and families see it right away.', captura: 'Homework posted by the teacher and the form to create a new one' },
+          { nombre: 'Homework', texto: 'Post homework by group and subject, with instructions and a due date. Students and families see it right away and submit online.', captura: 'Homework posted by the teacher and the form to create a new one' },
           { nombre: 'Grades', texto: 'Enter grades by group, subject and term, and export them whenever you need.', captura: 'Grade entry for 4th grade A, Spanish, first term' },
           { nombre: 'Follow-up', texto: 'See each student’s record: general details, family, recent attendance and ID card.', captura: 'A student’s record with general details, family and recent attendance' },
         ],
@@ -717,14 +837,14 @@ const en: Textos = {
         imagen: 'Two students with backpacks, one giving a thumbs up and one holding a tablet, in front of a screen with their profile and calendar',
       },
       asistencia: {
-        descripcion: 'Real-time tracking and recording of school attendance for students and staff.',
+        descripcion: 'Real-time tracking and recording of student attendance.',
         funciones: [
           { nombre: 'Check-in', texto: 'Take attendance by group and date: present, late, absent or excused, with QR arrivals already marked.', captura: 'Attendance for 4th grade A' },
           { nombre: 'Reports', texto: 'Who is in, who has left and who has no record today, by group and in real time.', captura: 'The day’s arrivals and departures with the ID card scanner' },
           { nombre: 'Alerts', texto: 'Families get a notice as soon as their child arrives at or leaves school.', captura: 'School arrival notifications a family receives' },
           { nombre: 'Log', texto: 'A record of access and changes on the platform. Only the principal’s office can see it.', captura: 'Access and change log' },
         ],
-        imagen: 'Teacher with glasses and a tablet in front of an attendance list with check marks and a fingerprint reader',
+        imagen: 'Teacher with glasses and a tablet in front of an attendance list with check marks and a QR badge reader',
       },
       administracion: {
         descripcion: 'Bring your school’s institutional management, resources and administrative processes together in one place.',
@@ -739,8 +859,42 @@ const en: Textos = {
     },
     terminos: 'Terms and conditions',
     avisoPrivacidad: 'Privacy notice',
+    /** Mensaje 78: solo la marca, sin el nombre del dueño (que va en contratos, no en el sitio) y sin ®. */
     derechos: (anio: number) => `© ${anio} EDUGRID`,
+    /** Mensaje 84: contador discreto al final del pie público. */
+    visitas: (total: number) => `Visits: ${total.toLocaleString('en-US')}`,
   },
+  noEncontrada: {
+    titulo: 'We couldn’t find this page',
+    texto: 'This address doesn’t exist or has changed. Check that it’s spelled correctly or go back to the home page.',
+    volver: 'Go to the home page',
+  },
+  quienes: {
+    titulo: 'About us',
+    definicion: DEFINICION_EDUGRID_EN,
+    lemaEtiqueta: 'Our tagline',
+    queHaceTitulo: 'What EDUGRID does',
+    queHace:
+      'It brings school administration together in one place: students, teachers, grades, attendance, payments and communication with families, with the virtual campus as an optional module.',
+    paraQuienTitulo: 'Which schools it is for',
+    paraQuien:
+      'For schools in Mexico, public and private, from early childhood education through higher education: nursery, kindergarten, elementary school, middle school, high school and university. Each school works in its own space, with its own roles for leadership, teachers, students and families.',
+    sitioTitulo: 'Where to find us',
+    sitio: 'The official EDUGRID website is edugrid.mx. Each school signs in from its own address within the same domain (name.edugrid.mx).',
+    distincionTitulo: 'Not to be confused with other projects',
+    distincion:
+      'EDUGRID, at edugrid.mx, is an independent Mexican school management platform. It is not affiliated with other projects or companies with similar names in other countries.',
+    fichaTitulo: 'EDUGRID at a glance',
+    ficha: [
+      ['Name', 'EDUGRID'],
+      ['What it is', 'Online school management platform'],
+      ['Country', 'Mexico'],
+      ['For', 'Public and private schools, from early childhood to higher education'],
+      ['Official website', 'edugrid.mx'],
+    ] as [string, string][],
+    fichaLema: 'Tagline',
+  },
+  chatAyuda: 'Open the help chat',
   accesibilidad: {
     boton: 'Accessibility options',
     titulo: 'Accessibility',

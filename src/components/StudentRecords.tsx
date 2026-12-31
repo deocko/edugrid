@@ -12,7 +12,7 @@ export function AttendanceList({ db, studentId, limit = 10 }: { db: Database; st
   if (sum.list.length === 0) return <EmptyState icon="asistencia" title="Aún no hay registros de asistencia">La asistencia aparece aquí en cuanto el docente pasa lista o la credencial QR se escanea a la entrada.</EmptyState>
   return (
     <div>
-      <div className="mb-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2 text-sm">
         <p className="rounded-xl bg-success-bg px-3 py-2 text-success"><strong className="block text-lg">{sum.rate}%</strong>Asistencia</p>
         <p className="rounded-xl bg-warning-bg px-3 py-2 text-warning"><strong className="block text-lg">{sum.retardo}</strong>Retardos</p>
         <p className="rounded-xl bg-danger-bg px-3 py-2 text-danger"><strong className="block text-lg">{sum.falta}</strong>Faltas</p>
@@ -41,7 +41,7 @@ export function GradesTable({ db, studentId }: { db: Database; studentId: string
   if (subjects.length === 0) return <EmptyState icon="calificaciones" title="Sin materias asignadas">Las calificaciones aparecen cuando la dirección asigna materias y docentes al grupo.</EmptyState>
   return (
     <>
-      {isPreschool(level) && <p className="mb-2 text-sm text-muted">En preescolar se evalúa con niveles de logro: Requiere apoyo, En proceso, Logrado y Destacado.</p>}
+      {isPreschool(level) && <p className="mb-2 text-sm text-muted" data-extra="">En preescolar se evalúa con niveles de logro: Requiere apoyo, En proceso, Logrado y Destacado.</p>}
       <Table caption="Calificaciones por materia y trimestre">
         <thead>
           <tr>

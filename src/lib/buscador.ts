@@ -9,6 +9,7 @@ import type { Textos } from './idioma'
 import { formatMoney } from './format'
 import { groupLabel, subjectName, teacherGroupIds, teacherName, visibleAnnouncements, visibleStudents } from './scope'
 import { puedeAbrir } from './roles'
+import { rutaAviso } from './destinos'
 
 export type { TipoBusqueda }
 
@@ -68,11 +69,11 @@ export function indiceBusqueda(db: Database, session: Session, tx: TextosBuscado
   if (tipos.has('familias'))
     for (const g of db.guardians) {
       const hijos = db.students.filter((s) => s.guardianIds.includes(g.id))
-      add({ id: `fa-${g.id}`, tipo: 'familias', titulo: `${g.firstName} ${g.lastName}`, detalle: `${g.relation} · ${tx.alumnosACargo(hijos.length)}`, to: '/admin/familias' }, [g.email, g.phone, ...hijos.map((h) => `${h.firstName} ${h.lastName}`)])
+      add({ id: `fa-${g.id}`, tipo: 'familias', titulo: `${g.firstName} ${g.lastName}`, detalle: `${g.relation} · ${tx.alumnosACargo(hijos.length)}`, to: `/admin/familias?familia=${g.id}` }, [g.email, g.phone, ...hijos.map((h) => `${h.firstName} ${h.lastName}`)])
     }
 
   if (tipos.has('docentes'))
-    for (const d of db.teachers) add({ id: `do-${d.id}`, tipo: 'docentes', titulo: `${d.firstName} ${d.lastName}`, detalle: d.specialty || d.email, to: '/admin/docentes' }, [d.email])
+    for (const d of db.teachers) add({ id: `do-${d.id}`, tipo: 'docentes', titulo: `${d.firstName} ${d.lastName}`, detalle: d.specialty || d.email, to: `/admin/docentes?docente=${d.id}` }, [d.email])
 
   if (tipos.has('pagos')) {
     const ids = new Set(alumnos.map((s) => s.id))
@@ -88,7 +89,7 @@ export function indiceBusqueda(db: Database, session: Session, tx: TextosBuscado
   }
 
   if (tipos.has('avisos'))
-    for (const a of visibleAnnouncements(db, session)) add({ id: `av-${a.id}`, tipo: 'avisos', titulo: a.title, detalle: `${a.authorName} · ${a.createdAt.slice(0, 10)}`, to: '/avisos' })
+    for (const a of visibleAnnouncements(db, session)) add({ id: `av-${a.id}`, tipo: 'avisos', titulo: a.title, detalle: `${a.authorName} · ${a.createdAt.slice(0, 10)}`, to: rutaAviso(a.id) })
 
   if (tipos.has('clases')) {
     // Una entrada por materia y grupo (no por cada hora del horario).
@@ -101,7 +102,7 @@ export function indiceBusqueda(db: Database, session: Session, tx: TextosBuscado
       if (vistos.has(k)) continue
       vistos.add(k)
       const hijo = rol === 'familia' ? alumnos.find((s) => s.groupId === c.groupId) : undefined
-      const to = rol === 'admin' ? '/admin/clases' : rol === 'docente' ? '/docente/horario' : rol === 'alumno' ? '/alumno/horario' : `/familia/hijo/${hijo?.id ?? ''}?vista=horario`
+      const to = rol === 'admin' ? `/admin/clases?grupo=${c.groupId}` : rol === 'docente' ? '/docente/horario' : rol === 'alumno' ? '/alumno/horario' : `/familia/hijo/${hijo?.id ?? ''}?vista=horario`
       add({ id: `cl-${k}`, tipo: 'clases', titulo: `${subjectName(db, c.subjectId)} · ${groupLabel(db, c.groupId)}`, detalle: tx.imparte(teacherName(db, c.teacherId)), to })
     }
   }

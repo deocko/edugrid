@@ -48,6 +48,13 @@ export const studentBalance = (db: Database, studentId: string) => {
   }
 }
 
+/** Mensaje 101: lo pendiente de varias personas en una sola cifra; es la suma exacta de sus `studentBalance`. */
+export const combinedBalance = (db: Database, studentIds: string[]) => {
+  const all = studentIds.map((id) => studentBalance(db, id))
+  const suma = (k: 'balance' | 'overdue') => Math.round(all.reduce((s, b) => s + b[k], 0) * 100) / 100
+  return { balance: suma('balance'), overdue: suma('overdue') }
+}
+
 export const STATUS_LABEL: Record<ChargeStatus, string> = {
   pagado: 'Pagado',
   parcial: 'Pago parcial',

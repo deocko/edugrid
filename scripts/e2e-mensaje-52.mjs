@@ -16,6 +16,8 @@ const BASE = process.env.QA_URL ?? 'http://localhost:3052/'
 const SALIDA = process.env.QA_SALIDA ?? 'qa-output/m52'
 mkdirSync(SALIDA, { recursive: true })
 
+// Fecha de entrega siempre futura (dd/mm/aaaa).
+const enUnaSemana = new Date(Date.now() + 7 * 864e5).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })
 const step = (m) => console.log(`✓ ${m}`)
 const fail = (m) => {
   throw new Error(m)
@@ -153,7 +155,7 @@ async function recorrido(viewport, etiqueta) {
   const nt = doc.locator('[data-nueva-tarea-curso]')
   await nt.getByLabel('Título de la tarea').fill('Arma un circuito')
   await nt.getByLabel('Instrucciones').fill('Toma una foto de tu circuito.')
-  await nt.getByLabel('Fecha de entrega').fill('18/12/2026')
+  await nt.getByLabel('Fecha de entrega').fill(enUnaSemana)
   await nt.locator('[data-formatos-entrega]').getByLabel('Archivo').uncheck()
   await nt.getByRole('button', { name: 'Publicar tarea' }).click()
   await doc.locator('[data-tarea-curso]').waitFor()
@@ -178,8 +180,8 @@ async function recorrido(viewport, etiqueta) {
 
   // ── Docente califica
   await doc.goto(cursoUrl)
-  await doc.locator('[data-calificar-tarea]').click()
-  const cal = doc.getByRole('dialog')
+  await doc.locator('[data-calificar-tarea] a').click()
+  const cal = doc.locator('[data-tarea-detalle]')
   await cal.locator('[data-calificacion-tarea]').fill('10')
   await cal.getByRole('button', { name: 'Guardar calificación' }).click()
   await cal.getByText('Calificada: 10').waitFor()

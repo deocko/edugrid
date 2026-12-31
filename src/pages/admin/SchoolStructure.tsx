@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import { TituloEnlace } from '../../components/FilaEnlace'
+import { rutaGrupo } from '../../lib/destinos'
+import { useEstadoPantalla } from '../../lib/regreso'
 import { Badge, Button, Card, Field, Input, Modal, Notice, PageHeader, Select, Switch, Tabs } from '../../components/ui'
 import { ColorPicker, SubjectDot } from '../../components/Subject'
 import { subjectCard } from '../../lib/subjects'
@@ -8,25 +11,26 @@ import { LEVEL_LABEL, groupLabel, homeroomName, levelOfGroup, schoolLevels, subj
 import { SUBJECT_COLORS, suggestColor } from '../../lib/subjects'
 import { useApp } from '../../state/context'
 import { DateInput } from '../../components/DateInput'
+import { ImportarExcel } from '../../components/ImportarExcel'
 import { MAX_SEMESTRES, alumnosDeCarrera, carrerasDe, estructuraDeCarrera, gradosDeCarrera, validarCarrera } from '../../lib/carreras'
 
 type View = 'grupos' | 'ciclos' | 'materias' | 'carreras'
 
 export function SchoolStructure() {
   const { db } = useApp()
-  const [view, setView] = useState<View>('grupos')
+  const [view, setView] = useEstadoPantalla<View>('vista', 'grupos')
   // Carreras: solo en escuelas que atienden el nivel Universidad (Mensaje 26).
   const conUniversidad = schoolLevels(db).includes('universidad')
   const actual = view === 'carreras' && !conUniversidad ? 'grupos' : view
   return (
     <>
-      <PageHeader title="Ciclos y grupos" subtitle="Organiza ciclos escolares, grados, grupos y materias." />
-      <Tabs
+      <PageHeader title="Ciclos y grupos" corto="Grupos" subtitle="Ciclos escolares, grados, grupos y materias." masAcciones={<ImportarExcel tipo="grupos" />} />
+      <div data-extra={actual === 'grupos' ? '' : undefined}><Tabs
         label="Secciones"
         value={actual}
         onChange={setView}
         options={[{ value: 'grupos', label: 'Grados y grupos' }, { value: 'ciclos', label: 'Ciclos y trimestres' }, { value: 'materias', label: 'Materias' }, ...(conUniversidad ? [{ value: 'carreras' as const, label: 'Carreras' }] : [])]}
-      />
+      /></div>
       {actual === 'grupos' && <GroupsView />}
       {actual === 'ciclos' && <CyclesView />}
       {actual === 'materias' && <SubjectsView />}
@@ -100,8 +104,8 @@ function CarrerasView() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Carreras de universidad" className="lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <Card title="Carreras de universidad" className="medio:col-span-2">
         {carreras.length === 0 && <p className="text-sm text-muted">Aún no hay carreras. Crea la primera con «Nueva carrera»: se generan sus semestres, cada uno con su grupo A.</p>}
         <ul className="divide-y divide-line" data-carreras>
           {carreras.map((c) => {
@@ -182,8 +186,8 @@ function GroupsView() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="space-y-4 lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <div className="space-y-4 medio:col-span-2">
         {/* Solo los niveles que atiende la escuela: sin secciones vacías de niveles que no contrató. */}
         {schoolLevels(db).length === 0 && <Card><p className="text-sm text-muted">La escuela todavía no tiene grados ni grupos.</p></Card>}
         {schoolLevels(db).map((l) => (
@@ -191,14 +195,14 @@ function GroupsView() {
             {db.groups.every((g) => levelOfGroup(db, g.id) !== l) && <p className="text-sm text-muted">Aún no hay grupos en {LEVEL_LABEL[l]}. Créalos con «Nuevo grupo».</p>}
             <ul className="divide-y divide-line">
               {db.groups.filter((g) => levelOfGroup(db, g.id) === l).map((g) => (
-                <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <li key={g.id} className="tarjeta-tocable flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <div>
-                    <p className="font-semibold text-heading">{groupLabel(db, g)}</p>
-                    <p className="text-muted">Titular: {homeroomName(db, g)}{g.room ? ` · ${g.room}` : ''}</p>
+                    <p className="font-semibold text-heading"><TituloEnlace to={rutaGrupo(g.id)}>{groupLabel(db, g)}</TituloEnlace></p>
+                    <p className="text-muted" data-extra="">Titular: {homeroomName(db, g)}{g.room ? ` · ${g.room}` : ''}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="info">{plural(db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length, 'estudiante', 'estudiantes')}</Badge>
-                    <Button variant="fantasma" onClick={() => setEditGroup(g.id)} aria-label={`Materias y docentes de ${groupLabel(db, g)}`}>Materias y docentes</Button>
+                    <Button data-extra="" variant="fantasma" onClick={() => setEditGroup(g.id)} aria-label={`Materias y docentes de ${groupLabel(db, g)}`}>Materias y docentes</Button>
                   </div>
                 </li>
               ))}
@@ -209,7 +213,7 @@ function GroupsView() {
       <Modal open={editGroup !== null} onClose={() => setEditGroup(null)} title={editGroup ? `Materias y docentes · ${groupLabel(db, editGroup)}` : 'Materias y docentes'}>
         {editGroup && <GroupAssignments groupId={editGroup} onDone={() => setEditGroup(null)} />}
       </Modal>
-      <Card title="Nuevo grupo" className="h-fit">
+      <div data-extra=""><Card title="Nuevo grupo" className="h-fit">
         <form onSubmit={(e) => void submit(e)} className="space-y-3">
           <Field label="Grado">
             {(id) => (
@@ -236,7 +240,7 @@ function GroupsView() {
           {msg && <Notice>{msg}</Notice>}
           <Button type="submit" icon="mas" className="w-full">Crear grupo</Button>
         </form>
-      </Card>
+      </Card></div>
     </div>
   )
 }
@@ -252,8 +256,8 @@ function CyclesView() {
     await act((repo) => repo.insert('cycles', [{ id: uid('c'), name: name.trim(), startDate: start, endDate: end, active: false }]), { action: 'Creó ciclo escolar', detail: name })
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card title="Ciclos escolares" className="lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <Card title="Ciclos escolares" className="medio:col-span-2">
         <ul className="divide-y divide-line">
           {db.cycles.map((c) => (
             <li key={c.id} className="py-3">
@@ -303,8 +307,8 @@ function SubjectsView() {
     setColor(null)
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+    <div className="grid gap-4 medio:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 medio:col-span-2">
         {schoolLevels(db).map((l) => (
           <Card key={l} title={LEVEL_LABEL[l]}>
             {!db.subjects.some((s) => s.level === l) && <p className="text-sm text-muted">Aún no hay materias en {LEVEL_LABEL[l]}.</p>}

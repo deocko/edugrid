@@ -72,6 +72,10 @@ export interface CopiaExternaRegistro {
   /** sha-256 del archivo guardado fuera (gzip): la restauración comprueba que llegó íntegro. */
   sha256?: string
   motivo?: string
+  /** Mensaje 66: se leyó de vuelta y su huella coincide. */
+  verificada?: boolean
+  /** Mensaje 66: guardada con AES-256-GCM (EDUGRID_S3_CLAVE_CIFRADO). */
+  cifrada?: boolean
 }
 
 export interface EstadoRespaldos {

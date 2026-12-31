@@ -38,9 +38,9 @@ export function BankSettings() {
 
   return (
     <>
-      <PageHeader title="Datos bancarios" subtitle="La cuenta de la escuela donde las familias pagan por SPEI o depósito. El dinero va directo a la escuela." />
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card title="Cuenta para transferencias" className="h-fit lg:col-span-3">
+      <PageHeader title="Datos bancarios" subtitle="La cuenta de la escuela para SPEI o depósito." />
+      <div className="grid gap-4 medio:grid-cols-5">
+        <Card title="Cuenta para transferencias" className="h-fit medio:col-span-3">
           <form onSubmit={(e) => void save(e)} className="space-y-3" noValidate data-form-banco>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Banco">{(id) => <Input id={id} value={form.banco} autoComplete="off" onChange={(e) => setForm({ ...form, banco: e.target.value })} />}</Field>
@@ -58,7 +58,7 @@ export function BankSettings() {
             </div>
           </form>
         </Card>
-        <Card title="Qué ven las familias" className="h-fit lg:col-span-2">
+        <Card title="Qué ven las familias" className="h-fit medio:col-span-2">
           {activos ? (
             <p className="text-sm">
               Al tocar «Pagar» pueden elegir <strong>SPEI</strong> (con referencia única y monto exacto) o <strong>Depósito</strong> con comprobante. Ven el banco, la CLABE <span className="font-mono whitespace-nowrap" data-clabe-formato>{formatClabe(db.meta.bank!.clabe)}</span> y el beneficiario, con botón para copiar. Los depósitos llegan a Pagos → Por validar. Las formas de pago se eligen en <a className="font-semibold text-link underline" href="#/admin/cobro">Cobro</a>.

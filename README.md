@@ -2,9 +2,11 @@
 
 **La gestión escolar, en un solo lugar.**
 
+Marca EDUGRID publicada en la Gaceta del IMPI el 14 de diciembre de 2026 (expediente 3759698, clase 42), en trámite: no se usa ® hasta la concesión.
+
 🌐 Sitio en vivo: https://edugrid.mx
 
-EDUGRID es una plataforma web de gestión escolar para escuelas privadas en México (maternal, kinder, primaria, secundaria y preparatoria). Esta es la **primera versión demo**: funciona completa en el navegador con datos ficticios del **Colegio Demo EDUGRID**.
+EDUGRID es una plataforma web de gestión escolar para escuelas en México, públicas y privadas, de educación inicial a superior (maternal, kínder, primaria, secundaria, preparatoria y universidad). Esta es la **primera versión demo**: funciona completa en el navegador con datos ficticios del **Colegio Demo EDUGRID**.
 
 > ⚠️ **DEMO.** Todos los alumnos, familias, docentes, pagos y facturas son inventados. Las facturas no tienen validez fiscal.
 
@@ -29,7 +31,7 @@ EDUGRID es una plataforma web de gestión escolar para escuelas privadas en Méx
 - **Chat:** conversaciones privadas entre cada docente y las familias de sus grupos, con acuse «Visto».
 - **Admin:** Familias (alta de mamá, papá o tutor con uno o varios hijos), Aulas (cupo y grupo que la ocupa) y Clases (materias, docentes y horario sin empalmes). Avisos sigue en Connect.
 
-> En esta demo las notificaciones aparecen dentro de la app. Las notificaciones push al celular necesitan un servidor (por ejemplo Supabase) y se conectarán con el adaptador de datos real.
+> En la demo pública las notificaciones aparecen solo dentro de la app. Con una cuenta real, cada persona puede activar las notificaciones push en su celular (Configuración → Notificaciones). El push se enciende con tres variables VAPID en Vercel; mientras falten, queda apagado sin romper nada y `/api/salud` dice cuál falta. Pasos y prueba en teléfono: [docs/PUSH-VAPID.md](docs/PUSH-VAPID.md).
 
 ## Inicio de sesión y alta de escuelas
 
@@ -37,7 +39,8 @@ EDUGRID es una plataforma web de gestión escolar para escuelas privadas en Méx
 - **Registrar mi escuela** (`#/registro-escuela`): 4 pasos (Escuela, Administrador, Cargar datos desde Excel —opcional—, Resumen). La escuela queda con **30 días de prueba**; al vencer se muestra «Tu prueba terminó».
 - **Excel** en Alumnos, Docentes y Familias: «Descargar plantilla» e «Importar Excel» con vista previa y errores por fila antes de confirmar. Las columnas están en `src/lib/importar.ts` (las usan la plantilla y el importador).
 - **Invitaciones**: cada persona dada de alta con correo recibe una liga para crear su contraseña. Una cuenta por correo y **una invitación por correo**: si el correo ya tiene una invitación pendiente (como familia o como alumno), el perfil nuevo se agrega a esa misma invitación. Alumnos, Docentes y Familias muestran su lista de invitaciones con estado **Pendiente / Aceptada / Expirada** y un botón «Reenviar» (liga nueva, 7 días más).
-- **Correo**: con `RESEND_API_KEY` se envía de verdad por Resend (remitente `EDUGRID_CORREO_REMITENTE`; si falta, el de prueba de Resend, que solo entrega al dueño de la cuenta). Sin la llave, modo demo: no se envía nada, se registra en el log del servidor (sin ligas) y las invitaciones muestran su liga en pantalla fuera de producción. **Recuperar contraseña nunca muestra la liga**: siempre responde «Si el correo existe, recibirás una liga para restablecer tu contraseña»; la liga sirve una vez y vence en 1 hora.
+- **Correo**: con `RESEND_API_KEY` se envía de verdad por Resend (remitente `EDUGRID_CORREO_REMITENTE`; si falta, `EDUGRID <no-responder@edugrid.mx>`, que entrega solo con edugrid.mx verificado en Resend). Sin la llave, modo demo: no se envía nada, se registra en el log del servidor (sin ligas) y las invitaciones muestran su liga en pantalla fuera de producción. **Recuperar contraseña nunca muestra la liga**: siempre responde «Si el correo existe, recibirás una liga para restablecer tu contraseña», con el mismo tiempo mínimo exista o no la cuenta; la liga sirve una vez y vence a los 30 minutos. Si el correo no sale, el motivo queda en el registro de errores de /plataforma y /api/salud dice si el correo está configurado. Pasos para verificar el dominio: [docs/CORREO-RESEND.md](docs/CORREO-RESEND.md).
+- **IA del campus**: apagada y sin proveedor contratado. Sin `EDUGRID_IA_LLAVE` no aparece en ninguna pantalla; condiciones para encenderla, variables y cómo probarla sin llave: [docs/IA-CAMPUS.md](docs/IA-CAMPUS.md).
 - **Términos y reCAPTCHA** (Mensaje 23): crear escuela o crear cuenta desde una invitación pide marcar «He leído y acepto los términos y condiciones y el aviso de privacidad» (páginas `/terminos` y `/aviso-privacidad`, borradores pendientes de revisión legal); el servidor guarda la fecha y la versión (`TERMINOS_VERSION` en `src/lib/legal.ts`). reCAPTCHA v3 invisible con `VITE_RECAPTCHA_SITE_KEY` (navegador) y `RECAPTCHA_SECRET` (servidor); sin ellas, modo demo. Las pantallas de acceso tienen interruptor ES/EN (`src/lib/idioma.ts`).
 - **Exportar** en Alumnos, Docentes, Familias, Calificaciones y Pagos (adeudos): baja un .xlsx con las columnas y los filtros de la lista.
 - **Niveles**: tablero, filtros y Ciclos y grupos muestran solo los niveles que atiende la escuela. Al importar alumnos, la vista previa avisa qué grupos se van a crear antes de confirmar.
@@ -167,4 +170,4 @@ Qué ya está listo en el código:
 
 ## Marca
 
-Paleta del Manual de Identidad v1.0: marino `#101D32`, azul eléctrico `#1769D2`, cyan `#35C5D9`, cloud `#F3F6FA`, blanco `#FFFFFF`, texto `#243247`. El logotipo (`src/brand/Logo.tsx`, `public/logo.svg`) no se recolorea: en modo oscuro se muestra sobre una placa blanca.
+Paleta del Manual de Identidad v2.0: marino `#101D32`, azul eléctrico `#1769D2`, cian `#35C5D9`, nube `#F3F6FA`, blanco `#FFFFFF`, texto `#243247`. En claro, el fondo general es «Brisa turquesa» `#E6F4F7` (turquesa grisáceo tenue derivado del cian) y las tarjetas van en `#F9FBFD`. El menú lateral es sólido y contrasta con el tema (tokens `--c-menu*`, calculados en `src/lib/menuColor.ts`): marino `#101D32` en modo claro y `#F9FBFD` en modo oscuro. Cada escuela lo cambia en Marca → «Color del menú»: «Contraste», «Según el tema» o «Color propio». El logotipo (`src/brand/Logo.tsx`, `public/logo.svg`) no se recolorea: en modo oscuro se muestra sobre una placa blanca.

@@ -28,6 +28,8 @@ export function evaluateScan(db: Database, session: Session, raw: string, place:
   const code = parseQrInput(raw)
   if (!code) return { ok: false, reason: 'codigo', message: 'Ese código no es una credencial de EDUGRID.' }
   const student = db.students.find((s) => s.qrCode === code)
+  // La persona docente solo recibe el alumnado de sus grupos: si el código es de otro grupo, aquí tampoco aparece.
+  if (!student && session.role === 'docente') return { ok: false, reason: 'no-encontrado', message: 'Ese código no es de tus grupos. Pide a la dirección que registre su entrada.' }
   if (!student) return { ok: false, reason: 'no-encontrado', message: 'No encontramos a nadie del alumnado con ese código.' }
   if (student.status !== 'activo') return { ok: false, reason: 'baja', message: `${studentName(student)} tiene la baja registrada.`, student }
   if (!canSeeStudent(db, session, student.id)) return { ok: false, reason: 'sin-permiso', message: 'No es de tus grupos. Pide a la dirección que registre su entrada.', student }

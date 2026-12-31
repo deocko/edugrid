@@ -4,7 +4,6 @@
 // El español es idéntico a los textos que ya tenía cada lugar, sin cambios de redacción.
 // Vive en su propio archivo para no chocar con otros cambios del diccionario; idioma.ts lo monta
 // como `t.panel` y `Textos` sigue exigiendo que el inglés tenga exactamente las mismas claves.
-import { NOMBRE_PRODUCTO } from './productos'
 
 /** Nombre de una sección en el menú lateral; `short` es el de la barra inferior del celular. */
 export interface EtiquetaMenu {
@@ -179,6 +178,7 @@ const tarjetasEs = {
     '/admin/datos-bancarios': { label: 'Datos bancarios', description: 'CLABE para SPEI y depósitos' },
     '/admin/configuracion': { label: 'Marca', description: 'Logo, colores, tarjetas y menú' },
     '/admin/lugares-qr': { label: 'Entradas QR', description: 'Dónde se escanean entradas y salidas' },
+    '/admin/entradas': { label: 'Entradas y salidas', description: 'Escanear credenciales QR' },
     '/admin/usuarios-campus': { label: 'Usuarios del campus', description: 'Grupos, materias, docentes, alumnado y familias' },
     '/admin/permisos': { label: 'Roles y permisos', description: 'Qué ve cada perfil y los roles del personal' },
     '/admin/respaldo': { label: 'Respaldo y almacenamiento', description: 'Dónde se guarda la copia de la escuela' },
@@ -194,12 +194,16 @@ const tarjetasEs = {
     '/avisos': { label: 'Avisos', description: 'Mensajes a tus grupos' },
     '/docente/tareas': { label: 'Tareas', description: 'Deja y revisa tareas' },
     '/docente/horario': { label: 'Horario', description: 'Tus clases de la semana' },
+    '/docente/chat': { label: 'Chat', description: 'Conversaciones con las familias' },
+    '/docente/novedades': { label: 'Novedades', description: 'Fotos y notas del día' },
+    '/docente/entradas': { label: 'Escanear QR', description: 'Entradas y salidas de tus grupos' },
     '/ajustes/notificaciones': { label: 'Notificaciones', description: 'Avisos en tu celular' },
     '/privacidad': { label: 'Privacidad', description: 'Aviso de privacidad' },
   },
   familia: {
     '/perfil': { label: 'Perfil', description: 'Tu foto, correo y teléfono' },
     '/familia/calendario': { label: 'Calendario', description: 'Eventos, tareas y entradas' },
+    '/avisos': { label: 'Avisos', description: 'Lo que manda la escuela' },
     '/familia/pagos': { label: 'Pagos', description: 'Colegiaturas y estado de cuenta' },
     '/familia/tarjetas': { label: 'Mis tarjetas', description: 'Tarjetas para pagar en la app' },
     '/ajustes/notificaciones': { label: 'Notificaciones', description: 'Avisos en tu celular' },
@@ -208,6 +212,7 @@ const tarjetasEs = {
   alumno: {
     '/perfil': { label: 'Perfil', description: 'Tu foto, correo y teléfono' },
     '/alumno/qr': { label: 'Mi credencial', description: 'Tu código QR para entrar' },
+    '/alumno/calificaciones': { label: 'Calificaciones', description: 'Tu boleta y tus promedios' },
     '/alumno/pagos': { label: 'Pagos', description: 'Tus cargos y estado de cuenta' },
     '/avisos': { label: 'Avisos', description: 'Lo que manda tu escuela' },
     '/ajustes/notificaciones': { label: 'Notificaciones', description: 'Avisos en tu celular' },
@@ -234,6 +239,7 @@ const tarjetasEn: Tarjetas = {
     '/admin/datos-bancarios': { label: 'Bank details', description: 'CLABE for SPEI and deposits' },
     '/admin/configuracion': { label: 'Branding', description: 'Logo, colors, cards and menu' },
     '/admin/lugares-qr': { label: 'QR check-in', description: 'Where check-ins and check-outs are scanned' },
+    '/admin/entradas': { label: 'Check-in and out', description: 'Scan QR IDs' },
     '/admin/usuarios-campus': { label: 'Campus users', description: 'Groups, subjects, teachers, students and families' },
     '/admin/permisos': { label: 'Roles and permissions', description: 'What each profile sees and staff roles' },
     '/admin/respaldo': { label: 'Backup and storage', description: 'Where the school’s copy is kept' },
@@ -249,12 +255,16 @@ const tarjetasEn: Tarjetas = {
     '/avisos': { label: 'Announcements', description: 'Messages to your groups' },
     '/docente/tareas': { label: 'Homework', description: 'Assign and review homework' },
     '/docente/horario': { label: 'Schedule', description: 'Your classes this week' },
+    '/docente/chat': { label: 'Chat', description: 'Conversations with families' },
+    '/docente/novedades': { label: 'Updates', description: 'Photos and notes of the day' },
+    '/docente/entradas': { label: 'Scan QR', description: 'Check-in and out for your groups' },
     '/ajustes/notificaciones': { label: 'Notifications', description: 'Alerts on your phone' },
     '/privacidad': { label: 'Privacy', description: 'Privacy notice' },
   },
   familia: {
     '/perfil': { label: 'Profile', description: 'Your photo, email and phone' },
     '/familia/calendario': { label: 'Calendar', description: 'Events, homework and check-ins' },
+    '/avisos': { label: 'Announcements', description: 'What the school sends' },
     '/familia/pagos': { label: 'Payments', description: 'Tuition and account statement' },
     '/familia/tarjetas': { label: 'My cards', description: 'Cards to pay in the app' },
     '/ajustes/notificaciones': { label: 'Notifications', description: 'Alerts on your phone' },
@@ -263,6 +273,7 @@ const tarjetasEn: Tarjetas = {
   alumno: {
     '/perfil': { label: 'Profile', description: 'Your photo, email and phone' },
     '/alumno/qr': { label: 'My ID card', description: 'Your QR code to get in' },
+    '/alumno/calificaciones': { label: 'Grades', description: 'Your report card and averages' },
     '/alumno/pagos': { label: 'Payments', description: 'Your charges and account statement' },
     '/avisos': { label: 'Announcements', description: 'What your school sends' },
     '/ajustes/notificaciones': { label: 'Notifications', description: 'Alerts on your phone' },
@@ -312,12 +323,7 @@ export const panelEs = {
       calificaciones: { label: 'Calificaciones', description: 'Evaluar al alumnado' },
       mensajes: { label: 'Mensajes', description: 'Consultar chat' },
     },
-    familia: {
-      hijos: { label: 'Mis hijas e hijos', description: 'Consultar información' },
-      qr: { label: 'Credencial QR', description: 'Acceso escolar' },
-      chat: { label: 'Chat', description: 'Escribir a sus maestras y maestros' },
-      pagos: { label: 'Pagos', description: 'Consultar pendientes' },
-    },
+    familia: { hijos: 'Mis hijas e hijos' },
     alumno: {
       horario: 'Mi horario',
       tareas: 'Mis tareas',
@@ -334,7 +340,6 @@ export const panelEs = {
     sinPromedio: 'Aún sin calificaciones',
     credencial: 'Credencial escolar',
     mostrarQr: 'Mostrar mi QR',
-    pendiente: (monto: string) => `Pendiente: ${monto}`,
     alCorriente: 'Al corriente',
     pagosTitulo: 'Mis pagos',
     saldo: (monto: string) => `Saldo pendiente: ${monto}`,
@@ -344,10 +349,29 @@ export const panelEs = {
     hijo: {
       proxima: 'Próxima actividad',
       sinProximas: 'Sin actividades próximas',
-      infoAcademica: 'Información académica',
+      infoAcademica: 'Ver información académica',
       asistenciaHoy: 'Asistencia de hoy',
+      /** Mensaje 91: completa el nombre de cada enlace para el lector de pantalla («Asistencia de hoy de Regina»). */
+      de: (nombre: string) => `de ${nombre}`,
+      entrada: (hora: string) => `Entrada registrada · ${hora} h`,
+      salida: (hora: string) => `Salida · ${hora} h`,
+      sinEntrada: 'Aún sin registro de entrada',
       estados: { presente: 'Presente', retardo: 'Retardo', falta: 'Falta', justificada: 'Justificada', sinRegistro: 'Sin registro' },
     },
+  },
+  /** Mensaje 88: «Modo sencillo» (menos botones y menos texto; mismas pantallas, datos y permisos). */
+  sencillo: {
+    nombre: 'Modo sencillo',
+    explica: 'Menos botones, solo lo esencial',
+    salir: 'Salir del modo sencillo',
+    activado: 'Modo sencillo activado',
+    desactivado: 'Modo sencillo desactivado',
+    verTodo: 'Ver todo',
+    verMenos: 'Ver menos',
+    hola: (nombre: string) => `Hola, ${nombre}`,
+    esencial: 'Lo esencial',
+    botones: { alumnado: 'Alumnado', pagos: 'Pagos', avisos: 'Avisos', grupos: 'Grupos', misGrupos: 'Mis grupos', asistencia: 'Asistencia', tareas: 'Tareas', calificaciones: 'Calificaciones', misTareas: 'Mis tareas', misClases: 'Mis clases', credencialQr: 'Credencial QR', miCredencialQr: 'Mi credencial QR', escanearQr: 'Escanear QR' },
+    sinGrupos: 'Aún no tienes grupos.',
   },
   hub: {
     configuracion: 'Configuración',
@@ -360,6 +384,7 @@ export const panelEs = {
     subMas: 'Todo lo que no cabe en la barra de abajo, en un solo lugar.',
   },
   saltarContenido: 'Saltar al contenido',
+  /** Mensaje 86: botón para regresar a la pantalla anterior, con su nombre cuando se conoce. */
   navegacion: 'Navegación principal',
   editarPerfil: 'Editar mi perfil',
   miPerfil: (nombre: string) => `Mi perfil: ${nombre}`,
@@ -369,13 +394,16 @@ export const panelEs = {
   notificacionesSinLeer: (n: number) => `Notificaciones: ${n} sin leer`,
   sinLeer: (n: number) => `${n} sin leer`,
   modoOscuro: 'Modo oscuro',
-  modoDemo: 'MODO DEMO',
-  franjaDemo: (escuela: string) => `DEMO · ${escuela} · Datos ficticios, no son de personas reales`,
-  /** Mensaje 53: interruptor «Campus virtual» de la demo (nombres oficiales de NOMBRE_PRODUCTO). */
+  /** Mensajes 53 y 89: tarjeta «Campus virtual» de la demo en «Más»/«Configuración» y «Mi perfil». */
   campusDemo: {
-    etiqueta: (prendido: boolean) => `Campus virtual: ${prendido ? 'activado' : 'desactivado'}`,
-    explica: `Cambia la demo entre «${NOMBRE_PRODUCTO.base}» y «${NOMBRE_PRODUCTO.ambos}».`,
+    nombre: 'Campus virtual',
+    explica: 'Cursos y tareas de muestra',
     abrir: 'Abrir el campus',
+  },
+  /** Mensaje 99: interruptor de «Configuración»; solo se muestra si el servidor tiene la IA configurada. */
+  ia: {
+    nombre: 'IA del campus',
+    explica: 'Propone borradores a tus docentes, que los revisan y aprueban',
   },
   salir: 'Salir',
   salirDemo: 'Salir de la cuenta demo',
@@ -383,12 +411,19 @@ export const panelEs = {
   /** Pie en el celular. */
   pieDemo: 'Datos de ejemplo (DEMO). ',
   /** Pie en escritorio. */
-  pieEdugrid: 'EDUGRID · Administra tu Escuela',
+  pieEdugrid: 'EDUGRID · Administra tu escuela',
+  /** Mensaje 62: el logo lleva al inicio. */
+  irAlInicio: 'Ir al inicio',
+  /** Mensaje 62: en la demo, /privacidad es un aviso de ejemplo. */
+  avisoEjemplo: 'Aviso de ejemplo (demo)',
   pieDemoLargo: ' · Datos de ejemplo (DEMO), no corresponden a personas reales.',
   /** Rol de la dirección cuando no tiene puesto ni rol del personal (los puestos y roles son datos de la escuela). */
   rolDireccion: 'Dirección / Administración',
   comunes: {
     cargando: 'Cargando…',
+    // Mensaje 72: una pantalla que no se pudo descargar (sin conexión o versión nueva publicada).
+    pantallaNoCargo: 'No pudimos abrir esta pantalla. Revisa tu conexión y vuelve a cargar.',
+    volverCargar: 'Volver a cargar',
     algoSalioMal: 'Algo salió mal',
     ver: 'Ver',
     verLista: 'Ver lista',
@@ -437,12 +472,7 @@ export const panelEn: typeof panelEs = {
       calificaciones: { label: 'Grades', description: 'Grade students' },
       mensajes: { label: 'Messages', description: 'Read the chat' },
     },
-    familia: {
-      hijos: { label: 'My children', description: 'See their information' },
-      qr: { label: 'QR ID card', description: 'School access' },
-      chat: { label: 'Chat', description: 'Contact teachers' },
-      pagos: { label: 'Payments', description: 'See what’s due' },
-    },
+    familia: { hijos: 'My children' },
     alumno: {
       horario: 'My schedule',
       tareas: 'My homework',
@@ -459,7 +489,6 @@ export const panelEn: typeof panelEs = {
     sinPromedio: 'No grades yet',
     credencial: 'School ID card',
     mostrarQr: 'Show my QR',
-    pendiente: (monto) => `Due: ${monto}`,
     alCorriente: 'Up to date',
     pagosTitulo: 'My payments',
     saldo: (monto) => `Balance due: ${monto}`,
@@ -469,10 +498,27 @@ export const panelEn: typeof panelEs = {
     hijo: {
       proxima: 'Next activity',
       sinProximas: 'No upcoming activities',
-      infoAcademica: 'Academic information',
+      infoAcademica: 'View academic information',
       asistenciaHoy: 'Today’s attendance',
+      de: (nombre) => `for ${nombre}`,
+      entrada: (hora) => `Arrival recorded · ${hora}`,
+      salida: (hora) => `Departure · ${hora}`,
+      sinEntrada: 'No arrival recorded yet',
       estados: { presente: 'Present', retardo: 'Late', falta: 'Absent', justificada: 'Excused', sinRegistro: 'Not recorded' },
     },
+  },
+  sencillo: {
+    nombre: 'Simple mode',
+    explica: 'Fewer buttons, just the essentials',
+    salir: 'Exit simple mode',
+    activado: 'Simple mode on',
+    desactivado: 'Simple mode off',
+    verTodo: 'See all',
+    verMenos: 'See less',
+    hola: (nombre) => `Hello, ${nombre}`,
+    esencial: 'The essentials',
+    botones: { alumnado: 'Students', pagos: 'Payments', avisos: 'Announcements', grupos: 'Groups', misGrupos: 'My groups', asistencia: 'Attendance', tareas: 'Homework', calificaciones: 'Grades', misTareas: 'My homework', misClases: 'My classes', credencialQr: 'QR ID card', miCredencialQr: 'My QR ID card', escanearQr: 'Scan QR' },
+    sinGrupos: 'You don’t have any groups yet.',
   },
   hub: {
     configuracion: 'Settings',
@@ -493,22 +539,28 @@ export const panelEn: typeof panelEs = {
   notificacionesSinLeer: (n) => `Notifications: ${n} unread`,
   sinLeer: (n) => `${n} unread`,
   modoOscuro: 'Dark mode',
-  modoDemo: 'DEMO MODE',
-  franjaDemo: (escuela) => `DEMO · ${escuela} · Fictitious data, not real people`,
   campusDemo: {
-    etiqueta: (prendido) => `Virtual campus: ${prendido ? 'on' : 'off'}`,
-    explica: 'Switches the demo between “School management” and “School management + virtual campus”.',
+    nombre: 'Virtual campus',
+    explica: 'Sample courses and homework',
     abrir: 'Open the campus',
+  },
+  ia: {
+    nombre: 'Campus AI',
+    explica: 'Suggests drafts to your teachers, who review and approve them',
   },
   salir: 'Sign out',
   salirDemo: 'Leave the demo account',
   cerrarSesion: 'Sign out',
   pieDemo: 'Sample data (DEMO). ',
-  pieEdugrid: 'EDUGRID · Run your School',
+  pieEdugrid: 'EDUGRID · Run your school',
+  irAlInicio: 'Go to the home page',
+  avisoEjemplo: 'Sample notice (demo)',
   pieDemoLargo: ' · Sample data (DEMO), not real people.',
   rolDireccion: 'School administration',
   comunes: {
     cargando: 'Loading…',
+    pantallaNoCargo: 'We couldn’t open this screen. Check your connection and reload.',
+    volverCargar: 'Reload',
     algoSalioMal: 'Something went wrong',
     ver: 'View',
     verLista: 'View list',

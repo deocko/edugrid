@@ -25,6 +25,12 @@ export const contratacionEs = {
   lineaGestion: 'Gestión escolar',
   lineaCampus: 'Campus virtual ($3.50 por alumno al mes)',
   campusPrecio: '$3.50 por alumno al mes, IVA incluido',
+  /** Mensaje 62: precio de cada opción en el paso 1 del registro, sin engaño (la gestión baja con más alumnos; el campus se suma). */
+  registroPrecio: {
+    base: 'Desde $19.90 por alumno al mes, baja según el número de alumnos. IVA incluido.',
+    ambos: 'Precio de gestión + $3.50 por alumno al mes. IVA incluido.',
+    campus: '$3.50 por alumno al mes. IVA incluido.',
+  },
   campusAnual: 'En el plan anual el campus se cobra por 12 meses: el descuento del anual es de la gestión escolar.',
   campusMensualDetalle: (alumnos: number, total: number) => `Campus virtual: ${alumnos} × $3.50 = ${dinero(total)} al mes, IVA incluido.`,
   soloAdmin: 'Solo la administradora de la escuela puede contratar o renovar EDUGRID.',
@@ -194,6 +200,11 @@ export const contratacionEn: TextosContratacion = {
   lineaGestion: 'School management',
   lineaCampus: 'Virtual campus ($3.50 per student per month)',
   campusPrecio: '$3.50 per student per month, VAT included',
+  registroPrecio: {
+    base: 'From $19.90 per student per month, lower as the number of students grows. VAT included.',
+    ambos: 'Management price + $3.50 per student per month. VAT included.',
+    campus: '$3.50 per student per month. VAT included.',
+  },
   campusAnual: 'On the annual plan the campus is charged for 12 months: the annual discount applies to school management.',
   campusMensualDetalle: (alumnos, total) => `Virtual campus: ${alumnos} × $3.50 = ${usd(total)} per month, VAT included.`,
   soloAdmin: "Only the school's administrator can subscribe to or renew EDUGRID.",

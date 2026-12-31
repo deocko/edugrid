@@ -21,7 +21,7 @@ export function Permissions() {
   const roles = db.staffRoles
   return (
     <>
-      <PageHeader title="Roles y permisos" subtitle="Quién puede ver qué dentro de EDUGRID: los 4 perfiles fijos y los roles de tu personal." />
+      <PageHeader title="Roles y permisos" subtitle="Quién ve qué: los 4 perfiles y los roles de tu personal." />
       <div className="mb-6">
         <RolesPersonal />
       </div>
@@ -33,7 +33,7 @@ export function Permissions() {
       </div>
       <ul className="space-y-3 sm:hidden" aria-label="Matriz de permisos">
         {PERMISSION_MATRIX.map((row) => (
-          <li key={row.area} className="card-tint rounded-2xl border p-4 shadow-sm">
+          <li key={row.area} className="card-tint sombra-tarjeta rounded-[1.75rem] border p-4">
             <p className="font-semibold text-heading">{row.area}</p>
             <p className="text-xs text-muted">{row.description}</p>
             <dl className="mt-3 grid grid-cols-2 gap-2">

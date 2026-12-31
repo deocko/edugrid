@@ -8,7 +8,7 @@ import { useApp } from '../../state/context'
 export function CheckinPlaces() {
   return (
     <>
-      <PageHeader title="Entradas con QR" subtitle="Configura dónde se leen las credenciales al entrar y salir de la escuela." actions={<LinkButton to="/admin/entradas" icon="qr">Ir a escanear</LinkButton>} />
+      <PageHeader title="Entradas con QR" subtitle="Dónde se leen las credenciales al entrar y salir." actions={<LinkButton to="/admin/entradas" icon="qr">Ir a escanear</LinkButton>} />
       <div className="space-y-4">
         <PlacesCatalog />
         <Card title="Cómo se usa">
@@ -45,7 +45,7 @@ function PlacesCatalog() {
         {places.map((p) => (
           <li key={p} className="flex items-center justify-between gap-2 py-2">
             <span className="flex items-center gap-2 font-semibold text-heading">
-              <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+              <span aria-hidden="true" className="size-2 rounded-full bg-trazo" />
               {p}
             </span>
             <Button

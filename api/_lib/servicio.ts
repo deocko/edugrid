@@ -49,11 +49,11 @@ export const aislamiento = (db: Ejecutor): 'rls' | 'filtro' => (conRol.get(db) ?
  * Todas las consultas reciben la escuela (`school_id`) como primer parámetro y
  * filtran por ella: así una escuela nunca lee ni cambia datos de otra.
  */
-export function insertarFilas(escuela: string, tabla: TableName, filas: unknown[]): Consulta {
+export function insertarFilas(escuela: string, tabla: TableName, filas: unknown[], soloAgrega = false): Consulta {
   return {
     text: `insert into ${tablaSql(tabla)} (school_id, id, data)
 select $1, f->>'id', f from jsonb_array_elements($2::jsonb) with ordinality as e(f, n) order by n
-on conflict (school_id, id) do update set data = excluded.data, actualizado = now()`,
+on conflict (school_id, id) do ${soloAgrega ? 'nothing' : 'update set data = excluded.data, actualizado = now()'}`,
     params: [escuela, json(filas)],
   }
 }
@@ -101,8 +101,15 @@ export function prepararBase(db: Ejecutor, escuela: string, semilla: () => Datab
   if (!listo) {
     listo = (async () => {
       await asegurarEsquema(db)
-      const existe = await una(db, escuela, { text: 'select 1 from "escuelas" where school_id = $1', params: [escuela] })
+      const existe = await una(db, escuela, {
+        text: `select (data->'school'->>'demo') = 'true' as demo, coalesce((data->>'seedVersion')::int, 0) as version from "escuelas" where school_id = $1`,
+        params: [escuela],
+      })
       if (existe.length === 0 && cargarDemo) await cargarSemilla(db, escuela, semilla())
+      // Mensaje 72: el Colegio Demo (solo lectura desde el Mensaje 62) se pone al día solo cuando la semilla trae una
+      // versión nueva (p. ej. la universidad del Mensaje 71). Únicamente escuelas marcadas DEMO: una escuela real
+      // (school.demo = false) nunca se toca, aunque su seedVersion sea menor.
+      else if (cargarDemo && existe[0]?.demo === true && Number(existe[0].version) < semilla().meta.seedVersion) await cargarSemilla(db, escuela, semilla())
     })().catch((e: unknown) => {
       listas.delete(escuela)
       throw e
@@ -182,7 +189,7 @@ function consultasDe(escuela: string, o: Cambio): Consulta[] {
   switch (o.op) {
     case 'insert':
     case 'upsert':
-      return o.filas.length ? [insertarFilas(escuela, o.tabla, o.filas)] : []
+      return o.filas.length ? [insertarFilas(escuela, o.tabla, o.filas, o.tabla === 'audit')] : []
     case 'update':
       return [
         {

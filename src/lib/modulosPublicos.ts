@@ -34,7 +34,7 @@ export const capturaFuncion = (modulo: ModuloPublico, slug: string) => `funcione
 export const rutaFuncion = (modulo: ModuloPublico, slug: string) => `/modulo/${modulo}/${slug}`
 export const rutaModulo = (id: ModuloPublico) => `/modulo/${id}`
 
-/** Clases de los botones grandes de acción del inicio («Explorar Plataforma», «Acceder a Demostración»). */
+/** Clases de los botones grandes de acción del inicio («Prueba 30 días gratis», «Acceder a la demostración»). */
 export const BOTON_PUBLICO = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-bold no-underline shadow-lg transition active:scale-[0.98]'
 
 /**

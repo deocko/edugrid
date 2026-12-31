@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Button, Field, LinkButton, Notice } from '../components/ui'
-import { cuentaApi, hayServidor } from '../data/cuenta'
+import { cuentaApi, despertarServidor, hayServidor } from '../data/cuenta'
 import { ROL_DE_PERFIL, type SesionPublica } from '../data/cuentaTipos'
 import { HOME_BY_ROLE } from '../lib/permissions'
 import { EMAIL_RE } from '../lib/profile'
 import { useEscuelaDeDireccion } from '../lib/direccion'
 import { useIdioma } from '../lib/idioma'
+import { useTituloPagina } from '../lib/titulo'
 import { useStore } from '../state/context'
 import { AuthLayout, CampoIcono, PasswordInput } from './cuenta/AuthLayout'
 import { ElegirPerfil } from './cuenta/ElegirPerfil'
@@ -18,7 +19,9 @@ export function Login() {
   const { entrarConCuenta, actualizarCuenta } = useStore()
   const { t } = useIdioma()
   const L = t.login
+  useTituloPagina(t.inicio.iniciarSesion)
   const navigate = useNavigate()
+  useEffect(despertarServidor, [])
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [ver, setVer] = useState(false)
@@ -178,7 +181,7 @@ export function Login() {
       </LinkButton>
       <p className="mt-4 text-center text-sm text-muted">
         {servidor ? L.prueba30 : ''}{L.verDemoAyuda}{' '}
-        <Link to="/privacidad" className="font-semibold text-link underline">{L.privacidad}</Link>
+        <Link to="/aviso-privacidad" className="font-semibold text-link underline" data-aviso-login>{L.privacidad}</Link>
       </p>
     </AuthLayout>
   )

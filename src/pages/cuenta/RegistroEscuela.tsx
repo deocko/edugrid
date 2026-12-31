@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AceptarTerminos } from '../../components/AceptarTerminos'
 import { BotonCopiar } from '../../components/BotonCopiar'
 import { CampoSubdominio } from '../../components/CampoSubdominio'
@@ -32,7 +32,7 @@ function Avance({ paso, R }: { paso: number; R: Textos['registro'] }) {
     <ol className="mb-5 grid grid-cols-4 gap-2" aria-label={R.avance}>
       {R.pasos.map((p, i) => (
         <li key={p} className="min-w-0" aria-current={i === paso ? 'step' : undefined}>
-          <span className={`block h-1.5 rounded-full ${i <= paso ? 'bg-primary' : 'bg-line'}`} />
+          <span className={`block h-1.5 rounded-full ${i <= paso ? 'bg-trazo' : 'bg-line'}`} />
           <span className={`mt-1 block truncate text-xs ${i === paso ? 'font-bold text-heading' : 'text-muted'}`}>
             {i + 1}
             {/* En el celular solo el paso actual lleva nombre, para que no se corte. */}
@@ -145,8 +145,9 @@ export function RegistroEscuela() {
         const db = await repo.snapshot()
         const revisadas = revisar(db, tipo, lectura)
         const plan = planear(db, tipo, revisadas, { demo: false })
-        await plan.aplicar(repo)
-        await repo.confirmar()
+        // Mensaje 68: en UNA transacción del servidor, con su renglón de bitácora (todo o nada).
+        const reales = revisadas.filter((f) => !f.ejemplo)
+        if (plan.cambios.length) await cuentaApi.importar(sesion.token, { tipo, cambios: plan.cambios, filasArchivo: reales.length, filasRechazadas: reales.filter((f) => f.errores.length).length })
         reporte = { importadas: plan.importadas, gruposNuevos: [...new Set(revisadas.filter((f) => !f.ejemplo && !f.errores.length && f.grupoNuevo).map((f) => f.grupoNuevo!))], rechazadas: revisadas.filter((f) => !f.ejemplo && f.errores.length), sinCorreo: plan.sinCorreo, invitaciones: [] }
         try {
           reporte.invitaciones = await enviarInvitaciones(sesion.token, plan.invitaciones)
@@ -211,11 +212,11 @@ export function RegistroEscuela() {
               <legend className="mb-1 text-sm font-semibold text-heading">{C.productoTitulo}</legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {PRODUCTOS.map((p) => (
-                  <label key={p} className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border p-3 ${producto === p ? 'border-primary bg-info-bg' : 'border-line'}`}>
-                    <input type="radio" name="producto" className="mt-1 size-5 accent-[var(--c-primary)]" checked={producto === p} onChange={() => setProducto(p)} data-producto={p} />
+                  <label key={p} className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border p-3 ${producto === p ? 'border-trazo bg-info-bg' : 'border-line'}`}>
+                    <input type="radio" name="producto" className="mt-1 size-5 accent-trazo" checked={producto === p} onChange={() => setProducto(p)} data-producto={p} />
                     <span className="grid">
                       <span className="font-semibold text-heading">{C.productos[p].nombre}</span>
-                      <span className="text-xs text-muted">{p === 'base' ? C.productos.base.detalle.split('. ')[0] + '.' : C.campusPrecio}</span>
+                      <span className="text-xs text-muted" data-registro-precio={p}>{C.registroPrecio[p]}</span>
                     </span>
                   </label>
                 ))}
@@ -230,7 +231,7 @@ export function RegistroEscuela() {
                   <label key={l} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
                     <input
                       type="checkbox"
-                      className="size-5 accent-[var(--c-primary)]"
+                      className="size-5 accent-trazo"
                       checked={escuela.niveles.includes(l)}
                       onChange={(e) => setEscuela({ ...escuela, niveles: e.target.checked ? [...escuela.niveles, l] : escuela.niveles.filter((x) => x !== l) })}
                     />
@@ -261,7 +262,7 @@ export function RegistroEscuela() {
               <div className="flex flex-wrap gap-2">
                 {TIPOS.map((ti) => (
                   <label key={ti} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
-                    <input type="radio" name="tipo" className="size-5 accent-[var(--c-primary)]" checked={tipo === ti} onChange={() => { setTipo(ti); setLectura(null) }} />
+                    <input type="radio" name="tipo" className="size-5 accent-trazo" checked={tipo === ti} onChange={() => { setTipo(ti); setLectura(null) }} />
                     {R.tipos[ti][1][0]!.toUpperCase() + R.tipos[ti][1].slice(1)}
                   </label>
                 ))}
@@ -298,6 +299,8 @@ export function RegistroEscuela() {
           <section className="grid gap-3 rounded-xl border border-line p-4" aria-labelledby="registro-plan" data-registro-plan>
             <h3 id="registro-plan" className="font-bold text-heading">{C.registroPlanTitulo}</h3>
             <p className="text-sm text-muted">{C.registroPlanAyuda}</p>
+            {/* Mensaje 71: los precios completos, en otra pestaña para no perder lo que ya se escribió. */}
+            <Link to="/precios" target="_blank" rel="noopener" className="inline-flex min-h-11 w-fit items-center font-semibold text-link underline" data-registro-precios>{t.precios.enlaceRegistro}</Link>
             <div className="flex flex-wrap items-end gap-4">
               <Field label={C.alumnosEstimados}>
                 {(id) => <Input id={id} type="number" inputMode="numeric" min={1} max={100000} value={estimados || (tipo === 'alumnos' && validas ? String(validas) : '')} onChange={(e) => setEstimados(e.target.value)} className="max-w-40" data-registro-alumnos />}
@@ -306,7 +309,7 @@ export function RegistroEscuela() {
                 <legend className="mb-1 text-sm font-semibold text-heading">{C.frecuencia}</legend>
                 {(['mensual', 'anual'] as const).map((f) => (
                   <label key={f} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
-                    <input type="radio" name="frecuencia" className="size-5 accent-[var(--c-primary)]" checked={frecuencia === f} onChange={() => setFrecuencia(f)} data-registro-frecuencia={f} />
+                    <input type="radio" name="frecuencia" className="size-5 accent-trazo" checked={frecuencia === f} onChange={() => setFrecuencia(f)} data-registro-frecuencia={f} />
                     {f === 'mensual' ? C.mensual : C.anual}
                   </label>
                 ))}

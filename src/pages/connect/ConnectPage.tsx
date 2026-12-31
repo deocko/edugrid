@@ -1,64 +1,41 @@
 import { useState, type FormEvent } from 'react'
+import { Navigate, useSearchParams } from 'react-router'
+import { TituloEnlace } from '../../components/FilaEnlace'
+import { rutaAviso } from '../../lib/destinos'
+import { useEstadoPantalla } from '../../lib/regreso'
+import { IconoCaja } from '../../components/Icon'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Tabs, Switch, Textarea } from '../../components/ui'
-import type { Announcement, AppNotification, Audience, Database, Level } from '../../data/types'
+import type { Announcement, AppNotification, Audience, Level } from '../../data/types'
 import { formatDateTime, nowISO, uid, plural } from '../../lib/format'
 import { espejarEnPush } from '../../lib/push'
-import { LEVEL_LABEL, audienceLabel, groupLabel, familiesOf, levelOfGroup, schoolLevels, teacherGroupIds, type Family, userKey, visibleAnnouncements } from '../../lib/scope'
+import { LEVEL_LABEL, audienceLabel, groupLabel, schoolLevels, teacherGroupIds, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { Acuses } from './Acuses'
+import { familiesRead, recipientsOf, useAcuse } from './acuse'
 
 type View = 'aviso' | 'mensaje'
 
-/**
- * Familias que deben recibir un aviso, según su audiencia. Una familia es un hogar: los hermanos
- * comparten tutores, así que se cuentan una sola vez (no por tutor ni por alumno).
- */
-const recipientsOf = (db: Database, a: Announcement) => {
-  const students = db.students.filter((s) => {
-    if (s.status !== 'activo') return false
-    if (a.audience.type === 'escuela') return true
-    if (a.audience.type === 'grupo') return s.groupId === a.audience.groupId
-    const lvl = levelOfGroup(db, s.groupId)
-    return lvl === a.audience.level || (a.audience.level === 'kinder' && lvl === 'maternal')
-  })
-  return familiesOf(db, students)
-}
-
-/** Familias que ya leyeron: basta con que uno de sus tutores lo haya marcado. */
-const familiesRead = (db: Database, a: Announcement, families: Family[]) => {
-  const keys = new Set(db.receipts.filter((r) => r.announcementId === a.id && r.userKey.startsWith('familia:')).map((r) => r.userKey.slice(8)))
-  return families.filter((f) => f.guardians.some((g) => keys.has(g.id)))
-}
-
 export function ConnectPage() {
-  const { db, session, act } = useApp()
+  const { db, session } = useApp()
   const canWrite = session.role === 'admin' || session.role === 'docente'
-  const [view, setView] = useState<View>(session.role === 'docente' ? 'mensaje' : 'aviso')
+  const [view, setView] = useEstadoPantalla<View>('tipo', session.role === 'docente' ? 'mensaje' : 'aviso')
   const [composer, setComposer] = useState(false)
   const [detail, setDetail] = useState<Announcement | null>(null)
   const all = visibleAnnouncements(db, session)
   const list = all.filter((a) => a.kind === view)
-  const me = userKey(session)
-  const isRead = (a: Announcement) => db.receipts.some((r) => r.announcementId === a.id && r.userKey === me)
+  const { isRead, acknowledge } = useAcuse()
+  const [params] = useSearchParams()
 
-  const acknowledge = async (a: Announcement) => {
-    if (isRead(a)) return
-    const now = nowISO()
-    // Las notificaciones de la campana sobre este aviso también se dan por leídas, para que los contadores bajen al momento.
-    const related = db.notifications.filter((n) => n.userKey === me && !n.readAt && n.kind === 'aviso' && n.link.includes(a.id))
-    await act(
-      async (repo) => {
-        await repo.insert('receipts', [{ id: uid('rr'), announcementId: a.id, userKey: me, userName: session.name, readAt: now }])
-        for (const n of related) await repo.update('notifications', n.id, { readAt: now })
-      },
-      { action: 'Confirmó lectura', detail: a.title, kind: 'acceso' },
-    )
-  }
+  // Las notificaciones anteriores enlazan a la lista con el aviso: se abre ese aviso.
+  const pedido = params.get('aviso')
+  if (pedido) return <Navigate to={rutaAviso(pedido)} replace />
 
   return (
     <>
       <PageHeader
         title={session.role === 'docente' ? 'Mensajes y avisos' : 'Avisos'}
-        subtitle="Comunicación de la escuela con las familias, con confirmación de lectura."
+        corto="Avisos"
+        subtitle="De la escuela a las familias, con confirmación de lectura."
         actions={canWrite ? <Button icon="enviar" onClick={() => setComposer(true)}>{session.role === 'admin' ? 'Publicar aviso' : 'Enviar mensaje al grupo'}</Button> : undefined}
       />
       <Tabs
@@ -86,7 +63,7 @@ export function ConnectPage() {
               : 'Aquí aparecerán los mensajes de sus maestras y maestros para el grupo de tu hija o hijo.'}
         </EmptyState>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid grid-cols-1 gap-3 ancho:grid-cols-2">
           {list.map((a) => {
             const read = isRead(a)
             const recipients = recipientsOf(db, a)
@@ -94,19 +71,21 @@ export function ConnectPage() {
             const author = canWrite && (session.role === 'admin' || a.authorId === session.personId)
             return (
               <li key={a.id}>
-                <Card as="article" className={!read && !canWrite ? 'border-l-4 border-l-primary' : ''}>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h2 className="text-lg font-bold text-heading">{a.title}</h2>
-                      <p className="text-xs text-muted">{a.authorName} · {formatDateTime(a.createdAt)} · {audienceLabel(db, a.audience)}</p>
+                <Card as="article" className={`tarjeta-tocable h-full ${!read && !canWrite ? 'border-l-4 border-l-primary' : ''}`}>
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                    <IconoCaja name={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} size={30} medida="size-12" />
+                    <div className="min-w-0 flex-1 basis-40">
+                      <h2 className="text-lg font-bold text-heading"><TituloEnlace to={rutaAviso(a.id)}>{a.title}</TituloEnlace></h2>
+                      <p className="text-xs text-muted" data-extra="">{a.authorName} · {formatDateTime(a.createdAt)} · {audienceLabel(db, a.audience)}</p>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {!canWrite && (read ? <Badge tone="exito">Leído</Badge> : <Badge tone="info">Nuevo</Badge>)}
                       {a.requiresAck && <Badge tone="aviso">Requiere confirmación</Badge>}
                     </div>
                   </div>
-                  <p className="mt-2 whitespace-pre-line">{a.body}</p>
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <p className="mt-2 whitespace-pre-line" data-extra="">{a.body}</p>
+                  {/* Mensaje 88: en modo sencillo la tarjeta abre el aviso completo, y ahí se confirma o se ven los acuses. */}
+                  <div data-extra="" className="mt-3 flex flex-wrap items-center gap-3">
                     {!canWrite && !read && (
                       <Button variant={a.requiresAck ? 'primario' : 'secundario'} icon="check" onClick={() => void acknowledge(a)}>
                         {a.requiresAck ? 'Enterado, confirmo lectura' : 'Marcar como leído'}
@@ -128,35 +107,8 @@ export function ConnectPage() {
       <Modal open={composer} onClose={() => setComposer(false)} title={session.role === 'admin' ? 'Publicar aviso' : 'Mensaje al grupo'}>
         <Composer onDone={(k) => { setComposer(false); setView(k) }} />
       </Modal>
-      <Modal open={!!detail} onClose={() => setDetail(null)} title="Acuses de lectura">
-        {detail && <Receipts a={detail} />}
-      </Modal>
+      <Acuses aviso={detail} onClose={() => setDetail(null)} />
     </>
-  )
-}
-
-function Receipts({ a }: { a: Announcement }) {
-  const { db } = useApp()
-  const families = recipientsOf(db, a)
-  const read = familiesRead(db, a, families)
-  const pending = families.filter((f) => !read.includes(f))
-  const readAt = (f: Family) => db.receipts.filter((r) => r.announcementId === a.id && f.guardians.some((g) => r.userKey === `familia:${g.id}`)).map((r) => r.readAt).sort()[0]
-  const names = (f: Family) => f.guardians.map((g) => `${g.firstName} ${g.lastName}`).join(' y ')
-  return (
-    <div className="space-y-4 text-sm">
-      <p className="font-semibold text-heading">{a.title}</p>
-      <div>
-        <h3 className="mb-1 font-bold text-success">Confirmaron ({plural(read.length, 'familia', 'familias')})</h3>
-        {read.length === 0 ? <p className="text-muted">Ninguna familia lo ha leído todavía.</p> : (
-          <ul className="space-y-1">{read.map((f) => <li key={f.key} className="flex justify-between gap-2"><span>{names(f)}</span><span className="text-muted">{formatDateTime(readAt(f) ?? '')}</span></li>)}</ul>
-        )}
-      </div>
-      <div>
-        <h3 className="mb-1 font-bold text-warning">Pendientes ({plural(pending.length, 'familia', 'familias')})</h3>
-        <ul className="space-y-1">{pending.slice(0, 40).map((f) => <li key={f.key}>{names(f)}</li>)}</ul>
-        {pending.length > 40 && <p className="text-muted">y {pending.length - 40} más</p>}
-      </div>
-    </div>
   )
 }
 

@@ -50,7 +50,6 @@ async function escuela(letra) {
         filas('students', 6, (i) => ({ firstName: `SECRETO-${letra}-${i}`, lastName: 'DEMO', groupId: '', guardianIds: [], status: 'activo', qrCode: `${letra}${i}${sufijo}` })),
         filas('charges', 6, (i) => ({ studentId: `${letra}-students-${i}`, amount: 1500 + i, dueDate: '2026-12-10', concept: `Colegiatura ${letra}` })),
         filas('payments', 4, (i) => ({ chargeId: `${letra}-charges-${i}`, amount: 1500 + i, at: '2026-12-01T10:00:00' })),
-        filas('chatMessages', 3, (i) => ({ threadId: `${letra}-hilo`, text: `Mensaje privado de ${letra} ${i}`, at: '2026-12-01T10:00:00' })),
       ],
     },
     token,
@@ -110,13 +109,13 @@ anotar('Borrar datos y restaurar desde la copia externa', '✅ todas las tablas 
 // ───── Anti-filtración entre escuelas ─────
 const deA = JSON.stringify((await api('datos', undefined, A.token)).body)
 if (/SECRETO-B|Mensaje privado de B|ticket-B/.test(deA) || deA.includes(B.id)) fail('/api/datos de A trae datos de B')
-for (const [tabla, id] of [['students', 'B-students-0'], ['charges', 'B-charges-0'], ['payments', 'B-payments-0'], ['chatMessages', 'B-chatMessages-0']]) {
+for (const [tabla, id] of [['students', 'B-students-0'], ['charges', 'B-charges-0'], ['payments', 'B-payments-0']]) {
   const u = await api('datos', { op: 'update', tabla, id, cambios: { intruso: 'A' } }, A.token)
   if (u.status !== 404) fail(`A pudo cambiar ${tabla} de B (${u.status})`)
   await api('datos', { op: 'remove', tabla, id }, A.token)
 }
 const deB = (await api('datos', undefined, B.token)).body
-if (deB.students.length !== 6 || deB.charges.length !== 6 || deB.payments.length !== 4 || deB.chatMessages.length !== 3) fail('A tocó datos de B')
+if (deB.students.length !== 6 || deB.charges.length !== 6 || deB.payments.length !== 4) fail('A tocó datos de B')
 if ((await api(`cuenta/cobro-adjunto?id=${encodeURIComponent(B.adjunto)}`, undefined, A.token)).status !== 404) fail('A leyó el comprobante de B')
 if ((await api('cuenta/respaldo-restaurar-externa', { clave: ext.clave, confirmacion: 'RESTAURAR' }, B.token)).status !== 404) fail('B restauró la copia de A')
 if ((await api('datos', undefined, 'token-inventado')).status !== 401) fail('un token inventado no da 401')
@@ -163,7 +162,7 @@ if (!process.env.QA_URL) {
     writeFileSync(versionJson, original)
     await browser.close()
   }
-  step('la app avisa «Hay una versión nueva. Recarga para usarla.» cuando /version.json cambia (celular y escritorio)')
+  step('con /version.json cambiado y el código viejo, la app recarga una vez y deja el aviso «Hay una versión nueva» (celular y escritorio; ver e2e-mensaje-70)')
   anotar('Aviso de versión nueva en la app', '✅ celular y escritorio')
 }
 

@@ -30,7 +30,8 @@ ok(ico.readUInt16LE(2) === 1 && ico.readUInt16LE(4) >= 3, `favicon.ico trae ${ic
 for (const lado of [48, 96]) {
   const f = medidas(new URL(`icons/favicon-${lado}.png`, dist))
   ok(f.ancho === lado && f.alto === lado, `icons/favicon-${lado}.png mide ${f.ancho}×${f.alto}`)
-  ok(new RegExp(`sizes="${lado}x${lado}" href="/(edugrid/)?icons/favicon-${lado}.png"`).test(html), `<link rel="icon"> de ${lado} px`)
+  // Mensaje 75: el <link> apunta a la copia en la raíz del dominio (/favicon-48x48.png), del mismo símbolo.
+  ok(new RegExp(`sizes="${lado}x${lado}" href="/(edugrid/)?favicon-${lado}x${lado}.png"`).test(html), `<link rel="icon"> de ${lado} px`)
 }
 ok(/<link rel="icon" href="\/(edugrid\/)?favicon.ico"/.test(html), '<link rel="icon"> a /favicon.ico')
 

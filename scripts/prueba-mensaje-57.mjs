@@ -60,7 +60,7 @@ ok(org.slogan === 'La gestión escolar, en un solo lugar.', 'el lema no cambió'
 
 // 4. Pregunta 2: visible = FAQPage = texto pedido.
 const ini = html.indexOf('data-inicio-preguntas')
-const seccion = html.slice(ini, html.indexOf('</section>', ini))
+const seccion = html.slice(ini, html.indexOf('data-inicio-contacto', ini)) // Mensaje 64: sin la tarjeta de contacto
 const visibles = [...seccion.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>\s*<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => [texto(m[1]), texto(m[2])])
 ok(visibles[1]?.[0] === PREGUNTA_2, `visible 2: ${PREGUNTA_2}`)
 ok(visibles[1]?.[1] === RESPUESTA_2, '  respuesta 2 visible con el texto exacto del Mensaje 57')

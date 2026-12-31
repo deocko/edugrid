@@ -5,11 +5,15 @@ import { studentName } from '../lib/scope'
 import { useApp } from '../state/context'
 import { Button } from './ui'
 
-/** Descarga la boleta en PDF. Solo se muestra en pantallas que ya validaron el acceso al alumno. */
-export function ReportCardButton({ studentId }: { studentId: string }) {
+/**
+ * Descarga la boleta en PDF. Solo se muestra en pantallas que ya validaron el acceso al alumno. `alFallar`: en la tarjeta
+ * principal (altura fija, Mensaje 100) el aviso lo muestra la pantalla, no el botón.
+ */
+export function ReportCardButton({ studentId, alFallar }: { studentId: string; alFallar?: (motivo: string) => void }) {
   const { db, log } = useApp()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setAviso] = useState('')
+  const setError = alFallar ?? setAviso
   const student = db.students.find((s) => s.id === studentId)
   // En una vista previa incrustada, se pide de antemano el permiso de guardar archivos para que el clic responda rápido.
   useEffect(() => {
@@ -30,11 +34,15 @@ export function ReportCardButton({ studentId }: { studentId: string }) {
       setBusy(false)
     }
   }
+  const boton = (
+    <Button variant="secundario" icon="descargar" disabled={busy} onClick={() => void run()}>
+      {busy ? 'Generando…' : 'Descargar boleta (PDF)'}
+    </Button>
+  )
+  if (alFallar) return boton
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-2">
-      <Button variant="secundario" icon="descargar" disabled={busy} onClick={() => void run()}>
-        {busy ? 'Generando…' : 'Descargar boleta (PDF)'}
-      </Button>
+      {boton}
       {error && (
         <span role="status" className="block w-full rounded-lg bg-info-bg px-3 py-2 text-sm text-info">
           {error}
