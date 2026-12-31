@@ -32,6 +32,9 @@ export const TOPES_GENERALES: TopesGenerales = { sesion: 300, anonimo: 1500, ip:
 
 /** Topes reforzados: cuántos y en cuánto tiempo. */
 export const TOPES = {
+  /** Datos dejados en el chat de ayuda (Mensaje 113): desde una misma IP y en todo el sitio. */
+  contactoIp: { tope: 10, ventana: 60 * MIN },
+  contactoSitio: { tope: 300, ventana: 24 * 60 * MIN },
   /** Contraseñas incorrectas de un mismo correo desde una misma IP. */
   iniciarCorreoIp: { tope: 10, ventana: 15 * MIN },
   /** Contraseñas incorrectas de un mismo correo desde cualquier lugar (ataque repartido). */
@@ -48,9 +51,6 @@ export const TOPES = {
   ligaIp: { tope: 300, ventana: 15 * MIN },
   /** Códigos incorrectos del segundo factor (además del bloqueo que ya tiene el panel). */
   factor: { tope: 10, ventana: 15 * MIN },
-  /** Datos dejados en el chat de ayuda (Mensaje 113): desde una misma IP y en todo el sitio. */
-  contactoIp: { tope: 10, ventana: 60 * MIN },
-  contactoSitio: { tope: 300, ventana: 24 * 60 * MIN },
 } as const
 export type NombreTope = keyof typeof TOPES
 

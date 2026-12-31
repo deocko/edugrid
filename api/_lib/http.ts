@@ -106,8 +106,8 @@ import { proveedorIADe, type ProveedorIA } from './iaProveedor.js'
 import { IA_NO_DISPONIBLE } from '../../src/lib/ia.js'
 import { contarVisita, delSitio, esRobot, leerVisitas } from './visitas.js'
 import { contandoFallos, ipDe, limiteGeneral, limitesActivos, mismoSecreto, reservar, type NombreTope, type TopesGenerales } from './limites.js'
-import { cambiarContacto, guardarContacto, leerContacto, listarContactos } from './contactos.js'
 import { conSesionEnCookie, tokenDe } from './sesionCookie.js'
+import { cambiarContacto, guardarContacto, leerContacto, listarContactos } from './contactos.js'
 import { idValido, revisarValor } from './entradas.js'
 
 export interface Entorno {
