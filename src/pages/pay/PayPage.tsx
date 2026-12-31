@@ -30,7 +30,7 @@ export function PayPage() {
   const reg = params.get('registrar')
   const view: View = reg === 'cargo' ? 'cargos' : reg ? 'pago' : (VISTAS.find((v) => v === params.get('vista')) ?? 'adeudos')
   const preStudent = params.get('alumno') ?? ''
-  const { db, session } = useApp()
+  const { db, session, esDemo } = useApp()
   const { sencillo } = useVista()
   // E3: los comprobantes que suben las familias y los pagos que registra otra persona llegan sin recargar.
   useDatosAlDia()
@@ -40,7 +40,7 @@ export function PayPage() {
       <PageHeader
         title="Pagos y cuotas"
         corto="Pagos"
-        subtitle={conektaConectada(db.meta) ? 'Cargos, cobros y adeudos. Pago en línea con Conekta.' : 'Cargos, cobros y adeudos. Pago en línea en modo demo.'}
+        subtitle={conektaConectada(db.meta) ? 'Cargos, cobros y adeudos. Pago en línea con Conekta.' : esDemo ? 'Cargos, cobros y adeudos. Pago en línea en modo demo.' : 'Cargos, cobros y adeudos.'}
         actions={
           <>
             {sencillo && view !== 'pago' && <Button icon="mas" onClick={() => setParams({ vista: 'pago' })}>Registrar pago</Button>}
