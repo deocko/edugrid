@@ -9,6 +9,7 @@
 }
 .pila > li {
   border-radius: 1.75rem;
+  touch-action: manipulation; /* Dos toques seguidos abren la tarjeta: que el navegador no los tome como zoom. */
 }
 .pila > [data-frente] {
   order: 1;
