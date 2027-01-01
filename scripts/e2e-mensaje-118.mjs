@@ -1,5 +1,5 @@
 // Mensaje 118 — tarjetas como pestañas encimadas. En la demo, con los cuatro perfiles, claro y oscuro, vista completa y
-// modo sencillo, a 390, 768 y 1280 px, comprueba que:
+// modo sencillo, a 360, 390, 768 y 1280 px, comprueba que:
 //   (a) cada pila tiene una sola tarjeta al frente, completa, y las demás asoman su pestaña: título entero, 44 px (56 en
 //       sencillo), contraste 4.5:1, y nada tapa ni queda tapado por los menús ni el chat;
 //   (b) tocar una pestaña la trae al frente sin cambiar de pantalla, y la que estaba regresa a su lugar; tocar la del
@@ -40,7 +40,7 @@ const falla = (m) => {
   fallas.add(m)
 }
 let pestanas = 0
-const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
+const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : { ignoreDefaultArgs: ['--hide-scrollbars'] })
 const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 const rutaDe = (page) => page.evaluate(() => location.hash.slice(1))
 
@@ -66,6 +66,14 @@ async function ir(page, ruta) {
     location.hash = r
   }, ruta)
   await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior]) h1') && !document.querySelector('#contenido [role=status] .eg-spin'), ruta)
+  await cuadros(page)
+}
+
+/** Abre otra pantalla con `accion` y espera a que esté puesta: si se saliera antes, la anterior se quedaría con su marca. */
+async function abre(page, ruta, accion) {
+  await page.evaluate(() => (document.querySelector('#contenido').dataset.anterior = ''))
+  await accion()
+  await page.waitForFunction((r) => location.hash.slice(1) === r && !!document.querySelector('#contenido:not([data-anterior]) h1'), ruta)
   await cuadros(page)
 }
 
@@ -135,7 +143,7 @@ async function perfil(rol, tema, sencillo) {
   const conPila = new Map()
   for (const ruta of RUTAS[rol]) {
     await ir(page, ruta)
-    for (const ancho of [768, 1280, 390]) {
+    for (const ancho of [360, 768, 1280, 390]) {
       await page.setViewportSize({ width: ancho, height: 844 })
       await cuadros(page)
       const r = await page.evaluate(revisar, sencillo ? 56 : 44)
@@ -175,9 +183,8 @@ async function perfil(rol, tema, sencillo) {
     const liga = page.locator('#contenido [data-frente] > .pila-cuerpo > a[href]').last()
     if (!(await liga.count())) continue
     const [href, id] = await liga.evaluate((a) => [a.getAttribute('href').slice(1), a.closest('li').dataset.piezaPila])
-    await liga.click()
-    await page.waitForFunction((r) => location.hash.slice(1) === r, href).catch(() => falla(`${et} ${ruta}: «${id}» al frente no abre ${href}`))
-    await page.goBack()
+    await abre(page, href, () => liga.click()).catch(() => falla(`${et} ${ruta}: «${id}» al frente no abre ${href}`))
+    await abre(page, ruta, () => page.goBack())
     await page.locator(`#contenido [data-pieza-pila="${id}"][data-frente]`).waitFor().catch(() => falla(`${et} ${ruta}: al volver, «${id}» ya no está al frente`))
     await ir(page, '/perfil')
     await ir(page, ruta)
@@ -203,14 +210,12 @@ async function perfil(rol, tema, sencillo) {
   await ir(page, RUTAS[rol][1])
   const atras = page.locator('#contenido [data-detras] > .pila-cuerpo > a[href]').first()
   const destino = (await atras.getAttribute('href')).slice(1)
-  await atras.evaluate((a) => a.click())
-  await page.waitForFunction((r) => location.hash.slice(1) === r, destino, { timeout: 3000 }).catch(() => falla(`${et}: el lector de pantalla no abre directo ${destino}`))
+  await abre(page, destino, () => atras.evaluate((a) => a.click())).catch(() => falla(`${et}: el lector de pantalla no abre directo ${destino}`))
   await ir(page, RUTAS[rol][1])
   const otra = page.locator('#contenido [data-detras] > .pila-cuerpo > a[href]').last()
   const a = (await otra.getAttribute('href')).slice(1)
   await otra.focus()
-  await page.keyboard.press('Enter')
-  await page.waitForFunction((r) => location.hash.slice(1) === r, a, { timeout: 3000 }).catch(() => falla(`${et}: Enter no abre ${a}`))
+  await abre(page, a, () => page.keyboard.press('Enter')).catch(() => falla(`${et}: Enter no abre ${a}`))
 
   // Contraste alto y letra muy grande.
   await ir(page, inicio)

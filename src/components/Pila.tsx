@@ -260,7 +260,7 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
 /** Lo que se asoma de una tarjeta de atrás. Repite su título y su cifra, así que el lector de pantalla se la salta. */
 function Pestana({ tarjeta: { titulo, icono, dato, color = '', tono = 'solida' } }: { tarjeta: Tarjeta }) {
   return (
-    <span aria-hidden="true" className={`pestana pointer-events-none absolute flex items-center gap-3 ${color}`} data-tono={tono} data-pestana>
+    <span aria-hidden="true" className={`pestana pointer-events-none relative flex items-center gap-3 ${color}`} data-tono={tono} data-pestana>
       <IconoCaja tipo={tono === 'clara' ? 'solida' : 'clara'} name={icono} size={22} medida="size-8" />
       <span className={`pestana-titulo min-w-0 flex-1 leading-tight font-extrabold tracking-tight ${titulo.length > 32 ? 'text-sm' : 'text-base text-balance'}`}>{titulo}</span>
       {dato !== undefined && <span className="pestana-dato shrink-0 text-right text-lg leading-tight font-extrabold tracking-tight tabular-nums">{dato}</span>}
