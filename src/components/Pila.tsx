@@ -1,13 +1,14 @@
-import { Children, Fragment, isValidElement, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { artFor, rubroDe } from '../layout/headerArt'
 import { estaEnBarra } from '../layout/nav'
 import { useVista } from '../lib/modoSencillo'
-import { alFrente, columnasDe, recientesDe, recordarFrente, repartir, usePestanas } from '../lib/pestanas'
+import { abreDe, alFrente, columnasDe, controlesDe, recientesDe, recordarFrente, repartir, repartirTiras, sinMovimiento, useAcomodo, usePuntero, useSoloInforman, type Abre, type Acomodo, type Tarjeta } from '../lib/pestanas'
 import { userKey } from '../lib/scope'
 import { useApp } from '../state/context'
 import { AccesosRapidos, TarjetaAcceso } from './AccesosRapidos'
 import { IconoCaja, type IconName } from './Icon'
+import { Tira } from './Tira'
 import { Card, Stat } from './ui'
 import './Pila.css'
 
@@ -58,10 +59,6 @@ export function Grupo({ className, as: As = 'div', id, etiqueta, datos, children
   )
 }
 
-interface Tarjeta extends Omit<PiezaProps, 'children'> {
-  nodo: ReactElement
-}
-
 /** Las tarjetas de una pantalla, en orden. `enBarra`: los accesos que ya están en la barra de abajo (Mensaje 101). */
 const piezasDe = (nodo: ReactNode, enBarra: (ruta: string) => boolean): Tarjeta[] =>
   Children.toArray(nodo).flatMap((n): Tarjeta[] => {
@@ -98,20 +95,22 @@ const columnasPara = (e: HTMLElement) => {
  *
  * Mensaje 119: la primera activación de una tarjeta de atrás (dedo, cursor, teclado o lector de pantalla) solo la trae al
  * frente y lo anuncia; ya al frente, la tarjeta y sus botones abren lo de siempre. Todas siguen en la página y en su orden.
+ *
+ * Mensaje 120: la escuela elige la vista. «Deslizables» las pone en un carrusel (Tira.tsx) y «Mixta» combina las dos.
  */
 export function Pila({ nombre, className = '', children }: { nombre: string; className?: string; children: ReactNode }) {
-  const encendida = usePestanas()
+  const acomodo = useAcomodo(nombre)
   const { session } = useApp()
   const { esencial, sencillo } = useVista()
   const { pathname } = useLocation()
   const clave = `${userKey(session)} ${pathname} ${nombre}`
-  const todas = encendida ? piezasDe(children, (ruta) => estaEnBarra(session, sencillo, ruta)) : []
+  const todas = acomodo === 'normales' ? [] : piezasDe(children, (ruta) => estaEnBarra(session, sencillo, ruta))
   const visibles = esencial ? todas.filter((t) => !t.extra) : todas
-  if (!encendida || visibles.length < 2) return <>{children}</>
-  return <Pilas key={clave} clave={clave} className={className} tarjetas={visibles} faltan={visibles.length < todas.length} />
+  if (visibles.length < 2) return <>{children}</>
+  return <Pilas key={`${clave} ${acomodo}`} clave={clave} acomodo={acomodo} className={className} tarjetas={visibles} faltan={visibles.length < todas.length} />
 }
 
-function Pilas({ clave, className, tarjetas, faltan }: { clave: string; className: string; tarjetas: Tarjeta[]; faltan: boolean }) {
+function Pilas({ clave, acomodo, className, tarjetas, faltan }: { clave: string; acomodo: Acomodo; className: string; tarjetas: Tarjeta[]; faltan: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [columnas, setColumnas] = useState(() => columnasDe.get(clave) ?? 1)
   const [recientes, setRecientes] = useState(() => recientesDe(clave))
@@ -128,35 +127,36 @@ function Pilas({ clave, className, tarjetas, faltan }: { clave: string; classNam
     observador.observe(e)
     return () => observador.disconnect()
   }, [clave])
-  const [anuncio, setAnuncio] = useState('')
-  const traer = (id: string, abre: Abre) => {
+  const [anuncio, setAnuncio] = useState({ texto: '', posicion: '' })
+  const traer = (id: string, abre: Abre, posicion = '') => {
     const titulo = tarjetas.find((t) => t.id === id)?.titulo ?? ''
-    setAnuncio(abre === 'una' ? `«${titulo}» ya está al frente. Actívala otra vez para abrirla.` : abre === 'varias' ? `«${titulo}» ya está al frente. Ya puedes usar sus enlaces y botones.` : `«${titulo}» ya está al frente.`)
+    const texto = abre === 'una' ? `«${titulo}» ya está al frente. Actívala otra vez para abrirla.` : abre === 'varias' ? `«${titulo}» ya está al frente. Ya puedes usar sus enlaces y botones.` : `«${titulo}» ya está al frente.`
+    setAnuncio({ texto, posicion })
     const lista = [id, ...recientes.filter((x) => x !== id)]
     recordarFrente(clave, lista)
     setRecientes(lista)
   }
-  const tramos = repartir(tarjetas.length, columnas)
+  const enTira = acomodo === 'deslizables'
+  const tramos = enTira ? repartirTiras(tarjetas.length) : repartir(tarjetas.length, columnas)
   const inicios = tramos.map((_, i) => tramos.slice(0, i).reduce((a, b) => a + b, 0))
   return (
-    <div ref={ref} className={`relative grid items-start gap-5 ${className}`} style={{ gridTemplateColumns: `repeat(${Math.min(columnas, tramos.length)}, minmax(0, 1fr))` }} data-pilas>
-      {tramos.map((n, i) => (
-        <Mazo key={i} tarjetas={tarjetas.slice(inicios[i], inicios[i]! + n)} recientes={recientes} alTraer={traer} />
-      ))}
-      <p role="status" className="sr-only" data-anuncio-pila>{anuncio}</p>
+    <div ref={ref} className={`relative grid items-start gap-5 ${className}`} style={{ gridTemplateColumns: `repeat(${enTira ? 1 : Math.min(columnas, tramos.length)}, minmax(0, 1fr))` }} data-pilas>
+      {tramos.map((n, i) => {
+        const suyas = tarjetas.slice(inicios[i], inicios[i]! + n)
+        return enTira ? (
+          <Tira key={i} tarjetas={suyas} desde={inicios[i]!} total={tarjetas.length} recientes={recientes} alTraer={traer} />
+        ) : (
+          <Mazo key={i} tarjetas={suyas} recientes={recientes} alTraer={traer} />
+        )
+      })}
+      <p role="status" className="sr-only" data-anuncio-pila>
+        <span>{anuncio.texto}</span> <span>{anuncio.posicion}</span>
+      </p>
       {/* Lo que espera a «Ver todo»: la marca mantiene visible ese botón. */}
       {faltan && <span data-extra="" />}
     </div>
   )
 }
-
-const TOCABLE = 'a[href], button, input, select, textarea, summary, [tabindex]'
-const sinMovimiento = () => document.documentElement.classList.contains('a11y-sin-movimiento') || matchMedia('(prefers-reduced-motion: reduce)').matches
-/** Lo que se puede usar dentro de una tarjeta, en orden. */
-const controlesDe = (li: Element) => [...li.querySelectorAll<HTMLElement>(`:scope > .pila-cuerpo :is(${TOCABLE})`)].filter((e) => e.tabIndex >= 0 && !e.matches(':disabled'))
-/** Qué sigue con la tarjeta ya al frente: abrirla, elegir entre varios enlaces o botones, o nada si solo informa. */
-type Abre = 'una' | 'varias' | 'nada'
-const abreDe = (li: Element): Abre => (['nada', 'una'] as const)[controlesDe(li).length] ?? 'varias'
 
 /** La tarjeta entera es un enlace o un botón: es lo que se abre al tocarla. */
 const ENTERA = 'a[href], button'
@@ -185,7 +185,8 @@ function esperarSegundoToque(li: Element, x: number, y: number) {
 /** Una pila. La del frente se dibuja al final (encima de todas); en la página, el orden no cambia. */
 function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes: string[]; alTraer: (id: string, abre: Abre) => void }) {
   const lista = useRef<HTMLUListElement>(null)
-  const conPuntero = useRef(false)
+  const { conPuntero, alPresionar } = usePuntero()
+  const soloInforma = useSoloInforman(lista, tarjetas)
   const antes = useRef<{ alturas: Map<Element, DOMRect>; mostrar: boolean } | null>(null)
   const frente = alFrente(tarjetas.map((t) => t.id), recientes)
 
@@ -229,25 +230,6 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
     if (arriba < techo || falta > 0) window.scrollBy({ top: falta, behavior: quieto ? 'instant' : 'smooth' })
   }, [frente])
 
-  // Una tarjeta que solo informa no recibe el foco: se le da, para traerla al frente con Enter.
-  const [informan, setInforman] = useState('')
-  const ids = tarjetas.map((t) => t.id).join('\n')
-  useLayoutEffect(() => {
-    if (lista.current) setInforman([...lista.current.children].map((li) => (li.firstElementChild?.querySelector(TOCABLE) ? '' : '1')).join())
-  }, [ids])
-  const soloInforma = informan.split(',')
-
-  const alPresionar = () => {
-    conPuntero.current = true
-    const soltar = () => {
-      window.removeEventListener('pointerup', soltar)
-      window.removeEventListener('pointercancel', soltar)
-      // El foco y el clic de un toque llegan justo después de soltar.
-      window.setTimeout(() => (conPuntero.current = false), 400)
-    }
-    window.addEventListener('pointerup', soltar)
-    window.addEventListener('pointercancel', soltar)
-  }
   const alTocar = (t: Tarjeta) => (e: MouseEvent) => {
     conPuntero.current = false
     // Con Ctrl, ⌘ o Mayús se sigue abriendo en otra pestaña del navegador: esta pantalla no cambia.

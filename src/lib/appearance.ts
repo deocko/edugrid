@@ -3,14 +3,16 @@ import { rubroDe } from '../layout/headerArt'
 import { isHex } from './branding'
 import { colorTarjetaGuardado } from './tarjetas'
 
-export const DEFAULT_APPEARANCE: Appearance = { cards: 'seccion', menuLateral: 'contraste', menuAbajo: 'contraste', pestanas: true }
+export const DEFAULT_APPEARANCE: Appearance = { cards: 'seccion', menuLateral: 'contraste', menuAbajo: 'contraste', vistaTarjetas: 'encimadas' }
 
 const MENUS: Appearance['menuLateral'][] = ['contraste', 'tema', 'propio']
+export const VISTAS_TARJETAS: Appearance['vistaTarjetas'][] = ['normales', 'encimadas', 'deslizables', 'mixta']
 
 /**
  * Mensaje 95: `menuLateral` y `menuColor` son del menú lateral; sin elección, o con un valor que no existe, «Contraste».
  * Mensaje 97: `menuAbajo` y `menuAbajoColor`, lo mismo para el menú de abajo. El color que se guardaba antes del
  * Mensaje 87 (`menu`) se sigue ignorando.
+ * Mensaje 120: quien no ha elegido vista conserva lo del Mensaje 118: `pestanas` apagadas son «Normales»; si no, «Encimadas».
  */
 export function appearanceOf(meta: Meta): Appearance {
   const a = meta.appearance
@@ -20,7 +22,7 @@ export function appearanceOf(meta: Meta): Appearance {
     ...(typeof a?.menuColor === 'string' && isHex(a.menuColor) ? { menuColor: a.menuColor } : {}),
     menuAbajo: MENUS.find((m) => m === a?.menuAbajo) ?? DEFAULT_APPEARANCE.menuAbajo,
     ...(typeof a?.menuAbajoColor === 'string' && isHex(a.menuAbajoColor) ? { menuAbajoColor: a.menuAbajoColor } : {}),
-    pestanas: a?.pestanas !== false,
+    vistaTarjetas: VISTAS_TARJETAS.find((v) => v === a?.vistaTarjetas) ?? (a?.pestanas === false ? 'normales' : DEFAULT_APPEARANCE.vistaTarjetas),
   }
 }
 

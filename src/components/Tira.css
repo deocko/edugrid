@@ -1,0 +1,105 @@
+/*
+  Mensaje 120 — tarjetas deslizables (Tira.tsx). Una tarjeta al frente y la siguiente asomada; el deslizamiento es el del
+  navegador, con paradas en cada tarjeta. La tira mide lo que mide la del frente: las demás se recortan a ese alto.
+  El ancho de la tarjeta siempre pasa de la mitad de la tira: así cada una tiene su propia parada, también la última.
+*/
+.tira-marco {
+  container-type: inline-size;
+}
+.tira {
+  display: flex;
+  gap: 0.5rem;
+  /* Usa la orilla de la pantalla (16 px fijos, aunque crezca la letra) para que lo asomado mida 44 px sin angostar la tarjeta. */
+  margin-inline: -16px;
+  padding: 0.5rem 16px 1.75rem;
+  overflow: auto hidden;
+  overflow-anchor: none;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+.tira::-webkit-scrollbar {
+  display: none;
+}
+.tira > li {
+  flex: 0 0 calc(100% - 2.25rem);
+  border-radius: 1.75rem;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+/* Se encoge el contenido y no la tarjeta: así su punto de parada no se mueve a medio deslizamiento. */
+.tira > li > .pila-cuerpo {
+  transition: scale 220ms ease-out;
+}
+.tira > :last-child {
+  scroll-snap-align: end;
+}
+@container (min-width: 42rem) {
+  .tira > li {
+    flex-basis: 62%;
+  }
+}
+@media screen {
+  .tira > [data-detras] {
+    cursor: pointer;
+  }
+  .tira > [data-detras] > .pila-cuerpo {
+    position: absolute;
+    inset: 0 0 auto;
+    max-height: 100%;
+    overflow: clip;
+    border-radius: inherit;
+    scale: 0.96;
+  }
+}
+.tira > [data-detras] .tarjeta-viva {
+  translate: none;
+}
+/* Con varios carruseles, el renglón dice además qué tarjetas trae cada uno: en celular, los puntos no caben. */
+@container (max-width: 30rem) {
+  .tira-puntos[data-varias] {
+    display: none;
+  }
+}
+.tira-controles [aria-disabled='true'] {
+  cursor: default;
+}
+.tira-punto {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--c-muted);
+  transition: width 220ms ease-out;
+}
+.tira-punto[data-aqui] {
+  width: 1.375rem;
+  background-color: var(--c-heading);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tira > li > .pila-cuerpo,
+  .tira-punto {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .tira-punto {
+    border: 1px solid;
+  }
+  .tira-punto[data-aqui] {
+    background-color: Highlight;
+  }
+}
+/* En papel no se puede deslizar: salen todas, completas y una debajo de otra. */
+@media print {
+  .tira {
+    display: block;
+    height: auto;
+  }
+  .tira > li {
+    margin-bottom: 1rem;
+  }
+  .tira-controles {
+    display: none;
+  }
+}

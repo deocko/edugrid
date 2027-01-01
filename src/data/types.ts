@@ -600,7 +600,7 @@ export interface Meta {
   /** Catálogo de lugares donde se escanean entradas y salidas. */
   checkinPlaces?: string[]
   /** Colores de las tarjetas y de los menús. Lo guardado puede venir incompleto: leerlo con appearanceOf. */
-  appearance?: Partial<Appearance>
+  appearance?: Partial<Appearance> & { /** Encendido y apagado del Mensaje 118: solo se lee, para heredar lo elegido. */ pestanas?: boolean }
   /** Datos bancarios para que las familias paguen por transferencia. Sin ellos, la transferencia no se ofrece. */
   bank?: BankInfo
   /** Cómo cobra la escuela a las familias (Configuración → Cobro). Sin configurar se usan los valores por omisión. */
@@ -655,8 +655,8 @@ export interface Appearance {
   menuAbajo: 'contraste' | 'tema' | 'propio'
   /** Color del menú de abajo con «propio». Si falta, es el color principal de la marca. */
   menuAbajoColor?: string
-  /** Tarjetas como pestañas encimadas (Mensaje 118). Sin elección, encendidas. */
-  pestanas: boolean
+  /** Vista de tarjetas (Mensaje 120, lib/pestanas.ts). Sin elección, encimadas. */
+  vistaTarjetas: 'normales' | 'encimadas' | 'deslizables' | 'mixta'
 }
 
 /** Rol del personal creado por la escuela (Mensaje 22). Los permisos son por área de la matriz. */

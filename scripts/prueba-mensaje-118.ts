@@ -19,8 +19,9 @@ assert.equal(alFrente(['a', 'b'], ['borrada']), 'a')
 console.log('✓ al frente va la última que se trajo; si ya no existe, la primera')
 
 const meta = (appearance: unknown) => ({ appearance }) as Meta
-assert.equal(appearanceOf(meta(undefined)).pestanas, true)
-assert.equal(appearanceOf(meta({ cards: 'blanco' })).pestanas, true)
-assert.equal(appearanceOf(meta({ pestanas: false })).pestanas, false)
-assert.equal(sinColoresDeMenu(appearanceOf(meta({ pestanas: false, menuColor: '#112233' }))).pestanas, false)
-console.log('✓ encendidas de fábrica, y apagarlas se conserva al cambiar de paleta')
+// Mensaje 120: el encendido y apagado pasó a ser una de cuatro vistas; lo que ya estaba guardado se respeta.
+assert.equal(appearanceOf(meta(undefined)).vistaTarjetas, 'encimadas')
+assert.equal(appearanceOf(meta({ cards: 'blanco' })).vistaTarjetas, 'encimadas')
+assert.equal(appearanceOf(meta({ pestanas: false })).vistaTarjetas, 'normales')
+assert.equal(sinColoresDeMenu(appearanceOf(meta({ pestanas: false, menuColor: '#112233' }))).vistaTarjetas, 'normales')
+console.log('✓ encimadas de fábrica, y haberlas apagado se conserva al cambiar de paleta')
