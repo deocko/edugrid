@@ -183,6 +183,30 @@ function Pilas({ clave, acomodo, className, tarjetas, faltan }: { clave: string;
   )
 }
 
+/** La tarjeta entera es un enlace o un botón: es lo que se abre al tocarla. */
+const ENTERA = 'a[href], button'
+
+/**
+ * Dos toques seguidos son para la misma tarjeta. Al pasar al frente, las pestañas se recorren y bajo el dedo queda otra: el
+ * segundo toque traería esa. Aquí abre la que se acaba de traer o, si trae varios botones, no hace nada.
+ */
+function esperarSegundoToque(li: Element, x: number, y: number) {
+  const segundo = (e: globalThis.MouseEvent) => {
+    quitar()
+    if (!e.detail || Math.hypot(e.clientX - x, e.clientY - y) > 30) return
+    e.preventDefault()
+    e.stopPropagation()
+    const entera = li.querySelector('.pila-cuerpo')?.firstElementChild
+    if (li.isConnected && entera instanceof HTMLElement && entera.matches(ENTERA)) entera.click()
+  }
+  const quitar = () => {
+    window.clearTimeout(reloj)
+    window.removeEventListener('click', segundo, true)
+  }
+  const reloj = window.setTimeout(quitar, 400)
+  window.addEventListener('click', segundo, true)
+}
+
 /** Una pila. La del frente se dibuja al final (encima de todas); en la página, el orden no cambia. */
 function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes: string[]; alTraer: (id: string, abre: Abre) => void }) {
   const lista = useRef<HTMLUListElement>(null)
@@ -237,6 +261,7 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
     if (t.id === frente || e.ctrlKey || e.metaKey || e.shiftKey) return
     e.preventDefault()
     e.stopPropagation()
+    if (e.detail > 0) esperarSegundoToque(e.currentTarget, e.clientX, e.clientY)
     traer(t.id, e.currentTarget)
   }
   const alTeclear = (t: Tarjeta) => (e: KeyboardEvent) => {

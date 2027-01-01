@@ -86,6 +86,8 @@ async function alFrente(page, id) {
       while (e.parentElement.querySelector(':scope > [data-frente]').dataset.piezaPila === a) await new Promise(requestAnimationFrame)
     }, antes)
     await quieta(page)
+    // Dos toques seguidos abren la tarjeta (Mensaje 119): el siguiente espera a que pase ese lapso.
+    if (!(await tira.count())) await page.waitForTimeout(420)
   }
   falla(`«${id}» no pasa al frente`)
 }
