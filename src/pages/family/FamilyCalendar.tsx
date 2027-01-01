@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { Card, EmptyState, PageHeader, Tabs } from '../../components/ui'
 import { todayISO } from '../../lib/format'
 import { eventDetail, groupLabel, studentName, subjectName, visibleEvents, visibleStudents } from '../../lib/scope'
@@ -68,9 +69,11 @@ export function FamilyCalendar() {
       {items.length === 0 ? (
         <EmptyState icon="calendario" title="No hay fechas próximas">Aquí aparecerán los eventos de la escuela, las entregas de tareas y los cierres de trimestre.</EmptyState>
       ) : (
-        <div className="space-y-4">
+        <Pila nombre="meses">
+        <Grupo className="space-y-4">
           {months.map((m) => (
-            <Card key={m} title={monthTitle(m)}>
+            <Pieza key={m} id={m} titulo={monthTitle(m)} icono="calendario" tono="seccion" dato={items.filter((i) => i.date.startsWith(m)).length}>
+            <Card title={monthTitle(m)}>
               <ul className="divide-y divide-line">
                 {items.filter((i) => i.date.startsWith(m)).map((i, idx) => (
                   <li key={idx}><FilaCalendario to={i.to}>
@@ -86,8 +89,10 @@ export function FamilyCalendar() {
                 ))}
               </ul>
             </Card>
+            </Pieza>
           ))}
-        </div>
+        </Grupo>
+        </Pila>
       )}
     </>
   )

@@ -1,0 +1,80 @@
+/*
+  Mensaje 118 — tarjetas como pestañas encimadas (Pila.tsx). Va aparte de index.css: solo la bajan las pantallas de la app.
+  Cada tarjeta de atrás ocupa solo su pestaña; su color baja por debajo de la siguiente, que la tapa con sus esquinas
+  redondas. La del frente va al final y completa.
+*/
+.pila {
+  --orilla: var(--c-bg);
+  overflow-anchor: none;
+}
+.pila > li {
+  border-radius: 1.75rem;
+}
+.pila > [data-frente] {
+  order: 1;
+}
+.pila > [data-detras] {
+  cursor: pointer;
+}
+.pila > [data-frente],
+.pestana {
+  box-shadow: 0 0 0 2px var(--orilla), 0 -8px 18px -8px rgb(10 19 34 / 0.4);
+  outline: 1px solid transparent; /* Con los colores forzados del sistema no hay sombras: la orilla es esta línea. */
+}
+/* En papel no se puede tocar una pestaña: ahí todas las tarjetas salen completas. */
+@media screen {
+  .pila > [data-detras] {
+    height: 3.25rem;
+  }
+  [data-detras] > .pila-cuerpo {
+    height: 100%;
+    overflow: clip;
+    border-radius: inherit;
+  }
+}
+.pestana {
+  inset: 0 0 -3.5rem;
+  padding: 0 1.125rem 3.5rem;
+  border-radius: inherit;
+  background-color: var(--r);
+  color: var(--r-on);
+  transition: translate 180ms ease-out;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html:not(.a11y-sin-movimiento) .pila > [data-detras]:hover > .pestana {
+    translate: 0 -4px;
+  }
+}
+/* Pestañas de tarjetas claras (avisos, aulas) y de todas las de contenido con «Sin color» en Marca. */
+.pestana[data-tono='clara'],
+.tarjetas-blancas .pestana[data-tono='seccion'] {
+  background-color: var(--c-surface);
+  color: var(--c-heading);
+}
+:root:not(.dark) .tarjetas-blancas .pestana[data-tono='seccion'] {
+  background-color: #ffffff;
+}
+.pestana-titulo {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pestana-dato {
+  max-width: 45%;
+}
+@media print {
+  .pestana {
+    display: none;
+  }
+}
+/* Con letra muy grande, la cifra se acomoda en dos líneas para dejarle su lugar al título. */
+html.a11y-letra-muy-grande .pestana-dato {
+  width: min-content;
+  max-width: none;
+  min-width: 28%;
+}
+/* Contraste alto: una línea clara separa cada pestaña. */
+html.a11y-contraste .pila {
+  --orilla: #9a9a9a;
+}

@@ -3,7 +3,7 @@ import { rubroDe } from '../layout/headerArt'
 import { isHex } from './branding'
 import { colorTarjetaGuardado } from './tarjetas'
 
-export const DEFAULT_APPEARANCE: Appearance = { cards: 'seccion', menuLateral: 'contraste', menuAbajo: 'contraste' }
+export const DEFAULT_APPEARANCE: Appearance = { cards: 'seccion', menuLateral: 'contraste', menuAbajo: 'contraste', pestanas: true }
 
 const MENUS: Appearance['menuLateral'][] = ['contraste', 'tema', 'propio']
 
@@ -20,6 +20,7 @@ export function appearanceOf(meta: Meta): Appearance {
     ...(typeof a?.menuColor === 'string' && isHex(a.menuColor) ? { menuColor: a.menuColor } : {}),
     menuAbajo: MENUS.find((m) => m === a?.menuAbajo) ?? DEFAULT_APPEARANCE.menuAbajo,
     ...(typeof a?.menuAbajoColor === 'string' && isHex(a.menuAbajoColor) ? { menuAbajoColor: a.menuAbajoColor } : {}),
+    pestanas: a?.pestanas !== false,
   }
 }
 

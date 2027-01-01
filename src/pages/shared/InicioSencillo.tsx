@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
 import { IconoGigante } from '../../components/Icon'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { StatList } from '../../components/StatList'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
 import { Button, Modal, PageHeader } from '../../components/ui'
@@ -12,6 +13,7 @@ import { esencialesDe, type Esencial } from '../../lib/esenciales'
 import { useIdioma } from '../../lib/idioma'
 import { nombreDePila, useVista } from '../../lib/modoSencillo'
 import { useEstadoPantalla } from '../../lib/regreso'
+import { rubroDeHijo } from '../../lib/rubros'
 import { groupLabel, teacherGroupIds, userKey, visibleAnnouncements, visibleStudents } from '../../lib/scope'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
@@ -41,7 +43,8 @@ function InicioSencillo() {
   const boton = (e: Esencial) => {
     const n = e.id === 'avisos' ? sinLeer : 0
     // «Mis grupos» sin ruta abre una lista: su color es el de los grupos.
-    const clase = `${rubroDe(e.to ?? '/grupos')} ${BOTON}`
+    const color = rubroDe(e.to ?? '/grupos')
+    const clase = `${color} ${BOTON}`
     const contenido = (
       <>
         <span>
@@ -55,13 +58,13 @@ function InicioSencillo() {
       </>
     )
     return (
-      <li key={e.id} data-esencial-boton={e.id}>
+      <Pieza key={e.id} id={e.id} titulo={tx.botones[e.id]} icono={e.icon} dato={n || undefined} color={color} datos={{ 'data-esencial-boton': e.id }}>
         {e.to ? (
           <Link to={e.to} className={clase}>{contenido}</Link>
         ) : (
           <button type="button" onClick={() => setEligiendo(true)} aria-haspopup="dialog" className={clase}>{contenido}</button>
         )}
-      </li>
+      </Pieza>
     )
   }
   // Mensaje 101: docente y estudiante no repiten lo que ya está en la barra de abajo; en el menú sigue completo.
@@ -78,17 +81,19 @@ function InicioSencillo() {
       <PageHeader title={tx.hola(nombreDePila(session.name))} sinVerTodo />
       <ConsentimientoFamilia />
       <section aria-label={tx.esencial}>
-        <ul className={rejilla}>{sueltos.map(boton)}</ul>
+        <Pila nombre="esencial">
+        <Grupo as="ul" className={rejilla}>{sueltos.map(boton)}</Grupo>
         {/* Mensaje 91: la calificación y la asistencia de cada hija o hijo se abren desde su tarjeta, que empieza cerrada (Mensaje 92). */}
         {hijos.length > 0 && (
-          <ul className={`mt-5 grid grid-cols-1 gap-4 ${hijos.length > 1 ? 'items-start medio:grid-cols-2' : ''}`} aria-label={t.panel.accesos.familia.hijos}>
+          <Grupo as="ul" className={`mt-5 grid grid-cols-1 gap-4 ${hijos.length > 1 ? 'items-start medio:grid-cols-2' : ''}`} etiqueta={t.panel.accesos.familia.hijos}>
             {hijos.map((k, i) => (
-              <li key={k.id}>
+              <Pieza key={k.id} id={k.id} titulo={`${k.firstName} ${k.lastName}`} icono="hijo" color={rubroDeHijo(i)}>
                 <TarjetaHijo alumno={k} indice={i} sencilla />
-              </li>
+              </Pieza>
             ))}
-          </ul>
+          </Grupo>
         )}
+        </Pila>
       </section>
       <Button variant="secundario" className="mt-5 w-full text-base" onClick={alternar} data-ver-todo-inicio>
         {tx.verTodo}

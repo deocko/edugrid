@@ -17,6 +17,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { medir } from './contraste-medir.mjs'
+import { alFrente } from './pila-pruebas.mjs'
 const require = createRequire(import.meta.url)
 const cargar = (n) => {
   try {
@@ -102,6 +103,7 @@ async function cuidar(page, et, tema, minimo) {
 async function destino(page, et, hijo, selector, ruta, titulo) {
   const enlace = page.locator(`[data-tarjeta-hijo="${hijo.id}"] ${selector}`)
   if ((await enlace.count()) !== 1) return falla(`${et}: ${hijo.nombre}: hay ${await enlace.count()} «${selector}»`)
+  await alFrente(page, enlace)
   await enlace.evaluate((e) => e.scrollIntoView({ block: 'center' }))
   await cuadros(page)
   const antes = await page.evaluate(() => scrollY)
@@ -133,6 +135,9 @@ async function cerrada(page, et, h, sencillo) {
 /** Toca el encabezado: se despliega sin cambiar de pantalla ni mover la página. */
 async function desplegar(page, et, h) {
   const boton = page.locator(`[data-tarjeta-hijo="${h.id}"] h2 button`)
+  // Mensaje 118: si está detrás, primero se trae al frente, sin cambiar de pantalla ni desplegarla.
+  await alFrente(page, boton)
+  if ((await boton.getAttribute('aria-expanded')) !== 'false') falla(`${et}: ${h.nombre}: traerla al frente la despliega`)
   // Al centro: en el borde lo tapa la barra de abajo y el navegador de la prueba movería la página para tocarlo.
   await boton.evaluate((e) => e.scrollIntoView({ block: 'center' }))
   await cuadros(page)

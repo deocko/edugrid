@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Tabs, Textarea } from '../../components/ui'
 import type { Audience, Level, SchoolEvent } from '../../data/types'
 import { formatDate, todayISO, uid } from '../../lib/format'
@@ -75,9 +76,11 @@ export function AdminCalendar() {
           Agrega festivales, juntas, suspensiones o salidas. Las familias del nivel o grupo que elijas los ven en su calendario.
         </EmptyState>
       ) : (
-        <div className="space-y-4">
+        <Pila nombre="meses">
+        <Grupo className="space-y-4">
           {months.map((m) => (
-            <Card key={m} title={monthTitle(m)}>
+            <Pieza key={m} id={m} titulo={monthTitle(m)} icono="calendario" tono="seccion" dato={items.filter((i) => i.date.startsWith(m)).length}>
+            <Card title={monthTitle(m)}>
               <ul className="divide-y divide-line">
                 {items.filter((i) => i.date.startsWith(m)).map((i, idx) => (
                   <li key={idx}><FilaCalendario to={i.to}>
@@ -93,8 +96,10 @@ export function AdminCalendar() {
                 ))}
               </ul>
             </Card>
+            </Pieza>
           ))}
-        </div>
+        </Grupo>
+        </Pila>
       )}
       <Modal open={creating} onClose={() => setCreating(false)} title="Nuevo evento">
         {creating && <EventForm onDone={(e) => { setCreating(false); setCreated(e); setView('todo') }} />}

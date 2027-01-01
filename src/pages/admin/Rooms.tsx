@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { IconoCaja } from '../../components/Icon'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
 import type { Room } from '../../data/types'
 import { plural, uid } from '../../lib/format'
@@ -27,13 +28,15 @@ export function Rooms() {
           Registra los salones y espacios de la escuela con su cupo. Después asigna a cada grupo su aula para ver la ocupación y evitar sobrecupos.
         </EmptyState>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 amplio:grid-cols-3 ancho:grid-cols-4">
+      <Pila nombre="aulas">
+      <Grupo className="grid gap-3 sm:grid-cols-2 amplio:grid-cols-3 ancho:grid-cols-4">
         {rooms.map((r) => {
           const gs = groupsIn(r)
           const n = studentsIn(r)
           const over = n > r.capacity
           return (
-            <Card key={r.id} as="article">
+            <Pieza key={r.id} id={r.id} titulo={r.name} icono="aula" tono="clara" dato={over ? <Badge tone="peligro">Sobrecupo</Badge> : gs.length ? <Badge tone="exito">Ocupada</Badge> : <Badge>Libre</Badge>}>
+            <Card as="article">
               <div className="flex items-start gap-3">
                 <IconoCaja name="aula" size={30} medida="size-12" />
                 <div className="min-w-0 flex-1">
@@ -49,9 +52,11 @@ export function Rooms() {
                 <Button variant="fantasma" onClick={() => setEditing(r)}>Editar</Button>
               </div>
             </Card>
+            </Pieza>
           )
         })}
-      </div>
+      </Grupo>
+      </Pila>
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'nueva' ? 'Agregar aula' : 'Editar aula'}>
         {editing !== null && <RoomForm room={editing === 'nueva' ? null : editing} onDone={() => setEditing(null)} />}
       </Modal>

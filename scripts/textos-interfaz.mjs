@@ -24,7 +24,7 @@ export const compacta = (s) => s.replace(/\s+/g, ' ').trim()
 const LETRA = /\p{L}/u
 
 /** Estilos, medidas, trazos de íconos, XML y cabeceras: llevan letras, pero no son para leerse. */
-const NO_TEXTO = /^(<|:root|linear-gradient|var\(|calc\(|inset 0|bg-\[|\[&|\((min|max)-width|M\{?\d*\}?[ {\d]|Bearer|showErrorMessage=)|\{ --r|\.webp /
+const NO_TEXTO = /^(a\[href|inset\(|cubic-bezier|0 0 0 |<|:root|linear-gradient|var\(|calc\(|inset 0|bg-\[|\[&|\((min|max)-width|M\{?\d*\}?[ {\d]|Bearer|showErrorMessage=)|\{ --r|\.webp /
 
 /** ¿Un literal suelto (fuera de JSX) es un texto para personas? */
 function esTexto(s) {

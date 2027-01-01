@@ -6,6 +6,7 @@ import { ReportCardButton } from '../../components/ReportCardButton'
 import { ScheduleView } from '../../components/ScheduleView'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
 import { StatList } from '../../components/StatList'
+import { Grupo, Pila } from '../../components/Pila'
 import { Badge, Card, EmptyState, Notice, PageHeader, Stat } from '../../components/ui'
 import { ATT_LABEL, attendanceSummary } from '../../lib/attendance'
 import { DAYS, demoDate, formatDate, formatMoney, todayISO } from '../../lib/format'
@@ -86,6 +87,8 @@ export function StudentHome() {
   const { db, session, me, simple } = useMe()
   const { t, idioma } = useIdioma()
   const { sencillo } = useVista()
+  const accesos = useTarjetasAlumno()
+  const pagos = usePagosAlumno()
   if (!me) return <EmptyState icon="alerta" title="No encontramos tu información">Pide a la dirección de tu escuela que revise tu inscripción.</EmptyState>
   const wd = demoDate().getDay()
   const day = wd >= 1 && wd <= 5 ? wd : 1
@@ -101,15 +104,16 @@ export function StudentHome() {
   return (
     <>
       <PageHeader title={simple ? `¡Hola, ${me.firstName}!` : `Hola, ${me.firstName}`} subtitle={groupLabel(db, me.groupId)} />
-      <TarjetasAlumno />
+      <Pila nombre="inicio">
+      {accesos}
       {!simple && (
-        <div className="mb-4 grid grid-cols-2 gap-3 medio:grid-cols-4">
+        <Grupo className="mb-4 grid grid-cols-2 gap-3 medio:grid-cols-4">
           <Stat ancha label="Promedio 1er trimestre" value={formatAverage(avg)} icon="calificaciones" tone="info" progress={avg === null ? undefined : avg / 10} to="/alumno/calificaciones" action="Ver boleta" />
           <Stat label="Asistencia" seccion="/docente/asistencia" value={`${att.rate}%`} hint={`${att.list.length} días registrados`} icon="asistencia" tone="exito" progress={att.rate / 100} details={<AttendanceList db={db} studentId={me.id} limit={30} />} />
           <Stat label="Faltas" seccion="/docente/asistencia" value={att.falta} hint={att.retardo ? `y ${att.retardo} ${att.retardo === 1 ? 'retardo' : 'retardos'}` : undefined} icon="alerta" tone="aviso" action="Ver fechas" details={<StatList rows={att.list.filter((a) => a.status !== 'presente').map((a) => ({ key: a.id, label: formatDate(a.date), value: ATT_LABEL[a.status] }))} empty="No tienes faltas ni retardos. ¡Muy bien!" />} />
-        </div>
+        </Grupo>
       )}
-      <div className="grid gap-4 medio:grid-cols-2">
+      <Grupo className="grid gap-4 medio:grid-cols-2">
         <Card seccion="/alumno/horario" title={`Tus clases del ${DAYS[day]?.toLowerCase()}`}>
           {conClase && <p className="mb-2 text-sm text-muted" data-siguiente-clase>{titulo}: <span className="font-semibold text-heading">{subjectName(db, sig.subjectId)}, {sig.start} – {sig.end}</span></p>}
           {classes.length === 0 && <EmptyState icon="horario" title={`Aún no hay clases registradas para el ${DAYS[day]?.toLowerCase()}`}>Cuando la escuela cargue tu horario, aquí verás tus clases del día.</EmptyState>}
@@ -126,7 +130,7 @@ export function StudentHome() {
           {pendientes > 0 && <p className="mb-2 text-sm font-semibold text-heading" data-tareas-pendientes>{t.panel.accesos.tareasPendientes(pendientes)}</p>}
           <HomeworkList limit={simple ? 3 : 5} />
         </Card>
-        <PagosAlumno />
+        {pagos}
         <Card title="Avisos" seccion="/avisos" className="medio:col-span-2" action={<Link to="/avisos" className="liga-solida -mr-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-link no-underline hover:bg-info-bg">Ver todos</Link>}>
           {news.length === 0 && <p className="py-2 text-sm text-muted">Aún no hay avisos de la escuela.</p>}
           <ul className="divide-y divide-line">
@@ -141,7 +145,8 @@ export function StudentHome() {
             ))}
           </ul>
         </Card>
-      </div>
+      </Grupo>
+      </Pila>
     </>
   )
 }
@@ -174,7 +179,7 @@ function siguienteClase(db: Database, groupId: string, idioma: Idioma, ac: Texto
  * Mensaje 32: tarjetas grandes del tablero del alumno (paleta accesible de materias): siguiente clase,
  * tareas pendientes con su entrega, promedio del periodo y su credencial QR.
  */
-function TarjetasAlumno() {
+function useTarjetasAlumno() {
   const { db, me } = useMe()
   const { t, idioma } = useIdioma()
   const ac = t.panel.accesos
@@ -209,6 +214,7 @@ function TarjetasAlumno() {
         {
           to: '/alumno/tareas',
           icon: 'tareas',
+          cifra: tareas.length,
           label: ac.alumno.tareas,
           valor: (
             <>
@@ -221,6 +227,7 @@ function TarjetasAlumno() {
         {
           to: '/alumno/calificaciones',
           icon: 'calificaciones',
+          cifra: avg === null ? undefined : formatAverage(avg),
           label: ac.alumno.calificaciones,
           valor: (
             <>
@@ -243,7 +250,7 @@ function TarjetasAlumno() {
 }
 
 /** Estado de sus pagos: solo cuando el alumno tiene cargos (por ejemplo, en universidad pagan los alumnos). */
-function PagosAlumno() {
+function usePagosAlumno() {
   const { db, me } = useMe()
   const { t } = useIdioma()
   const ac = t.panel.accesos

@@ -6,13 +6,15 @@ import { Badge, EmptyState, PageHeader } from '../../components/ui'
 import { attendanceSummary } from '../../lib/attendance'
 import { formatDate, formatMoney, todayISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
-import { averageFor, formatAverage, isPreschool, levelOfGroup, userKey, visibleAnnouncements, visibleEvents, visibleStudents } from '../../lib/scope'
+import { averageFor, formatAverage, groupLabel, isPreschool, levelOfGroup, userKey, visibleAnnouncements, visibleEvents, visibleStudents } from '../../lib/scope'
 import { rubroDe } from '../../layout/headerArt'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 import type { SchoolEvent, Database } from '../../data/types'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
+import { rubroDeHijo } from '../../lib/rubros'
 import { localeVista } from '../../lib/traductor'
 
 export function FamilyHome() {
@@ -28,10 +30,12 @@ export function FamilyHome() {
       {/* Mensaje 101: Credencial QR y Chat están en la barra de abajo y en el menú; el encabezado no los repite. */}
       <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Aquí ves todo lo de tus hijas e hijos en la escuela." />
       <ConsentimientoFamilia />
-      {kids.length === 0 ? (
+      {kids.length === 0 && (
         <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
-      ) : (
-        <ul id="expedientes-hijos" className={`grid grid-cols-1 gap-3 ${kids.length > 1 ? 'rejilla-hijos items-start medio:grid-cols-2' : ''} ${kids.length > 2 ? 'ancho:grid-cols-3' : ''}`} aria-label="Expedientes de tus hijas e hijos">
+      )}
+      {/* Mensaje 118: hijas e hijos, avisos y fechas son una sola pila de pestañas. */}
+      <Pila nombre="inicio" className={kids.length === 0 ? 'mt-4' : ''}>
+        {kids.length > 0 && <Grupo as="ul" id="expedientes-hijos" className={`grid grid-cols-1 gap-3 ${kids.length > 1 ? 'rejilla-hijos items-start medio:grid-cols-2' : ''} ${kids.length > 2 ? 'ancho:grid-cols-3' : ''}`} etiqueta="Expedientes de tus hijas e hijos">
           {kids.map((k, idx) => {
             const level = levelOfGroup(db, k.groupId)
             const att = attendanceSummary(db, k.id)
@@ -39,7 +43,7 @@ export function FamilyHome() {
             const bal = studentBalance(db, k.id)
             const de = <span className="sr-only"> de {k.firstName}</span>
             return (
-              <li key={k.id}>
+              <Pieza key={k.id} id={k.id} titulo={`${k.firstName} ${k.lastName}`} icono="hijo" dato={<span className="text-sm leading-tight">{groupLabel(db, k.groupId)}</span>} color={rubroDeHijo(idx)}>
                 <TarjetaHijo alumno={k} indice={idx}>
                   <LastNote db={db} studentId={k.id} nombre={k.firstName} />
                   <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -62,12 +66,12 @@ export function FamilyHome() {
                   </div>
                   {bal.overdue > 0 && <p className="text-sm font-semibold text-danger">Tienes {formatMoney(bal.overdue)} vencido.</p>}
                 </TarjetaHijo>
-              </li>
+              </Pieza>
             )
           })}
-        </ul>
-      )}
-      <div className="mt-4 grid gap-4 medio:grid-cols-2">
+        </Grupo>}
+      <Grupo className="mt-4 grid gap-4 medio:grid-cols-2">
+        <Pieza id="avisos" titulo="Avisos sin leer" icono="avisos" dato={unread.length} color={rubroDe('/avisos')} tono="seccion">
         <HomeCard icon="avisos" title="Avisos sin leer" count={unread.length} link={{ to: '/avisos', label: 'Ir a avisos' }}>
           {unread.length === 0 ? (
             <p className="flex items-center gap-2 rounded-2xl bg-success-bg px-4 py-3 text-sm font-semibold text-success">
@@ -91,7 +95,9 @@ export function FamilyHome() {
             </ul>
           )}
         </HomeCard>
+        </Pieza>
         {/* La fecha más próxima va destacada en la pieza; las que siguen, en su lista. */}
+        <Pieza id="fechas" titulo="Próximas fechas" icono="calendario" dato={upcoming[0] && <span className="text-sm leading-tight">{formatDate(upcoming[0].date)}</span>} color={rubroDe('/familia/calendario')} tono="seccion">
         <HomeCard icon="calendario" title="Próximas fechas" link={{ to: '/familia/calendario', label: 'Ver calendario' }} destacado={upcoming[0] && <Fecha evento={upcoming[0]} destacada />}>
           {upcoming.length === 0 ? (
             <p className="text-sm text-muted">No hay fechas próximas.</p>
@@ -107,7 +113,9 @@ export function FamilyHome() {
             )
           )}
         </HomeCard>
-      </div>
+        </Pieza>
+      </Grupo>
+      </Pila>
     </>
   )
 }

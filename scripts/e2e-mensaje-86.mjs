@@ -13,6 +13,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { medir } from './contraste-medir.mjs'
+import { alFrente, tocar } from './pila-pruebas.mjs'
 const require = createRequire(import.meta.url)
 const cargar = (n) => {
   try {
@@ -63,7 +64,8 @@ const revisar = () => {
   const TOCABLE = 'a[href], button, label, input, select, textarea, summary, [role=option], [role=switch], [role=tab]'
   const nombre = (e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 70)
   for (const e of main.querySelectorAll('*')) {
-    if (e.closest(TOCABLE) || !visible(e)) continue
+    // Mensaje 118: una tarjeta de atrás se toca para traerla al frente.
+    if (e.closest(TOCABLE) || e.closest('[data-detras]') || !visible(e)) continue
     if (getComputedStyle(e).cursor === 'pointer') out.push(`parece tocable y no hace nada: «${nombre(e)}»`)
     if (/(^|\s)hover:/.test(String(e.className?.baseVal ?? e.className)) && !e.querySelector(TOCABLE)) out.push(`cambia al pasar y no hace nada: «${nombre(e)}»`)
   }
@@ -171,6 +173,7 @@ async function abrirYVolver({ page, et }, origen, selector, destino, { titulo = 
   await ir(page, origen)
   const tarjeta = page.locator(`#contenido ${selector}`).first()
   await tarjeta.waitFor()
+  await alFrente(page, tarjeta)
   const formas = ['atrás', 'teclado']
   for (const forma of formas) {
     await tarjeta.scrollIntoViewIfNeeded()
@@ -237,7 +240,7 @@ const TARJETAS = {
 async function tareaDelCampus(s) {
   const { page, et, role } = s
   await ir(page, '/modulo/campus')
-  await page.locator('[data-curso]').first().click()
+  await tocar(page, page.locator('[data-curso]').first())
   await page.waitForFunction(() => location.hash.includes('/curso/'))
   await lista(page)
   const curso = await rutaDe(page)
@@ -282,8 +285,8 @@ async function contexto(s) {
   }
   if (role === 'familia') {
     await ir(page, '/familia')
-    const abiertas = await page.locator('#expedientes-hijos button[aria-expanded="true"]').count()
-    await page.getByRole('link', { name: /% Asistencia de / }).first().click()
+    const abiertas = await page.locator('[data-tarjeta-hijo] button[aria-expanded="true"]').count()
+    await tocar(page, page.getByRole('link', { name: /% Asistencia de / }).first())
     await page.waitForFunction(() => location.hash.includes('vista=asistencia'))
     await lista(page)
     await page.getByRole('tab', { name: 'Tareas' }).click()
@@ -294,7 +297,7 @@ async function contexto(s) {
     if ((await page.getByRole('tab', { name: 'Tareas' }).getAttribute('aria-selected')) !== 'true') falla(`${et}: la ficha no conserva la pestaña al volver`)
     await page.goBack()
     await lista(page)
-    if ((await page.locator('#expedientes-hijos button[aria-expanded="true"]').count()) !== abiertas || !abiertas) falla(`${et}: el inicio no conserva las tarjetas desplegadas`)
+    if ((await page.locator('[data-tarjeta-hijo] button[aria-expanded="true"]').count()) !== abiertas || !abiertas) falla(`${et}: el inicio no conserva las tarjetas desplegadas`)
   }
   if (role === 'alumno') {
     // Menú deslizable (celular): «atrás» lo cierra y no cambia de pantalla.

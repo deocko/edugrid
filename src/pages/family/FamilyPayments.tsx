@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Icon, IconoGigante } from '../../components/Icon'
 import { FilaEnlace } from '../../components/FilaEnlace'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { Avatar, Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
 import type { MetodoCobro, Payment, PaymentReceipt, PaymentReview, Student } from '../../data/types'
@@ -221,12 +222,14 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
           <IconoGigante name="cartera" size={112} className="-mr-10 -mb-9 size-24 sm:-mr-8 sm:size-32" />
         </section>
       )}
-      <div className="grid gap-4 medio:grid-cols-2">
+      <Pila nombre="hijos">
+      <Grupo className="grid gap-4 medio:grid-cols-2">
         {kids.map((k, indice) => {
           const bal = studentBalance(db, k.id)
           const pending = studentCharges(db, k.id).filter((c) => c.balance > 0)
           return (
-            <section key={k.id} className={`${kids.length > 1 ? rubroDeHijo(indice) : ''} mosaico sombra-tarjeta flex flex-col`} data-tarjeta-contenido>
+            <Pieza key={k.id} id={k.id} titulo={studentName(k)} icono="pagos" dato={formatMoney(bal.balance)} color={kids.length > 1 ? rubroDeHijo(indice) : undefined} tono="seccion">
+            <section className={`${kids.length > 1 ? rubroDeHijo(indice) : ''} mosaico sombra-tarjeta flex flex-col`} data-tarjeta-contenido>
               <div className="banda">
                 <div className="flex items-center gap-3">
                   <Avatar name={`${k.firstName} ${k.lastName}`} src={avatarOf(k)} size={52} />
@@ -266,9 +269,11 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
               )}
               <div className="mt-auto px-2 pb-2 sm:px-3 sm:pb-3" data-extra=""><LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="min-h-12 w-full rounded-[1.25rem]!" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton></div>
             </section>
+            </Pieza>
           )
         })}
-      </div>
+      </Grupo>
+      </Pila>
       <div data-extra=""><Card title="Recibos" className="mt-4">
         {recibos.length === 0 ? (
           <p className="text-sm text-muted">Aquí aparece el recibo de cada pago, en cuanto se registra.</p>

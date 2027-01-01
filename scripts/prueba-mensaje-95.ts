@@ -10,9 +10,9 @@ const TEMAS: TemaMenu[] = ['claro', 'oscuro']
 const con = (menuLateral: Appearance['menuLateral'], menuColor?: string): Appearance => ({ ...DEFAULT_APPEARANCE, menuLateral, ...(menuColor ? { menuColor } : {}) })
 const guardado = (a: unknown) => appearanceOf({ appearance: a } as Meta)
 
-assert.deepEqual(guardado(undefined), { cards: 'seccion', menuLateral: 'contraste', menuAbajo: 'contraste' }, 'sin elección, Contraste')
-assert.deepEqual(guardado({ cards: 'verde', menu: 'rosa' }), { cards: '#14603a', menuLateral: 'contraste', menuAbajo: 'contraste' }, 'el color viejo de la barra de abajo se ignora')
-assert.deepEqual(guardado({ cards: 'verde', menuLateral: 'otro', menuColor: 'red}body{display:none' }), { cards: '#14603a', menuLateral: 'contraste', menuAbajo: 'contraste' }, 'solo opciones conocidas y colores #RRGGBB llegan a la hoja de estilos')
+assert.deepEqual(guardado(undefined), { cards: 'seccion', menuLateral: 'contraste', menuAbajo: 'contraste', pestanas: true }, 'sin elección, Contraste')
+assert.deepEqual(guardado({ cards: 'verde', menu: 'rosa' }), { cards: '#14603a', menuLateral: 'contraste', menuAbajo: 'contraste', pestanas: true }, 'el color viejo de la barra de abajo se ignora')
+assert.deepEqual(guardado({ cards: 'verde', menuLateral: 'otro', menuColor: 'red}body{display:none' }), { cards: '#14603a', menuLateral: 'contraste', menuAbajo: 'contraste', pestanas: true }, 'solo opciones conocidas y colores #RRGGBB llegan a la hoja de estilos')
 
 const claro = tonosMenu(DEFAULT_APPEARANCE, 'claro', DEFAULT_BRANDING)
 const oscuro = tonosMenu(DEFAULT_APPEARANCE, 'oscuro', DEFAULT_BRANDING)
