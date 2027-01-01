@@ -191,7 +191,7 @@ function GroupsView() {
       <div className="space-y-4 medio:col-span-2">
         {/* Solo los niveles que atiende la escuela: sin secciones vacías de niveles que no contrató. */}
         {schoolLevels(db).length === 0 && <Card><p className="text-sm text-muted">La escuela todavía no tiene grados ni grupos.</p></Card>}
-        <Pila nombre="grupos">
+        <Pila nombre="grupos" titulo="Grupos por nivel">
         <Grupo className="space-y-4">
         {schoolLevels(db).map((l) => (
           <Pieza key={l} id={l} titulo={LEVEL_LABEL[l]} icono="estructura" tono="seccion" dato={db.groups.filter((g) => levelOfGroup(db, g.id) === l).length}>
@@ -316,7 +316,7 @@ function SubjectsView() {
   return (
     <div className="grid gap-4 medio:grid-cols-3">
       <div className="space-y-4 medio:col-span-2">
-        <Pila nombre="materias">
+        <Pila nombre="materias" titulo="Materias por nivel">
         <Grupo className="grid gap-4 sm:grid-cols-2">
         {schoolLevels(db).map((l) => (
           <Pieza key={l} id={l} titulo={LEVEL_LABEL[l]} icono="libro" tono="seccion" dato={db.subjects.filter((s) => s.level === l).length}>

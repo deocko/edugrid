@@ -32,6 +32,8 @@ export interface Tarjeta {
   color?: string
   tono?: 'solida' | 'seccion'
   extra?: boolean
+  /** Título de la sección a la que pertenece; sin él, el de su pila. */
+  seccion?: string
   datos?: Record<`data-${string}`, string>
   nodo: ReactElement
 }
@@ -58,6 +60,17 @@ export const MAXIMO_POR_TIRA = 8
 export function repartirTiras(total: number): number[] {
   const tiras = Math.ceil(total / MAXIMO_POR_TIRA)
   return Array.from({ length: tiras }, (_, i) => Math.floor(total / tiras) + (i < total % tiras ? 1 : 0))
+}
+
+/** Tarjetas seguidas con el mismo título de sección, en el orden de siempre. Una sección nunca se mezcla con otra. */
+export function porSeccion<T extends { seccion?: string }>(tarjetas: readonly T[]): { titulo?: string; tarjetas: T[] }[] {
+  const secciones: { titulo?: string; tarjetas: T[] }[] = []
+  for (const t of tarjetas) {
+    const ultima = secciones.at(-1)
+    if (ultima && ultima.titulo === t.seccion) ultima.tarjetas.push(t)
+    else secciones.push({ titulo: t.seccion, tarjetas: [t] })
+  }
+  return secciones
 }
 
 /** Lo último que se trajo al frente va primero. Sin elección, al frente está la primera tarjeta de la pila. */

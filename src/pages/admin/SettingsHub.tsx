@@ -7,7 +7,7 @@ import { Icon, IconoGigante } from '../../components/Icon'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { PageHeader } from '../../components/ui'
 import { rubroDe } from '../../layout/headerArt'
-import { hubFor } from '../../layout/nav'
+import { hubFor, seccionesDelHub } from '../../layout/nav'
 import { useIdioma } from '../../lib/idioma'
 import { userKey, visibleAnnouncements } from '../../lib/scope'
 import { useApp } from '../../state/context'
@@ -31,9 +31,10 @@ export function SettingsHub() {
       <InterruptorSencillo />
       <InterruptorCampusDemo />
       <InterruptorIA />
-      <Pila nombre="secciones">
-      <Grupo as="ul" className="grid grid-cols-2 gap-3 sm:grid-cols-3 amplio:grid-cols-4 ancho:grid-cols-5">
-        {hub.items.map((it) => (
+      <Pila nombre="secciones" className="mt-6">
+      {seccionesDelHub(session.role, hub.items, t.panel).map((s) => (
+      <Grupo key={s.id} as="ul" titulo={s.titulo} className="grid grid-cols-2 gap-3 sm:grid-cols-3 amplio:grid-cols-4 ancho:grid-cols-5">
+        {s.items.map((it) => (
           <Pieza key={it.to} id={it.to} titulo={it.label} icono={it.icon} dato={it.to === '/avisos' && unread > 0 ? unread : undefined} color={rubroDe(it.to)} extra={!ESENCIAL.includes(it.to)}>
             {(color) => (
               <Link
@@ -60,6 +61,7 @@ export function SettingsHub() {
           </Pieza>
         ))}
       </Grupo>
+      ))}
       </Pila>
       {/* Mensaje 29: solo para el administrador de la plataforma (fuera de cualquier escuela). */}
       {cuenta?.plataforma && (

@@ -142,7 +142,7 @@ function ListaCursos() {
                   : 'Cuando tu maestra o maestro abra el curso de una materia, aparecerá aquí.'}
             </EmptyState>
           ) : (
-            <Pila nombre="cursos">
+            <Pila nombre="cursos" titulo="Cursos">
             <Grupo as="ul" className="grid gap-3 sm:grid-cols-2" datos={{ 'data-lista-cursos': '' }}>
               {lista.map((c) => (
                 <Pieza key={c.id} id={c.id} titulo={c.name} icono="campus" color={rubroDe('/modulo/campus')}>

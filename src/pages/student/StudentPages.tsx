@@ -107,13 +107,13 @@ export function StudentHome() {
       <Pila nombre="inicio">
       {accesos}
       {!simple && (
-        <Grupo className="mb-4 grid grid-cols-2 gap-3 medio:grid-cols-4">
+        <Grupo titulo="Mi avance" className="mb-4 grid grid-cols-2 gap-3 medio:grid-cols-4">
           <Stat ancha label="Promedio 1er trimestre" value={formatAverage(avg)} icon="calificaciones" tone="info" progress={avg === null ? undefined : avg / 10} to="/alumno/calificaciones" action="Ver boleta" />
           <Stat label="Asistencia" seccion="/docente/asistencia" value={`${att.rate}%`} hint={`${att.list.length} días registrados`} icon="asistencia" tone="exito" progress={att.rate / 100} details={<AttendanceList db={db} studentId={me.id} limit={30} />} />
           <Stat label="Faltas" seccion="/docente/asistencia" value={att.falta} hint={att.retardo ? `y ${att.retardo} ${att.retardo === 1 ? 'retardo' : 'retardos'}` : undefined} icon="alerta" tone="aviso" action="Ver fechas" details={<StatList rows={att.list.filter((a) => a.status !== 'presente').map((a) => ({ key: a.id, label: formatDate(a.date), value: ATT_LABEL[a.status] }))} empty="No tienes faltas ni retardos. ¡Muy bien!" />} />
         </Grupo>
       )}
-      <Grupo className="grid gap-4 medio:grid-cols-2">
+      <Grupo titulo="Clases, tareas y avisos" className="grid gap-4 medio:grid-cols-2">
         <Card seccion="/alumno/horario" title={`Tus clases del ${DAYS[day]?.toLowerCase()}`}>
           {conClase && <p className="mb-2 text-sm text-muted" data-siguiente-clase>{titulo}: <span className="font-semibold text-heading">{subjectName(db, sig.subjectId)}, {sig.start} – {sig.end}</span></p>}
           {classes.length === 0 && <EmptyState icon="horario" title={`Aún no hay clases registradas para el ${DAYS[day]?.toLowerCase()}`}>Cuando la escuela cargue tu horario, aquí verás tus clases del día.</EmptyState>}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useEstadoPantalla } from '../../lib/regreso'
 import { QrCode } from '../../components/QrCode'
 import { Tira } from '../../components/Tira'
+import { TituloSeccion } from '../../components/TituloSeccion'
 import { Avatar, Badge, Card, EmptyState, Notice, PageHeader, Tabs } from '../../components/ui'
 import { EnPila } from '../../lib/enPila'
 import { checkinsOfDay, presenceOf } from '../../lib/presence'
@@ -32,6 +33,7 @@ export function QrPage() {
       <div className={`grid gap-4 ${kids.length > 1 ? 'medio:grid-cols-[26rem_minmax(0,1fr)] medio:gap-x-10' : 'medio:grid-cols-[auto_1fr]'}`}>
         {kids.length > 1 ? (
           <div className="tira-credencial min-w-0">
+            <TituloSeccion className="mb-3">Credenciales</TituloSeccion>
             <Tira
               etiqueta="Credenciales"
               tarjetas={kids.map((k) => ({ id: k.id, titulo: studentName(k), icono: 'qr', nodo: <EnPila.Provider value={null}><Credencial alumno={k} className="px-2!" /></EnPila.Provider> }))}
