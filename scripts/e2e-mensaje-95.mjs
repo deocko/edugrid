@@ -254,6 +254,10 @@ async function revisar(role, tema, ancho, sencillo, meta) {
     const interruptor = menu.getByRole('switch', { name: 'Modo oscuro' })
     for (const t of [otro, tema]) {
       fondos = new Set()
+      // El cursor llega antes: el sombreado del renglón al pasar encima no es parte del cambio de tema.
+      await interruptor.hover()
+      await cuadros(page)
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)))
       await page.evaluate(vigilar, zona)
       await interruptor.click()
       await cuidar(`cambio a ${t}`, t)
