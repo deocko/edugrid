@@ -229,46 +229,48 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
           const pending = studentCharges(db, k.id).filter((c) => c.balance > 0)
           return (
             <Pieza key={k.id} id={k.id} titulo={studentName(k)} icono="pagos" dato={formatMoney(bal.balance)} color={kids.length > 1 ? rubroDeHijo(indice) : undefined} tono="seccion">
-            <section className={`${kids.length > 1 ? rubroDeHijo(indice) : ''} mosaico sombra-tarjeta flex flex-col`} data-tarjeta-contenido>
-              <div className="banda">
-                <div className="flex items-center gap-3">
-                  <Avatar name={`${k.firstName} ${k.lastName}`} src={avatarOf(k)} size={52} />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading">{studentName(k)}</h2>
-                    <p className="text-sm text-muted">{groupLabel(db, k.groupId)}</p>
+            {(color) => (
+              <section className={`${color} mosaico sombra-tarjeta flex flex-col`} data-tarjeta-contenido>
+                <div className="banda">
+                  <div className="flex items-center gap-3">
+                    <Avatar name={`${k.firstName} ${k.lastName}`} src={avatarOf(k)} size={52} />
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading">{studentName(k)}</h2>
+                      <p className="text-sm text-muted">{groupLabel(db, k.groupId)}</p>
+                    </div>
                   </div>
+                  <p className="mt-3 text-sm text-muted">Por pagar</p>
+                  <p data-por-pagar-de={k.id} className="text-3xl leading-tight font-extrabold tracking-tight tabular-nums text-heading">{formatMoney(bal.balance)}</p>
+                  {pending.length === 0 && <p className="mt-1 text-sm font-bold text-heading">Estás al corriente. ¡Gracias!</p>}
                 </div>
-                <p className="mt-3 text-sm text-muted">Por pagar</p>
-                <p data-por-pagar-de={k.id} className="text-3xl leading-tight font-extrabold tracking-tight tabular-nums text-heading">{formatMoney(bal.balance)}</p>
-                {pending.length === 0 && <p className="mt-1 text-sm font-bold text-heading">Estás al corriente. ¡Gracias!</p>}
-              </div>
-              {pending.length > 0 && (
-                <ul className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
-                  {pending.map((c) => (
-                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[1.25rem] bg-surface p-3.5 sencillo:text-base" data-cargo={c.id}>
-                      <div className="min-w-0 flex-1 basis-40">
-                        <p className="leading-snug font-bold text-heading">{c.description}</p>
-                        <p className="mt-0.5 text-xs text-muted">Vence {formatDate(c.dueDate)}{c.paid > 0 ? ` · pagado ${formatMoney(c.paid)} de ${formatMoney(c.amount)}` : ''}</p>
-                        <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className="font-bold tabular-nums text-heading">{formatMoney(c.balance)}</span>
-                          {enRevision.has(c.id) && <Badge tone="info">En revisión</Badge>}
-                          {c.paid > 0 && <Badge tone="aviso">Pago parcial</Badge>}
-                          {!enRevision.has(c.id) && c.status === 'vencido' && <Badge tone="peligro">Vencido</Badge>}
-                          {!enRevision.has(c.id) && c.paid === 0 && c.status !== 'vencido' && <Badge tone="neutro">Por vencer</Badge>}
-                        </p>
-                      </div>
-                      {/* «Pagar» siempre está para la familia: si falta algo, el diálogo explica qué. El alumno solo si la escuela lo permite. */}
-                      {puedePagar && (
-                        <Button icon="pagos" className="min-h-12" onClick={() => charge(c)} aria-label={`Pagar ${c.description} de ${k.firstName}`}>
-                          Pagar
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-auto px-2 pb-2 sm:px-3 sm:pb-3" data-extra=""><LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="min-h-12 w-full rounded-[1.25rem]!" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton></div>
-            </section>
+                {pending.length > 0 && (
+                  <ul className="space-y-2 px-2 pb-2 sm:px-3 sm:pb-3">
+                    {pending.map((c) => (
+                      <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[1.25rem] bg-surface p-3.5 sencillo:text-base" data-cargo={c.id}>
+                        <div className="min-w-0 flex-1 basis-40">
+                          <p className="leading-snug font-bold text-heading">{c.description}</p>
+                          <p className="mt-0.5 text-xs text-muted">Vence {formatDate(c.dueDate)}{c.paid > 0 ? ` · pagado ${formatMoney(c.paid)} de ${formatMoney(c.amount)}` : ''}</p>
+                          <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold tabular-nums text-heading">{formatMoney(c.balance)}</span>
+                            {enRevision.has(c.id) && <Badge tone="info">En revisión</Badge>}
+                            {c.paid > 0 && <Badge tone="aviso">Pago parcial</Badge>}
+                            {!enRevision.has(c.id) && c.status === 'vencido' && <Badge tone="peligro">Vencido</Badge>}
+                            {!enRevision.has(c.id) && c.paid === 0 && c.status !== 'vencido' && <Badge tone="neutro">Por vencer</Badge>}
+                          </p>
+                        </div>
+                        {/* «Pagar» siempre está para la familia: si falta algo, el diálogo explica qué. El alumno solo si la escuela lo permite. */}
+                        {puedePagar && (
+                          <Button icon="pagos" className="min-h-12" onClick={() => charge(c)} aria-label={`Pagar ${c.description} de ${k.firstName}`}>
+                            Pagar
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-auto px-2 pb-2 sm:px-3 sm:pb-3" data-extra=""><LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="min-h-12 w-full rounded-[1.25rem]!" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton></div>
+              </section>
+            )}
             </Pieza>
           )
         })}

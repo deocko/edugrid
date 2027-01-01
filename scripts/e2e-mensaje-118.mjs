@@ -297,7 +297,9 @@ async function marca() {
     await ir(page, '/admin')
     for (const x of (await medir(page)).filter((v) => v.tipo === 'texto')) falla(`Marca, ${nombre}: «${x.texto}» da ${x.contraste}:1`)
     const fondo = await page.locator('[data-pestana]').first().evaluate((e) => getComputedStyle(e).backgroundColor)
-    if ((fondo === 'rgb(255, 255, 255)') !== (nombre === 'Sin color')) falla(`Marca, ${nombre}: la pestaña va en ${fondo}`)
+    // Mensaje 121: blanca o en un gris suave que la separa de la de junto.
+    const [r, g, b] = fondo.match(/\d+/g).map(Number)
+    if ((Math.max(r, g, b) - Math.min(r, g, b) < 16 && r > 160) !== (nombre === 'Sin color')) falla(`Marca, ${nombre}: la pestaña va en ${fondo}`)
     await ir(page, '/admin/configuracion')
   }
   await ctx.close()

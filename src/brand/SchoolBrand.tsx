@@ -4,6 +4,7 @@ import { brandCss, brandingOf, brandTokens } from '../lib/branding'
 import { paletaDe } from '../lib/paletas'
 import { appearanceOf } from '../lib/appearance'
 import { menuCss } from '../lib/menuColor'
+import { tonosCss } from '../lib/coloresGrupo'
 import { tarjetasCss } from '../lib/tarjetas'
 import { useStore } from '../state/context'
 import type { Meta } from '../data/types'
@@ -24,7 +25,10 @@ export function BrandStyle() {
   const b = ajena ? brandingOf({}) : guardada
   const css = brandCss(b)
   // Mensaje 111: el color de las tarjetas es solo de la app con sesión; el sitio público y la plataforma conservan los suyos.
-  const tarjetas = meta && session && !pathname.startsWith('/plataforma') ? tarjetasCss(appearanceOf(meta), b) : ''
+  const look = meta && session && !pathname.startsWith('/plataforma') ? appearanceOf(meta) : null
+  const tarjetas = look ? tarjetasCss(look, b) : ''
+  // Mensaje 121: con un solo color, los tonos que separan a las tarjetas de un mismo grupo.
+  const tonos = look ? tonosCss(look, b) : ''
   const shortName = meta?.school.shortName ?? ''
   const logo = !!b.logo
   const nav = css ? brandTokens(b).nav : '#101D32'
@@ -38,6 +42,7 @@ export function BrandStyle() {
       {css && <style data-marca-escuela>{css}</style>}
       {meta && <style data-menu-escuela>{menuCss(appearanceOf(meta), b)}</style>}
       {tarjetas && <style data-tarjetas-escuela>{tarjetas}</style>}
+      {tonos && <style data-tonos-escuela>{tonos}</style>}
     </>
   )
 }

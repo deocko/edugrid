@@ -6,6 +6,7 @@ import type { Appearance, Branding } from '../data/types'
 import { superficiesDe } from './menuColor'
 import { mix } from './color'
 import { PALETAS, tenueClaro, tonoSolido } from './paletas'
+import { varsUrgente } from './rubros'
 
 export interface FamiliaTarjetas {
   id: string
@@ -65,7 +66,7 @@ export function tonoDeTarjetas(look: Pick<Appearance, 'cards'>, b: Branding) {
 export function tarjetasCss(look: Pick<Appearance, 'cards'>, b: Branding): string {
   const t = tonoDeTarjetas(look, b)
   if (!t) return ''
-  return `:root,[class*='rubro-']{--r:${t.solido};--r-on:${t.texto};--r-ink:${t.tinta};--r-ac:${t.acento};--r-forma:${t.forma};--r-borde:${t.borde};--r-tenue:color-mix(in srgb, var(--r-forma) 20%, var(--r))}
+  return `:root,[class*='rubro-']{--r:${t.solido};--r-on:${t.texto};--r-ink:${t.tinta};--r-ac:${t.acento};--r-forma:${t.forma};--r-borde:${t.borde};${varsUrgente(t)}--r-tenue:color-mix(in srgb, var(--r-forma) 20%, var(--r))}
 [class*='rubro-']{--s-bg:${t.tenueClaro}}
 .dark,.dark [class*='rubro-']{--r:${t.oscuro}}
 .dark [class*='rubro-']{--s-bg:${t.tenueOscuro}}`

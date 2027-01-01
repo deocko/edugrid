@@ -6,6 +6,7 @@ import { rutaTarea } from '../lib/destinos'
 import { tareasPendientes } from '../lib/entregas'
 import { todayISO } from '../lib/format'
 import { useIdioma } from '../lib/idioma'
+import { useColorGrupo } from '../lib/coloresGrupo'
 import { rubroDeHijo } from '../lib/rubros'
 import { checkinsOfDay } from '../lib/presence'
 import { avatarOf } from '../lib/profile'
@@ -44,6 +45,7 @@ interface Props {
  */
 export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Props) {
   const { db, session } = useApp()
+  const color = useColorGrupo(alumno.id) ?? rubroDeHijo(indice)
   const { t, idioma } = useIdioma()
   const [abierta, setAbierta] = useEstadoPantalla(`expediente-${alumno.id}`, false)
   const tx = t.panel.accesos.hijo
@@ -109,7 +111,7 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
   )
 
   return (
-    <article data-tarjeta-hijo={id} className={`${rubroDeHijo(indice)} sombra-tarjeta overflow-hidden rounded-[1.75rem] bg-surface ${abierta ? '' : 'tarjeta-viva'}`}>
+    <article data-tarjeta-hijo={id} className={`${color} sombra-tarjeta overflow-hidden rounded-[1.75rem] bg-surface ${abierta ? '' : 'tarjeta-viva'}`}>
       <h2 className="m-0">
         <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} aria-controls={abierta ? panel : undefined} className={`solido flex w-full items-center gap-3 p-4 text-left focus-visible:-outline-offset-4! focus-visible:outline-[var(--r-on)]! sm:gap-4 sm:p-5 ${abierta ? '' : 'rounded-[1.75rem]'}`}>
           {identidad}

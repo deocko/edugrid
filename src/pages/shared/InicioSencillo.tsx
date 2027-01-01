@@ -44,7 +44,6 @@ function InicioSencillo() {
     const n = e.id === 'avisos' ? sinLeer : 0
     // «Mis grupos» sin ruta abre una lista: su color es el de los grupos.
     const color = rubroDe(e.to ?? '/grupos')
-    const clase = `${color} ${BOTON}`
     const contenido = (
       <>
         <span>
@@ -59,11 +58,13 @@ function InicioSencillo() {
     )
     return (
       <Pieza key={e.id} id={e.id} titulo={tx.botones[e.id]} icono={e.icon} dato={n || undefined} color={color} datos={{ 'data-esencial-boton': e.id }}>
-        {e.to ? (
-          <Link to={e.to} className={clase}>{contenido}</Link>
-        ) : (
-          <button type="button" onClick={() => setEligiendo(true)} aria-haspopup="dialog" className={clase}>{contenido}</button>
-        )}
+        {(suyo) =>
+          e.to ? (
+            <Link to={e.to} className={`${suyo} ${BOTON}`}>{contenido}</Link>
+          ) : (
+            <button type="button" onClick={() => setEligiendo(true)} aria-haspopup="dialog" className={`${suyo} ${BOTON}`}>{contenido}</button>
+          )
+        }
       </Pieza>
     )
   }

@@ -3,7 +3,8 @@
 //   (a) todo texto, liga y contador contrasta 4.5:1 (3:1 los grandes) contra su fondo real;
 //   (b) cada tarjeta sólida usa un color de la paleta de rubros, sin degradados, y las de contenido, la misma forma;
 //   (c) todo ícono de tarjeta es de los llenos con diseño y contrasta 3:1 con su contenedor;
-//   (d) el mismo destino tiene el mismo color en todas las pantallas;
+//   (d) el mismo destino tiene el mismo color en todas las pantallas, salvo dentro de un grupo, donde cede el suyo si otra
+//       tarjeta ya lo lleva (Mensaje 121);
 //   (e) en 360, 390, 768, 1024 y 1280 px nada se desborda y las tarjetas de un mismo renglón miden igual;
 //   (f) al presionar responden, y con «reducir movimiento» quedan quietas.
 // Uso: npm run build && npx vite preview --port 4186 &   QA_URL=http://localhost:4186/ npm run prueba:solidas
@@ -77,7 +78,7 @@ const revisar = (paleta) => {
     if (c.backgroundColor === 'rgba(0, 0, 0, 0)') continue
     if (!paleta.includes(c.backgroundColor)) malos.push(`${nombre(e)} usa un color fuera de la paleta: ${c.backgroundColor}`)
     if (c.backgroundImage !== 'none') malos.push(`${nombre(e)} lleva un degradado`)
-    if (e.matches('a[href^="#"]') && !e.closest('[data-tarjeta-hijo]')) destinos.push([e.getAttribute('href').slice(1).split('?')[0], c.backgroundColor])
+    if (e.matches('a[href^="#"]') && !e.closest('[data-tarjeta-hijo], [data-pilas], [data-grupo-tarjetas], [data-accesos-rapidos]')) destinos.push([e.getAttribute('href').slice(1).split('?')[0], c.backgroundColor])
   }
   const contenido = [...zona.querySelectorAll('[data-tarjeta-contenido]')].filter(visible)
   for (const e of contenido) if (getComputedStyle(e).borderTopLeftRadius !== getComputedStyle(contenido[0]).borderTopLeftRadius) malos.push(`${nombre(e)} tiene otra forma`)

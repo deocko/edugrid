@@ -36,8 +36,8 @@ function tono(solido: string, nav: string, primario: string, acento: string): To
   // En oscuro el sólido se tiene que separar del fondo: primero hacia el color principal y luego hacia el blanco.
   let oscuro = s
   for (let i = 1; i <= 10 && contrast(oscuro, FONDO_OSCURO) < 1.7; i++) oscuro = mix(mix(s, primario, Math.min(0.4, i * 0.1)), '#ffffff', Math.max(0, i - 3) * 0.05)
-  const forma = [s, oscuro].every((f) => contrast(texto, mix(f, texto, 0.16)) >= 4.5) ? texto : texto === '#ffffff' ? FONDO_OSCURO : '#ffffff'
-  return { solido: s, oscuro, texto, tinta: contrast(s, CLARO) >= 3 ? s : nav, acento: texto === '#ffffff' ? acento : '#ffffff', forma }
+  const forma = [s, oscuro].every((f) => contrast(texto, mix(f, texto, 0.2)) >= 4.5) ? texto : texto === '#ffffff' ? FONDO_OSCURO : '#ffffff'
+  return { solido: s, oscuro, texto, tinta: contrast(s, CLARO) >= 4.5 ? s : nav, acento: texto === '#ffffff' ? acento : '#ffffff', forma }
 }
 
 /** Los ocho rubros a partir del color principal, el acento y el marino (o el tono oscuro de la escuela). */
@@ -55,12 +55,25 @@ export function tonosDeRubros(primario = '#1769d2', acento = '#35c5d9', nav = MA
   }
 }
 
+/**
+ * Mensaje 121: cuerpo del ícono de lo urgente (adeudos, pendientes) sobre cada sólido: el color del texto teñido con el de
+ * su estado, tanto como se pueda sin bajar de 4.5:1 en ninguno de los dos temas.
+ */
+export function varsUrgente(t: Pick<TonoRubro, 'solido' | 'oscuro' | 'texto'>, temas = [t.solido, t.oscuro]): string {
+  const tenido = (estado: string, tope: number) => {
+    let p = tope
+    while (p > 0 && temas.some((f) => contrast(mix(t.texto, estado, p), f) < 4.5)) p = Math.max(0, Math.round((p - 0.02) * 100) / 100)
+    return mix(t.texto, estado, p)
+  }
+  return `--r-peligro: ${tenido('#d92d20', 0.32)}; --r-aviso: ${tenido('#f5a524', 0.45)};`
+}
+
 /** Reglas `.rubro-*`. Las de EDUGRID en index.css son exactamente estas (lo revisa prueba-mensaje-108). */
 export function cssRubros(tonos: Record<Rubro, TonoRubro>): string {
   return Object.entries(tonos)
     .map(([r, t]) => {
       const de = r === 'inicio' ? [':root', '.dark'] : []
-      const cuerpo = `--r-on: ${t.texto}; --r-ink: ${t.tinta}; --r-ac: ${t.acento}; --r-forma: ${t.forma};${t.borde ? ` --r-borde: ${t.borde}; --r-tenue: color-mix(in srgb, var(--r-forma) 20%, var(--r));` : ''}`
+      const cuerpo = `--r-on: ${t.texto}; --r-ink: ${t.tinta}; --r-ac: ${t.acento}; --r-forma: ${t.forma}; ${varsUrgente(t)}${t.borde ? ` --r-borde: ${t.borde}; --r-tenue: color-mix(in srgb, var(--r-forma) 20%, var(--r));` : ''}`
       return `${[...de.slice(0, 1), `.rubro-${r}`].join(', ')} { --r: ${t.solido}; ${cuerpo} }${t.oscuro === t.solido && !t.tenueOscuro ? '' : `\n${[...de.slice(1), `.dark .rubro-${r}`].join(', ')} { --r: ${t.oscuro};${t.tenueOscuro ? ` --s-bg: ${t.tenueOscuro};` : ''} }`}`
     })
     .join('\n')
