@@ -11,6 +11,8 @@ interface TiraProps {
   /** Cuántas tarjetas tiene la pantalla. */
   total: number
   recientes: string[]
+  /** De qué son las tarjetas, para el lector de pantalla. */
+  etiqueta?: string
   alTraer: (id: string, abre: Abre, posicion: string) => void
 }
 
@@ -21,8 +23,9 @@ const paradaDe = (ul: HTMLElement, li: HTMLElement) => Math.min(li.offsetLeft - 
  * Mensaje 120: tarjetas deslizables. Una va al frente, completa, y la siguiente se asoma por la derecha. Se pasa de una a
  * otra con el dedo, con los botones, con las flechas del teclado o tocando la asomada; la del frente abre lo de siempre.
  * Todas siguen en la página y en su orden: al llegar a una con Tab, pasa al frente.
+ * Mensaje 123: si la pantalla cambia la del frente por su cuenta (las pestañas de nombre de la credencial), la tira va hacia ella.
  */
-export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) {
+export function Tira({ tarjetas, desde, total, recientes, etiqueta = 'Tarjetas', alTraer }: TiraProps) {
   const lista = useRef<HTMLUListElement>(null)
   const id = useId()
   const { conPuntero, alPresionar } = usePuntero()
@@ -31,6 +34,8 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
   const aqui = tarjetas.findIndex((t) => t.id === frente)
   const ultima = tarjetas.length - 1
   const posicionDe = (i: number) => `${String(i + 1)} de ${tarjetas.length}`
+  /** La que ya estaba al frente la última vez que se dibujó. */
+  const puesta = useRef(frente)
   /** Lo que falta por hacer cuando la tarjeta elegida ya esté al frente. */
   const cambio = useRef<{ alto: number; mover: boolean; enfocar: boolean } | null>(null)
   /** Mientras la tira va sola hacia una tarjeta, las que pasan de camino no cuentan. */
@@ -95,8 +100,11 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
     cambio.current = null
     const ul = lista.current
     const li = ul?.querySelector(':scope > [data-frente]')
-    if (!c || !ul || !li) return
+    const desdeFuera = !c && puesta.current !== frente
+    puesta.current = frente
     const quieto = sinMovimiento()
+    if (desdeFuera) llevarA.current(!quieto)
+    if (!c || !ul || !li) return
     if (c.enfocar) (controlesDe(li)[0] ?? (li as HTMLElement)).focus({ preventScroll: true })
     const alto = ul.offsetHeight
     if (!quieto && alto !== c.alto) ul.animate([{ height: `${c.alto}px` }, { height: `${alto}px` }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' })
@@ -147,7 +155,7 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
   const varias = total > tarjetas.length
   const de = desde + 1
   const a = desde + tarjetas.length
-  const tramo = varias ? `Tarjetas ${de} a ${a} de ${total}` : 'Tarjetas'
+  const tramo = varias ? `Tarjetas ${de} a ${a} de ${total}` : etiqueta
 
   return (
     <div role="group" aria-roledescription="carrusel" aria-label={tramo} className="tira-marco min-w-0" onKeyDown={alTeclear} data-tira>

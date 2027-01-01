@@ -66,7 +66,7 @@ async function funciona(page, et, role) {
   const h1 = (await page.locator('#contenido h1').first().innerText()).trim()
   if (h1 !== ROLES[role].titulo) falla(`${et}: el QR abre «${h1}»`)
   if (role === 'familia' || role === 'alumno') {
-    const caja = await page.getByRole('img', { name: /^Código QR de / }).boundingBox()
+    const caja = await page.getByRole('img', { name: /^Código QR de / }).first().boundingBox()
     if (!caja || caja.width < 180) falla(`${et}: la credencial no dibuja el código QR`)
   } else if (!(await page.locator('#contenido form input').first().isVisible())) falla(`${et}: no se puede teclear un código`)
 }

@@ -36,6 +36,15 @@
 .tira > :last-child {
   scroll-snap-align: end;
 }
+/* Mensaje 123: la credencial. El QR mide siempre 232 px: en celulares angostos se asoma menos la siguiente, no se encoge el código. */
+.tira-credencial .tira > li {
+  flex-basis: calc(100% - 2.25rem);
+  min-width: min(100%, 234px + 2.5rem);
+}
+.tira-credencial .tira > li > .pila-cuerpo,
+.tira-credencial .tira > li > .pila-cuerpo > * {
+  height: 100%;
+}
 @container (min-width: 42rem) {
   .tira > li {
     flex-basis: 62%;
