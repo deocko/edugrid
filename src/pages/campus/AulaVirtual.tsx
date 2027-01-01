@@ -3,6 +3,8 @@
 // Acceso cerrado: solo con la cuenta de EDUGRID de la escuela; en la demo pública no hay campus.
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
+import { rubroDe } from '../../layout/headerArt'
 import { Badge, Button, Card, EmptyState, Field, FilePickButton, Input, LinkButton, Notice, PageHeader, Select, Tabs, Textarea, type Tone, TituloCompleto } from '../../components/ui'
 import { Icon } from '../../components/Icon'
 import { SubjectTag } from '../../components/Subject'
@@ -138,13 +140,15 @@ function ListaCursos() {
                   : 'Cuando tu maestra o maestro abra el curso de una materia, aparecerá aquí.'}
             </EmptyState>
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2" data-lista-cursos>
+            <Pila nombre="cursos">
+            <Grupo as="ul" className="grid gap-3 sm:grid-cols-2" datos={{ 'data-lista-cursos': '' }}>
               {lista.map((c) => (
-                <li key={c.id}>
+                <Pieza key={c.id} id={c.id} titulo={c.name} icono="campus" color={rubroDe('/modulo/campus')}>
                   <TarjetaCurso db={db} curso={c} alumno={alumno} />
-                </li>
+                </Pieza>
               ))}
-            </ul>
+            </Grupo>
+            </Pila>
           )}
         </div>
         {puedeCrear && <NuevoCurso />}

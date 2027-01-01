@@ -8,6 +8,7 @@ import { colorDeTarjeta, FAMILIAS_TARJETAS } from '../../lib/tarjetas'
 import { useApp } from '../../state/context'
 import { FamiliasColor, OpcionSuelta } from './FamiliasColor'
 import { PreviaEscuela } from './PreviaEscuela'
+import { trColor } from '../../lib/traductor'
 
 type Cards = Appearance['cards']
 
@@ -53,9 +54,9 @@ export function ColoresTarjetas() {
       <div className="medio:grid medio:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] medio:gap-6">
         <PreviaEscuela marca={marca} look={{ ...look, cards: vista }} muestras={muestras} estado={prueba ? 'prueba' : 'uso'}>
           {prueba ? (
-            <>Así se vería: <strong className="text-heading">{prueba.colores[0]![0]} ({prueba.nombre})</strong></>
+            <>Así se vería: <strong className="text-heading">{trColor(prueba.colores[0]![0])} ({trColor(prueba.nombre)})</strong></>
           ) : (
-            <span data-color-en-uso>En uso: <strong className="text-heading">{color ? `${color.nombre} (${color.familia})` : cards === 'blanco' ? 'Sin color' : 'Color de cada sección'}</strong></span>
+            <span data-color-en-uso>En uso: <strong className="text-heading">{color ? `${trColor(color.nombre)} (${trColor(color.familia)})` : cards === 'blanco' ? 'Sin color' : 'Color de cada sección'}</strong></span>
           )}
         </PreviaEscuela>
         <div className="min-w-0" role="radiogroup" aria-label="Fondo de las tarjetas" aria-busy={!!pendiente} data-colores-tarjetas>

@@ -13,6 +13,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { medir } from './contraste-medir.mjs'
+import { alFrente } from './pila-pruebas.mjs'
 const require = createRequire(import.meta.url)
 const cargar = (n) => {
   try {
@@ -100,6 +101,7 @@ async function recorrido(role, ancho, tema, sencillo) {
       const n = await enlace.count()
       if (n !== 1 || (await cuantos(page, '#contenido', ruta)) !== 1) return falla(`${et}: el inicio tiene ${n} botones QR y debe tener uno`)
       if (await cuantos(page, '[data-barra-inferior]', ruta)) falla(`${et}: el QR está en los botones y también en la barra`)
+      await alFrente(page, enlace)
       // Se compara lo que se ve en el botón, no el código: el texto completo y sin cortar.
       const b = await enlace.evaluate((a) => {
         const r = a.getBoundingClientRect()
@@ -136,6 +138,7 @@ async function recorrido(role, ancho, tema, sencillo) {
       const enlace = page.locator(`${enMenu ? 'aside' : completa} a[href="#${ruta}"]:visible`)
       if ((await enlace.count()) !== 1) return falla(`${et}: el QR ya no está en ${enMenu ? 'el menú' : completa} (${await enlace.count()})`)
       await cuidar(page, `${et} inicio`)
+      await alFrente(page, enlace)
       await cambiar(page, ruta, () => enlace.click())
       await funciona(page, et, role)
       await cuidar(page, `${et} QR`)

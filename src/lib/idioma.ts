@@ -1,10 +1,12 @@
 // Idioma de las pantallas de acceso (Mensaje 23): español (por defecto) o inglés.
-// Solo cubre las pantallas sin sesión (iniciar sesión, demo, registro, invitación, restablecer,
-// prueba terminada y el marco de las páginas legales). El resto de la app sigue en español.
+// Estos textos cubren las pantallas sin sesión (iniciar sesión, demo, registro, invitación, restablecer,
+// prueba terminada y el marco de las páginas legales). Mensaje 117: el resto de la app se escribe en español y
+// src/lib/traductor lo pasa al inglés al dibujarlo (diccionario: src/lib/ingles/diccionario.json).
 // Los textos en español son los mismos que ya tenía cada pantalla, sin cambios de redacción
 // (salvo la identidad institucional del Mensaje 17: demo, subtítulo del login y eslogan del acceso).
 // Mensaje 27: la sección `panel` (en idiomaPanel.ts) cubre además el marco del área con sesión.
 import { useSyncExternalStore } from 'react'
+import { fijarIngles } from './traductor'
 import { panelEn, panelEs } from './idiomaPanel'
 import { contratacionEn, contratacionEs } from './idiomaContratacion'
 import { cotizadorEn, cotizadorEs } from './idiomaCotizador'
@@ -964,9 +966,13 @@ const leer = (): Idioma => {
 }
 let actual: Idioma = typeof window === 'undefined' ? 'es' : leer()
 const oyentes = new Set<() => void>()
+// Mensaje 117: el contenido de las pantallas (escrito en español) lo traduce src/lib/traductor con el mismo idioma.
+/** Lista cuando el inglés guardado ya se puede dibujar completo; en español, de inmediato. */
+export const idiomaListo: Promise<void> = fijarIngles(actual === 'en')
 
 export function cambiarIdioma(i: Idioma): void {
   actual = i
+  void fijarIngles(i === 'en')
   try {
     localStorage.setItem(CLAVE, i)
   } catch {
@@ -985,5 +991,7 @@ export function useIdioma(): { idioma: Idioma; t: Textos; cambiar: (i: Idioma) =
   const idioma = useSyncExternalStore(suscribir, () => actual, () => 'es' as Idioma)
   return { idioma, t: TEXTOS[idioma], cambiar: cambiarIdioma }
 }
+
+export const inglesGuardado = () => actual === 'en'
 
 export const textosDe = (i: Idioma): Textos => TEXTOS[i]

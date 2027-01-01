@@ -149,6 +149,12 @@ let d = piezaDe(calcular({ ...HOY, EDUGRID_BASE_PRODUCCION: 'ep-otra-base-999' }
 assert.ok(d.estado === 'revisar' && /distinta/.test(d.resumen))
 d = piezaDe(calcular({ VERCEL_ENV: 'preview', DATABASE_URL: 'postgresql://u:p@ep-pruebas-m74-1-pooler.us-east-2.aws.neon.tech/neondb', EDUGRID_BASE_PRODUCCION: S.EDUGRID_BASE_PRODUCCION }), 'base-pruebas')
 assert.equal(d.estado, 'listo')
+// Mensaje 60: vista previa detenida por la guarda (con la base de producción o sin poder comprobarlo).
+for (const marca of [S.EDUGRID_BASE_PRODUCCION, '']) {
+  d = piezaDe(calcular({ VERCEL_ENV: 'preview', DATABASE_URL: S.DATABASE_URL, EDUGRID_BASE_PRODUCCION: marca }), 'base-pruebas')
+  assert.ok(d.estado === 'revisar' && /se detuvo para no tocar datos reales/.test(d.resumen) && d.falta, JSON.stringify(d))
+  assert.ok(!JSON.stringify(d).includes('ep-produccion-m74'), 'el panel nunca muestra el host')
+}
 d = piezaDe(calcular({}), 'base-pruebas')
 assert.ok(d.estado === 'pendiente' && /no tiene una DATABASE_URL/.test(d.resumen))
 guardarEscenario(

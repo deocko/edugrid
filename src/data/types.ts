@@ -655,6 +655,8 @@ export interface Appearance {
   menuAbajo: 'contraste' | 'tema' | 'propio'
   /** Color del menú de abajo con «propio». Si falta, es el color principal de la marca. */
   menuAbajoColor?: string
+  /** Tarjetas como pestañas encimadas (Mensaje 118). Sin elección, encendidas. */
+  pestanas: boolean
 }
 
 /** Rol del personal creado por la escuela (Mensaje 22). Los permisos son por área de la matriz. */

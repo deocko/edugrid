@@ -1,6 +1,6 @@
 import type { Database } from '../../src/data/types'
 import { FaltaConfiguracion, type Ejecutor } from './db.js'
-import { baseParaSalud } from './base.js'
+import { alertaBase, baseParaSalud, sinDireccion } from './base.js'
 import { MIGRACIONES } from './esquema.js'
 import { aislamiento, aplicar, asegurarEsquema, contar, leerTodo, NoEncontrado, prepararBase, type Cambio, type Operacion } from './servicio.js'
 import {
@@ -235,7 +235,9 @@ function fallo(h: Headers, e: unknown, v: Entorno['variables']): Response {
   // edugrid_exigir: un registro del lote no existe; Postgres ya deshizo todo el lote.
   if (typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'P0002')
     return responder(h, 404, { error: (e as { message?: string }).message ?? 'No se encontró el registro.' })
-  if (e instanceof FaltaConfiguracion) return responder(h, 503, { error: v.VERCEL_ENV === 'production' ? MENSAJE_SIN_SERVICIO : e.message })
+  // Mensaje 60: si la guarda de la base detuvo este entorno, la respuesta trae su código estable. Producción nunca se detiene por la guarda.
+  if (e instanceof FaltaConfiguracion)
+    return responder(h, 503, { error: v.VERCEL_ENV === 'production' ? MENSAJE_SIN_SERVICIO : e.message, ...(e.codigo ? { codigo: e.codigo } : {}) })
   return responder(h, 500, { error: 'No se pudo conectar con la base de datos. Intenta de nuevo en un momento.' })
 }
 
@@ -1267,6 +1269,10 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       alertas.push({ nivel: 'aviso', texto: `Notificaciones push: ${textoPush(diagPush)}. ${diagPush.pasos[0] ?? ''}`.trim() })
     const salCorreo = estadoCorreo(v)
     if (!salCorreo.listo) alertas.push({ nivel: v.VERCEL_ENV === 'production' ? 'critica' : 'aviso', texto: `Correo: ${salCorreo.diagnostico}` })
+    // Mensaje 60: producción sin EDUGRID_BASE_PRODUCCION (o con otra base) no se detiene, pero es alerta crítica.
+    const base = baseParaSalud(v)
+    const sinSeparar = alertaBase(base)
+    if (sinSeparar) alertas.push({ nivel: 'critica', texto: sinSeparar })
     const tiempos = filas.flatMap((f) => (f.datos ? [f.datos.ms] : [])).sort((a, b) => a - b)
     const respaldos = filas.flatMap((f) => (f.respaldo ? [f.respaldo] : []))
     const detalle = saludConDetalle(req, v)
@@ -1287,8 +1293,8 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
       // Mensaje 67: facturación (CFDI con Facturama): configurada o no, modo y qué variable falta; nunca las llaves.
       facturacion: estadoFacturacionPublico(v),
       registros: conteos,
-      // Mensaje 30: qué base usa este entorno (solo una huella, nunca la dirección) y si la vista previa está separada de producción.
-      base: baseParaSalud(v),
+      // Mensajes 30 y 60: entorno, huella de la base y si la vista previa está separada de producción. El host (sin credenciales) solo con el token.
+      base: detalle ? base : sinDireccion(base),
       version: versionDe(v),
       copiaExterna: saludCopiaExterna(copia, filas, ahora, retencionDe(v)),
       // Mensaje 74: estado de cada pieza del panel de activación (solo listo/pendiente/en-espera/revisar).
@@ -1319,7 +1325,9 @@ async function manejarSaludSinRegistro(req: Request, entorno: Entorno): Promise<
   } catch (e) {
     const r = fallo(h, e, v)
     const cuerpo = (await r.json()) as { error: string }
-    return responder(h, r.status, { ok: false, ...cuerpo, version: versionDe(v), msRespuesta: Date.now() - inicio })
+    // Mensaje 60: si la guarda detuvo este entorno, la salud dice por qué y con qué huella; con el token, también a qué host apunta.
+    const base = baseParaSalud(v)
+    return responder(h, r.status, { ok: false, ...cuerpo, base: saludConDetalle(req, v) ? base : sinDireccion(base), version: versionDe(v), msRespuesta: Date.now() - inicio })
   }
 }
 

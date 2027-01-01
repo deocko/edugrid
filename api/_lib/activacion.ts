@@ -13,7 +13,7 @@
  */
 import type { Ejecutor } from './db.js'
 import { enContexto } from './servicio.js'
-import { baseParaSalud } from './base.js'
+import { baseParaSalud, entornoDe } from './base.js'
 import { estadoCorreo } from './correo.js'
 import { diagnosticoPush } from './push.js'
 import { fechaMx, hace, HORAS_SIN_COPIA_EXTERNA, horasDesde, resumenRespaldos, type FilaMonitoreo, type ProgramacionRespaldos } from './monitoreo.js'
@@ -195,16 +195,15 @@ function basePruebas(v: Variables, entorno: string): PiezaActivacion {
       return pieza('base-pruebas', nombre, 'listo', 'Esta vista previa usa una base distinta de la de producción.', null, datos)
     case 'produccion-no-coincide':
       return pieza('base-pruebas', nombre, 'revisar', 'Producción usa una base distinta de la que dice EDUGRID_BASE_PRODUCCION.', 'Vercel › Settings › Environment Variables › DATABASE_URL de Production: mira solo el host (ep-…) → Vercel › Environment Variables: corrige EDUGRID_BASE_PRODUCCION con ese endpoint, sin «-pooler» → Vercel › Deployments › Redeploy.', datos)
+    case 'bloqueada':
+      // Mensaje 60: la guarda detuvo este entorno; el motivo no trae host ni cadena.
+      return pieza('base-pruebas', nombre, 'revisar', b.motivo ?? 'La guarda detuvo este entorno para no tocar la base de producción.', PASOS_BASE, datos)
     default:
       return pieza('base-pruebas', nombre, 'pendiente', 'Sin EDUGRID_BASE_PRODUCCION no se puede comprobar que las vistas previas no usen la base de producción.', PASOS_BASE, datos)
   }
 }
 
 // ───────────────────────── Resumen ─────────────────────────
-
-export function entornoDe(v: Variables): string {
-  return (v.VERCEL_ENV ?? '').trim() || (v.EDUGRID_ENTORNO ?? '').trim().toLowerCase() || 'development'
-}
 
 export function estadoActivacion(e: EntradaActivacion): ResumenActivacion {
   const entorno = entornoDe(e.variables)

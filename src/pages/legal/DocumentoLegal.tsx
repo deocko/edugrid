@@ -1,3 +1,5 @@
+/** @jsxImportSource react */
+// Mensaje 117: los textos legales no se traducen; van solo en español.
 import { Link } from 'react-router'
 import { Notice } from '../../components/ui'
 import { DOCUMENTOS, type DocumentoLegalDatos } from '../../data/legal'

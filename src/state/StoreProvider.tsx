@@ -16,6 +16,7 @@ import { guardarIADemo } from '../lib/iaDemo'
 import { datosDemo, guardarCampusDemo, leerCampusDemo, productoDemo, type SemillaDemo } from '../lib/demoCampus'
 import { cargarSemillaDemo } from '../data/semilla'
 import { StoreContext, type AuditInput, type StoreValue, type ThemeChoice } from './context'
+import { fijarEscuela } from '../lib/traductor'
 
 const SESSION_KEY = 'edugrid.demo.sesion'
 const THEME_KEY = 'edugrid.tema'
@@ -82,6 +83,8 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   const [status, setStatus] = useState<StoreValue['status']>(necesitaDatos ? 'cargando' : 'sin-datos')
   const [error, setError] = useState<string | null>(null)
   const [db, setDb] = useState<Database | null>(null)
+  // Mensaje 117: con la app en inglés, lo que escribió la escuela se queda como está.
+  fijarEscuela(db)
   const [theme, setThemeState] = useState<ThemeChoice>(readTheme)
   /** Aviso cuando un cambio no se pudo guardar (por ejemplo, sin internet con la base de datos en línea). */
   const [saveError, setSaveError] = useState<string | null>(null)

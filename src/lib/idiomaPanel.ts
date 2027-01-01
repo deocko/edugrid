@@ -293,6 +293,9 @@ export const panelEs = {
     expandir: 'Expandir menú',
     abrir: 'Abrir menú',
     cerrar: 'Cerrar menú',
+    /** Mensaje 117: interruptores al final del menú lateral. */
+    ajustesRapidos: 'Ajustes rápidos',
+    idiomaIngles: 'Inglés (English)',
     opcionesDe: (grupo: string) => `Opciones de ${grupo}`,
     mensajesSinLeer: (n: number) => (n === 1 ? '1 mensaje sin leer' : `${n} mensajes sin leer`),
   },
@@ -442,6 +445,8 @@ export const panelEn: typeof panelEs = {
     expandir: 'Expand menu',
     abrir: 'Open menu',
     cerrar: 'Close menu',
+    ajustesRapidos: 'Quick settings',
+    idiomaIngles: 'English',
     opcionesDe: (grupo) => `${grupo} options`,
     mensajesSinLeer: (n) => (n === 1 ? '1 unread message' : `${n} unread messages`),
   },

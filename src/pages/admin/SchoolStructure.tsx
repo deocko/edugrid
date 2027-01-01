@@ -1,3 +1,4 @@
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { useState, type FormEvent } from 'react'
 import { TituloEnlace } from '../../components/FilaEnlace'
 import { rutaGrupo } from '../../lib/destinos'
@@ -190,8 +191,11 @@ function GroupsView() {
       <div className="space-y-4 medio:col-span-2">
         {/* Solo los niveles que atiende la escuela: sin secciones vacías de niveles que no contrató. */}
         {schoolLevels(db).length === 0 && <Card><p className="text-sm text-muted">La escuela todavía no tiene grados ni grupos.</p></Card>}
+        <Pila nombre="grupos">
+        <Grupo className="space-y-4">
         {schoolLevels(db).map((l) => (
-          <Card key={l} title={LEVEL_LABEL[l]}>
+          <Pieza key={l} id={l} titulo={LEVEL_LABEL[l]} icono="estructura" tono="seccion" dato={db.groups.filter((g) => levelOfGroup(db, g.id) === l).length}>
+          <Card title={LEVEL_LABEL[l]}>
             {db.groups.every((g) => levelOfGroup(db, g.id) !== l) && <p className="text-sm text-muted">Aún no hay grupos en {LEVEL_LABEL[l]}. Créalos con «Nuevo grupo».</p>}
             <ul className="divide-y divide-line">
               {db.groups.filter((g) => levelOfGroup(db, g.id) === l).map((g) => (
@@ -208,7 +212,10 @@ function GroupsView() {
               ))}
             </ul>
           </Card>
+          </Pieza>
         ))}
+        </Grupo>
+        </Pila>
       </div>
       <Modal open={editGroup !== null} onClose={() => setEditGroup(null)} title={editGroup ? `Materias y docentes · ${groupLabel(db, editGroup)}` : 'Materias y docentes'}>
         {editGroup && <GroupAssignments groupId={editGroup} onDone={() => setEditGroup(null)} />}
@@ -308,9 +315,12 @@ function SubjectsView() {
   }
   return (
     <div className="grid gap-4 medio:grid-cols-3">
-      <div className="grid gap-4 sm:grid-cols-2 medio:col-span-2">
+      <div className="space-y-4 medio:col-span-2">
+        <Pila nombre="materias">
+        <Grupo className="grid gap-4 sm:grid-cols-2">
         {schoolLevels(db).map((l) => (
-          <Card key={l} title={LEVEL_LABEL[l]}>
+          <Pieza key={l} id={l} titulo={LEVEL_LABEL[l]} icono="libro" tono="seccion" dato={db.subjects.filter((s) => s.level === l).length}>
+          <Card title={LEVEL_LABEL[l]}>
             {!db.subjects.some((s) => s.level === l) && <p className="text-sm text-muted">Aún no hay materias en {LEVEL_LABEL[l]}.</p>}
             <ul className="flex flex-wrap gap-2">
               {db.subjects.filter((s) => s.level === l).map((s) => (
@@ -328,8 +338,11 @@ function SubjectsView() {
               ))}
             </ul>
           </Card>
+          </Pieza>
         ))}
-        <p className="text-sm text-muted sm:col-span-2">Toca una materia para cambiar su color. Ese color se usa en horarios, tareas, calificaciones, calendario y boleta.</p>
+        </Grupo>
+        </Pila>
+        <p className="text-sm text-muted">Toca una materia para cambiar su color. Ese color se usa en horarios, tareas, calificaciones, calendario y boleta.</p>
       </div>
       <Card title="Nueva materia" className="h-fit">
         <form onSubmit={(e) => void add(e)} className="space-y-3">

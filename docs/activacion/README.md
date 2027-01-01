@@ -33,7 +33,7 @@ llaves, direcciones ni correos. El cron diario y cada vez que abres la pestaña 
 | 2 | Respaldos automáticos (cron) | Pendiente si falta `CRON_SECRET` (sin él no corren en producción). | [RESPALDOS-CRON.md](RESPALDOS-CRON.md) |
 | 3 | Copia de respaldos en Cloudflare R2 | Pendiente: en la pantalla **Activate R2**, antes de crear el bucket. | [R2.md](R2.md) |
 | 4 | Notificaciones push (VAPID) | Pendiente: faltan las 3 variables y el redeploy. | [VAPID.md](VAPID.md) |
-| 5 | Base de pruebas separada | Pendiente: rama `preview` en Neon y variables por entorno en Vercel. | [BASE-PRUEBAS.md](BASE-PRUEBAS.md) |
+| 5 | Base de pruebas separada | El código ya detiene las vistas previas sin base propia. Pendiente: rama `preview` en Neon y variables por entorno en Vercel. | [BASE-PRUEBAS.md](BASE-PRUEBAS.md) |
 
 El orden importa poco, pero conviene el **2 antes que el 3**: la copia a R2 se hace al respaldar, y sin cron no hay respaldo diario.
 Cada paso termina con **Redeploy**; puedes juntar varias variables y hacer un solo redeploy al final.

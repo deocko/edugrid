@@ -10,6 +10,7 @@ import { formatMoney } from './format'
 import { groupLabel, subjectName, teacherGroupIds, teacherName, visibleAnnouncements, visibleStudents } from './scope'
 import { puedeAbrir } from './roles'
 import { rutaAviso } from './destinos'
+import { tr } from './traductor'
 
 export type { TipoBusqueda }
 
@@ -50,7 +51,11 @@ type TextosBuscador = Textos['panel']['buscador']
 export function indiceBusqueda(db: Database, session: Session, tx: TextosBuscador): Resultado[] {
   const tipos = new Set(tiposPara(session))
   const out: Resultado[] = []
-  const add = (r: Omit<Resultado, 'texto'>, extra: string[] = []) => out.push({ ...r, texto: normalizar([r.titulo, r.detalle, ...extra].join(' ')) })
+  const add = (r: Omit<Resultado, 'texto'>, extra: string[] = []) => {
+    // Mensaje 117: con la app en inglés se encuentra por lo que se lee en pantalla y también por el texto en español.
+    const enPantalla = [tr(r.titulo), tr(r.detalle)].filter((x) => x !== r.titulo && x !== r.detalle)
+    out.push({ ...r, texto: normalizar([r.titulo, r.detalle, ...enPantalla, ...extra].join(' ')) })
+  }
   const rol = session.role
   // Alumnos que el perfil puede ver (la dirección todos; docente sus grupos; familia sus hijos; alumno solo él).
   const alumnos = rol === 'admin' ? db.students : visibleStudents(db, session)

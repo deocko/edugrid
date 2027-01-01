@@ -11,6 +11,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { medir as medirContraste } from './contraste-medir.mjs'
+import { tocar } from './pila-pruebas.mjs'
 const require = createRequire(import.meta.url)
 const cargar = (n) => {
   try {
@@ -155,7 +156,7 @@ async function perfil(rol, tema, sencillo, idioma = 'es') {
     await ir(page, ruta)
     if (ruta === '/familia') {
       const cerradas = page.locator('[data-tarjeta-hijo] button[aria-expanded="false"]')
-      for (let n = await cerradas.count(); n > 0; n--) await cerradas.first().click()
+      for (let n = await cerradas.count(); n > 0; n--) await tocar(page, cerradas.first())
       await cuadro(page)
     }
     pantallas++

@@ -250,7 +250,8 @@ async function revisar(role, tema, ancho, sencillo, meta) {
 
     // (d) Cambio de tema con el menú abierto, ida y vuelta.
     const otro = tema === 'claro' ? 'oscuro' : 'claro'
-    const interruptor = celular ? menu.getByRole('switch', { name: 'Modo oscuro' }) : page.locator('header').getByRole('switch', { name: 'Modo oscuro' })
+    // Mensaje 117: el interruptor está en «Ajustes rápidos» del menú, también en escritorio.
+    const interruptor = menu.getByRole('switch', { name: 'Modo oscuro' })
     for (const t of [otro, tema]) {
       fondos = new Set()
       await page.evaluate(vigilar, zona)

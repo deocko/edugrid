@@ -13,6 +13,7 @@ import { DEFAULT_BRANDING, SCHOOL_PRESETS, brandTokens, brandingOf, contrast, is
 import { colorPropio, superficiesDe, tonosBarra, tonosMenu, varsBarra, varsMenu, type TemaMenu } from '../../lib/menuColor'
 import { ColoresTarjetas } from './ColoresTarjetas'
 import { PaletasMarca } from './PaletasMarca'
+import { TarjetasPestanas } from './TarjetasPestanas'
 import { useApp, useStore } from '../../state/context'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
@@ -30,6 +31,7 @@ export function SchoolSettings() {
         <MenuForm cual="abajo" />
         <MenuForm cual="lateral" />
         <ColoresTarjetas />
+        <TarjetasPestanas />
       </div>
     </>
   )

@@ -8,6 +8,7 @@ import { espejarEnPush } from '../../lib/push'
 import { compressPhoto, MAX_DEMO_PHOTOS } from '../../lib/photo'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { useApp } from '../../state/context'
+import { tr } from '../../lib/traductor'
 import { useManagedGroups } from './useTeacherGroups'
 
 const CATEGORIES: UpdateCategory[] = ['llego', 'comio', 'participo', 'logro', 'necesita', 'salud', 'otro']
@@ -29,7 +30,7 @@ export function StatusPage() {
   const students = visibleStudents(db, session).filter((s) => s.groupId === groupId).sort((a, b) => a.lastName.localeCompare(b.lastName))
   const [studentId, setStudentId] = useState('')
   const [category, setCategory] = useState<UpdateCategory>('participo')
-  const [text, setText] = useState(SUGGESTED.participo)
+  const [text, setText] = useState(() => tr(SUGGESTED.participo))
   const [photo, setPhoto] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ tone: 'exito' | 'peligro'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -38,7 +39,7 @@ export function StatusPage() {
 
   const pickCategory = (c: UpdateCategory) => {
     setCategory(c)
-    if (!text.trim() || Object.values(SUGGESTED).includes(text)) setText(SUGGESTED[c])
+    if (!text.trim() || Object.values(SUGGESTED).some((s) => s === text || tr(s) === text)) setText(tr(SUGGESTED[c]))
   }
 
   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {

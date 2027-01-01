@@ -4,6 +4,7 @@ import { TituloEnlace } from '../../components/FilaEnlace'
 import { rutaAviso } from '../../lib/destinos'
 import { useEstadoPantalla } from '../../lib/regreso'
 import { IconoCaja } from '../../components/Icon'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Tabs, Switch, Textarea } from '../../components/ui'
 import type { Announcement, AppNotification, Audience, Level } from '../../data/types'
 import { formatDateTime, nowISO, uid, plural } from '../../lib/format'
@@ -63,14 +64,15 @@ export function ConnectPage() {
               : 'Aquí aparecerán los mensajes de sus maestras y maestros para el grupo de tu hija o hijo.'}
         </EmptyState>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 ancho:grid-cols-2">
+        <Pila nombre={`lista-${view}`}>
+        <Grupo as="ul" className="grid grid-cols-1 gap-3 ancho:grid-cols-2">
           {list.map((a) => {
             const read = isRead(a)
             const recipients = recipientsOf(db, a)
             const readers = familiesRead(db, a, recipients)
             const author = canWrite && (session.role === 'admin' || a.authorId === session.personId)
             return (
-              <li key={a.id}>
+              <Pieza key={a.id} id={a.id} titulo={a.title} icono={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} tono="clara" dato={!canWrite && !read ? <Badge tone={a.requiresAck ? 'aviso' : 'info'}>{a.requiresAck ? 'Confirma lectura' : 'Nuevo'}</Badge> : undefined}>
                 <Card as="article" className={`tarjeta-tocable h-full ${!read && !canWrite ? 'border-l-4 border-l-primary' : ''}`}>
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                     <IconoCaja name={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} size={30} medida="size-12" />
@@ -99,10 +101,11 @@ export function ConnectPage() {
                     )}
                   </div>
                 </Card>
-              </li>
+              </Pieza>
             )
           })}
-        </ul>
+        </Grupo>
+        </Pila>
       )}
       <Modal open={composer} onClose={() => setComposer(false)} title={session.role === 'admin' ? 'Publicar aviso' : 'Mensaje al grupo'}>
         <Composer onDone={(k) => { setComposer(false); setView(k) }} />

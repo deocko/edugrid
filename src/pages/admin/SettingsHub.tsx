@@ -3,6 +3,7 @@ import { InterruptorCampusDemo } from '../../components/InterruptorCampusDemo'
 import { InterruptorIA } from '../../components/InterruptorIA'
 import { InterruptorSencillo } from '../../components/InterruptorSencillo'
 import { Icon, IconoGigante } from '../../components/Icon'
+import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { PageHeader } from '../../components/ui'
 import { rubroDe } from '../../layout/headerArt'
 import { hubFor } from '../../layout/nav'
@@ -29,9 +30,10 @@ export function SettingsHub() {
       <InterruptorSencillo />
       <InterruptorCampusDemo />
       <InterruptorIA />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 amplio:grid-cols-4 ancho:grid-cols-5">
+      <Pila nombre="secciones">
+      <Grupo as="ul" className="grid grid-cols-2 gap-3 sm:grid-cols-3 amplio:grid-cols-4 ancho:grid-cols-5">
         {hub.items.map((it) => (
-          <li key={it.to} data-extra={ESENCIAL.includes(it.to) ? undefined : ''}>
+          <Pieza key={it.to} id={it.to} titulo={it.label} icono={it.icon} dato={it.to === '/avisos' && unread > 0 ? unread : undefined} color={rubroDe(it.to)} extra={!ESENCIAL.includes(it.to)}>
             <Link
               to={it.to}
               className={`${rubroDe(it.to)} solido sombra-tarjeta tarjeta-viva relative flex h-full min-h-40 flex-col overflow-hidden rounded-[1.75rem] p-4 no-underline`}
@@ -45,9 +47,10 @@ export function SettingsHub() {
                 <span className="absolute bottom-4 left-4 rounded-full bg-[var(--r-on)] px-2 text-xs font-bold text-[var(--r)]" aria-label={t.panel.sinLeer(unread)}>{unread}</span>
               )}
             </Link>
-          </li>
+          </Pieza>
         ))}
-      </ul>
+      </Grupo>
+      </Pila>
       {/* Mensaje 29: solo para el administrador de la plataforma (fuera de cualquier escuela). */}
       {cuenta?.plataforma && (
         <p className="mt-4">

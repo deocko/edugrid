@@ -17,6 +17,8 @@ export interface AccesoRapido {
   /** Contador (sin leer, pendientes) junto al nombre. */
   contador?: number
   contadorLabel?: string
+  /** Mensaje 118: la cifra que se lee en su pestaña cuando la tarjeta está detrás. Sin ella, el contador. */
+  cifra?: ReactNode
 }
 
 /**
@@ -35,37 +37,41 @@ export function AccesosRapidos({ titulo, items: todos, grande = false, className
     <section aria-label={titulo} className={className} data-accesos-rapidos>
       <h2 className="mb-2 text-sm font-bold text-muted">{titulo}</h2>
       <ul className={`grid gap-3 ${items.length > 1 ? 'grid-cols-2' : ''} ${items.length > 2 ? 'amplio:grid-cols-4' : ''}`}>
-        {items.map((it) => {
-          const clase = `${rubroDe(it.to)} solido sombra-tarjeta tarjeta-viva group flex h-full overflow-hidden rounded-[1.75rem] p-4 text-left no-underline sm:p-5 ${grande ? 'min-h-44' : 'min-h-28'}`
-          const contenido = (
-            <span className="flex w-full min-w-0 flex-col">
-              <span className="min-w-0">
-                <span className="flex items-center gap-2 text-lg leading-tight font-extrabold tracking-tight text-heading max-[420px]:text-base max-[375px]:text-[0.9375rem] sencillo:max-[375px]:text-[0.8125rem]">
-                  <span className="min-w-0">{it.label}</span>
-                  {!!it.contador && it.contador > 0 && (
-                    <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--r-on)] px-1.5 text-xs font-bold text-[var(--r)]">
-                      <span aria-hidden="true">{it.contador}</span>
-                      {it.contadorLabel && <span className="sr-only">{it.contadorLabel}</span>}
-                    </span>
-                  )}
-                </span>
-                {it.valor !== undefined && <span className="mt-1 block">{it.valor}</span>}
-              </span>
-              {it.description && <span className="mt-1 block text-sm text-muted">{it.description}</span>}
-              <span className="mt-auto flex justify-end">
-                <IconoGigante name={it.icon} size={88} className={`-mr-7 -mb-7 sm:-mr-8 sm:-mb-8 ${grande ? 'size-20 sm:size-28' : 'size-18 sm:size-24'}`} />
-              </span>
-            </span>
-          )
-          return (
-            <li key={it.label}>
-              <Link to={it.to} className={clase}>
-                {contenido}
-              </Link>
-            </li>
-          )
-        })}
+        {items.map((it) => (
+          <li key={it.label}>
+            <TarjetaAcceso acceso={it} grande={grande} />
+          </li>
+        ))}
       </ul>
     </section>
+  )
+}
+
+export function TarjetaAcceso({ acceso: it, grande = false }: { acceso: AccesoRapido; grande?: boolean }) {
+  const clase = `${rubroDe(it.to)} solido sombra-tarjeta tarjeta-viva group flex h-full overflow-hidden rounded-[1.75rem] p-4 text-left no-underline sm:p-5 ${grande ? 'min-h-44' : 'min-h-28'}`
+  const contenido = (
+    <span className="flex w-full min-w-0 flex-col">
+      <span className="min-w-0">
+        <span className="flex items-center gap-2 text-lg leading-tight font-extrabold tracking-tight text-heading max-[420px]:text-base max-[375px]:text-[0.9375rem] sencillo:max-[375px]:text-[0.8125rem]">
+          <span className="min-w-0">{it.label}</span>
+          {!!it.contador && it.contador > 0 && (
+            <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--r-on)] px-1.5 text-xs font-bold text-[var(--r)]">
+              <span aria-hidden="true">{it.contador}</span>
+              {it.contadorLabel && <span className="sr-only">{it.contadorLabel}</span>}
+            </span>
+          )}
+        </span>
+        {it.valor !== undefined && <span className="mt-1 block">{it.valor}</span>}
+      </span>
+      {it.description && <span className="mt-1 block text-sm text-muted">{it.description}</span>}
+      <span className="mt-auto flex justify-end">
+        <IconoGigante name={it.icon} size={88} className={`-mr-7 -mb-7 sm:-mr-8 sm:-mb-8 ${grande ? 'size-20 sm:size-28' : 'size-18 sm:size-24'}`} />
+      </span>
+    </span>
+  )
+  return (
+    <Link to={it.to} className={clase}>
+      {contenido}
+    </Link>
   )
 }

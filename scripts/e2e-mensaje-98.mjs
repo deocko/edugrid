@@ -14,6 +14,7 @@
 //   qa-output/m98; QA_ROL=familia recorre un solo perfil; QA_LETRA="'DejaVu Sans'" mide con otra letra; QA_PUBLICO=0 omite las páginas públicas; TABLA=1 imprime las medidas)
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
+import { tocar } from './pila-pruebas.mjs'
 const require = createRequire(import.meta.url)
 const cargar = (n) => {
   try {
@@ -224,7 +225,7 @@ async function perfil(role, tema, sencillo) {
     await ir(page, ruta)
     for (const h of await page.evaluate(() => [...document.querySelectorAll('[data-marco] a[href^="#/"]')].map((a) => a.getAttribute('href').slice(1)))) if (h !== '/' && !rutas.has(tipo(h))) rutas.set(tipo(h), h.split('?')[0])
     // Las tarjetas de hijas e hijos se miden abiertas, que es cuando más llevan.
-    for (const b of await page.locator('[data-tarjeta-hijo] h2 button').all()) await b.click()
+    for (const b of await page.locator('[data-tarjeta-hijo] h2 button').all()) await tocar(page, b)
     await medirAnchos(page, et, ruta)
     // En modo sencillo también se mide la pantalla completa, la que abre «Ver todo», con la letra grande.
     const todo = page.locator('#contenido').locator('[data-ver-todo], [data-ver-todo-inicio]').first()
@@ -232,7 +233,7 @@ async function perfil(role, tema, sencillo) {
       await todo.click()
       await page.mouse.move(0, 0) // el cursor no se queda sobre una tarjeta (su flecha se mueve al pasar encima)
       await cuadro(page)
-      for (const b of await page.locator('[data-tarjeta-hijo] h2 button[aria-expanded=false]').all()) await b.click()
+      for (const b of await page.locator('[data-tarjeta-hijo] h2 button[aria-expanded=false]').all()) await tocar(page, b)
       await medirAnchos(page, `${et} «Ver todo»`, ruta)
     }
   }

@@ -12,7 +12,15 @@ export interface Ejecutor {
   transaccion(consultas: Consulta[]): Promise<Record<string, unknown>[][]>
 }
 
-export class FaltaConfiguracion extends Error {}
+export class FaltaConfiguracion extends Error {
+  /** Código estable para el monitor y las pruebas (p. ej. «base-produccion-en-vista-previa»). */
+  constructor(
+    message: string,
+    readonly codigo?: string,
+  ) {
+    super(message)
+  }
+}
 
 let cache: { url: string; ejecutor: Ejecutor } | null = null
 

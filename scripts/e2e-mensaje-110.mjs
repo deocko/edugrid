@@ -79,7 +79,10 @@ async function ir(page, ruta) {
     if (location.hash.slice(1) !== r) document.querySelector('#contenido').dataset.anterior = ''
     location.hash = r
   }, ruta)
-  await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior]) [data-tarjeta-principal]') && !document.querySelector('#contenido [role=status] .eg-spin'), ruta)
+  await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior]) [data-tarjeta-principal]') && !document.querySelector('#contenido [role=status] .eg-spin'), ruta).catch(async (e) => {
+    const estado = await page.evaluate(() => `${location.hash}, ${document.querySelector('#contenido') ? `contenido ${document.querySelector('#contenido').hasAttribute('data-anterior') ? 'anterior' : 'nuevo'}: ${document.querySelector('#contenido').innerText.slice(0, 80)}` : document.body.innerText.slice(0, 200)}`)
+    throw new Error(`${ruta} no abre (${estado.replace(/\s+/g, ' ')}): ${e.message.split('\n')[0]}`)
+  })
   await cuadro(page)
 }
 /** Pone las hojas de una paleta en la página, como BrandStyle. */
@@ -105,7 +108,7 @@ const restos = () => {
   const DE_EDUGRID = ['1769d2', '35c5d9', '101d32', '1258b3', '243247', '4b5b72', 'e6f4f7', 'e2f0f3', 'd5e3e7', 'eaf2fd', '0a1322', '172742', '22344f', '7fb5f5', '8cc0f7', '12304f', '144b92', '1e5d71', '90b7e9', '257b90', '4d6a8f', '1f4579', '0d1829', '2071da'].map((h) => `rgb(${[0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`)
   const malos = new Set()
   for (const e of document.querySelectorAll('body, #root *')) {
-    if (e.closest('svg[aria-label="EDUGRID"], [data-paletas], [data-colores-tarjetas], [data-previa-color], [data-escuelas-ejemplo], [aria-label="Vista previa de la marca"], [data-previa-menu], [data-previa-barra], [class*="subj-"], [aria-label^="Código QR"], [aria-label^="Tarjeta "], .bg-white')) continue
+    if (e.closest('svg[aria-label="EDUGRID"], [data-paletas], [data-colores-tarjetas], [data-previa-color], [data-escuelas-ejemplo], [aria-label="Vista previa de la marca"], [data-previa-menu], [data-previa-barra], [data-previa-pestanas], [class*="subj-"], [aria-label^="Código QR"], [aria-label^="Tarjeta "], .bg-white')) continue
     const r = e.getBoundingClientRect()
     if (r.width < 1 || r.height < 1) continue
     const c = getComputedStyle(e)
@@ -193,6 +196,14 @@ async function marca() {
       if (FOTOS) await page.locator('#contenido').screenshot({ path: `qa-output/m110/marca-${p.id}-${tema}.png` })
     }
     await poner(page, p, 'claro')
+    // Mensaje 118: la vista previa de las pestañas usa el mismo color que las tarjetas de la app.
+    const [previa, app] = await page.evaluate(() => {
+      const sonda = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'rubro-personas', style: 'background: var(--r)' }))
+      const colores = [document.querySelector('[data-previa-pestanas] > span > span'), sonda].map((e) => getComputedStyle(e).backgroundColor)
+      sonda.remove()
+      return colores
+    })
+    debe(`${p.nombre}: color de la vista previa de pestañas`, previa, app)
   }
   debe('EDUGRID vuelve a quedar como estaba', JSON.stringify(await leer()), estadoInicial)
 

@@ -11,6 +11,7 @@
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { medir } from './contraste-medir.mjs'
+import { tocar } from './pila-pruebas.mjs'
 const require = createRequire(import.meta.url)
 const cargar = (n) => {
   try {
@@ -161,7 +162,7 @@ async function recorrido(role, ancho, tema) {
     const foco = await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle + getComputedStyle(document.activeElement).outlineWidth)
     if (foco !== 'solid3px') falla(`${et}: el foco no se ve en los botones (${foco})`)
     for (const [i, [nombre, titulo, destino]] of ESENCIAL[role].entries()) {
-      await page.locator('[data-esencial-boton]').nth(nombres.indexOf(nombre)).locator('a, button').click()
+      await tocar(page, page.locator('[data-esencial-boton]').nth(nombres.indexOf(nombre)).locator('a, button'))
       if (await page.locator('dialog[open]').count()) {
         await cuidar(`${nombre} (lista)`)
         await page.locator('dialog[open] a').first().click()
@@ -240,9 +241,9 @@ async function porPersona() {
   await ir(page, '/familia')
   for (const m of await page.evaluate(revisar)) falla(`familia 360: ${m}`)
   // La tabla más ancha: se desplaza dentro de su tarjeta, sin ensanchar la página.
-  await page.locator('[data-tarjeta-hijo] h2 button').first().click()
+  await tocar(page, page.locator('[data-tarjeta-hijo] h2 button').first())
   for (const m of await page.evaluate(revisar)) falla(`familia 360 tarjeta desplegada: ${m}`)
-  await page.locator('[data-info-academica]').first().click()
+  await tocar(page, page.locator('[data-info-academica]').first())
   await page.locator('#contenido table').first().waitFor()
   for (const m of await page.evaluate(revisar)) falla(`familia 360 calificaciones: ${m}`)
   await ir(page, '/familia')

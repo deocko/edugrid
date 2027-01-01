@@ -2,6 +2,7 @@ import type { Database, SubjectColor } from '../data/types'
 import { subjectName } from '../lib/scope'
 import { SUBJECT_COLORS, subjectClass } from '../lib/subjects'
 import { Icon } from './Icon'
+import { trColor } from '../lib/traductor'
 
 /** Punto de color de la materia. */
 export function SubjectDot({ db, id, size = 10 }: { db: Database; id: string; size?: number }) {
@@ -33,8 +34,8 @@ export function ColorPicker({ value, onChange, legend }: { value: SubjectColor; 
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={c.label}
-              title={c.label}
+              aria-label={trColor(c.label)}
+              title={trColor(c.label)}
               onClick={() => onChange(c.value)}
               className={`subj-${c.value} inline-flex size-11 items-center justify-center rounded-full border-2 transition ${on ? 'border-heading' : 'border-transparent hover:border-line'}`}
             >
