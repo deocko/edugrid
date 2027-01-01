@@ -147,7 +147,8 @@ const medir = ({ publico, letras }) => {
   const barra = document.querySelector('[data-barra-inferior]')
   const se_ve = (e) => !!e && e.getClientRects().length > 0
   const inicio = se_ve(aside) ? aside.getBoundingClientRect().right : 0
-  const cajas = [...main.querySelectorAll('header, section, article, .card-tint, h1')].filter(visible).map((e) => e.getBoundingClientRect())
+  // Mensaje 123: las tarjetas de un carrusel salen por la orilla a propósito; cuenta el lugar del carrusel.
+  const cajas = [...main.querySelectorAll('header, section, article, .card-tint, h1, .tira-marco')].filter((e) => visible(e) && !e.closest('.tira')).map((e) => e.getBoundingClientRect())
   const izq = Math.min(...cajas.map((r) => r.left)) - inicio
   const der = W - Math.max(...cajas.map((r) => r.right))
   const cab = document.querySelector('[data-marco] header.sticky > div')

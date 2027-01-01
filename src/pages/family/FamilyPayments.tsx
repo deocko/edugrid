@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Icon, IconoGigante } from '../../components/Icon'
 import { FilaEnlace } from '../../components/FilaEnlace'
+import { Cabeza, FueraDePila, PieDePila } from '../../components/Cabeza'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { Avatar, Badge, Button, Card, EmptyState, FilePickButton, Input, LinkButton, Modal, Notice, PageHeader, Select, Tabs } from '../../components/ui'
 import { VirtualCard } from '../../components/VirtualCard'
@@ -232,10 +233,11 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
             {(color) => (
               <section className={`${color} mosaico sombra-tarjeta flex flex-col`} data-tarjeta-contenido>
                 <div className="banda">
+                  <Cabeza as="h2" />
                   <div className="flex items-center gap-3">
                     <Avatar name={`${k.firstName} ${k.lastName}`} src={avatarOf(k)} size={52} />
                     <div className="min-w-0 flex-1">
-                      <h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading">{studentName(k)}</h2>
+                      <FueraDePila><h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading">{studentName(k)}</h2></FueraDePila>
                       <p className="text-sm text-muted">{groupLabel(db, k.groupId)}</p>
                     </div>
                   </div>
@@ -269,6 +271,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
                   </ul>
                 )}
                 <div className="mt-auto px-2 pb-2 sm:px-3 sm:pb-3" data-extra=""><LinkButton to={`/pagos/estado/${k.id}`} variant="secundario" className="min-h-12 w-full rounded-[1.25rem]!" icon="factura">{esAlumno ? 'Mi estado de cuenta' : 'Estado de cuenta y facturas'}</LinkButton></div>
+                <PieDePila />
               </section>
             )}
             </Pieza>

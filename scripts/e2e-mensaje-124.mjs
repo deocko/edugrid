@@ -6,7 +6,8 @@
 //   (c) un arrastre corto y lento la regresa a su lugar; corto y rápido la cambia;
 //   (d) el gesto vertical desplaza la página y no cambia de tarjeta; un toque corto abre lo de siempre;
 //   (e) con el ratón es igual, sin seleccionar texto ni abrir el botón donde empezó;
-//   (f) con «reducir movimiento» el cambio es inmediato, y el teclado sigue igual después de arrastrar.
+//   (f) con «reducir movimiento» el cambio es inmediato, y el teclado sigue igual después de arrastrar;
+//   (g) la credencial QR del Mensaje 123 se arrastra igual, desde el código, y su pestaña de nombre la sigue.
 // Uso: npm run build && npx vite preview --port 4186 &   QA_URL=http://localhost:4186/edugrid/ npm run prueba:arrastre
 //   (QA_ROL acota; QA_CANAL=chrome usa el Chrome instalado)
 import { createRequire } from 'node:module'
@@ -23,7 +24,7 @@ const BASE = process.env.QA_URL ?? 'http://localhost:4186/edugrid/'
 const ENTRAR = { admin: 'administración', docente: 'docente', familia: 'familia', alumno: 'estudiante' }
 /** Con «Mixta» los inicios van encimados: ahí se revisa el primer listado. */
 const RUTAS = {
-  deslizables: { admin: ['/admin', '/admin/ajustes'], docente: ['/docente', '/mas'], familia: ['/familia', '/familia/pagos'], alumno: ['/alumno', '/mas'] },
+  deslizables: { admin: ['/admin', '/admin/ajustes'], docente: ['/docente', '/mas'], familia: ['/familia', '/familia/pagos', '/familia/qr'], alumno: ['/alumno', '/mas'] },
   mixta: { admin: ['/admin/aulas'], docente: ['/mas'], familia: ['/familia/pagos'], alumno: ['/mas'] },
 }
 const fallas = new Set()
@@ -156,6 +157,10 @@ async function pasa(s, et, sel, alto, camino, espera, opciones) {
   }
   const n = await lugar(page)
   if (n !== espera) falla(`${et}: queda en ${n} y no en ${espera}`)
+  if (ruta === '/familia/qr') {
+    const pestana = await page.locator('#contenido [role=tab]').evaluateAll((l) => l.findIndex((e) => e.getAttribute('aria-selected') === 'true') + 1)
+    if (pestana !== espera) falla(`${et}: la pestaña de nombre marca ${pestana} y no ${espera}`)
+  }
   return siguio
 }
 
@@ -175,7 +180,7 @@ async function perfil(rol, tema, sencillo) {
       await ir(page, ruta)
       await quieta(page)
       // (a) De ida con la tarjeta a una altura y de regreso a otra.
-      for (const [nombre, sel, ida, vuelta] of [['el centro', '', 0.5, 0.35], ['el título', ':is(h2, h3)', 0.3, 0.7], ['una cifra', '.tabular-nums', 0.65, 0.25], ['un enlace', 'a[href]', 0.5, 0.7], ['un botón', 'button', 0.7, 0.3]]) {
+      for (const [nombre, sel, ida, vuelta] of [['el centro', '', 0.5, 0.35], ['el título', ':is(h2, h3)', 0.3, 0.7], ['una cifra', '.tabular-nums', 0.65, 0.25], ['un enlace', 'a[href]', 0.5, 0.7], ['un botón', 'button', 0.7, 0.3], ['el código QR', 'svg[role=img]', 0.5, 0.4], ['el código para dictar', '.font-mono', 0.6, 0.3]]) {
         const siguio = await pasa(s, `${et}, desde ${nombre}`, sel, ida, recto(-170), 2)
         if (siguio === null) continue
         if (siguio !== undefined && siguio < 60) falla(`${et}, desde ${nombre}: la tarjeta no sigue al dedo (${Math.round(siguio)} px)`)

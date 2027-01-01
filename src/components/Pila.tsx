@@ -5,12 +5,14 @@ import { estaEnBarra } from '../layout/nav'
 import { appearanceOf } from '../lib/appearance'
 import { brandingOf } from '../lib/branding'
 import { ColoresGrupo, coloresDeGrupo, ColorPieza, SIN_REPETIR } from '../lib/coloresGrupo'
+import { EnPila } from '../lib/enPila'
 import { useVista } from '../lib/modoSencillo'
 import { abreDe, alFrente, columnasDe, controlesDe, recientesDe, recordarFrente, repartir, repartirTiras, sinMovimiento, useAcomodo, usePuntero, useSoloInforman, type Abre, type Acomodo, type Tarjeta } from '../lib/pestanas'
 import { userKey } from '../lib/scope'
 import { useApp } from '../state/context'
 import { AccesosRapidos, TarjetaAcceso } from './AccesosRapidos'
-import { IconoCaja, type IconName } from './Icon'
+import { Renglon } from './Cabeza'
+import type { IconName } from './Icon'
 import { Tira } from './Tira'
 import { Card, Stat } from './ui'
 import './Pila.css'
@@ -116,6 +118,8 @@ const columnasPara = (e: HTMLElement) => {
  *
  * Mensaje 119: la primera activación de una tarjeta de atrás (dedo, cursor, teclado o lector de pantalla) solo la trae al
  * frente y lo anuncia; ya al frente, la tarjeta y sus botones abren lo de siempre. Todas siguen en la página y en su orden.
+ *
+ * Mensaje 122: la pestaña y la tarjeta al frente llevan arriba el mismo ícono y título, en el mismo lugar (Cabeza.tsx).
  *
  * Mensaje 120: la escuela elige la vista. «Deslizables» las pone en un carrusel (Tira.tsx) y «Mixta» combina las dos.
  */
@@ -301,7 +305,9 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
             data-detras={detras ? '' : undefined}
             {...t.datos}
           >
-            <div className="pila-cuerpo">{t.nodo}</div>
+            <EnPila.Provider value={t}>
+              <div className="pila-cuerpo">{t.nodo}</div>
+            </EnPila.Provider>
             {detras && <Pestana tarjeta={t} />}
           </li>
         )
@@ -311,13 +317,11 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
 }
 
 /** Lo que se asoma de una tarjeta de atrás. Repite su título y su cifra, así que el lector de pantalla se la salta. */
-function Pestana({ tarjeta: { id, titulo, icono, dato } }: { tarjeta: Tarjeta }) {
-  const color = useContext(ColoresGrupo)?.get(id) ?? ''
+function Pestana({ tarjeta }: { tarjeta: Tarjeta }) {
+  const color = useContext(ColoresGrupo)?.get(tarjeta.id) ?? ''
   return (
     <span aria-hidden="true" className={`pestana pointer-events-none relative flex items-center gap-3 ${color}`} data-pestana>
-      <IconoCaja tipo="clara" name={icono} size={22} medida="size-8" />
-      <span className={`pestana-titulo min-w-0 flex-1 leading-tight font-extrabold tracking-tight ${titulo.length > 32 ? 'text-sm' : 'text-base text-balance'}`}>{titulo}</span>
-      {dato !== undefined && <span className="pestana-dato shrink-0 text-right text-lg leading-tight font-extrabold tracking-tight tabular-nums">{dato}</span>}
+      <Renglon tarjeta={tarjeta} clase="pestana" />
     </span>
   )
 }

@@ -3,6 +3,7 @@ import { Navigate, useSearchParams } from 'react-router'
 import { TituloEnlace } from '../../components/FilaEnlace'
 import { rutaAviso } from '../../lib/destinos'
 import { useEstadoPantalla } from '../../lib/regreso'
+import { FueraDePila } from '../../components/Cabeza'
 import { IconoCaja } from '../../components/Icon'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select, Tabs, Switch, Textarea } from '../../components/ui'
@@ -73,11 +74,11 @@ export function ConnectPage() {
             const author = canWrite && (session.role === 'admin' || a.authorId === session.personId)
             return (
               <Pieza key={a.id} id={a.id} titulo={a.title} icono={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} tono="seccion" dato={!canWrite && !read ? <Badge tone={a.requiresAck ? 'aviso' : 'info'}>{a.requiresAck ? 'Confirma lectura' : 'Nuevo'}</Badge> : undefined}>
-                <Card as="article" className="tarjeta-tocable h-full" clasePanel={!read && !canWrite ? 'border-l-4 border-l-primary' : ''}>
+                <Card as="article" className="tarjeta-tocable h-full" clasePanel={!read && !canWrite ? 'border-l-4 border-l-primary' : ''} titular={<TituloEnlace to={rutaAviso(a.id)} flecha={false}>{a.title}</TituloEnlace>}>
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                    <IconoCaja name={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} size={30} medida="size-12" />
+                    <FueraDePila><IconoCaja name={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} size={30} medida="size-12" /></FueraDePila>
                     <div className="min-w-0 flex-1 basis-40">
-                      <h2 className="text-lg font-bold text-heading"><TituloEnlace to={rutaAviso(a.id)}>{a.title}</TituloEnlace></h2>
+                      <FueraDePila><h2 className="text-lg font-bold text-heading"><TituloEnlace to={rutaAviso(a.id)}>{a.title}</TituloEnlace></h2></FueraDePila>
                       <p className="text-xs text-muted" data-extra="">{a.authorName} · {formatDateTime(a.createdAt)} · {audienceLabel(db, a.audience)}</p>
                     </div>
                     <div className="flex flex-wrap gap-1">
