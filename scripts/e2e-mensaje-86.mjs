@@ -126,8 +126,12 @@ const ir = async (page, ruta) => {
   }
   await lista(page)
   // Mensaje 92: las tarjetas de hijas e hijos empiezan cerradas; se despliegan para recorrer lo que traen.
-  await page.evaluate(() => document.querySelectorAll('[data-tarjeta-hijo] button[aria-expanded="false"]').forEach((b) => b.click()))
-  await page.waitForFunction(() => !document.querySelector('[data-tarjeta-hijo] button[aria-expanded="false"]'))
+  // Mensaje 119: en una tarjeta de atrás, la primera activación la trae al frente y la segunda la despliega.
+  await page.waitForFunction(() => {
+    const b = document.querySelector('[data-tarjeta-hijo] button[aria-expanded="false"]')
+    b?.click()
+    return !b
+  })
 }
 
 /** (a) y (b): abre cada pantalla a la que lleva algún enlace del perfil, empezando por el inicio y el menú. */
