@@ -7,6 +7,7 @@ import { attendanceSummary } from '../../lib/attendance'
 import { formatDate, formatMoney, todayISO } from '../../lib/format'
 import { studentBalance } from '../../lib/finance'
 import { averageFor, formatAverage, groupLabel, isPreschool, levelOfGroup, userKey, visibleAnnouncements, visibleEvents, visibleStudents } from '../../lib/scope'
+import { useColorGrupo } from '../../lib/coloresGrupo'
 import { rubroDe } from '../../layout/headerArt'
 import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
@@ -149,8 +150,9 @@ function Fecha({ evento: e, destacada = false }: { evento: SchoolEvent; destacad
 
 /** Pieza del inicio en el color de su sección: contador grande, título, enlace, ícono enorme y su lista en un panel claro. */
 function HomeCard({ icon, title, count = 0, link, destacado, children }: { icon: IconName; title: string; count?: number; link: { to: string; label: string }; destacado?: ReactNode; children: ReactNode }) {
+  const color = useColorGrupo('') ?? rubroDe(link.to)
   return (
-    <section aria-label={title} className={`${rubroDe(link.to)} mosaico sombra-tarjeta flex h-full flex-col`}>
+    <section aria-label={title} className={`${color} mosaico sombra-tarjeta flex h-full flex-col`}>
       <div className="banda">
         <div className="flex items-center gap-3 overflow-hidden -m-4 p-4 sm:-m-6 sm:p-6">
           <div className="min-w-0 flex-1">

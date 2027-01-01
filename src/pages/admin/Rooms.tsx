@@ -35,7 +35,7 @@ export function Rooms() {
           const n = studentsIn(r)
           const over = n > r.capacity
           return (
-            <Pieza key={r.id} id={r.id} titulo={r.name} icono="aula" tono="clara" dato={over ? <Badge tone="peligro">Sobrecupo</Badge> : gs.length ? <Badge tone="exito">Ocupada</Badge> : <Badge>Libre</Badge>}>
+            <Pieza key={r.id} id={r.id} titulo={r.name} icono="aula" tono="seccion" dato={over ? <Badge tone="peligro">Sobrecupo</Badge> : gs.length ? <Badge tone="exito">Ocupada</Badge> : <Badge>Libre</Badge>}>
             <Card as="article">
               <div className="flex items-start gap-3">
                 <IconoCaja name="aula" size={30} medida="size-12" />

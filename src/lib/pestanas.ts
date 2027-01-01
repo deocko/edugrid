@@ -30,7 +30,7 @@ export interface Tarjeta {
   icono: IconName
   dato?: ReactNode
   color?: string
-  tono?: 'solida' | 'seccion' | 'clara'
+  tono?: 'solida' | 'seccion'
   extra?: boolean
   datos?: Record<`data-${string}`, string>
   nodo: ReactElement

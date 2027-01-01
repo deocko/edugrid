@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { rubroDe } from '../layout/headerArt'
 import { estaEnBarra } from '../layout/nav'
+import { useColorGrupo } from '../lib/coloresGrupo'
 import { useVista } from '../lib/modoSencillo'
 import { useApp } from '../state/context'
 import { IconoGigante, type IconName } from './Icon'
@@ -48,7 +49,8 @@ export function AccesosRapidos({ titulo, items: todos, grande = false, className
 }
 
 export function TarjetaAcceso({ acceso: it, grande = false }: { acceso: AccesoRapido; grande?: boolean }) {
-  const clase = `${rubroDe(it.to)} solido sombra-tarjeta tarjeta-viva group flex h-full overflow-hidden rounded-[1.75rem] p-4 text-left no-underline sm:p-5 ${grande ? 'min-h-44' : 'min-h-28'}`
+  const color = useColorGrupo(`acceso:${it.to}`) ?? rubroDe(it.to)
+  const clase = `${color} solido sombra-tarjeta tarjeta-viva group flex h-full overflow-hidden rounded-[1.75rem] p-4 text-left no-underline sm:p-5 ${grande ? 'min-h-44' : 'min-h-28'}`
   const contenido = (
     <span className="flex w-full min-w-0 flex-col">
       <span className="min-w-0">

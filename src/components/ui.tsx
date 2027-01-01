@@ -1,6 +1,7 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link, useLocation } from 'react-router'
 import { artFor, rubroDe } from '../layout/headerArt'
+import { useColorGrupo } from '../lib/coloresGrupo'
 import { appearanceOf } from '../lib/appearance'
 import { HeaderArt } from './HeaderArt'
 import { Icon, IconoCaja, IconoGigante, type IconName } from './Icon'
@@ -76,10 +77,19 @@ function useTarjetas() {
 }
 
 /** Mensaje 108, «Mosaico»: tarjeta de contenido. Es una pieza del color de la sección con el título grande, y su contenido va en
- * un panel claro. `seccion`: la ruta de la que habla, si no es la de la pantalla; pone su color y su ícono enorme. */
-export function Card({ children, className = '', title, action, seccion, as: As = 'section' }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode; seccion?: string; as?: 'section' | 'div' | 'article' }) {
-  const propio = useTarjetas() === 'seccion' && seccion ? rubroDe(seccion) : ''
-  if (!title && !action) return <As className={`card-tint sombra-tarjeta min-w-0 rounded-[1.75rem] border p-4 sm:p-6 ${className}`} data-tarjeta-contenido>{children}</As>
+ * un panel claro. `seccion`: la ruta de la que habla, si no es la de la pantalla; pone su color y su ícono enorme.
+ * Mensaje 121: en un grupo manda el color que le tocó ahí; sin título, ese color es el marco del panel (`clasePanel` lo ajusta). */
+export function Card({ children, className = '', clasePanel = '', title, action, seccion, as: As = 'section' }: { children: ReactNode; className?: string; clasePanel?: string; title?: ReactNode; action?: ReactNode; seccion?: string; as?: 'section' | 'div' | 'article' }) {
+  const deSeccion = useTarjetas() === 'seccion' && seccion ? rubroDe(seccion) : ''
+  const deGrupo = useColorGrupo(`tarjeta:${typeof title === 'string' ? title : ''}`)
+  const propio = deGrupo ?? deSeccion
+  if (!title && !action && deGrupo)
+    return (
+      <As className={`${deGrupo} marco mosaico sombra-tarjeta flex min-w-0 flex-col ${className}`} data-tarjeta-contenido>
+        <div className={`panel min-w-0 flex-1 ${clasePanel}`}>{children}</div>
+      </As>
+    )
+  if (!title && !action) return <As className={`card-tint sombra-tarjeta min-w-0 rounded-[1.75rem] border p-4 sm:p-6 ${className} ${clasePanel}`} data-tarjeta-contenido>{children}</As>
   return (
     <As className={`${propio} mosaico sombra-tarjeta flex min-w-0 flex-col ${className}`} data-tarjeta-contenido>
       <div className={`banda flex items-center gap-3 ${seccion ? 'min-h-22 overflow-hidden' : ''}`}>
@@ -286,7 +296,9 @@ export function Stat({
   const interactive = !!(liga || details)
   // Mensaje 108: el indicador va en el color sólido de la sección que abre (sin liga, en el de su pantalla).
   const tarjetas = useTarjetas()
-  const solido = tarjetas !== 'blanco'
+  // Mensaje 121: en un grupo, el que le tocó, para que no lo repita otra tarjeta.
+  const deGrupo = useColorGrupo(`dato:${label}`)
+  const solido = tarjetas !== 'blanco' || !!deGrupo
   const urgente = tone === 'aviso' || tone === 'peligro' ? tone : undefined
   const acento = solido ? 'text-heading' : TONE_TEXT[tone]
   // El dato manda: entre más corto, más grande. Una cantidad de dinero cabe completa desde 360 px.
@@ -329,7 +341,7 @@ export function Stat({
       </span>
     </>
   )
-  const box = `${solido ? 'solido' : 'card-tint border'} ${tarjetas === 'seccion' && seccion ? rubroDe(seccion) : ''} ${ancha ? 'col-span-2' : ''} sombra-tarjeta group flex h-full ${ancha ? '' : 'min-h-38'} min-w-0 flex-col overflow-hidden rounded-[1.75rem] p-4 text-left sm:p-5`
+  const box = `${solido ? 'solido' : 'card-tint border'} ${deGrupo ?? (tarjetas === 'seccion' && seccion ? rubroDe(seccion) : '')} ${ancha ? 'col-span-2' : ''} sombra-tarjeta group flex h-full ${ancha ? '' : 'min-h-38'} min-w-0 flex-col overflow-hidden rounded-[1.75rem] p-4 text-left sm:p-5`
   const hover = 'tarjeta-viva no-underline'
   const pieza = { 'data-ancha': ancha ? '' : undefined }
   if (liga) return <Link to={liga} {...pieza} className={`${box} ${hover}`}>{body}</Link>

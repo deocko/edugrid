@@ -182,7 +182,7 @@ export function tonoSolido(solido: string, claro: Superficies, oscuro: Superfici
   const borde = contrast(solido, claro.fondo) < 1.35 ? mix(solido, texto, 0.22) : 'transparent'
   const tenue = mix(oscuro.superficie, enOscuro, 0.3)
   const tenueOscuro = luminancia(tenue) > LUZ_TENUE ? conLuz(tenue, LUZ_TENUE) : tenue
-  return { solido, oscuro: enOscuro, texto, tinta: contrast(solido, claro.superficie) >= 3 ? solido : claro.titulo, acento: acentoDe(texto === BLANCO), forma, borde, tenueOscuro }
+  return { solido, oscuro: enOscuro, texto, tinta: contrast(solido, claro.superficie) >= 4.5 ? solido : claro.titulo, acento: acentoDe(texto === BLANCO), forma, borde, tenueOscuro }
 }
 
 /** Fondo tenue de las etiquetas en claro: el 10 % del color sobre blanco, sin bajar de la luz en que se leen los enlaces. */

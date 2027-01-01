@@ -52,15 +52,6 @@
   border: 3px solid currentColor;
   border-radius: 1.5rem;
 }
-/* Pestañas de tarjetas claras (avisos, aulas) y de todas las de contenido con «Sin color» en Marca. */
-.pestana[data-tono='clara'],
-.tarjetas-blancas .pestana[data-tono='seccion'] {
-  background-color: var(--c-surface);
-  color: var(--c-heading);
-}
-:root:not(.dark) .tarjetas-blancas .pestana[data-tono='seccion'] {
-  background-color: #ffffff;
-}
 .pestana-titulo {
   display: -webkit-box;
   overflow: hidden;
@@ -84,4 +75,42 @@ html.a11y-letra-muy-grande .pestana-dato {
 /* Contraste alto: una línea clara separa cada pestaña. */
 html.a11y-contraste .pila {
   --orilla: #9a9a9a;
+}
+/* Mensaje 121: una tarjeta clara (aviso, aula) dentro de un grupo lleva el color que le tocó como marco de su panel. */
+.marco > .panel {
+  margin: 0.5rem;
+}
+.marco.tarjeta-tocable:has(.enlace-tarjeta:hover)::before {
+  display: none;
+}
+.marco.tarjeta-tocable:has(.enlace-tarjeta:hover) > .panel {
+  background-color: var(--c-surface-2);
+}
+/* Las hijas e hijos, cerrados, son dos piezas por renglón en el celular; al abrir una, todas pasan a lo ancho. */
+@media (max-width: 767.98px) {
+  .rejilla-hijos:not(:has([aria-expanded='true'])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) :is(article, h2, h2 > button) {
+    height: 100%;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) h2 > button {
+    position: relative;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) [data-etiquetas] > * {
+    padding-inline: 0.5rem;
+    font-size: 0.6875rem;
+    white-space: normal;
+  }
+  .rejilla-hijos:not(:has([aria-expanded='true'])) [data-flecha] {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+  }
 }

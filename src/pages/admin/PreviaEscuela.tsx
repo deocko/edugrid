@@ -5,6 +5,7 @@ import { brandTokens, rubrosDeMarca } from '../../lib/branding'
 import { superficiesDe, tonosBarra, tonosMenu, varsBarra, type TemaMenu } from '../../lib/menuColor'
 import { paletaDe, tonosPaleta } from '../../lib/paletas'
 import type { Rubro } from '../../lib/rubros'
+import { tonosDeGrupo } from '../../lib/coloresGrupo'
 import { tonoDeTarjetas } from '../../lib/tarjetas'
 
 /**
@@ -48,6 +49,12 @@ function Miniatura({ marca, look, tema }: { marca: Branding; look: Appearance; t
   // «Sin color»: blancas, salvo el encabezado de la pantalla.
   const pieza = (r: Rubro): CSSProperties =>
     look.cards === 'blanco' ? { background: tema === 'claro' ? '#ffffff' : s.superficie, color: s.titulo, boxShadow: `inset 0 0 0 1px ${s.linea}` } : solida(r)
+  // Mensaje 121: con un solo color, los accesos del grupo van en los tonos que los separan.
+  const tonos = tonosDeGrupo(look, marca)
+  const acceso = (r: Rubro, i: number): CSSProperties => {
+    const t = tonos?.[i]
+    return t ? { background: tema === 'claro' ? t.solido : t.oscuro, color: tema === 'claro' ? t.texto : t.textoOscuro, boxShadow: `inset 0 0 0 1px ${look.cards === 'blanco' ? s.linea : (t.borde ?? 'transparent')}` } : solida(r)
+  }
   return (
     <div className="flex min-w-0 overflow-hidden rounded-xl border border-line text-[0.6875rem] leading-tight font-bold" style={{ background: s.fondo }} data-previa-paleta={tema}>
       <span className="flex w-6 shrink-0 flex-col items-center gap-2 py-2" style={{ background: menu.fondo, color: menu.tinta }} data-pieza="menu">
@@ -58,8 +65,8 @@ function Miniatura({ marca, look, tema }: { marca: Branding; look: Appearance; t
       <span className="flex min-w-0 flex-1 flex-col gap-1 p-1.5">
         <span className="truncate rounded-md px-1.5 py-1.5" style={solida('inicio')} data-pieza="encabezado">Inicio</span>
         <span className="grid grid-cols-4 gap-1">
-          {([['personas', 'alumnos'], ['academico', 'libro'], ['agenda', 'calendario'], ['pagos', 'pagos']] as const).map(([r, icono]) => (
-            <span key={r} className="flex h-5 min-w-0 items-center justify-center rounded" style={pieza(r)}><Icon name={icono} size={12} /></span>
+          {([['personas', 'alumnos'], ['academico', 'libro'], ['agenda', 'calendario'], ['pagos', 'pagos']] as const).map(([r, icono], i) => (
+            <span key={r} className="flex h-5 min-w-0 items-center justify-center rounded" style={acceso(r, i)}><Icon name={icono} size={12} /></span>
           ))}
         </span>
         <span className="flex flex-col rounded-md p-0.5" style={pieza('comunicacion')} data-pieza="tarjeta">

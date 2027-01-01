@@ -1,7 +1,10 @@
-import { Children, Fragment, isValidElement, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useContext, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { artFor, rubroDe } from '../layout/headerArt'
 import { estaEnBarra } from '../layout/nav'
+import { appearanceOf } from '../lib/appearance'
+import { brandingOf } from '../lib/branding'
+import { ColoresGrupo, coloresDeGrupo, ColorPieza, SIN_REPETIR } from '../lib/coloresGrupo'
 import { useVista } from '../lib/modoSencillo'
 import { abreDe, alFrente, columnasDe, controlesDe, recientesDe, recordarFrente, repartir, repartirTiras, sinMovimiento, useAcomodo, usePuntero, useSoloInforman, type Abre, type Acomodo, type Tarjeta } from '../lib/pestanas'
 import { userKey } from '../lib/scope'
@@ -19,20 +22,22 @@ interface PiezaProps {
   icono: IconName
   /** Cifra o dato corto de la tarjeta: se sigue leyendo cuando está detrás. */
   dato?: ReactNode
-  /** Clase de color de la tarjeta (`rubro-…`); sin ella, el de su pantalla. */
+  /** Clase de color de su sección (`rubro-…`); sin ella, el de su pantalla. Si otra del grupo ya lo lleva, recibe uno distinto. */
   color?: string
-  /** `solida`: siempre en su color; `seccion`: blanca con «Sin color» en Marca; `clara`: tarjeta de superficie clara. */
-  tono?: 'solida' | 'seccion' | 'clara'
+  /** `solida`: siempre en color; `seccion`: en blanco y grises con «Sin color» en Marca. */
+  tono?: 'solida' | 'seccion'
   /** Mensaje 88: espera a «Ver todo» en modo sencillo. */
   extra?: boolean
   /** Atributos `data-…` del renglón de la tarjeta. */
   datos?: Record<`data-${string}`, string>
-  children: ReactNode
+  /** Como función recibe la clase de color que le tocó en su grupo (Mensaje 121); `Stat`, `Card` y compañía la toman solas. */
+  children: ReactNode | ((color: string) => ReactNode)
 }
 
 /** Una tarjeta de la pila con lo que se lee en su pestaña. `Stat` y `Card` con título no la necesitan. */
-export function Pieza({ children }: PiezaProps) {
-  return <>{children}</>
+export function Pieza({ id, color, children }: PiezaProps) {
+  const suyo = useContext(ColoresGrupo)?.get(id) ?? color
+  return <ColorPieza.Provider value={suyo}>{typeof children === 'function' ? children(suyo ?? '') : children}</ColorPieza.Provider>
 }
 
 interface GrupoProps {
@@ -48,7 +53,7 @@ interface GrupoProps {
 /** Las tarjetas que hoy van juntas en una cuadrícula. Sin pestañas se ve exactamente esa cuadrícula. */
 export function Grupo({ className, as: As = 'div', id, etiqueta, datos, children }: GrupoProps) {
   return (
-    <As id={id} className={className} aria-label={etiqueta} {...datos}>
+    <As id={id} className={className} aria-label={etiqueta} data-grupo-tarjetas="" {...datos}>
       {As === 'div'
         ? children
         : Children.map(children, (n) => {
@@ -83,6 +88,22 @@ const piezasDe = (nodo: ReactNode, enBarra: (ruta: string) => boolean): Tarjeta[
     return []
   })
 
+/**
+ * Mensaje 121: reparte los colores de un grupo de tarjetas para que ninguna repita el de otra, se vean como se vean (en
+ * cuadrícula o en pestañas). Solo por el orden de la pantalla: traer una al frente no cambia ninguno.
+ */
+function ConColores({ tarjetas, children }: { tarjetas: Tarjeta[]; children: ReactNode }) {
+  const { db } = useApp()
+  const { pathname } = useLocation()
+  const colores = coloresDeGrupo(tarjetas.map((t) => ({ id: t.id, color: t.color || rubroDe(pathname), solida: (t.tono ?? 'solida') === 'solida' })), appearanceOf(db.meta), brandingOf(db.meta))
+  return <ColoresGrupo.Provider value={colores}>{children}</ColoresGrupo.Provider>
+}
+
+/** Tarjetas que siempre van en cuadrícula (indicadores y sus listas), con los colores repartidos igual que en una pila. */
+export function GrupoDeColores({ children }: { children: ReactNode }) {
+  return <ConColores tarjetas={piezasDe(children, () => false)}>{children}</ConColores>
+}
+
 /** Columnas según el ancho que le queda al contenido, en rem como los cortes del Mensaje 98 (`medio` y `ancho`). */
 const columnasPara = (e: HTMLElement) => {
   const rem = e.clientWidth / parseFloat(getComputedStyle(document.documentElement).fontSize)
@@ -104,10 +125,14 @@ export function Pila({ nombre, className = '', children }: { nombre: string; cla
   const { esencial, sencillo } = useVista()
   const { pathname } = useLocation()
   const clave = `${userKey(session)} ${pathname} ${nombre}`
-  const todas = acomodo === 'normales' ? [] : piezasDe(children, (ruta) => estaEnBarra(session, sencillo, ruta))
+  const todas = piezasDe(children, (ruta) => estaEnBarra(session, sencillo, ruta))
   const visibles = esencial ? todas.filter((t) => !t.extra) : todas
-  if (visibles.length < 2) return <>{children}</>
-  return <Pilas key={`${clave} ${acomodo}`} clave={clave} acomodo={acomodo} className={className} tarjetas={visibles} faltan={visibles.length < todas.length} />
+  // Si alcanza un color para cada una, «Ver todo» tampoco cambia ninguno; en listas más largas mandan las que están a la vista.
+  return (
+    <ConColores tarjetas={todas.length <= SIN_REPETIR ? todas : visibles}>
+      {acomodo === 'normales' || visibles.length < 2 ? children : <Pilas key={`${clave} ${acomodo}`} clave={clave} acomodo={acomodo} className={className} tarjetas={visibles} faltan={visibles.length < todas.length} />}
+    </ConColores>
+  )
 }
 
 function Pilas({ clave, acomodo, className, tarjetas, faltan }: { clave: string; acomodo: Acomodo; className: string; tarjetas: Tarjeta[]; faltan: boolean }) {
@@ -261,10 +286,11 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
 }
 
 /** Lo que se asoma de una tarjeta de atrás. Repite su título y su cifra, así que el lector de pantalla se la salta. */
-function Pestana({ tarjeta: { titulo, icono, dato, color = '', tono = 'solida' } }: { tarjeta: Tarjeta }) {
+function Pestana({ tarjeta: { id, titulo, icono, dato } }: { tarjeta: Tarjeta }) {
+  const color = useContext(ColoresGrupo)?.get(id) ?? ''
   return (
-    <span aria-hidden="true" className={`pestana pointer-events-none relative flex items-center gap-3 ${color}`} data-tono={tono} data-pestana>
-      <IconoCaja tipo={tono === 'clara' ? 'solida' : 'clara'} name={icono} size={22} medida="size-8" />
+    <span aria-hidden="true" className={`pestana pointer-events-none relative flex items-center gap-3 ${color}`} data-pestana>
+      <IconoCaja tipo="clara" name={icono} size={22} medida="size-8" />
       <span className={`pestana-titulo min-w-0 flex-1 leading-tight font-extrabold tracking-tight ${titulo.length > 32 ? 'text-sm' : 'text-base text-balance'}`}>{titulo}</span>
       {dato !== undefined && <span className="pestana-dato shrink-0 text-right text-lg leading-tight font-extrabold tracking-tight tabular-nums">{dato}</span>}
     </span>

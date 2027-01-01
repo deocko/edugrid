@@ -8,7 +8,7 @@ import { superficiesDe, type TemaMenu } from '../../lib/menuColor'
 import { moverFoco } from '../../lib/moverFoco'
 import type { VistaTarjetas as Vista } from '../../lib/pestanas'
 import type { Rubro } from '../../lib/rubros'
-import { tonoDeTarjetas } from '../../lib/tarjetas'
+import { tonosDeGrupo } from '../../lib/coloresGrupo'
 import { useApp } from '../../state/context'
 
 const OPCIONES: { id: Vista; nombre: string; detalle: string }[] = [
@@ -88,13 +88,13 @@ function Previa({ tema, look, vista }: { tema: TemaMenu; look: Appearance; vista
   const { db } = useApp()
   const marca = brandingOf(db.meta)
   const s = superficiesDe(marca, tema)
-  const fijo = tonoDeTarjetas(look, marca)
+  // Mensaje 121: con un solo color, los tonos que separan a las de un mismo grupo.
+  const tonos = tonosDeGrupo(look, marca)
   const rubros = rubrosDeMarca(marca)
   const estilo = (r: Rubro): CSSProperties => {
+    const fijo = tonos?.[MUESTRA.findIndex(([x]) => x === r)]
     const t = fijo ?? rubros[r]
-    return look.cards === 'blanco'
-      ? { background: tema === 'claro' ? '#ffffff' : s.superficie, color: s.titulo, boxShadow: `0 0 0 1.5px ${s.linea}` }
-      : { background: tema === 'claro' ? t.solido : t.oscuro, color: t.texto, boxShadow: `0 0 0 1.5px ${s.fondo}` }
+    return { background: tema === 'claro' ? t.solido : t.oscuro, color: tema === 'oscuro' && fijo ? fijo.textoOscuro : t.texto, boxShadow: `0 0 0 1.5px ${look.cards === 'blanco' ? s.linea : s.fondo}` }
   }
   const pila = (muestra: typeof MUESTRA, alto: string) => (
     <span className="flex flex-col">

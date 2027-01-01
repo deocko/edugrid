@@ -97,9 +97,10 @@ const poner = (page, css, tema) =>
     document.documentElement.classList.toggle('dark', tema === 'oscuro')
   }, { css, tema })
 /** Tarjetas sólidas a la vista con un fondo distinto del que toca. Las de una materia llevan el color de la materia. */
+// Mensaje 121: las de un grupo van en tonos de ese color (`rubro-tono-…`), que revisa prueba-mensaje-121; la primera, en el elegido.
 const deOtroColor = (page, color) =>
   page.evaluate((color) => {
-    const l = [...document.querySelectorAll('#contenido :is(.solido, .banda)')].filter((e) => e.getBoundingClientRect().width > 1 && !e.closest('[class*="subj-"]'))
+    const l = [...document.querySelectorAll('#contenido :is(.solido, .banda)')].filter((e) => e.getBoundingClientRect().width > 1 && !e.closest('[class*="subj-"], [class*="rubro-tono-"]:not(.rubro-tono-1)'))
     if (!l.length) return ['no hay tarjetas sólidas']
     return l.filter((e) => getComputedStyle(e).backgroundColor !== color).map((e) => `«${e.textContent.trim().slice(0, 30)}» va en ${getComputedStyle(e).backgroundColor}`).slice(0, 4)
   }, color)

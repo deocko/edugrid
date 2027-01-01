@@ -72,8 +72,8 @@ export function ConnectPage() {
             const readers = familiesRead(db, a, recipients)
             const author = canWrite && (session.role === 'admin' || a.authorId === session.personId)
             return (
-              <Pieza key={a.id} id={a.id} titulo={a.title} icono={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} tono="clara" dato={!canWrite && !read ? <Badge tone={a.requiresAck ? 'aviso' : 'info'}>{a.requiresAck ? 'Confirma lectura' : 'Nuevo'}</Badge> : undefined}>
-                <Card as="article" className={`tarjeta-tocable h-full ${!read && !canWrite ? 'border-l-4 border-l-primary' : ''}`}>
+              <Pieza key={a.id} id={a.id} titulo={a.title} icono={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} tono="seccion" dato={!canWrite && !read ? <Badge tone={a.requiresAck ? 'aviso' : 'info'}>{a.requiresAck ? 'Confirma lectura' : 'Nuevo'}</Badge> : undefined}>
+                <Card as="article" className="tarjeta-tocable h-full" clasePanel={!read && !canWrite ? 'border-l-4 border-l-primary' : ''}>
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                     <IconoCaja name={a.kind === 'mensaje' ? 'mensajes' : 'avisos'} size={30} medida="size-12" />
                     <div className="min-w-0 flex-1 basis-40">

@@ -4,6 +4,7 @@
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
+import { useColorGrupo } from '../../lib/coloresGrupo'
 import { rubroDe } from '../../layout/headerArt'
 import { Badge, Button, Card, EmptyState, Field, FilePickButton, Input, LinkButton, Notice, PageHeader, Select, Tabs, Textarea, type Tone, TituloCompleto } from '../../components/ui'
 import { Icon } from '../../components/Icon'
@@ -158,13 +159,14 @@ function ListaCursos() {
 }
 
 function TarjetaCurso({ db, curso, alumno }: { db: Database; curso: Course; alumno?: Student }) {
+  const color = useColorGrupo(curso.id) ?? ''
   const hoy = todayISO()
   const materiales = materialesDe(db, curso.id).length
   const tareas = tareasDelCurso(db, curso.id)
   const pendientes = alumno ? tareas.filter((t) => estadoCampus(db, t, alumno.id, hoy).estado === 'pendiente').length : 0
   const destino = alumno ? `${rutaCurso(curso.id)}?alumno=${encodeURIComponent(alumno.id)}` : rutaCurso(curso.id)
   return (
-    <Link to={destino} className="solido sombra-tarjeta tarjeta-viva block h-full rounded-[1.75rem] p-4 no-underline" data-curso={curso.id}>
+    <Link to={destino} className={`${color} solido sombra-tarjeta tarjeta-viva block h-full rounded-[1.75rem] p-4 no-underline`} data-curso={curso.id}>
       <div className="flex items-start justify-between gap-2">
         <p className="font-bold text-heading">{curso.name}</p>
         <Icon name="derecha" size={18} />

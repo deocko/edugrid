@@ -263,15 +263,15 @@ body {
   --r: sólido de la tarjeta · --r-on: texto encima (≥4.5:1) · --r-ink: el ícono sobre un contenedor claro · --r-ac: segundo
   tono del ícono sobre el sólido · --r-forma: figuras decorativas del fondo.
 */
-:root, .rubro-inicio { --r: #1769d2; --r-on: #ffffff; --r-ink: #1769d2; --r-ac: #35c5d9; --r-forma: #0a1322; }
-.rubro-personas { --r: #144b92; --r-on: #ffffff; --r-ink: #144b92; --r-ac: #35c5d9; --r-forma: #ffffff; }
-.rubro-academico { --r: #1e5d71; --r-on: #ffffff; --r-ink: #1e5d71; --r-ac: #35c5d9; --r-forma: #ffffff; }
-.rubro-agenda { --r: #90b7e9; --r-on: #101d32; --r-ink: #101d32; --r-ac: #ffffff; --r-forma: #101d32; }
-.rubro-comunicacion { --r: #35c5d9; --r-on: #101d32; --r-ink: #101d32; --r-ac: #ffffff; --r-forma: #101d32; }
-.rubro-pagos { --r: #101d32; --r-on: #ffffff; --r-ink: #101d32; --r-ac: #35c5d9; --r-forma: #ffffff; }
+:root, .rubro-inicio { --r: #1769d2; --r-on: #ffffff; --r-ink: #1769d2; --r-ac: #35c5d9; --r-forma: #0a1322; --r-peligro: #fbeae9; --r-aviso: #fdecd1; }
+.rubro-personas { --r: #144b92; --r-on: #ffffff; --r-ink: #144b92; --r-ac: #35c5d9; --r-forma: #ffffff; --r-peligro: #f3bcb8; --r-aviso: #fbd79c; }
+.rubro-academico { --r: #1e5d71; --r-on: #ffffff; --r-ink: #1e5d71; --r-ac: #35c5d9; --r-forma: #ffffff; --r-peligro: #f4c0bc; --r-aviso: #fbd79c; }
+.rubro-agenda { --r: #90b7e9; --r-on: #101d32; --r-ink: #101d32; --r-ac: #ffffff; --r-forma: #101d32; --r-peligro: #50222c; --r-aviso: #52442e; }
+.rubro-comunicacion { --r: #35c5d9; --r-on: #101d32; --r-ink: #101d32; --r-ac: #ffffff; --r-forma: #101d32; --r-peligro: #50222c; --r-aviso: #52442e; }
+.rubro-pagos { --r: #101d32; --r-on: #ffffff; --r-ink: #101d32; --r-ac: #35c5d9; --r-forma: #ffffff; --r-peligro: #f3bcb8; --r-aviso: #fbd79c; }
 .dark .rubro-pagos { --r: #1f4579; }
-.rubro-acceso { --r: #257b90; --r-on: #ffffff; --r-ink: #257b90; --r-ac: #35c5d9; --r-forma: #0a1322; }
-.rubro-sistema { --r: #4d6a8f; --r-on: #ffffff; --r-ink: #4d6a8f; --r-ac: #35c5d9; --r-forma: #0a1322; }
+.rubro-acceso { --r: #257b90; --r-on: #ffffff; --r-ink: #257b90; --r-ac: #35c5d9; --r-forma: #0a1322; --r-peligro: #fdf7f6; --r-aviso: #fef5e7; }
+.rubro-sistema { --r: #4d6a8f; --r-on: #ffffff; --r-ink: #4d6a8f; --r-ac: #35c5d9; --r-forma: #0a1322; --r-peligro: #fae2e0; --r-aviso: #fce5bf; }
 /* Lo sólido dentro de una materia, en el tono oscuro de su color. El color fijo de las tarjetas (Marca) sale de lib/tarjetas.ts. */
 .subj-azul { --r: #0f4f9e; --r-on: #ffffff; --r-ink: #0f4f9e; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
 .subj-rojo { --r: #9b1c22; --r-on: #ffffff; --r-ink: #9b1c22; --r-ac: color-mix(in srgb, #ffffff 58%, var(--r)); --r-forma: #0a1322; }
@@ -319,7 +319,7 @@ body {
   --c-muted: var(--r-on);
   --c-link: var(--r-on);
   --c-line: color-mix(in srgb, var(--r-on) 32%, var(--r));
-  --c-surface-2: var(--r-tenue, color-mix(in srgb, var(--r-on) 20%, var(--r)));
+  --c-surface-2: var(--r-tenue, color-mix(in srgb, var(--r-forma) 20%, var(--r)));
   --i2: var(--r-ac);
   --i3: var(--r);
   background-color: var(--r);
@@ -345,7 +345,7 @@ body {
   background-color: #ffffff;
 }
 :is(.solido, .banda) .liga-solida:hover {
-  background-color: var(--r-tenue, color-mix(in srgb, var(--r-on) 18%, var(--r)));
+  background-color: var(--r-tenue, color-mix(in srgb, var(--r-forma) 18%, var(--r)));
 }
 /*
   Diseño «Mosaico» (lo eligió Diego el 30 de diciembre de 2026): cada tarjeta es una pieza de color completo, con esquinas
@@ -380,34 +380,6 @@ body {
     }
   }
 }
-/* Las hijas e hijos, cerrados, son dos piezas por renglón en el celular; al abrir una, todas pasan a lo ancho. */
-@media (max-width: 767.98px) {
-  .rejilla-hijos:not(:has([aria-expanded='true'])) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-  }
-  .rejilla-hijos:not(:has([aria-expanded='true'])) > li:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-  .rejilla-hijos:not(:has([aria-expanded='true'])) :is(article, h2, h2 > button) {
-    height: 100%;
-  }
-  .rejilla-hijos:not(:has([aria-expanded='true'])) h2 > button {
-    position: relative;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .rejilla-hijos:not(:has([aria-expanded='true'])) [data-etiquetas] > * {
-    padding-inline: 0.5rem;
-    font-size: 0.6875rem;
-    white-space: normal;
-  }
-  .rejilla-hijos:not(:has([aria-expanded='true'])) [data-flecha] {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-  }
-}
 @media (min-width: 640px) {
   .banda {
     padding: 1rem 1.5rem;
@@ -422,12 +394,12 @@ body {
   --s-bg: #ffffff;
   --s-card: #ffffff;
 }
-.tarjetas-blancas .mosaico:not(.solido) {
+.tarjetas-blancas .mosaico:not(.solido, [class*='rubro-tono-']) {
   --r: #ffffff;
   --r-on: var(--c-tinta-clara, #101d32);
   --r-ac: var(--c-brand-accent, #35c5d9);
 }
-.dark .tarjetas-blancas .mosaico:not(.solido) {
+.dark .tarjetas-blancas .mosaico:not(.solido, [class*='rubro-tono-']) {
   --r: var(--c-surface);
   --r-on: #ffffff;
 }
@@ -445,10 +417,10 @@ body {
 }
 /* Lo urgente (adeudos, pendientes) tiñe el cuerpo del ícono con su color de estado, sin perder contraste. */
 .gigante-peligro {
-  --i1: color-mix(in srgb, #d92d20 32%, var(--r-on));
+  --i1: var(--r-peligro);
 }
 .gigante-aviso {
-  --i1: color-mix(in srgb, #f5a524 45%, var(--r-on));
+  --i1: var(--r-aviso);
 }
 
 /* Contenedor del ícono de una tarjeta. Claro sobre un sólido; sólido sobre una superficie clara. */
