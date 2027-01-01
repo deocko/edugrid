@@ -178,21 +178,18 @@ async function carruseles(page, et, ruta) {
     }
     // (c) Tocar la parte asomada de la siguiente, de verdad con el dedo.
     const r = await pieza(ts[1].id).evaluate((e) => {
-      e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+      const ul = e.parentElement
+      ul.scrollIntoView({ block: 'center', behavior: 'instant' })
       const q = e.getBoundingClientRect()
-      const c = e.parentElement.getBoundingClientRect()
-      return { x: q.left + Math.min(20, (Math.min(c.right, innerWidth) - q.left) / 2), y: q.top + Math.min(30, q.height / 2) }
+      return { x: q.left + Math.min(20, (Math.min(ul.getBoundingClientRect().right, innerWidth) - q.left) / 2), y: q.top + Math.min(30, q.height / 2) }
     })
-    // scrollIntoView pudo moverla al frente (también cuenta como traerla); se regresa para tocarla.
     await cuadros(page)
-    if (await pieza(ts[1].id).evaluate((e) => e.hasAttribute('data-detras'))) {
-      await page.touchscreen.tap(r.x, r.y)
-      if (!(await alFrente(page, ts[1].id))) falla(`${et} ${ruta}: tocar la asomada «${ts[1].id}» no la trae al frente`)
-      if ((await rutaDe(page)) !== ruta) {
-        falla(`${et} ${ruta}: tocar la asomada «${ts[1].id}» cambió de pantalla`)
-        await ir(page, ruta)
-      }
-    } else falla(`${et} ${ruta}: no se pudo probar el toque en la asomada`)
+    await page.touchscreen.tap(r.x, r.y)
+    if (!(await alFrente(page, ts[1].id))) falla(`${et} ${ruta}: tocar la asomada «${ts[1].id}» no la trae al frente`)
+    if ((await rutaDe(page)) !== ruta) {
+      falla(`${et} ${ruta}: tocar la asomada «${ts[1].id}» cambió de pantalla`)
+      await ir(page, ruta)
+    }
     await tira.getByRole('button', { name: 'Anterior' }).click()
     await alFrente(page, ts[0].id)
   }
@@ -322,6 +319,20 @@ async function movimiento(rol) {
     const fin = await pos()
     return { inmediato: Math.abs(luego - fin) < 2 && !n, total: Math.abs(fin - antes) }
   }
+  // Un toque que empieza en la asomada no la abre, aunque la tira la ponga al frente antes de soltar.
+  const ruta = await rutaDe(page)
+  const otra = tira.locator('.tira > li[data-frente] + li')
+  const id = await otra.getAttribute('data-pieza-pila')
+  await otra.evaluate((e) => e.querySelector('a').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })))
+  await ul.evaluate((e) => e.scrollBy({ left: 300, behavior: 'instant' }))
+  const li = tira.locator(`[data-pieza-pila="${id}"][data-frente]`)
+  await li.waitFor()
+  await li.locator('a').first().evaluate((a) => a.click())
+  await cuadros(page)
+  if ((await rutaDe(page)) !== ruta) return falla(`${rol}: un toque con la tira en movimiento abre la tarjeta que se asomaba`)
+  await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup')))
+  await tira.getByRole('button', { name: 'Anterior' }).click()
+  await page.waitForTimeout(1000)
   const con = await cambio('Siguiente')
   if (con.inmediato || con.total < 200) falla(`${rol}: el cambio no se desliza (${JSON.stringify(con)})`)
   await page.evaluate(() => document.documentElement.classList.add('a11y-sin-movimiento'))

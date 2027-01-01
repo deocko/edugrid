@@ -104,10 +104,13 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
     if (arriba + alto < 200) window.scrollBy({ top: arriba - 140, behavior: quieto ? 'instant' : 'smooth' })
   }, [frente])
 
+  /** ¿Estaba asomada al poner el dedo? Si la tira se movía y quedó al frente antes de soltar, ese toque no la abre. */
+  const asomada = useRef(false)
   const alTocar = (i: number) => (e: MouseEvent) => {
+    const abrir = i === aqui && !(conPuntero.current && asomada.current)
     conPuntero.current = false
     // Con Ctrl, ⌘ o Mayús se sigue abriendo en otra pestaña del navegador: esta pantalla no cambia.
-    if (i === aqui || e.ctrlKey || e.metaKey || e.shiftKey) return
+    if (abrir || e.ctrlKey || e.metaKey || e.shiftKey) return
     e.preventDefault()
     e.stopPropagation()
     ir(i, { abre: abreDe(e.currentTarget) })
@@ -166,7 +169,10 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
             aria-label={trCon('{0}, {1} de {2}', tr(t.titulo), String(i + 1), String(tarjetas.length))}
             aria-current={i === aqui ? 'true' : undefined}
             tabIndex={soloInforma[i] ? 0 : undefined}
-            onPointerDownCapture={alPresionar}
+            onPointerDownCapture={() => {
+              asomada.current = i !== aqui
+              alPresionar()
+            }}
             onClickCapture={alTocar(i)}
             onFocus={alEnfocar(i)}
             data-pieza-pila={t.id}
