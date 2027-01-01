@@ -205,6 +205,13 @@ async function recorrido(ancho, tema, cuantos, sencillo) {
       // Con el teclado: el foco se ve, Enter cierra y vuelve a abrir, y el foco se queda en el encabezado.
       if ((await page.locator('[data-tarjeta-hijo] button[aria-expanded="true"]').count()) !== cuantos) falla(`${et}: al volver no siguen desplegadas`)
       const boton = tarjetas.first().locator('h2 button')
+      // Mensaje 119: en una tarjeta de atrás, el primer Enter la trae al frente, sin cerrarla ni perder el foco.
+      await boton.focus()
+      if (await boton.evaluate((b) => !!b.closest('[data-detras]'))) {
+        await page.keyboard.press('Enter')
+        await cuadros(page)
+        if ((await boton.evaluate((b) => !!b.closest('[data-detras]') || b !== document.activeElement)) || (await boton.getAttribute('aria-expanded')) !== 'true') falla(`${et}: el primer Enter no se limita a traerla al frente`)
+      }
       await page.keyboard.press('Tab')
       await boton.focus()
       if ((await boton.evaluate((e) => getComputedStyle(e).outlineStyle + getComputedStyle(e).outlineOffset)) !== 'solid-4px') falla(`${et}: el foco no se ve en el encabezado`)
