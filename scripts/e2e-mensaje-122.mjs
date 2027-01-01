@@ -154,31 +154,35 @@ const comparar = async () => {
   return { malos: [...new Set(malos)], n, tiras: grupos.filter((u) => u.matches('.tira')).length, pilas: grupos.filter((u) => u.matches('[data-pila]')).length }
 }
 
-/** Con movimiento, la tarjeta sale de donde estaba su pestaña: ni el ícono ni el título brincan en el primer cuadro. */
+/** Con movimiento, la tarjeta sale de donde estaba su pestaña, también con el cursor encima (la levanta 4 px): sin brincos en el primer cuadro. */
 async function movimiento(page, et) {
-  const malos = await page.evaluate(async () => {
-    const malos = []
-    const lugar = (li) => (li.querySelector(':scope > [data-pestana]') ?? li).querySelector('.caja-icono').getBoundingClientRect().top
-    for (const li of document.querySelectorAll('#contenido [data-pila] > [data-detras]')) {
-      if (!li.hasAttribute('data-detras')) continue
-      li.scrollIntoView({ block: 'center', behavior: 'instant' })
-      const antes = lugar(li)
-      li.querySelector('[data-pestana]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-      while (!li.hasAttribute('data-frente')) await Promise.resolve()
+  const ids = await page.locator('#contenido [data-pila] > [data-detras]').evaluateAll((l) => l.map((e) => e.dataset.piezaPila))
+  for (const id of ids) {
+    const li = page.locator(`#contenido [data-pieza-pila="${id}"]`)
+    if (!(await li.evaluate((e) => e.hasAttribute('data-detras')))) continue
+    await li.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await li.hover({ position: { x: 110, y: 24 } })
+    const m = await li.evaluate(async (li) => {
+      const lugar = () => (li.querySelector(':scope > [data-pestana]') ?? li).querySelector('.caja-icono').getBoundingClientRect().top
+      const pestana = li.querySelector('[data-pestana]')
+      await Promise.all(pestana.getAnimations().map((a) => a.finished.catch(() => undefined)))
+      const levantada = getComputedStyle(pestana).translate !== 'none'
+      const antes = lugar()
+      pestana.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      for (let i = 0; i < 200 && !li.hasAttribute('data-frente'); i++) await Promise.resolve()
       const a = li.getAnimations()[0]
-      if (!a) malos.push(`«${li.dataset.piezaPila}» pasa al frente sin movimiento`)
-      else {
-        a.pause()
-        a.currentTime = 0
-        const brinco = Math.abs(lugar(li) - antes)
-        if (brinco > 1.5) malos.push(`«${li.dataset.piezaPila}» arranca a ${brinco.toFixed(1)} px de su pestaña`)
-        a.finish()
-      }
-      await new Promise((r) => setTimeout(r, 60))
-    }
-    return malos
-  })
-  for (const m of malos) falla(`${et}: ${m}`)
+      if (!a) return { levantada, sinMovimiento: true }
+      a.pause()
+      a.currentTime = 0
+      const brinco = Math.abs(lugar() - antes)
+      a.finish()
+      return { levantada, brinco }
+    })
+    if (!m.levantada) falla(`${et}: «${id}» no responde al cursor`)
+    if (m.sinMovimiento) falla(`${et}: «${id}» pasa al frente sin movimiento`)
+    else if (m.brinco > 1) falla(`${et}: «${id}» arranca a ${m.brinco.toFixed(1)} px de su pestaña`)
+    await page.waitForTimeout(60)
+  }
 }
 
 async function perfil(rol, tema, sencillo) {

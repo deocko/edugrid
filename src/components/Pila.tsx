@@ -211,18 +211,27 @@ function esperarSegundoToque(li: Element, x: number, y: number) {
   window.addEventListener('click', segundo, true)
 }
 
+/**
+ * Dónde se ve el ícono de la cabeza de una tarjeta, asomada o al frente, y cuánto mide la tarjeta. El cursor levanta unos
+ * pixeles la pestaña o la tarjeta: con el lugar del ícono, el movimiento arranca justo ahí y el título no brinca.
+ */
+const lugarDe = (li: Element) => ({
+  top: ((li.querySelector(':scope > [data-pestana]') ?? li).querySelector('.caja-icono') ?? li).getBoundingClientRect().top,
+  height: li.getBoundingClientRect().height,
+})
+
 /** Una pila. La del frente se dibuja al final (encima de todas); en la página, el orden no cambia. */
 function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes: string[]; alTraer: (id: string, abre: Abre) => void }) {
   const lista = useRef<HTMLUListElement>(null)
   const { conPuntero, alPresionar } = usePuntero()
   const soloInforma = useSoloInforman(lista, tarjetas)
-  const antes = useRef<{ alturas: Map<Element, DOMRect>; mostrar: boolean } | null>(null)
+  const antes = useRef<{ alturas: Map<Element, { top: number; height: number }>; mostrar: boolean } | null>(null)
   const frente = alFrente(tarjetas.map((t) => t.id), recientes)
 
   const traer = (id: string, li: Element) => {
     if (id === frente || !lista.current) return
     const abre = abreDe(li)
-    antes.current = { alturas: new Map([...lista.current.children].map((li) => [li, li.getBoundingClientRect()])), mostrar: true }
+    antes.current = { alturas: new Map([...lista.current.children].map((e) => [e, lugarDe(e)])), mostrar: true }
     alTraer(id, abre)
   }
 
@@ -234,7 +243,7 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
     const quieto = sinMovimiento()
     for (const li of quieto ? [] : lista.current.children) {
       const a = previo.alturas.get(li)
-      const b = li.getBoundingClientRect()
+      const b = lugarDe(li)
       if (!a) continue
       const dy = a.top - b.top
       const sube = li.hasAttribute('data-frente')
