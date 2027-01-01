@@ -79,7 +79,10 @@ async function ir(page, ruta) {
     if (location.hash.slice(1) !== r) document.querySelector('#contenido').dataset.anterior = ''
     location.hash = r
   }, ruta)
-  await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior]) [data-tarjeta-principal]') && !document.querySelector('#contenido [role=status] .eg-spin'), ruta)
+  await page.waitForFunction((r) => location.hash === `#${r}` && !!document.querySelector('#contenido:not([data-anterior]) [data-tarjeta-principal]') && !document.querySelector('#contenido [role=status] .eg-spin'), ruta).catch(async (e) => {
+    const estado = await page.evaluate(() => `${location.hash}, ${document.querySelector('#contenido') ? `contenido ${document.querySelector('#contenido').hasAttribute('data-anterior') ? 'anterior' : 'nuevo'}: ${document.querySelector('#contenido').innerText.slice(0, 80)}` : document.body.innerText.slice(0, 200)}`)
+    throw new Error(`${ruta} no abre (${estado.replace(/\s+/g, ' ')}): ${e.message.split('\n')[0]}`)
+  })
   await cuadro(page)
 }
 /** Pone las hojas de una paleta en la página, como BrandStyle. */
