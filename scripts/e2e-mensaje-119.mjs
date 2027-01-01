@@ -4,7 +4,8 @@
 //   (b) el segundo toque, ya al frente, abre el destino de la tarjeta (o el de su primer enlace, si trae varios);
 //   (c) lo mismo con Enter, sin perder el foco, y con el lector de pantalla; dejar Enter apretado no cuenta doble;
 //   (d) un toque que el celular reporta sin tamaño ni presión se comporta igual que cualquier otro;
-//   (e) con las pestañas apagadas en Marca, un solo toque abre.
+//   (e) con las pestañas apagadas en Marca, un solo toque abre;
+//   (f) dos toques seguidos en el mismo punto abren esa tarjeta, no la que quedó bajo el dedo.
 // Uso: npm run build && npx vite preview --port 4186 &   QA_URL=http://localhost:4186/edugrid/ npm run prueba:doble-toque
 //   (QA_ROL acota; QA_CANAL=chrome usa el Chrome instalado)
 import { createRequire } from 'node:module'
@@ -56,6 +57,7 @@ async function mandarAtras(page, li) {
   if (await li.evaluate((e) => e.hasAttribute('data-detras'))) return
   const otra = await li.evaluate((e) => [...e.parentElement.children].find((x) => x !== e).dataset.piezaPila)
   await tocarPestana(page, pieza(page, otra))
+  await page.waitForTimeout(420) // Más seguido, el toque que viene contaría como doble: eso se prueba en (f).
 }
 /** La primera activación: al frente, anunciada y sin cambiar de pantalla. */
 async function alFrente(page, li, titulo, ruta, donde) {
@@ -111,6 +113,7 @@ async function perfil(rol, tema, sencillo) {
       await tocarPestana(page, li)
       if (!(await alFrente(page, li, titulo, ruta, `${donde}, toque`))) continue
       probadas++
+      if (!t.entera) await page.waitForTimeout(420)
       if (!t.destino) continue
       if (t.entera) directa ??= { ruta, ...t, titulo }
       // (b) Segundo toque: el cuerpo de la tarjeta si toda es un enlace; si no, su primer enlace.
@@ -120,7 +123,6 @@ async function perfil(rol, tema, sencillo) {
       // (c) Teclado, en las que son un solo enlace.
       if (!t.entera) continue
       await mandarAtras(page, li)
-      await page.waitForTimeout(420) // Lo que tarda en cerrarse el toque anterior.
       await liga.focus()
       if (await li.evaluate((e) => e.hasAttribute('data-frente'))) falla(`${donde}: pasa al frente solo con recibir el foco`)
       await page.keyboard.down('Enter')
@@ -151,6 +153,30 @@ async function perfil(rol, tema, sencillo) {
       if (!(await alFrente(page, li, directa.titulo, directa.ruta, `${et} «${directa.id}», ${modo}`))) continue
       await abre(page, directa.destino, activar).catch(() => falla(`${et} «${directa.id}», ${modo}: la segunda activación no abre ${directa.destino}`))
       await ir(page, directa.ruta)
+    }
+    // (f) Dos toques seguidos en el mismo punto, con el dedo: abren esa tarjeta y no la que quedó debajo. Con varios enlaces
+    // no se elige ninguno, pero tampoco pasa otra al frente.
+    const varias = page.locator('#contenido [data-pieza-pila]:not(:has(> .pila-cuerpo > :is(a, button)))').first()
+    for (const otra of [li, ...((await varias.count()) ? [pieza(page, await varias.evaluate((e) => e.dataset.piezaPila))] : [])]) {
+      await mandarAtras(page, otra)
+      const p = await otra.evaluate((e) => {
+        e.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const r = e.getBoundingClientRect()
+        return [r.left + 110, r.top + 24]
+      })
+      const seguidos = async () => {
+        await page.touchscreen.tap(...p)
+        await page.waitForTimeout(100)
+        await page.touchscreen.tap(...p)
+      }
+      if (otra === li) {
+        await abre(page, directa.destino, seguidos).catch(async () => falla(`${et} «${directa.id}»: dos toques seguidos no abren ${directa.destino}, sino ${await rutaDe(page)}`))
+        await ir(page, directa.ruta)
+      } else {
+        await seguidos()
+        await cuadros(page)
+        if ((await rutaDe(page)) !== directa.ruta || !(await otra.evaluate((e) => e.hasAttribute('data-frente')))) falla(`${et}: dos toques seguidos en una tarjeta con varios enlaces no la dejan al frente`)
+      }
     }
     // (e) Apagadas: un toque y abre. La escuela de la demo vive en el navegador: se cambia lo guardado.
     await page.evaluate(() => {

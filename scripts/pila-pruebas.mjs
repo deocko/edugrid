@@ -7,6 +7,8 @@ export async function alFrente(page, lugar) {
   await li.evaluate(async (e) => {
     while (!e.hasAttribute('data-frente')) await new Promise(requestAnimationFrame)
     await Promise.all(e.parentElement.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)))
+    // Antes de 400 ms, otro toque en el mismo punto cuenta como doble toque sobre esta tarjeta.
+    await new Promise((r) => setTimeout(r, 420))
   })
 }
 /** Toca un elemento esté donde esté en su pila. */
