@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { artFor, rubroDe } from '../layout/headerArt'
 import { estaEnBarra } from '../layout/nav'
@@ -96,8 +96,8 @@ const columnasPara = (e: HTMLElement) => {
  * Mensaje 118: las tarjetas de una pantalla como pestañas encimadas. La del frente va completa y las demás se asoman por
  * su borde superior, con su ícono, título y cifra. Con la opción apagada en Marca, los grupos se ven como antes.
  *
- * Las tarjetas siguen todas en la página y en su orden de siempre: con teclado, al llegar el foco a una pasa al frente, y
- * Enter la abre; el lector de pantalla las recorre completas y las abre directo.
+ * Mensaje 119: la primera activación de una tarjeta de atrás (dedo, cursor, teclado o lector de pantalla) solo la trae al
+ * frente y lo anuncia; ya al frente, la tarjeta y sus botones abren lo de siempre. Todas siguen en la página y en su orden.
  */
 export function Pila({ nombre, className = '', children }: { nombre: string; className?: string; children: ReactNode }) {
   const encendida = usePestanas()
@@ -128,7 +128,10 @@ function Pilas({ clave, className, tarjetas, faltan }: { clave: string; classNam
     observador.observe(e)
     return () => observador.disconnect()
   }, [clave])
-  const traer = (id: string) => {
+  const [anuncio, setAnuncio] = useState('')
+  const traer = (id: string, abre: Abre) => {
+    const titulo = tarjetas.find((t) => t.id === id)?.titulo ?? ''
+    setAnuncio(abre === 'una' ? `«${titulo}» ya está al frente. Actívala otra vez para abrirla.` : abre === 'varias' ? `«${titulo}» ya está al frente. Ya puedes usar sus enlaces y botones.` : `«${titulo}» ya está al frente.`)
     const lista = [id, ...recientes.filter((x) => x !== id)]
     recordarFrente(clave, lista)
     setRecientes(lista)
@@ -136,10 +139,11 @@ function Pilas({ clave, className, tarjetas, faltan }: { clave: string; classNam
   const tramos = repartir(tarjetas.length, columnas)
   const inicios = tramos.map((_, i) => tramos.slice(0, i).reduce((a, b) => a + b, 0))
   return (
-    <div ref={ref} className={`grid items-start gap-5 ${className}`} style={{ gridTemplateColumns: `repeat(${Math.min(columnas, tramos.length)}, minmax(0, 1fr))` }} data-pilas>
+    <div ref={ref} className={`relative grid items-start gap-5 ${className}`} style={{ gridTemplateColumns: `repeat(${Math.min(columnas, tramos.length)}, minmax(0, 1fr))` }} data-pilas>
       {tramos.map((n, i) => (
         <Mazo key={i} tarjetas={tarjetas.slice(inicios[i], inicios[i]! + n)} recientes={recientes} alTraer={traer} />
       ))}
+      <p role="status" className="sr-only" data-anuncio-pila>{anuncio}</p>
       {/* Lo que espera a «Ver todo»: la marca mantiene visible ese botón. */}
       {faltan && <span data-extra="" />}
     </div>
@@ -148,20 +152,24 @@ function Pilas({ clave, className, tarjetas, faltan }: { clave: string; classNam
 
 const TOCABLE = 'a[href], button, input, select, textarea, summary, [tabindex]'
 const sinMovimiento = () => document.documentElement.classList.contains('a11y-sin-movimiento') || matchMedia('(prefers-reduced-motion: reduce)').matches
-/** El lector de pantalla «toca» sin dedo ni cursor: abre directo, igual que Enter. */
-const esVirtual = (e: PointerEvent) => !e.pointerType || (e.width === 0 && e.height === 0) || (e.width === 1 && e.height === 1 && e.pressure === 0)
+/** Lo que se puede usar dentro de una tarjeta, en orden. */
+const controlesDe = (li: Element) => [...li.querySelectorAll<HTMLElement>(`:scope > .pila-cuerpo :is(${TOCABLE})`)].filter((e) => e.tabIndex >= 0 && !e.matches(':disabled'))
+/** Qué sigue con la tarjeta ya al frente: abrirla, elegir entre varios enlaces o botones, o nada si solo informa. */
+type Abre = 'una' | 'varias' | 'nada'
+const abreDe = (li: Element): Abre => (['nada', 'una'] as const)[controlesDe(li).length] ?? 'varias'
 
 /** Una pila. La del frente se dibuja al final (encima de todas); en la página, el orden no cambia. */
-function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes: string[]; alTraer: (id: string) => void }) {
+function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes: string[]; alTraer: (id: string, abre: Abre) => void }) {
   const lista = useRef<HTMLUListElement>(null)
   const conPuntero = useRef(false)
   const antes = useRef<{ alturas: Map<Element, DOMRect>; mostrar: boolean } | null>(null)
   const frente = alFrente(tarjetas.map((t) => t.id), recientes)
 
-  const traer = (id: string) => {
+  const traer = (id: string, li: Element) => {
     if (id === frente || !lista.current) return
+    const abre = abreDe(li)
     antes.current = { alturas: new Map([...lista.current.children].map((li) => [li, li.getBoundingClientRect()])), mostrar: true }
-    alTraer(id)
+    alTraer(id, abre)
   }
 
   // Cada tarjeta se desliza de donde estaba a su lugar nuevo, y la pantalla la sigue si su contenido queda fuera.
@@ -197,7 +205,7 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
     if (arriba < techo || falta > 0) window.scrollBy({ top: falta, behavior: quieto ? 'instant' : 'smooth' })
   }, [frente])
 
-  // Una tarjeta que solo informa no recibe el foco: se le da, para traerla al frente con el teclado.
+  // Una tarjeta que solo informa no recibe el foco: se le da, para traerla al frente con Enter.
   const [informan, setInforman] = useState('')
   const ids = tarjetas.map((t) => t.id).join('\n')
   useLayoutEffect(() => {
@@ -205,8 +213,8 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
   }, [ids])
   const soloInforma = informan.split(',')
 
-  const alPresionar = (e: PointerEvent) => {
-    conPuntero.current = !esVirtual(e)
+  const alPresionar = () => {
+    conPuntero.current = true
     const soltar = () => {
       window.removeEventListener('pointerup', soltar)
       window.removeEventListener('pointercancel', soltar)
@@ -217,18 +225,30 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
     window.addEventListener('pointercancel', soltar)
   }
   const alTocar = (t: Tarjeta) => (e: MouseEvent) => {
-    const tocada = conPuntero.current && e.detail > 0
     conPuntero.current = false
+    // Con Ctrl, ⌘ o Mayús se sigue abriendo en otra pestaña del navegador: esta pantalla no cambia.
     if (t.id === frente || e.ctrlKey || e.metaKey || e.shiftKey) return
-    if (tocada) {
+    e.preventDefault()
+    e.stopPropagation()
+    traer(t.id, e.currentTarget)
+  }
+  const alTeclear = (t: Tarjeta) => (e: KeyboardEvent) => {
+    conPuntero.current = false
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    const enTarjeta = e.target === e.currentTarget
+    // Dejar Enter apretado cuenta como una sola activación: no la trae y la abre de corrido.
+    if (e.repeat && (enTarjeta || (e.target as Element).matches('a, button, summary'))) e.preventDefault()
+    else if (enTarjeta) {
       e.preventDefault()
-      e.stopPropagation()
+      traer(t.id, e.currentTarget)
     }
-    traer(t.id)
   }
   const alEnfocar = (t: Tarjeta) => (e: FocusEvent) => {
     // Con el dedo o el cursor, el frente cambia al soltar: si se moviera antes, el toque caería en otra tarjeta.
-    if (!conPuntero.current && e.currentTarget.contains(e.target)) traer(t.id)
+    if (conPuntero.current || t.id === frente || e.target === e.currentTarget) return
+    // El foco en la tarjeta se ve en su pestaña y espera a que la activen. Si entra a algo que la pestaña tapa (otro
+    // enlace de la tarjeta, un campo), la tarjeta pasa al frente para que se vea dónde está.
+    if (e.target !== controlesDe(e.currentTarget)[0] || !e.target.matches('a, button, summary')) traer(t.id, e.currentTarget)
   }
 
   return (
@@ -242,6 +262,7 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
             tabIndex={soloInforma[i] ? 0 : undefined}
             onPointerDownCapture={alPresionar}
             onClickCapture={alTocar(t)}
+            onKeyDownCapture={alTeclear(t)}
             onFocus={alEnfocar(t)}
             data-pieza-pila={t.id}
             data-frente={detras ? undefined : ''}
