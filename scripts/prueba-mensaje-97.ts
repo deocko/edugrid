@@ -13,7 +13,7 @@ const con = (menuAbajo: Appearance['menuAbajo'], menuAbajoColor?: string): Appea
 const guardado = (a: unknown) => appearanceOf({ appearance: a } as Meta)
 
 assert.equal(guardado(undefined).menuAbajo, 'contraste', 'sin elección, Contraste')
-assert.deepEqual(guardado({ menuLateral: 'tema' }), { cards: 'seccion', menuLateral: 'tema', menuAbajo: 'contraste', pestanas: true }, 'una escuela que ya eligió su menú lateral lo conserva y estrena la barra en Contraste')
+assert.deepEqual(guardado({ menuLateral: 'tema' }), { cards: 'seccion', menuLateral: 'tema', menuAbajo: 'contraste', vistaTarjetas: 'encimadas' }, 'una escuela que ya eligió su menú lateral lo conserva y estrena la barra en Contraste')
 assert.deepEqual(guardado({ menuAbajo: 'otro', menuAbajoColor: 'red}body{display:none' }), DEFAULT_APPEARANCE, 'solo opciones conocidas y colores #RRGGBB llegan a la hoja de estilos')
 
 const [claro, oscuro] = TEMAS.map((t) => tonosBarra(DEFAULT_APPEARANCE, t, DEFAULT_BRANDING))

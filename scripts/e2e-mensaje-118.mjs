@@ -6,7 +6,7 @@
 //       frente abre lo de siempre; al volver a la pantalla sigue al frente;
 //   (c) con teclado se recorren todas en su orden y siempre se ve dónde está el foco (abrirlas: e2e-mensaje-119);
 //   (d) se mueve con suavidad y, con «reducir movimiento» (del sistema o de la app), cambia de inmediato;
-//   (e) con la opción apagada en Marca no hay pilas y cada pantalla ofrece los mismos enlaces y botones; queda en bitácora.
+//   (e) con las pestañas apagadas (así quedó guardado antes del Mensaje 120) no hay pilas y cada pantalla ofrece los mismos enlaces y botones; queda en bitácora.
 // Uso: npm run build && npx vite preview --port 4186 &   QA_URL=http://localhost:4186/edugrid/ npm run prueba:pestanas
 //   (QA_ROL acota; QA_CANAL=chrome usa el Chrome instalado; las capturas quedan en qa-output/m118)
 import { createRequire } from 'node:module'
@@ -274,25 +274,22 @@ async function movimiento(rol) {
 async function marca() {
   const { ctx, page } = await abrir('admin', 'claro', { ancho: 1280 })
   await ir(page, '/admin/configuracion')
-  const caja = page.locator('[data-tarjetas-pestanas]')
-  const sw = caja.getByRole('switch', { name: 'Tarjetas como pestañas' })
-  const previa = async (v) => (await caja.locator(`[data-previa-pestanas=${v}]`).count()) === 2
-  if ((await sw.getAttribute('aria-checked')) !== 'true' || !(await previa('pila'))) falla('Marca: no empieza encendida con su vista previa')
-  await caja.screenshot({ path: `${SALIDA}/marca-encendida.png` })
-  await sw.click()
-  await caja.getByText('Guardado: Apagadas').waitFor()
-  if (!(await previa('cuadricula'))) falla('Marca: la vista previa no cambia al apagar')
-  await caja.screenshot({ path: `${SALIDA}/marca-apagada.png` })
+  // Mensaje 120: el encendido y apagado ahora es «Vista de tarjetas»; las demás vistas las revisa e2e-mensaje-120.
+  const caja = page.locator('[data-vista-tarjetas]')
+  const opcion = (n) => caja.getByRole('radio', { name: n, exact: true })
+  if ((await opcion('Encimadas').getAttribute('aria-checked')) !== 'true') falla('Marca: no empieza en «Encimadas»')
+  await opcion('Normales').click()
+  await caja.getByText('Guardado: Normales').waitFor()
   await page.reload()
-  await sw.waitFor()
-  if ((await sw.getAttribute('aria-checked')) !== 'false') falla('Marca: apagada no se recuerda al recargar')
+  await opcion('Normales').waitFor()
+  if ((await opcion('Normales').getAttribute('aria-checked')) !== 'true') falla('Marca: «Normales» no se recuerda al recargar')
   await ir(page, '/admin')
-  if (await page.locator('[data-pila]').count()) falla('Marca: apagada, el inicio sigue con pestañas')
+  if (await page.locator('[data-pila]').count()) falla('Marca: con «Normales», el inicio sigue con pestañas')
   await ir(page, '/admin/bitacora')
-  if (!(await page.locator('#contenido').innerText()).includes('Cambió las tarjetas como pestañas')) falla('Marca: el cambio no queda en la bitácora')
+  if (!(await page.locator('#contenido').innerText()).includes('Cambió la vista de tarjetas')) falla('Marca: el cambio no queda en la bitácora')
   await ir(page, '/admin/configuracion')
-  await sw.click()
-  await caja.getByText('Guardado: Encendidas').waitFor()
+  await opcion('Encimadas').click()
+  await caja.getByText('Guardado: Encimadas').waitFor()
   // Con «Sin color» y con un color fijo, las pestañas siguen legibles.
   for (const nombre of ['Sin color', 'Color de cada sección']) {
     await page.locator('[data-colores-tarjetas]').getByRole('radio', { name: nombre }).click()
