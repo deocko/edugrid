@@ -33,7 +33,7 @@ export function TarjetasPestanas() {
       <div className="grid gap-6 medio:grid-cols-2" data-tarjetas-pestanas>
         <div className="space-y-4">
           <p className="max-w-prose text-sm text-muted">
-            Las tarjetas de los inicios y los listados van encimadas: una completa al frente y las demás asomadas con su título. Al tocar una pestaña, pasa al frente. Se aplica al momento para toda la escuela, también en modo sencillo.
+            Las tarjetas de los inicios y los listados van encimadas: una completa al frente y las demás asomadas con su título. El primer toque trae la tarjeta al frente y el segundo abre su sección. Se aplica al momento para toda la escuela, también en modo sencillo.
           </p>
           <Switch checked={encendidas} onChange={(v) => void cambiar(v)} label="Tarjetas como pestañas" description={encendidas ? 'Encendidas: se ven encimadas.' : 'Apagadas: se ven una junto a otra, como antes.'} />
           <p role="status" aria-live="polite">{aviso && <Badge tone="exito">Guardado: {aviso}</Badge>}</p>

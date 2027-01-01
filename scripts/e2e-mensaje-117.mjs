@@ -163,7 +163,10 @@ async function toca(page, ruta, donde, tope) {
     await page.evaluate((n) => {
       const zona = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.querySelector('#contenido')
       const b = [...zona.querySelectorAll('button:not([disabled]):not([role=switch]), summary, [role=tab]')].filter((x) => x.getClientRects().length)[n]
+      const detras = !!b?.closest('[data-detras]')
       b?.click()
+      // Mensaje 119: en una tarjeta de atrás, la primera activación solo la trae al frente.
+      if (detras) return new Promise((r) => requestAnimationFrame(() => r(b.click())))
     }, sig[0])
     await quieta(page)
     await revisa(page, `${donde} → ${sig[1].slice(0, 40)}`)

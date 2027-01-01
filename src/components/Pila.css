@@ -44,6 +44,14 @@
     translate: 0 -4px;
   }
 }
+/* Mensaje 119: el foco del teclado en una tarjeta de atrás se dibuja en su pestaña, que es lo que se ve. */
+.pila > [data-detras]:is(:focus-visible, :has(:focus-visible)) > .pestana::after {
+  content: '';
+  position: absolute;
+  inset: 4px 4px 3.75rem;
+  border: 3px solid currentColor;
+  border-radius: 1.5rem;
+}
 /* Pestañas de tarjetas claras (avisos, aulas) y de todas las de contenido con «Sin color» en Marca. */
 .pestana[data-tono='clara'],
 .tarjetas-blancas .pestana[data-tono='seccion'] {

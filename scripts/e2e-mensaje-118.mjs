@@ -4,7 +4,7 @@
 //       sencillo), contraste 4.5:1, y nada tapa ni queda tapado por los menús ni el chat;
 //   (b) tocar una pestaña la trae al frente sin cambiar de pantalla, y la que estaba regresa a su lugar; tocar la del
 //       frente abre lo de siempre; al volver a la pantalla sigue al frente;
-//   (c) con teclado se recorren todas en su orden y Enter abre; el lector de pantalla abre directo la de atrás;
+//   (c) con teclado se recorren todas en su orden y siempre se ve dónde está el foco (abrirlas: e2e-mensaje-119);
 //   (d) se mueve con suavidad y, con «reducir movimiento» (del sistema o de la app), cambia de inmediato;
 //   (e) con la opción apagada en Marca no hay pilas y cada pantalla ofrece los mismos enlaces y botones; queda en bitácora.
 // Uso: npm run build && npx vite preview --port 4186 &   QA_URL=http://localhost:4186/edugrid/ npm run prueba:pestanas
@@ -194,7 +194,7 @@ async function perfil(rol, tema, sencillo) {
     if (!(await page.locator(`#contenido [data-pieza-pila="${id}"][data-frente]`).count())) falla(`${et} ${ruta}: por el menú, «${id}» ya no está al frente`)
   }
 
-  // (c) Teclado: en orden, cada tarjeta pasa al frente al llegar el foco. Lector de pantalla: abre directo.
+  // (c) Teclado: en orden; en una de atrás el foco se ve en su pestaña (Mensaje 119), y lo que la pestaña tapa pasa al frente.
   await ir(page, inicio)
   const orden = await page.locator('#contenido [data-pieza-pila]').evaluateAll((l) => l.map((e) => e.dataset.piezaPila))
   await page.locator('#contenido').focus()
@@ -203,22 +203,13 @@ async function perfil(rol, tema, sencillo) {
     await page.keyboard.press('Tab')
     const f = await page.evaluate(() => {
       const li = document.activeElement.closest('[data-pieza-pila]')
-      return li && { id: li.dataset.piezaPila, frente: li.hasAttribute('data-frente') }
+      return li && { id: li.dataset.piezaPila, seVe: li.hasAttribute('data-frente') || getComputedStyle(li.querySelector('[data-pestana]'), '::after').borderTopWidth === '3px' }
     })
     if (!f) continue
-    if (!f.frente) falla(`${et}: con teclado, «${f.id}» recibe el foco y no pasa al frente`)
+    if (!f.seVe) falla(`${et}: con teclado, «${f.id}» recibe el foco y no se ve`)
     if (visto.at(-1) !== f.id) visto.push(f.id)
   }
   if (visto.join() !== orden.join()) falla(`${et}: con teclado se recorre ${visto} y no ${orden}`)
-  await ir(page, RUTAS[rol][1])
-  const atras = page.locator('#contenido [data-detras] > .pila-cuerpo > a[href]').first()
-  const destino = (await atras.getAttribute('href')).slice(1)
-  await abre(page, destino, () => atras.evaluate((a) => a.click())).catch(() => falla(`${et}: el lector de pantalla no abre directo ${destino}`))
-  await ir(page, RUTAS[rol][1])
-  const otra = page.locator('#contenido [data-detras] > .pila-cuerpo > a[href]').last()
-  const a = (await otra.getAttribute('href')).slice(1)
-  await otra.focus()
-  await abre(page, a, () => page.keyboard.press('Enter')).catch(() => falla(`${et}: Enter no abre ${a}`))
 
   // Contraste alto y letra muy grande.
   await ir(page, inicio)
