@@ -53,12 +53,64 @@
   border: 3px solid currentColor;
   border-radius: 1.5rem;
 }
+/*
+  Mensaje 122: la cabeza de la tarjeta al frente ocupa el mismo lugar que el renglón de su pestaña, medido desde la esquina de
+  la tarjeta: al pasar al frente, el ícono y el título no cambian de sitio, tamaño ni color.
+*/
+.cabeza {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.5rem;
+  margin-bottom: 0.25rem;
+}
+:is(.solido, .banda):has(> .cabeza) {
+  padding: 0.375rem 1.125rem 1.125rem;
+}
+.banda:has(> .cabeza) {
+  position: static; /* El enlace del título cubre toda la tarjeta, no solo su encabezado. */
+  min-height: 0;
+  padding-bottom: 0.25rem;
+}
+.banda > .cabeza ~ .liga-solida {
+  margin-inline: -0.5rem;
+}
+.cabeza-titulo,
+.pestana-titulo {
+  color: var(--r-on);
+}
+.cabeza-dato {
+  visibility: hidden;
+}
+.tarjeta-viva:hover .cabeza .caja-icono {
+  rotate: none;
+  scale: none;
+}
+/* El ícono grande, abajo a la derecha: con la orilla de la tarjeta libre, el chat que asoma ahí no lo tapa. Va en
+   px: con letra más grande, el lugar es para el texto. */
+.esquina {
+  width: min(132px, 36vw);
+  height: min(132px, 36vw);
+  margin: 0.25rem 0.5rem -3.125rem 0;
+}
+.pie-pila {
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding-inline: 1.125rem;
+}
+.pie-pila > .esquina {
+  margin-bottom: -2rem;
+}
 .pestana-titulo {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
+.cabeza-dato,
 .pestana-dato {
   max-width: 45%;
 }
@@ -68,7 +120,7 @@
   }
 }
 /* Con letra muy grande, la cifra se acomoda en varias líneas para dejarle su lugar al título. */
-html.a11y-letra-muy-grande .pestana-dato {
+html.a11y-letra-muy-grande :is(.cabeza-dato, .pestana-dato) {
   width: min-content;
   max-width: none;
   min-width: 28%;

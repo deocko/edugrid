@@ -7,12 +7,14 @@ import { tareasPendientes } from '../lib/entregas'
 import { todayISO } from '../lib/format'
 import { useIdioma } from '../lib/idioma'
 import { useColorGrupo } from '../lib/coloresGrupo'
+import { useEnPila } from '../lib/enPila'
 import { rubroDeHijo } from '../lib/rubros'
 import { checkinsOfDay } from '../lib/presence'
 import { avatarOf } from '../lib/profile'
 import { useEstadoPantalla } from '../lib/regreso'
 import { LEVEL_LABEL, groupLabel, levelOfGroup, visibleEvents } from '../lib/scope'
 import { useApp } from '../state/context'
+import { Cabeza, ConEsquina, FueraDePila, PieDePila } from './Cabeza'
 import { Icon, IconoCaja, type IconName } from './Icon'
 import { Avatar, Badge } from './ui'
 
@@ -47,6 +49,7 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
   const { db, session } = useApp()
   const color = useColorGrupo(alumno.id) ?? rubroDeHijo(indice)
   const { t, idioma } = useIdioma()
+  const enPila = useEnPila()
   const [abierta, setAbierta] = useEstadoPantalla(`expediente-${alumno.id}`, false)
   const tx = t.panel.accesos.hijo
   const { id, firstName, lastName, groupId } = alumno
@@ -82,7 +85,7 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
     <>
       <Avatar name={`${firstName} ${lastName}`} src={avatarOf(alumno)} size={64} />
       <span className="min-w-0 flex-1">
-        <span className="block text-lg leading-tight font-extrabold tracking-tight text-heading sm:text-xl">{firstName} {lastName}</span>
+        <FueraDePila><span className="block text-lg leading-tight font-extrabold tracking-tight text-heading sm:text-xl">{firstName} {lastName}</span></FueraDePila>
         <span className="mt-0.5 block text-sm text-muted">{groupLabel(db, groupId)}</span>
         {!sencilla && (
           <span className="mt-1.5 flex flex-wrap gap-1.5" data-etiquetas>
@@ -113,11 +116,14 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
   return (
     <article data-tarjeta-hijo={id} className={`${color} sombra-tarjeta overflow-hidden rounded-[1.75rem] bg-surface ${abierta ? '' : 'tarjeta-viva'}`}>
       <h2 className="m-0">
-        <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} aria-controls={abierta ? panel : undefined} className={`solido flex w-full items-center gap-3 p-4 text-left focus-visible:-outline-offset-4! focus-visible:outline-[var(--r-on)]! sm:gap-4 sm:p-5 ${abierta ? '' : 'rounded-[1.75rem]'}`}>
+        <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta} aria-controls={abierta ? panel : undefined} className={`solido flex w-full items-center gap-3 p-4 text-left focus-visible:-outline-offset-4! focus-visible:outline-[var(--r-on)]! sm:gap-4 sm:p-5 ${enPila ? 'flex-wrap' : ''} ${abierta ? '' : 'rounded-[1.75rem]'}`}>
+          <Cabeza />
           {identidad}
           <span data-flecha className={`inline-flex shrink-0 items-center justify-center rounded-full bg-surface-2 transition ${sencilla ? 'size-14' : 'size-11'} ${abierta ? 'rotate-180 text-link' : 'text-heading'}`}>
             <Icon name="abajo" size={sencilla ? 28 : 22} />
           </span>
+          {/* Abierta, el ícono grande baja al pie, después de lo que se desplegó. */}
+          {enPila && !abierta && <span className="flex basis-full"><ConEsquina /></span>}
         </button>
       </h2>
       {abierta && (
@@ -154,6 +160,7 @@ export function TarjetaHijo({ alumno, indice, sencilla = false, children }: Prop
           </Link>
         </div>
       )}
+      {abierta && <div className="solido"><PieDePila /></div>}
     </article>
   )
 }

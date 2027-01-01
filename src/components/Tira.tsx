@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { abreDe, alFrente, controlesDe, sinMovimiento, usePuntero, useSoloInforman, type Abre, type Tarjeta } from '../lib/pestanas'
+import { EnPila } from '../lib/enPila'
 import { Icon } from './Icon'
 import './Tira.css'
 
@@ -180,7 +181,9 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
             data-detras={i === aqui ? undefined : ''}
             {...t.datos}
           >
-            <div className="pila-cuerpo">{t.nodo}</div>
+            <EnPila.Provider value={t}>
+              <div className="pila-cuerpo">{t.nodo}</div>
+            </EnPila.Provider>
             {/* Su nombre y su posición, aparte: así en inglés no se traduce un título que escribió la escuela. */}
             <span id={`${id}t${i}`} hidden>{t.titulo}</span>
             <span id={`${id}p${i}`} hidden>{posicionDe(i)}</span>

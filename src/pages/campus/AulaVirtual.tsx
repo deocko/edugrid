@@ -3,6 +3,7 @@
 // Acceso cerrado: solo con la cuenta de EDUGRID de la escuela; en la demo pública no hay campus.
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { Cabeza, ConEsquina, FueraDePila } from '../../components/Cabeza'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { useColorGrupo } from '../../lib/coloresGrupo'
 import { rubroDe } from '../../layout/headerArt'
@@ -167,10 +168,13 @@ function TarjetaCurso({ db, curso, alumno }: { db: Database; curso: Course; alum
   const destino = alumno ? `${rutaCurso(curso.id)}?alumno=${encodeURIComponent(alumno.id)}` : rutaCurso(curso.id)
   return (
     <Link to={destino} className={`${color} solido sombra-tarjeta tarjeta-viva block h-full rounded-[1.75rem] p-4 no-underline`} data-curso={curso.id}>
-      <div className="flex items-start justify-between gap-2">
-        <p className="font-bold text-heading">{curso.name}</p>
-        <Icon name="derecha" size={18} />
-      </div>
+      <Cabeza />
+      <FueraDePila>
+        <div className="flex items-start justify-between gap-2">
+          <p className="font-bold text-heading">{curso.name}</p>
+          <Icon name="derecha" size={18} />
+        </div>
+      </FueraDePila>
       <p className="mt-1 text-sm text-muted"><SubjectTag db={db} id={curso.subjectId} /> · {groupLabel(db, curso.groupId)}</p>
       <p className="text-sm text-muted">{teacherName(db, curso.teacherId)}</p>
       <p className="mt-2 flex flex-wrap gap-2">
@@ -178,6 +182,9 @@ function TarjetaCurso({ db, curso, alumno }: { db: Database; curso: Course; alum
         <Badge tone="neutro">{plural(tareas.length, 'tarea', 'tareas')}</Badge>
         {alumno && pendientes > 0 && <Badge tone="aviso">{plural(pendientes, 'pendiente', 'pendientes')}</Badge>}
       </p>
+      <ConEsquina>
+        <Icon name="derecha" size={18} className="mt-auto" />
+      </ConEsquina>
     </Link>
   )
 }

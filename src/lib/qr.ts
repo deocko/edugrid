@@ -1,6 +1,6 @@
 // Credencial QR del alumno. El QR solo lleva un código opaco (sin nombre ni datos
 // personales); la escuela lo relaciona con el alumno dentro de EDUGRID.
-import qrcode from 'qrcode-generator'
+// El dibujo del QR va aparte (qrMatriz.ts): solo lo bajan las pantallas que lo muestran.
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const PREFIX = 'EDUGRID:'
@@ -25,13 +25,4 @@ export const formatQrCode = (code: string) => `${code.slice(0, 4)}-${code.slice(
 export function parseQrInput(raw: string): string | null {
   const text = raw.trim().toUpperCase().replace(PREFIX, '').replace(/[\s-]/g, '')
   return /^[A-Z2-9]{8}$/.test(text) ? text : null
-}
-
-/** Matriz de módulos del QR (true = cuadro oscuro). */
-export function qrMatrix(text: string): boolean[][] {
-  const qr = qrcode(0, 'M')
-  qr.addData(text)
-  qr.make()
-  const n = qr.getModuleCount()
-  return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => qr.isDark(r, c)))
 }

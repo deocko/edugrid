@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { InterruptorCampusDemo } from '../../components/InterruptorCampusDemo'
 import { InterruptorIA } from '../../components/InterruptorIA'
 import { InterruptorSencillo } from '../../components/InterruptorSencillo'
+import { Cabeza, ConEsquina, FueraDePila } from '../../components/Cabeza'
 import { Icon, IconoGigante } from '../../components/Icon'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { PageHeader } from '../../components/ui'
@@ -39,6 +40,12 @@ export function SettingsHub() {
                 to={it.to}
                 className={`${color} solido sombra-tarjeta tarjeta-viva relative flex h-full min-h-40 flex-col overflow-hidden rounded-[1.75rem] p-4 no-underline`}
               >
+                <Cabeza />
+                <ConEsquina>
+                  <span className="mt-1 text-sm text-muted" data-extra="">{it.description}</span>
+                  {it.to === '/avisos' && unread > 0 && <span className="mt-auto rounded-full bg-[var(--r-on)] px-2 text-xs font-bold text-[var(--r)]" aria-label={t.panel.sinLeer(unread)}>{unread}</span>}
+                </ConEsquina>
+                <FueraDePila>
                 <span className="leading-tight font-extrabold tracking-tight max-[420px]:text-[0.9375rem] sencillo:max-[375px]:text-[0.8125rem]">{it.label}</span>
                 <span className="mt-1 text-xs text-muted" data-extra="">{it.description}</span>
                 <span className="mt-auto flex justify-end">
@@ -47,6 +54,7 @@ export function SettingsHub() {
                 {it.to === '/avisos' && unread > 0 && (
                   <span className="absolute bottom-4 left-4 rounded-full bg-[var(--r-on)] px-2 text-xs font-bold text-[var(--r)]" aria-label={t.panel.sinLeer(unread)}>{unread}</span>
                 )}
+                </FueraDePila>
               </Link>
             )}
           </Pieza>

@@ -99,9 +99,10 @@ function Previa({ tema, look, vista }: { tema: TemaMenu; look: Appearance; vista
   const pila = (muestra: typeof MUESTRA, alto: string) => (
     <span className="flex flex-col">
       {muestra.map(([r, icono, nombre], i) => (
-        <span key={r} className={`flex items-start gap-1.5 rounded-t-xl px-2.5 pt-1.5 ${i === muestra.length - 1 ? `${alto} rounded-b-xl` : '-mb-3 h-9'}`} style={estilo(r)}>
+        <span key={r} className={`flex items-start gap-1.5 rounded-t-xl px-2.5 pt-1.5 ${i === muestra.length - 1 ? `relative overflow-hidden ${alto} rounded-b-xl` : '-mb-3 h-9'}`} style={estilo(r)}>
           <Icon name={icono} size={13} />
           <span className="truncate">{nombre}</span>
+          {i === muestra.length - 1 && <span className="absolute right-2 -bottom-1"><Icon name={icono} size={26} /></span>}
         </span>
       ))}
     </span>
@@ -114,8 +115,8 @@ function Previa({ tema, look, vista }: { tema: TemaMenu; look: Appearance; vista
       <span className="-mr-2 flex gap-1.5 overflow-hidden">
         {muestra.slice(0, 2).map(([r, icono, nombre]) => (
           <span key={r} className={`flex w-4/5 shrink-0 flex-col justify-between rounded-xl p-2 ${alto}`} style={estilo(r)}>
-            <span className="truncate">{nombre}</span>
-            <span className="self-end"><Icon name={icono} size={16} /></span>
+            <span className="flex gap-1.5"><Icon name={icono} size={13} /><span className="truncate">{nombre}</span></span>
+            <span className="-mb-3 self-end"><Icon name={icono} size={26} /></span>
           </span>
         ))}
       </span>
