@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { abreDe, alFrente, controlesDe, sinMovimiento, usePuntero, useSoloInforman, type Abre, type Tarjeta } from '../lib/pestanas'
-import { tr, trCon } from '../lib/traductor'
 import { Icon } from './Icon'
 import './Tira.css'
 
@@ -24,11 +23,13 @@ const paradaDe = (ul: HTMLElement, li: HTMLElement) => Math.min(li.offsetLeft - 
  */
 export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) {
   const lista = useRef<HTMLUListElement>(null)
+  const id = useId()
   const { conPuntero, alPresionar } = usePuntero()
   const soloInforma = useSoloInforman(lista, tarjetas)
   const frente = alFrente(tarjetas.map((t) => t.id), recientes)
   const aqui = tarjetas.findIndex((t) => t.id === frente)
   const ultima = tarjetas.length - 1
+  const posicionDe = (i: number) => `${String(i + 1)} de ${tarjetas.length}`
   /** Lo que falta por hacer cuando la tarjeta elegida ya esté al frente. */
   const cambio = useRef<{ alto: number; mover: boolean; enfocar: boolean } | null>(null)
   /** Mientras la tira va sola hacia una tarjeta, las que pasan de camino no cuentan. */
@@ -39,7 +40,7 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
     const t = tarjetas[i]
     if (!ul || !t || i === aqui) return
     cambio.current = { alto: ul.offsetHeight, mover, enfocar }
-    alTraer(t.id, abre, `${i + 1} de ${tarjetas.length}`)
+    alTraer(t.id, abre, posicionDe(i))
   }
 
   /** La tarjeta que quedó más cerca de su parada pasa al frente. */
@@ -146,7 +147,6 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
   const de = desde + 1
   const a = desde + tarjetas.length
   const tramo = varias ? `Tarjetas ${de} a ${a} de ${total}` : 'Tarjetas'
-  const lugar = aqui + 1
 
   return (
     <div role="group" aria-roledescription="carrusel" aria-label={tramo} className="tira-marco min-w-0" onKeyDown={alTeclear} data-tira>
@@ -155,7 +155,7 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
           {tarjetas.map((t, i) => <span key={t.id} className="tira-punto" data-aqui={i === aqui ? '' : undefined} />)}
         </span>
         <span className="min-w-0 flex-1 text-sm leading-tight text-muted">
-          <span className="block font-bold whitespace-nowrap text-heading tabular-nums" data-tira-posicion>{lugar} de {tarjetas.length}</span>
+          <span className="block font-bold whitespace-nowrap text-heading tabular-nums" data-tira-posicion>{posicionDe(aqui)}</span>
           {varias && <span className="block text-xs">{tramo}</span>}
         </span>
         {boton('Anterior')}
@@ -166,7 +166,7 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
           <li
             key={t.id}
             className="relative min-w-0"
-            aria-label={trCon('{0}, {1} de {2}', tr(t.titulo), String(i + 1), String(tarjetas.length))}
+            aria-labelledby={`${id}t${i} ${id}p${i}`}
             aria-current={i === aqui ? 'true' : undefined}
             tabIndex={soloInforma[i] ? 0 : undefined}
             onPointerDownCapture={() => {
@@ -181,6 +181,9 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
             {...t.datos}
           >
             <div className="pila-cuerpo">{t.nodo}</div>
+            {/* Su nombre y su posición, aparte: así en inglés no se traduce un título que escribió la escuela. */}
+            <span id={`${id}t${i}`} hidden>{t.titulo}</span>
+            <span id={`${id}p${i}`} hidden>{posicionDe(i)}</span>
           </li>
         ))}
       </ul>

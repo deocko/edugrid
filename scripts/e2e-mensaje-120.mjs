@@ -94,6 +94,7 @@ const ofrece = () =>
 /** Corre en el navegador: desbordes, menús y chat, y los carruseles a la vista. */
 const revisar = (minimo) => {
   const malos = []
+  const nombreDe = (li) => li.getAttribute('aria-labelledby').split(' ').map((i) => document.getElementById(i)?.textContent).join(', ')
   if (document.documentElement.scrollWidth > innerWidth + 1) malos.push(`se desborda a ${document.documentElement.scrollWidth} px`)
   for (const s of ['[data-barra-inferior] a', '[data-boton-chat]', '[data-marco] header.sticky a']) {
     const e = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length)
@@ -109,7 +110,7 @@ const revisar = (minimo) => {
     if (lis.filter((x) => x.hasAttribute('data-frente')).length !== 1) malos.push('un carrusel sin una sola tarjeta al frente')
     const caja = ul.getBoundingClientRect()
     const r = lis[i].getBoundingClientRect()
-    const nombre = `«${lis[i].getAttribute('aria-label')}»`
+    const nombre = `«${nombreDe(lis[i])}»`
     if (r.left < caja.left - 1 || r.right > Math.min(caja.right, innerWidth) + 1) malos.push(`${nombre} al frente no se ve completa a lo ancho (${Math.round(r.left)} a ${Math.round(r.right)})`)
     const c = lis[i].firstElementChild
     if (c.scrollWidth > c.clientWidth + 1) malos.push(`el contenido de ${nombre} no cabe a lo ancho (${c.scrollWidth} de ${c.clientWidth})`)
@@ -125,7 +126,7 @@ const revisar = (minimo) => {
     const barra = tira.querySelector('[data-tira-controles]')
     if (barra.scrollWidth > barra.clientWidth + 1) malos.push('los controles del carrusel no caben')
     lis.forEach((li, k) => {
-      if (!li.getAttribute('aria-label')?.endsWith(`, ${k + 1} de ${lis.length}`)) malos.push(`una tarjeta sin nombre ni posición: ${li.getAttribute('aria-label')}`)
+      if (!/^\S.*, \d+ de \d+$/s.test(nombreDe(li)) || !nombreDe(li).endsWith(`, ${k + 1} de ${lis.length}`)) malos.push(`una tarjeta sin nombre ni posición: ${nombreDe(li)}`)
     })
   }
   return [...new Set(malos)]
@@ -142,7 +143,7 @@ async function carruseles(page, et, ruta) {
     l.map((t) =>
       [...t.querySelectorAll('.tira > li')].map((e) => {
         const ligas = [...e.querySelectorAll(':scope > .pila-cuerpo a[href^="#"]')]
-        return { id: e.dataset.piezaPila, nombre: e.getAttribute('aria-label').replace(/, \d+ de \d+$/, ''), destino: ligas[0]?.getAttribute('href').slice(1) }
+        return { id: e.dataset.piezaPila, nombre: document.getElementById(e.getAttribute('aria-labelledby').split(' ')[0]).textContent, destino: ligas[0]?.getAttribute('href').slice(1) }
       }),
     ),
   )
