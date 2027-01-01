@@ -20,6 +20,8 @@ const paradaDe = (ul: HTMLElement, li: HTMLElement) => Math.min(li.offsetLeft - 
  * Mensaje 120: tarjetas deslizables. Una va al frente, completa, y la siguiente se asoma por la derecha. Se pasa de una a
  * otra con el dedo, con los botones, con las flechas del teclado o tocando la asomada; la del frente abre lo de siempre.
  * Todas siguen en la página y en su orden: al llegar a una con Tab, pasa al frente.
+ *
+ * Mensaje 124: se arrastra desde cualquier punto de la tarjeta, con el dedo o el ratón (lib/arrastre.ts).
  */
 export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) {
   const lista = useRef<HTMLUListElement>(null)
@@ -46,7 +48,7 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
   /** La tarjeta que quedó más cerca de su parada pasa al frente. */
   const alDeslizar = () => {
     const ul = lista.current
-    if (!ul || camino.current !== undefined || cambio.current) return
+    if (!ul || 'arrastrando' in ul.dataset || camino.current !== undefined || cambio.current) return
     const lejos = ([...ul.children] as HTMLElement[]).map((li) => Math.abs(paradaDe(ul, li) - ul.scrollLeft))
     ir(lejos.indexOf(Math.min(...lejos)), { mover: false })
   }
@@ -73,6 +75,29 @@ export function Tira({ tarjetas, desde, total, recientes, alTraer }: TiraProps) 
     camino.current = undefined
   }
   useEffect(() => () => window.clearTimeout(camino.current), [])
+
+  /** Al soltar avanza o regresa una tarjeta; si no alcanzó, o ya no hay más, la del frente vuelve a su lugar. */
+  const alSoltar = (paso: -1 | 0 | 1) => {
+    soltarCamino()
+    if (paso && tarjetas[aqui + paso]) ir(aqui + paso)
+    else llevar(!sinMovimiento())
+  }
+  const soltar = useRef(alSoltar)
+  useEffect(() => {
+    soltar.current = alSoltar
+  })
+  useEffect(() => {
+    let quitar: (() => void) | undefined
+    let sigue = true
+    // Si no llega (sin conexión), se queda el deslizamiento del navegador.
+    import('../lib/arrastre').then(({ ponerArrastre }) => {
+      if (sigue && lista.current) quitar = ponerArrastre(lista.current, (paso) => soltar.current(paso))
+    }, () => undefined)
+    return () => {
+      sigue = false
+      quitar?.()
+    }
+  }, [])
 
   // Al abrir la pantalla, o si cambia de ancho, la del frente está en su lugar sin recorrer las demás.
   useLayoutEffect(() => {

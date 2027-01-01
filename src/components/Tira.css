@@ -1,5 +1,5 @@
 /*
-  Mensaje 120 — tarjetas deslizables (Tira.tsx). Una tarjeta al frente y la siguiente asomada; el deslizamiento es el del
+  Mensaje 120 — tarjetas deslizables (Tira.tsx). Una tarjeta al frente y la siguiente asomada; la tira es la del
   navegador, con paradas en cada tarjeta. La tira mide lo que mide la del frente: las demás se recortan a ese alto.
   El ancho de la tarjeta siempre pasa de la mitad de la tira: así cada una tiene su propia parada, también la última.
 */
@@ -18,6 +18,18 @@
   scroll-snap-type: x mandatory;
   scroll-padding-inline: 16px;
   scrollbar-width: none;
+}
+/* Mensaje 124: de lado lo lleva lib/arrastre.ts, cuando ya cargó; vertical y acercar, el navegador. */
+.tira[data-arrastre] {
+  touch-action: pan-y pinch-zoom;
+}
+.tira:is([data-arrastrando], [data-sin-paradas]) {
+  scroll-snap-type: none;
+}
+.tira[data-arrastrando],
+.tira[data-arrastrando] * {
+  cursor: grabbing;
+  user-select: none;
 }
 .tira::-webkit-scrollbar {
   display: none;
