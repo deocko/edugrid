@@ -1,7 +1,8 @@
 // Boleta de calificaciones en PDF (DEMO, sin validez oficial ante la SEP).
 import type { Database } from '../data/types'
 import { formatDate, todayISO } from './format'
-import { CYAN, NAVY, TEXT, conPalabrasDelGiro, drawBrandHeader, drawDemoWatermark } from './pdfBrand'
+import { CYAN, NAVY, TEXT, drawBrandHeader, drawDemoWatermark } from './pdfBrand'
+import { conPalabrasDelGiro } from './pdfGiro'
 import { subjectHex } from './subjects'
 import { brandTokens, brandingOf } from './branding'
 import { averageFor, formatAverage, formatScore, groupLabel, homeroomName, isPreschool, levelOfGroup, studentName, subjectName } from './scope'

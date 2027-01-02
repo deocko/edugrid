@@ -1,13 +1,6 @@
 // Elementos de marca compartidos por los PDF de EDUGRID (facturas y boletas).
 import type { jsPDF } from 'jspdf'
-import { enPalabrasDelGiro } from './traductor'
 import { LOGO_CYAN, LOGO_CYAN_D, LOGO_GRAY, LOGO_GRAY_D, LOGO_NAVY, LOGO_NAVY_D, LOGO_VIEWBOX } from '../brand/logoPaths.js'
-
-/** Mensaje 125: lo que se escriba en este PDF va con las palabras del giro (equipo, jugadora, entrenador…). Los legales y el CFDI no lo usan. */
-export function conPalabrasDelGiro(doc: jsPDF) {
-  const escribe = doc.text.bind(doc)
-  doc.text = ((t: string | string[], ...resto: [number, number]) => escribe(Array.isArray(t) ? t : enPalabrasDelGiro(t), ...resto)) as typeof doc.text
-}
 
 export const NAVY: [number, number, number] = [16, 29, 50]
 export const CYAN: [number, number, number] = [53, 197, 217]
