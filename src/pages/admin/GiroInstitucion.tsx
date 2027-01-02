@@ -29,7 +29,7 @@ export function GiroInstitucion() {
   const niveles = schoolLevels(db)
   return (
     <>
-      <PageHeader title="Giro de la institución" corto="Giro" subtitle="A qué se dedica: de aquí salen las palabras y los módulos de la app." />
+      <PageHeader title="Giro de la institución" corto="Giro" subtitle="Define las palabras y los módulos de la app." />
       <div className="grid gap-4">
         {ok && <div role="status"><Notice tone="exito" icon="check">{ok}</Notice></div>}
         <Card>

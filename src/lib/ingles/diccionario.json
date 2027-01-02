@@ -4392,7 +4392,6 @@
  "Complementarios": "Additional",
  "{0}: palabras nuevas de la app": "{0}: new app words",
  "Cambiar giro": "Change type",
- "A qué se dedica: de aquí salen las palabras y los módulos de la app.": "What it does: the app’s words and modules come from here.",
  "Son los que tu escuela ya atiende. Se agregan o cambian con sus grupos.": "These are the ones your school already serves. Add or change them along with their groups.",
  "Ir a Ciclos y grupos": "Go to School years and groups",
  "Termina de elegir el giro: toca «Usar este giro» en el último paso o «Cerrar».": "Finish choosing the type: tap “Use this type” in the last step or “Close”.",
@@ -4403,5 +4402,6 @@
  "Es para giros que avanzan por niveles o módulos, como deporte, idiomas o música. La dirección elige el giro en Configuración → Giro.": "It’s for institutions that advance by levels or modules, such as sports, languages or music. The administration chooses the type in Settings → Type of institution.",
  "Elige el giro de la institución en el catálogo.": "Choose the type of institution from the catalog.",
  "El giro no está en el catálogo.": "That type isn’t in the catalog.",
- "No lo encontramos. Elige «Otros centros de enseñanza» y escribe el nombre de tu giro.": "We couldn’t find it. Choose “Other learning centers” and type the name."
+ "No lo encontramos. Elige «Otros centros de enseñanza» y escribe el nombre de tu giro.": "We couldn’t find it. Choose “Other learning centers” and type the name.",
+ "Define las palabras y los módulos de la app.": "It sets the app’s words and modules."
 }
