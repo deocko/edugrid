@@ -34,7 +34,7 @@ const HUB = {
   alumno: ['Mi cuenta', 'Mi escuela'],
 }
 /** Cuántas tarjetas hay en «Configuración» o «Más» de la demo. */
-const TARJETAS = { admin: 21, docente: 11, familia: 7, alumno: 7 }
+const TARJETAS = { admin: 22, docente: 11, familia: 7, alumno: 7 }
 const fallas = new Set()
 const falla = (m) => {
   if (!fallas.has(m)) console.error(`✗ ${m}`)
