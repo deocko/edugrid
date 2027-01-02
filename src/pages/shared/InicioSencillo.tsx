@@ -87,7 +87,8 @@ function InicioSencillo() {
       <PageHeader title={tx.hola(nombreDePila(session.name))} sinVerTodo />
       <ConsentimientoFamilia />
       <section aria-label={tx.esencial}>
-        <Pila nombre="esencial">
+        {/* En tableta van en dos columnas: con el título arriba, el QR sigue a la vista sin desplazarse (Mensaje 104). */}
+        <Pila nombre="esencial" titulo={tx.esencial} dosColumnas={36}>
         <Grupo as="ul" className={rejilla}>{sueltos.map(boton)}</Grupo>
         {/* Mensaje 91: la calificación y la asistencia de cada hija o hijo se abren desde su tarjeta, que empieza cerrada (Mensaje 92). */}
         {hijos.length > 0 && (

@@ -1,7 +1,7 @@
 import type { IconName } from '../components/Icon'
 import type { Role, Session } from '../data/types'
 import { textosDe, type Textos } from '../lib/idioma'
-import type { EtiquetaMenu, GrupoMenu, RutaMenu } from '../lib/idiomaPanel'
+import type { EtiquetaMenu, GrupoMenu, RutaMenu, TemaHub } from '../lib/idiomaPanel'
 import { giroPermite } from '../lib/giro'
 import { inicioDe, puedeAbrir, puedeVer } from '../lib/roles'
 import { RUTA_CAMPUS, RUTA_USUARIOS_CAMPUS, rutaPermitida } from '../lib/productos'
@@ -170,6 +170,10 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
 }
 
 const RUTA_TARJETAS = '/familia/tarjetas'
+interface TemaDef {
+  id: TemaHub
+  rutas: string[]
+}
 type QuienNavega = Pick<Session, 'role' | 'permisos' | 'conCuenta' | 'producto' | 'campusDemo' | 'giro'>
 
 const conTarjetas = (who: QuienNavega, ruta: string) => ruta !== RUTA_TARJETAS || !who.conCuenta
@@ -200,6 +204,48 @@ const tarjetas = (role: Role, defs: SettingsDef[], tx: TextosPanel): SettingsIte
     const e = (tx.tarjetas[role] as Nombres)[d.to] ?? (ES.tarjetas[role] as Nombres)[d.to]
     return { ...d, label: e?.label ?? d.to, description: e?.description ?? '' }
   })
+
+/**
+ * Las tarjetas de «Configuración» y «Más» por tema, con los nombres de los grupos del menú lateral. Solo las acomoda: qué
+ * tarjetas ve cada quien lo decide `hubFor`. Un tema sin tarjetas para ese rol no aparece.
+ */
+const CUENTA: TemaDef = { id: 'miCuenta', rutas: ['/perfil', '/ajustes/notificaciones', '/privacidad'] }
+const TEMAS: Record<Role, TemaDef[]> = {
+  admin: [
+    CUENTA,
+    { id: 'comunidad', rutas: [RUTA_USUARIOS_CAMPUS, '/admin/familias', '/admin/docentes'] },
+    { id: 'academica', rutas: ['/admin/calificaciones', '/admin/progreso', '/admin/calendario', '/admin/clases', '/admin/aulas', '/admin/escuela'] },
+    { id: 'finanzas', rutas: ['/pagos', '/facturacion', '/admin/cobro', '/admin/datos-bancarios', '/admin/suscripcion'] },
+    { id: 'controlAcceso', rutas: ['/admin/lugares-qr', '/admin/entradas'] },
+    { id: 'sistema', rutas: ['/admin/configuracion', '/admin/permisos', '/admin/respaldo', '/admin/bitacora'] },
+  ],
+  docente: [
+    CUENTA,
+    { id: 'jornada', rutas: ['/docente/asistencia', '/docente/horario', '/docente/entradas'] },
+    { id: 'gestion', rutas: ['/docente/calificaciones', '/docente/progreso', '/docente/tareas'] },
+    { id: 'comunicacion', rutas: ['/avisos', '/docente/chat', '/docente/novedades'] },
+  ],
+  familia: [
+    CUENTA,
+    { id: 'progreso', rutas: ['/familia/progreso'] },
+    { id: 'comunicacionAgenda', rutas: ['/avisos', '/familia/calendario'] },
+    { id: 'finanzasFamiliares', rutas: ['/familia/pagos', RUTA_TARJETAS] },
+  ],
+  alumno: [CUENTA, { id: 'miEscuela', rutas: ['/alumno/calificaciones', '/alumno/progreso', '/alumno/qr', '/alumno/pagos', '/avisos'] }],
+}
+
+/** Una sección de la pantalla de tarjetas, con su título. */
+export interface SeccionHub {
+  id: TemaHub
+  titulo: string
+  items: SettingsItem[]
+}
+
+/** Las tarjetas de `hubFor` repartidas por tema. */
+export const seccionesDelHub = (role: Role, items: readonly SettingsItem[], tx: TextosPanel = ES): SeccionHub[] =>
+  TEMAS[role]
+    .map(({ id, rutas }) => ({ id, titulo: tx.temas[id], items: rutas.map((r) => items.find((i) => i.to === r)).filter((i): i is SettingsItem => !!i) }))
+    .filter((s) => s.items.length > 0)
 
 /**
  * Pantalla de tarjetas de cada perfil: «Configuración» para dirección y «Más» para los demás. Con rol, solo sus secciones.

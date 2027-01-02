@@ -170,6 +170,11 @@ const gruposEn: Record<GrupoMenu, string> = {
   campus: 'Campus',
 }
 
+/** Títulos de las secciones de «Configuración» y «Más»: los del menú lateral y dos propios. */
+const temasEs = { ...gruposEs, miCuenta: 'Mi cuenta', miEscuela: 'Mi escuela' }
+export type TemaHub = keyof typeof temasEs
+const temasEn: Record<TemaHub, string> = { ...gruposEn, miCuenta: 'My account', miEscuela: 'My school' }
+
 /** Tipos de resultado del buscador de la barra superior (Mensaje 32). */
 export type TipoBusqueda = 'alumnos' | 'familias' | 'docentes' | 'pagos' | 'avisos' | 'clases'
 
@@ -307,6 +312,7 @@ export const panelEs = {
   tarjetas: tarjetasEs as Tarjetas,
   /** Mensaje 32: grupos del menú, controles del menú, buscador y accesos rápidos de los tableros. */
   grupos: gruposEs as Record<GrupoMenu, string>,
+  temas: temasEs as Record<TemaHub, string>,
   menuUi: {
     contraer: 'Contraer menú',
     expandir: 'Expandir menú',
@@ -461,6 +467,7 @@ export const panelEn: typeof panelEs = {
   menu: menuEn,
   tarjetas: tarjetasEn,
   grupos: gruposEn,
+  temas: temasEn,
   menuUi: {
     contraer: 'Collapse menu',
     expandir: 'Expand menu',

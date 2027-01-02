@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useContext, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useContext, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { artFor, rubroDe } from '../layout/headerArt'
 import { estaEnBarra } from '../layout/nav'
@@ -7,13 +7,14 @@ import { brandingOf } from '../lib/branding'
 import { ColoresGrupo, coloresDeGrupo, ColorPieza, SIN_REPETIR } from '../lib/coloresGrupo'
 import { EnPila } from '../lib/enPila'
 import { useVista } from '../lib/modoSencillo'
-import { abreDe, alFrente, columnasDe, controlesDe, recientesDe, recordarFrente, repartir, repartirTiras, sinMovimiento, useAcomodo, usePuntero, useSoloInforman, type Abre, type Acomodo, type Tarjeta } from '../lib/pestanas'
+import { abreDe, alFrente, columnasDe, controlesDe, porSeccion, recientesDe, recordarFrente, repartir, repartirTiras, sinMovimiento, useAcomodo, usePuntero, useSoloInforman, type Abre, type Acomodo, type Tarjeta } from '../lib/pestanas'
 import { userKey } from '../lib/scope'
 import { useApp } from '../state/context'
 import { AccesosRapidos, TarjetaAcceso } from './AccesosRapidos'
 import { Renglon } from './Cabeza'
 import type { IconName } from './Icon'
 import { Tira } from './Tira'
+import { TituloSeccion } from './TituloSeccion'
 import { Card, Stat } from './ui'
 import './Pila.css'
 
@@ -48,14 +49,21 @@ interface GrupoProps {
   as?: 'div' | 'ul'
   id?: string
   etiqueta?: string
+  /** Título de la sección: dentro de una `Pila`, estas tarjetas van aparte de las demás. */
+  titulo?: string
   datos?: Record<`data-${string}`, string>
   children: ReactNode
 }
 
 /** Las tarjetas que hoy van juntas en una cuadrícula. Sin pestañas se ve exactamente esa cuadrícula. */
-export function Grupo({ className, as: As = 'div', id, etiqueta, datos, children }: GrupoProps) {
+export function Grupo({ className, as: As = 'div', id, etiqueta, titulo, datos, children }: GrupoProps) {
+  const idTitulo = useId()
+  // Si en modo sencillo todas esperan a «Ver todo», su título también.
+  const extra = (!!datos && 'data-extra' in datos) || Children.toArray(children).every((n) => isValidElement<PiezaProps>(n) && n.type === Pieza && !!n.props.extra)
   return (
-    <As id={id} className={className} aria-label={etiqueta} data-grupo-tarjetas="" {...datos}>
+    <>
+    {titulo && <TituloSeccion id={idTitulo} className="mt-6 mb-3" extra={extra}>{titulo}</TituloSeccion>}
+    <As id={id} className={className} aria-label={etiqueta} aria-labelledby={titulo && !etiqueta ? idTitulo : undefined} data-grupo-tarjetas="" {...datos}>
       {As === 'div'
         ? children
         : Children.map(children, (n) => {
@@ -63,20 +71,26 @@ export function Grupo({ className, as: As = 'div', id, etiqueta, datos, children
             return <li data-extra={p?.extra ? '' : undefined} {...p?.datos}>{n}</li>
           })}
     </As>
+    </>
   )
 }
 
 /** Las tarjetas de una pantalla, en orden. `enBarra`: los accesos que ya están en la barra de abajo (Mensaje 101). */
-const piezasDe = (nodo: ReactNode, enBarra: (ruta: string) => boolean): Tarjeta[] =>
-  Children.toArray(nodo).flatMap((n): Tarjeta[] => {
+const piezasDe = (nodo: ReactNode, enBarra: (ruta: string) => boolean, seccion?: string): Tarjeta[] =>
+  Children.toArray(nodo).flatMap((n): Tarjeta[] => tarjetasDe(n, enBarra, seccion).map((t) => ({ seccion, ...t })))
+
+const tarjetasDe = (n: ReactNode, enBarra: (ruta: string) => boolean, seccionActual?: string): Tarjeta[] => {
     if (!isValidElement(n)) return []
-    if (n.type === Fragment || n.type === Grupo) return piezasDe((n.props as { children?: ReactNode }).children, enBarra)
+    if (n.type === Fragment || n.type === Grupo) {
+      const { children, titulo } = n.props as { children?: ReactNode; titulo?: string }
+      return piezasDe(children, enBarra, titulo ?? seccionActual)
+    }
     if (n.type === Pieza) return [{ ...(n.props as PiezaProps), nodo: n }]
     if (n.type === AccesosRapidos) {
-      const { items, grande } = n.props as Parameters<typeof AccesosRapidos>[0]
+      const { items, grande, titulo } = n.props as Parameters<typeof AccesosRapidos>[0]
       return items
         .filter((it) => !enBarra(it.to))
-        .map((it) => ({ id: `acceso:${it.to}`, titulo: it.label, icono: it.icon, dato: it.cifra ?? (it.contador || undefined), color: rubroDe(it.to), datos: { 'data-accesos-rapidos': '' }, nodo: <TarjetaAcceso acceso={it} grande={grande} /> }))
+        .map((it) => ({ seccion: titulo, id: `acceso:${it.to}`, titulo: it.label, icono: it.icon, dato: it.cifra ?? (it.contador || undefined), color: rubroDe(it.to), datos: { 'data-accesos-rapidos': '' }, nodo: <TarjetaAcceso acceso={it} grande={grande} /> }))
     }
     if (n.type === Stat) {
       const { label, value, icon, to, seccion = to } = n.props as Parameters<typeof Stat>[0]
@@ -88,7 +102,7 @@ const piezasDe = (nodo: ReactNode, enBarra: (ruta: string) => boolean): Tarjeta[
       return [{ id: `tarjeta:${titulo}`, titulo, icono: artFor(seccion ?? '').icon, color: seccion && rubroDe(seccion), tono: 'seccion', nodo: n }]
     }
     return []
-  })
+}
 
 /**
  * Mensaje 121: reparte los colores de un grupo de tarjetas para que ninguna repita el de otra, se vean como se vean (en
@@ -107,9 +121,9 @@ export function GrupoDeColores({ children }: { children: ReactNode }) {
 }
 
 /** Columnas según el ancho que le queda al contenido, en rem como los cortes del Mensaje 98 (`medio` y `ancho`). */
-const columnasPara = (e: HTMLElement) => {
+const columnasPara = (e: HTMLElement, dos: number) => {
   const rem = e.clientWidth / parseFloat(getComputedStyle(document.documentElement).fontSize)
-  return rem >= 76 ? 3 : rem >= 42 ? 2 : 1
+  return rem >= 76 ? 3 : rem >= dos ? 2 : 1
 }
 
 /**
@@ -121,25 +135,27 @@ const columnasPara = (e: HTMLElement) => {
  *
  * Mensaje 122: la pestaña y la tarjeta al frente llevan arriba el mismo ícono y título, en el mismo lugar (Cabeza.tsx).
  *
+ * Cada sección de la pantalla lleva su título (`titulo` aquí o en cada `Grupo`) y sus propias pestañas o carruseles.
+ *
  * Mensaje 120: la escuela elige la vista. «Deslizables» las pone en un carrusel (Tira.tsx) y «Mixta» combina las dos.
  */
-export function Pila({ nombre, className = '', children }: { nombre: string; className?: string; children: ReactNode }) {
+export function Pila({ nombre, titulo, dosColumnas = 42, className = '', children }: { nombre: string; titulo?: string; /** Ancho en rem desde el que caben dos pilas. */ dosColumnas?: number; className?: string; children: ReactNode }) {
   const acomodo = useAcomodo(nombre)
   const { session } = useApp()
   const { esencial, sencillo } = useVista()
   const { pathname } = useLocation()
   const clave = `${userKey(session)} ${pathname} ${nombre}`
-  const todas = piezasDe(children, (ruta) => estaEnBarra(session, sencillo, ruta))
+  const todas = piezasDe(children, (ruta) => estaEnBarra(session, sencillo, ruta), titulo)
   const visibles = esencial ? todas.filter((t) => !t.extra) : todas
   // Si alcanza un color para cada una, «Ver todo» tampoco cambia ninguno; en listas más largas mandan las que están a la vista.
   return (
     <ConColores tarjetas={todas.length <= SIN_REPETIR ? todas : visibles}>
-      {acomodo === 'normales' || visibles.length < 2 ? children : <Pilas key={`${clave} ${acomodo}`} clave={clave} acomodo={acomodo} className={className} tarjetas={visibles} faltan={visibles.length < todas.length} />}
+      {acomodo === 'normales' || visibles.length < 2 ? <>{titulo && visibles.length > 0 && <TituloSeccion className="mb-3">{titulo}</TituloSeccion>}{children}</> : <Pilas key={`${clave} ${acomodo}`} clave={clave} acomodo={acomodo} dosColumnas={dosColumnas} className={className} tarjetas={visibles} faltan={visibles.length < todas.length} />}
     </ConColores>
   )
 }
 
-function Pilas({ clave, acomodo, className, tarjetas, faltan }: { clave: string; acomodo: Acomodo; className: string; tarjetas: Tarjeta[]; faltan: boolean }) {
+function Pilas({ clave, acomodo, dosColumnas, className, tarjetas, faltan }: { clave: string; acomodo: Acomodo; dosColumnas: number; className: string; tarjetas: Tarjeta[]; faltan: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [columnas, setColumnas] = useState(() => columnasDe.get(clave) ?? 1)
   const [recientes, setRecientes] = useState(() => recientesDe(clave))
@@ -147,7 +163,7 @@ function Pilas({ clave, acomodo, className, tarjetas, faltan }: { clave: string;
     const e = ref.current
     if (!e) return
     const medir = () => {
-      const n = columnasPara(e)
+      const n = columnasPara(e, dosColumnas)
       columnasDe.set(clave, n)
       setColumnas(n)
     }
@@ -155,7 +171,7 @@ function Pilas({ clave, acomodo, className, tarjetas, faltan }: { clave: string;
     const observador = new ResizeObserver(medir)
     observador.observe(e)
     return () => observador.disconnect()
-  }, [clave])
+  }, [clave, dosColumnas])
   const [anuncio, setAnuncio] = useState({ texto: '', posicion: '' })
   const traer = (id: string, abre: Abre, posicion = '') => {
     const titulo = tarjetas.find((t) => t.id === id)?.titulo ?? ''
@@ -166,24 +182,50 @@ function Pilas({ clave, acomodo, className, tarjetas, faltan }: { clave: string;
     setRecientes(lista)
   }
   const enTira = acomodo === 'deslizables'
-  const tramos = enTira ? repartirTiras(tarjetas.length) : repartir(tarjetas.length, columnas)
-  const inicios = tramos.map((_, i) => tramos.slice(0, i).reduce((a, b) => a + b, 0))
+  const secciones = porSeccion(tarjetas)
+  // Una sola sección usa todo el ancho, con una pila por columna; si hay varias, cada una va en su columna.
+  const sola = secciones.length === 1
   return (
-    <div ref={ref} className={`relative grid items-start gap-5 ${className}`} style={{ gridTemplateColumns: `repeat(${enTira ? 1 : Math.min(columnas, tramos.length)}, minmax(0, 1fr))` }} data-pilas>
-      {tramos.map((n, i) => {
-        const suyas = tarjetas.slice(inicios[i], inicios[i]! + n)
-        return enTira ? (
-          <Tira key={i} tarjetas={suyas} desde={inicios[i]!} total={tarjetas.length} recientes={recientes} alTraer={traer} />
-        ) : (
-          <Mazo key={i} tarjetas={suyas} recientes={recientes} alTraer={traer} />
-        )
-      })}
+    <div ref={ref} className={`relative grid items-start gap-x-5 gap-y-7 ${className}`} style={{ gridTemplateColumns: `repeat(${enTira || sola ? 1 : Math.min(columnas, secciones.length)}, minmax(0, 1fr))` }} data-pilas>
+      {secciones.map((s, i) => <Seccion key={s.titulo ?? i} titulo={s.titulo} tarjetas={s.tarjetas} enTira={enTira} columnas={sola ? columnas : 1} recientes={recientes} alTraer={traer} />)}
       <p role="status" className="sr-only" data-anuncio-pila>
         <span>{anuncio.texto}</span> <span>{anuncio.posicion}</span>
       </p>
       {/* Lo que espera a «Ver todo»: la marca mantiene visible ese botón. */}
       {faltan && <span data-extra="" />}
     </div>
+  )
+}
+
+interface SeccionProps {
+  titulo?: string
+  tarjetas: Tarjeta[]
+  enTira: boolean
+  columnas: number
+  recientes: string[]
+  alTraer: (id: string, abre: Abre, posicion?: string) => void
+}
+
+/** Las tarjetas de una sección con su título arriba. Una lista larga se reparte en varias pilas o carruseles. */
+function Seccion({ titulo, tarjetas, enTira, columnas, recientes, alTraer }: SeccionProps) {
+  const id = useId()
+  const tramos = enTira ? repartirTiras(tarjetas.length) : repartir(tarjetas.length, columnas)
+  const inicios = tramos.map((_, i) => tramos.slice(0, i).reduce((a, b) => a + b, 0))
+  return (
+    <section aria-labelledby={titulo ? id : undefined} className="min-w-0" data-seccion-tarjetas>
+      {titulo && <TituloSeccion id={id} className="mb-3">{titulo}</TituloSeccion>}
+      <div className="grid items-start gap-5" style={{ gridTemplateColumns: `repeat(${enTira ? 1 : Math.min(columnas, tramos.length)}, minmax(0, 1fr))` }}>
+        {tramos.map((n, i) => {
+          const suyas = tarjetas.slice(inicios[i], inicios[i]! + n)
+          // Una sola tarjeta no tiene a dónde deslizar: va completa y sin controles.
+          return enTira && n > 1 ? (
+            <Tira key={i} tarjetas={suyas} desde={inicios[i]!} total={tarjetas.length} recientes={recientes} etiqueta={titulo} alTraer={alTraer} />
+          ) : (
+            <Mazo key={i} tarjetas={suyas} recientes={recientes} alTraer={alTraer} />
+          )
+        })}
+      </div>
+    </section>
   )
 }
 

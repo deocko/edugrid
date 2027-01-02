@@ -125,6 +125,7 @@ async function perfil(nombre, rol, tema, sencillo) {
     if (ruta === RUTAS[rol][0] || ruta === RUTAS[rol].at(-1)) texto += await page.evaluate(() => document.body.textContent)
     if (!escolar) for (const x of await page.evaluate(escolares)) falla(`${et}: conserva «${x}»`)
     if (escolar && (await page.locator('a[href*="/progreso"]').count())) falla(`${et}: ofrece «Progreso» en una escuela escolar`)
+    if (!escolar && !sencillo && ruta === RUTAS[rol].at(-1) && !(await page.locator(`#contenido a[href$="${progreso}"]`).count())) falla(`${et}: «Progreso» no está entre las secciones`)
     if (ruta === progreso) {
       if (escolar) {
         if (!(await page.getByText('Progreso no está activo').count())) falla(`${et}: la pantalla no explica que no está activa`)

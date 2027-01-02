@@ -65,7 +65,7 @@ export function ConnectPage() {
               : 'Aquí aparecerán los mensajes de sus maestras y maestros para el grupo de tu hija o hijo.'}
         </EmptyState>
       ) : (
-        <Pila nombre={`lista-${view}`}>
+        <Pila nombre={`lista-${view}`} titulo={view === 'aviso' ? 'Avisos de la escuela' : 'Mensajes de grupo'}>
         <Grupo as="ul" className="grid grid-cols-1 gap-3 ancho:grid-cols-2">
           {list.map((a) => {
             const read = isRead(a)

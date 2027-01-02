@@ -6,6 +6,7 @@ import { useColorGrupo } from '../lib/coloresGrupo'
 import { useEnPila } from '../lib/enPila'
 import { useVista } from '../lib/modoSencillo'
 import { useApp } from '../state/context'
+import { TituloSeccion } from './TituloSeccion'
 import { Cabeza, ConEsquina } from './Cabeza'
 import { IconoGigante, type IconName } from './Icon'
 
@@ -38,7 +39,7 @@ export function AccesosRapidos({ titulo, items: todos, grande = false, className
   if (items.length === 0) return null
   return (
     <section aria-label={titulo} className={className} data-accesos-rapidos>
-      <h2 className="mb-2 text-sm font-bold text-muted">{titulo}</h2>
+      <TituloSeccion className="mb-3">{titulo}</TituloSeccion>
       <ul className={`grid gap-3 ${items.length > 1 ? 'grid-cols-2' : ''} ${items.length > 2 ? 'amplio:grid-cols-4' : ''}`}>
         {items.map((it) => (
           <li key={it.label}>

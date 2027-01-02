@@ -39,7 +39,7 @@ export function FamilyHome() {
         <EmptyState icon="hijo" title="No hay estudiantes vinculados a tu cuenta">Si crees que es un error, comunícate con la escuela.</EmptyState>
       )}
       {/* Mensaje 118: hijas e hijos, avisos y fechas son una sola pila de pestañas. */}
-      <Pila nombre="inicio" className={kids.length === 0 ? 'mt-4' : ''}>
+      <Pila nombre="inicio" titulo="Resumen familiar" className={kids.length === 0 ? 'mt-4' : ''}>
         {kids.length > 0 && <Grupo as="ul" id="expedientes-hijos" className={`grid grid-cols-1 gap-3 ${kids.length > 1 ? 'rejilla-hijos items-start medio:grid-cols-2' : ''} ${kids.length > 2 ? 'ancho:grid-cols-3' : ''}`} etiqueta="Expedientes de tus hijas e hijos">
           {kids.map((k, idx) => {
             const level = levelOfGroup(db, k.groupId)

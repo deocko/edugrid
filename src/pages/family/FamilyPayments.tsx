@@ -223,7 +223,7 @@ function PagosPanel({ kids, esAlumno, puedePagar }: { kids: Student[]; esAlumno:
           <IconoGigante name="cartera" size={112} className="-mr-10 -mb-9 size-24 sm:-mr-8 sm:size-32" />
         </section>
       )}
-      <Pila nombre="hijos">
+      <Pila nombre="hijos" titulo="Pagos por estudiante">
       <Grupo className="grid gap-4 medio:grid-cols-2">
         {kids.map((k, indice) => {
           const bal = studentBalance(db, k.id)
