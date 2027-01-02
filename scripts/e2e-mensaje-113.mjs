@@ -36,7 +36,7 @@ const falla = (m) => {
   if (!fallas.has(m)) console.error(`✗ ${m}`)
   fallas.add(m)
 }
-const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r))))))
 const foto = (page, n) => FOTOS && page.screenshot({ path: `${SALIDA}/${n.replaceAll(/[ /]+/g, '-')}.png` })
 
 async function contexto(tema, { movimiento = 'reduce', a11y = null, instalar = false } = {}) {

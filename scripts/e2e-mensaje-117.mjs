@@ -104,7 +104,7 @@ const PUBLICAS = ['/', '/iniciar-sesion', '/demo', '/registro-escuela', '/precio
 const ENTRA = { admin: 0, docente: 1, familia: 2, alumno: 3 }
 
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const quieta = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 40)))))
+const quieta = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 40))))))
 async function lista(page) {
   await quieta(page)
   await page.waitForFunction(() => !document.querySelector('[role=status] .eg-spin'), null, { timeout: 15000 }).catch(() => undefined)
@@ -166,7 +166,7 @@ async function toca(page, ruta, donde, tope) {
       const detras = !!b?.closest('[data-detras]')
       b?.click()
       // Mensaje 119: en una tarjeta de atrás, la primera activación solo la trae al frente.
-      if (detras) return new Promise((r) => requestAnimationFrame(() => r(b.click())))
+      if (detras) return new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(r))).then(() => b.click())
     }, sig[0])
     await quieta(page)
     await revisa(page, `${donde} → ${sig[1].slice(0, 40)}`)

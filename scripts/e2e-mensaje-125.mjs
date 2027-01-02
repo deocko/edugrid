@@ -53,7 +53,7 @@ async function ir(page, ruta) {
     location.hash = r
   }, ruta)
   await page.waitForFunction((r) => location.hash.startsWith(`#${r}`) && !!document.querySelector('#contenido:not([data-anterior]) h1') && !document.querySelector('#contenido [role=status] .eg-spin'), ruta)
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 }
 
 /** Corre en el navegador: palabras escolares a la vista o en nombres accesibles, sin contar lo que escribieron las personas. */
@@ -134,7 +134,7 @@ async function perfil(nombre, rol, tema, sencillo) {
     }
     for (const ancho of [768, 1280, 390]) {
       await page.setViewportSize({ width: ancho, height: 844 })
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
       for (const m of await page.evaluate(orden)) falla(`${et} ${ancho} px: ${m}`)
       if (FOTOS && ancho !== 768) await page.screenshot({ path: `qa-output/m125/${et.replace(/[ ,/]+/g, '-')}-${ancho}.png`, fullPage: ancho === 390 })
     }

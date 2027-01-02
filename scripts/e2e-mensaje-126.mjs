@@ -47,7 +47,7 @@ const falla = (m) => {
 }
 let pantallas = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadro = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadro = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 
 async function ir(page, ruta) {
   await page.evaluate((r) => {

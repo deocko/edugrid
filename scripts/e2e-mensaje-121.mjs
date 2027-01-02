@@ -37,7 +37,7 @@ const falla = (m) => {
 }
 let revisadas = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 /** Espera a que las pilas acaben de acomodarse (al cambiar el ancho se reparten en otras columnas): seis cuadros iguales. */
 const quieta = (page) =>
   page.evaluate(async () => {

@@ -50,7 +50,7 @@ const falla = (m) => {
 const tabla = new Map()
 let medidas = 0
 
-const cuadro = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+const cuadro = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r))))))
 async function lista(page) {
   await cuadro(page)
   // La pantalla ya llegó: tiene título o contenido propio (el pie no cuenta) y no hay nada cargando.

@@ -155,7 +155,7 @@ const vigilar = (zona) => {
   mirar()
 }
 
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))))
 
 /** Cambia la configuración guardada de la escuela y vuelve a cargar. */
 async function conMeta(page, meta) {

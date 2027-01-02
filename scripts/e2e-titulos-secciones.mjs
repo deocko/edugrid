@@ -42,7 +42,7 @@ const falla = (m) => {
 }
 let revisados = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 
 /** Corre en el navegador: los grupos de tarjetas a la vista que no tienen un título visible justo arriba. */
 const revisar = () => {

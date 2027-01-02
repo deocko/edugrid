@@ -67,7 +67,7 @@ const filas = []
 const vistos = {}
 let medidas = 0
 
-const cuadro = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+const cuadro = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r))))))
 async function llego(page) {
   await cuadro(page)
   await page.waitForFunction(() => {

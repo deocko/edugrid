@@ -66,7 +66,7 @@ const falla = (m) => {
 const debe = (que, a, b) => a === b || falla(`${que}: ${a}, se esperaba ${b}`)
 let mediciones = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadro = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadro = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 const tema = (page, t) => page.evaluate((t) => document.documentElement.classList.toggle('dark', t === 'oscuro'), t)
 
 async function abrir(ancho) {

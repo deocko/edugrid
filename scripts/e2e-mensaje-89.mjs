@@ -38,7 +38,7 @@ const falla = (m) => {
   fallas.add(m)
 }
 const rutaDe = (page) => page.evaluate(() => location.hash.slice(1))
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 async function lista(page) {
   await cuadros(page)
   await page.waitForFunction(() => [...document.querySelectorAll('#contenido h1')].some((h) => h.getClientRects().length) && !document.querySelector('#contenido [role=status] .eg-spin'))

@@ -46,7 +46,7 @@ const falla = (m) => {
   if (!fallas.has(m)) console.error(`✗ ${m}`)
   fallas.add(m)
 }
-const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r))))))
 async function abrir(role, ancho, tema, sencillo, datos) {
   const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho < 1024 ? 844 : 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce', serviceWorkers: 'block' })
   await ctx.addInitScript(([t, d]) => {

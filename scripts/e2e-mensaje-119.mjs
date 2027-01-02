@@ -30,7 +30,7 @@ const falla = (m) => {
 }
 let probadas = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 const rutaDe = (page) => page.evaluate(() => location.hash.slice(1))
 const pieza = (page, id) => page.locator(`#contenido [data-pieza-pila="${id}"]`)
 

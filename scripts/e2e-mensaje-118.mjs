@@ -41,7 +41,7 @@ const falla = (m) => {
 }
 let pestanas = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : { ignoreDefaultArgs: ['--hide-scrollbars'] })
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 const rutaDe = (page) => page.evaluate(() => location.hash.slice(1))
 
 async function abrir(rol, tema, { ancho = 390, movimiento = 'reduce' } = {}) {
