@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { FilaEnlace } from '../../components/FilaEnlace'
-import { rutaAviso, rutaGrupo, rutaTarea } from '../../lib/destinos'
+import { puedeIr, rutaAviso, rutaGrupo, rutaTarea } from '../../lib/destinos'
 import { Grupo, Pila } from '../../components/Pila'
 import { Badge, Card, EmptyState, LinkButton, PageHeader, Stat } from '../../components/ui'
 import { DAYS, demoDate, formatDate, todayISO } from '../../lib/format'
@@ -53,6 +53,7 @@ export function TeacherHome() {
           { to: '/docente/horario', icon: 'horario', ...ac.docente.horario },
           { to: '/docente/asistencia', icon: 'asistencia', ...ac.docente.asistencia },
           { to: '/docente/calificaciones', icon: 'calificaciones', ...ac.docente.calificaciones },
+          ...(puedeIr(session, '/docente/progreso') ? [{ to: '/docente/progreso', icon: 'historial' as const, ...ac.progreso }] : []),
           { to: '/docente/chat', icon: 'chat', ...ac.docente.mensajes, contador: chatSinLeer, contadorLabel: t.panel.menuUi.mensajesSinLeer(chatSinLeer) },
         ]}
       />

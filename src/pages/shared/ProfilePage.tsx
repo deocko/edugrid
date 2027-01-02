@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router'
 import { ElegirPerfil } from '../cuenta/ElegirPerfil'
 import { useState, type FormEvent } from 'react'
+import { GiroDemo } from '../../components/GiroDemo'
 import { InterruptorCampusDemo } from '../../components/InterruptorCampusDemo'
 import { InterruptorSencillo } from '../../components/InterruptorSencillo'
 import { Icon } from '../../components/Icon'
@@ -62,6 +63,7 @@ export function ProfilePage() {
       <PageHeader title="Mi perfil" subtitle={esDemo ? 'Tu avatar y tus datos de contacto en esta demo.' : 'Tu avatar y tus datos de contacto.'} />
       <InterruptorSencillo />
       <InterruptorCampusDemo />
+      <GiroDemo />
       <div className="grid gap-4 medio:grid-cols-[minmax(0,20rem)_1fr]">
         <Card title="Tu avatar">
           <div className="flex flex-col items-center text-center">

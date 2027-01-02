@@ -1,3 +1,4 @@
+import type { Giro, TipoGiro } from '../lib/giro'
 import type { Producto } from '../lib/productos'
 // Modelo de datos de EDUGRID. Todos los datos de la semilla son ficticios (DEMO).
 
@@ -550,6 +551,36 @@ export interface StudentUpdate {
   photo: string | null
 }
 
+/**
+ * Mensaje 125: un avance de la alumna o el alumno en escuelas de deporte, idiomas o talleres. Lo registra su docente
+ * («pendiente»), la escuela lo valida y solo entonces lo ven la familia y la alumna o el alumno.
+ *   - nivel: la categoría, nivel o módulo que alcanzó (`name`) y el que sigue (`next`).
+ *   - habilidad: una habilidad (`name`) y qué tanto la domina (`value`: inicia, avanza o domina).
+ *   - marca: una prueba (`name`, «50 m libre») y su tiempo (`value`, «00:38.20»).
+ */
+export interface Avance {
+  id: string
+  studentId: string
+  groupId: string
+  kind: 'nivel' | 'habilidad' | 'marca'
+  name: string
+  next?: string
+  value?: string
+  note: string
+  /** Día del avance (AAAA-MM-DD). */
+  date: string
+  at: string
+  /** «docente:<id>» o «admin:<id>». */
+  recordedBy: string
+  recordedByName: string
+  status: 'pendiente' | 'validado' | 'rechazado'
+  reviewedBy?: string
+  reviewedByName?: string
+  reviewedAt?: string
+  /** Por qué no se validó: lo lee su docente. */
+  reason?: string
+}
+
 export interface ChatThread {
   id: string
   teacherId: string
@@ -615,6 +646,8 @@ export interface Meta {
    * viajan a esas escuelas). Lo agrega solo el GET de /api/datos con producto «campus»; no se guarda en la base.
    */
   cicloCampus?: string
+  /** Mensaje 125: giro de la escuela (escolar, deporte, idiomas o talleres). Sin él es escolar: leerlo con giroDe. */
+  giro?: Giro
 }
 
 export interface ConektaPublico {
@@ -713,6 +746,8 @@ export interface Tables {
   rooms: Room
   checkins: CheckIn
   studentUpdates: StudentUpdate
+  /** Mensaje 125: avances por nivel (deporte, idiomas y talleres). */
+  progress: Avance
   chatThreads: ChatThread
   chatMessages: ChatMessage
   notifications: AppNotification
@@ -747,4 +782,6 @@ export interface Session {
    * muestra, de consulta). Nunca existe con cuenta real.
    */
   campusDemo?: boolean
+  /** Mensaje 125: giro de la escuela abierta; decide si aparece «Progreso». Sin este campo: escolar. */
+  giro?: TipoGiro
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { FilaEnlace } from '../../components/FilaEnlace'
+import { porValidar } from '../../lib/progreso'
 import { puedeIr, rutaAviso } from '../../lib/destinos'
 import { BannerIA } from '../../components/BannerIA'
 import { BannerPrueba } from '../cuenta/PruebaTerminada'
@@ -102,6 +103,12 @@ export function AdminHome() {
               <span>Cargos vencidos</span>
               <Badge tone={overdue.length ? 'peligro' : 'exito'}>{overdue.length}</Badge>
             </Pendiente>
+            {puedeIr(session, '/admin/progreso') && (
+              <Pendiente to="/admin/progreso">
+                <span>Avances por validar</span>
+                <Badge tone={porValidar(db).length ? 'aviso' : 'exito'}>{porValidar(db).length}</Badge>
+              </Pendiente>
+            )}
             <Pendiente to="/facturacion?facturar=1">
               <span>Pagos sin factura</span>
               <Badge tone="info">{db.payments.filter((p) => !p.invoiceId && !p.cancelledAt).length}</Badge>

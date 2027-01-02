@@ -10,7 +10,7 @@ import ts from 'typescript'
 const RAIZ = fileURLToPath(new URL('..', import.meta.url))
 /** Archivos que no se traducen aquí: traen sus propios textos en los dos idiomas, son textos legales o hacen documentos. */
 export const FUERA = [
-  /^src\/lib\/idioma\w*\.ts$/, /^src\/lib\/ingles\//, /^src\/lib\/traductor/, /^src\/data\/legal\//, /^src\/pages\/legal\//, /^src\/lib\/legal\.ts$/, /^src\/pages\/(Terminos|AvisoPrivacidad|Privacy)\.tsx$/,
+  /^src\/lib\/idioma\w*\.ts$/, /^src\/lib\/ingles\//, /^src\/lib\/traductor/, /^src\/lib\/vocabulario\.ts$/, /^src\/data\/legal\//, /^src\/pages\/legal\//, /^src\/lib\/legal\.ts$/, /^src\/pages\/(Terminos|AvisoPrivacidad|Privacy)\.tsx$/,
   /^src\/lib\/tareasMuestra/, /^src\/prerender\//, /^src\/cfdi\/(pdf|numberToWords|xml)\.ts$/, /^src\/lib\/(licenciaPdf|reciboPdf|pdfBrand)\.ts$/, /^src\/lib\/paginasPublicas\.ts$/, /\.d\.ts$/,
 ]
 const ATRIBUTOS_FUERA = /^(className|class|key|id|htmlFor|to|href|src|type|d|viewBox|role|rel|target|style|autoComplete|inputMode|accept|variant|size|tone|icon|name|rubro|tipo|medida|pattern|method|enterKeyHint|as|data-.*|aria-(labelledby|describedby|controls|current|live|haspopup|hidden))$/

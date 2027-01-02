@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto'
 import type { Consulta, Ejecutor } from './db.js'
 import { enEscuela, leerTodo } from './servicio.js'
+import { palabrasDe } from './giro.js'
 import { mensajeConLiga, type AdaptadorCorreo, type Mensaje } from './correo.js'
 import { ErrorCuenta } from './cuentas.js'
 import type { Cupo } from './limites.js'
@@ -159,6 +160,7 @@ returning data`,
         `Fecha del pago: ${fechaMx(recibo.paidAt)} · Registró: ${nombreDe(datos, recibo.issuedBy)}`,
         'Este recibo no es una factura (CFDI). Si necesitas factura, solicítala a la escuela.',
       ],
+      enGiro: palabrasDe(datos.meta, [escuelaNombre, cargo?.description ?? '', ...(alumno ? [`${alumno.firstName} ${alumno.lastName}`] : []), nombreDe(datos, recibo.issuedBy)]),
       boton: 'Ver recibo en EDUGRID',
       liga,
       pie: 'El pago se hizo a la cuenta de la escuela. Conserva este correo como comprobante.',
@@ -204,6 +206,7 @@ function correoRecordatorio(datos: Database, r: Reminder, para: string, app: str
     asunto: `Recordatorio de pago · ${escuelaNombre}`,
     saludo: 'Hola:',
     parrafos: [r.message],
+    enGiro: palabrasDe(datos.meta, [escuelaNombre, ...datos.students.filter((s) => s.guardianIds?.includes(r.guardianId)).flatMap((s) => [s.firstName, `${s.firstName} ${s.lastName}`]), datos.charges.find((c) => c.id === r.chargeId)?.description ?? '']),
     boton: 'Pagar en EDUGRID',
     liga: `${app}/#/familia/pagos`,
     pie: 'Este es un recordatorio automático de la escuela.',

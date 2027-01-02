@@ -28,6 +28,8 @@ export function esencialesDe(db: Database, session: Session): Esencial[] {
           { id: 'pagos', icon: 'pagos', to: '/pagos' },
           { id: 'avisos', icon: 'avisos', to: '/avisos' },
           { id: 'grupos', icon: 'estructura', to: '/admin/escuela' },
+          // Mensaje 125: solo en deporte, idiomas y talleres (`puedeIr` lo quita en una escuela escolar).
+          { id: 'progreso', icon: 'historial', to: '/admin/progreso' },
         ]
       case 'docente': {
         const grupos = [...teacherGroupIds(db, session.personId)]
@@ -37,6 +39,7 @@ export function esencialesDe(db: Database, session: Session): Esencial[] {
           { id: 'tareas', icon: 'tareas', to: '/docente/tareas' },
           { id: 'avisos', icon: 'avisos', to: '/avisos' },
           { id: 'escanearQr', icon: 'qr', to: '/docente/entradas' },
+          { id: 'progreso', icon: 'historial', to: '/docente/progreso' },
         ]
       }
       case 'familia': {
@@ -46,6 +49,7 @@ export function esencialesDe(db: Database, session: Session): Esencial[] {
           { id: 'credencialQr', icon: 'qr', to: '/familia/qr' },
           { id: 'pagos', icon: 'pagos', to: '/familia/pagos' },
           { id: 'avisos', icon: 'avisos', to: '/avisos' },
+          { id: 'progreso', icon: 'historial', to: '/familia/progreso' },
           // Calificaciones y asistencia son de cada hija o hijo: con varios, cada quien tiene sus dos botones.
           ...hijos.flatMap((k): Esencial[] => {
             const hijo = hijos.length > 1 ? { hijo: { id: k.id, nombre: k.firstName } } : {}
@@ -62,6 +66,7 @@ export function esencialesDe(db: Database, session: Session): Esencial[] {
           { id: 'misClases', icon: 'horario', to: '/alumno/horario' },
           { id: 'avisos', icon: 'avisos', to: '/avisos' },
           { id: 'calificaciones', icon: 'calificaciones', to: '/alumno/calificaciones' },
+          { id: 'progreso', icon: 'historial', to: '/alumno/progreso' },
           { id: 'miCredencialQr', icon: 'qr', to: '/alumno/qr' },
         ]
     }

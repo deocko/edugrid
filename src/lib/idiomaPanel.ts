@@ -28,6 +28,11 @@ const menuEs = {
   '/admin/familias': { label: 'Familias' },
   '/admin/docentes': { label: 'Docentes' },
   '/admin/calificaciones': { label: 'Calificaciones' },
+  // Mensaje 125: solo en deporte, idiomas y talleres.
+  '/admin/progreso': { label: 'Progreso' },
+  '/docente/progreso': { label: 'Progreso' },
+  '/familia/progreso': { label: 'Progreso' },
+  '/alumno/progreso': { label: 'Mi progreso', short: 'Progreso' },
   '/admin/calendario': { label: 'Calendario' },
   '/admin/clases': { label: 'Clases' },
   '/admin/aulas': { label: 'Aulas' },
@@ -78,6 +83,10 @@ const menuEn: Record<RutaMenu, EtiquetaMenu> = {
   '/admin/familias': { label: 'Families' },
   '/admin/docentes': { label: 'Teachers' },
   '/admin/calificaciones': { label: 'Grades' },
+  '/admin/progreso': { label: 'Progress' },
+  '/docente/progreso': { label: 'Progress' },
+  '/familia/progreso': { label: 'Progress' },
+  '/alumno/progreso': { label: 'My progress', short: 'Progress' },
   '/admin/calendario': { label: 'Calendar' },
   '/admin/clases': { label: 'Classes' },
   '/admin/aulas': { label: 'Classrooms' },
@@ -115,6 +124,7 @@ const menuEn: Record<RutaMenu, EtiquetaMenu> = {
 const gruposEs = {
   inicio: 'Inicio',
   hijos: 'Mis hijas e hijos',
+  progreso: 'Progreso',
   comunidad: 'Comunidad escolar',
   academica: 'Organización académica',
   comunicacionAgenda: 'Comunicación y agenda',
@@ -140,6 +150,7 @@ export type GrupoMenu = keyof typeof gruposEs
 const gruposEn: Record<GrupoMenu, string> = {
   inicio: 'Home',
   hijos: 'My children',
+  progreso: 'Progress',
   comunidad: 'School community',
   academica: 'Academic organization',
   comunicacionAgenda: 'Communication and calendar',
@@ -164,6 +175,7 @@ export type TipoBusqueda = 'alumnos' | 'familias' | 'docentes' | 'pagos' | 'avis
 
 const tarjetasEs = {
   admin: {
+    '/admin/progreso': { label: 'Progreso', description: 'Niveles de avance y validación' },
     '/perfil': { label: 'Perfil', description: 'Tu foto, correo y teléfono' },
     '/admin/familias': { label: 'Familias', description: 'Madres, padres, tutoras, tutores y datos fiscales' },
     '/admin/docentes': { label: 'Docentes', description: 'Catálogo, grupos y materias' },
@@ -188,6 +200,7 @@ const tarjetasEs = {
     '/privacidad': { label: 'Privacidad', description: 'Aviso de privacidad' },
   },
   docente: {
+    '/docente/progreso': { label: 'Progreso', description: 'Registrar avances de tus grupos' },
     '/perfil': { label: 'Perfil', description: 'Tu foto, correo y teléfono' },
     '/docente/asistencia': { label: 'Asistencia', description: 'Pase de lista del día' },
     '/docente/calificaciones': { label: 'Calificaciones', description: 'Captura por materia y trimestre' },
@@ -201,6 +214,7 @@ const tarjetasEs = {
     '/privacidad': { label: 'Privacidad', description: 'Aviso de privacidad' },
   },
   familia: {
+    '/familia/progreso': { label: 'Progreso', description: 'Nivel actual y avances de tus hijas e hijos' },
     '/perfil': { label: 'Perfil', description: 'Tu foto, correo y teléfono' },
     '/familia/calendario': { label: 'Calendario', description: 'Eventos, tareas y entradas' },
     '/avisos': { label: 'Avisos', description: 'Lo que manda la escuela' },
@@ -210,6 +224,7 @@ const tarjetasEs = {
     '/privacidad': { label: 'Privacidad', description: 'Aviso de privacidad' },
   },
   alumno: {
+    '/alumno/progreso': { label: 'Mi progreso', description: 'Tu nivel actual y tus avances' },
     '/perfil': { label: 'Perfil', description: 'Tu foto, correo y teléfono' },
     '/alumno/qr': { label: 'Mi credencial', description: 'Tu código QR para entrar' },
     '/alumno/calificaciones': { label: 'Calificaciones', description: 'Tu boleta y tus promedios' },
@@ -225,6 +240,7 @@ type Tarjetas = { [P in keyof typeof tarjetasEs]: Record<keyof (typeof tarjetasE
 
 const tarjetasEn: Tarjetas = {
   admin: {
+    '/admin/progreso': { label: 'Progress', description: 'Progress levels and validation' },
     '/perfil': { label: 'Profile', description: 'Your photo, email and phone' },
     '/admin/familias': { label: 'Families', description: 'Guardians, tax details and siblings' },
     '/admin/docentes': { label: 'Teachers', description: 'Directory, groups and subjects' },
@@ -249,6 +265,7 @@ const tarjetasEn: Tarjetas = {
     '/privacidad': { label: 'Privacy', description: 'Privacy notice' },
   },
   docente: {
+    '/docente/progreso': { label: 'Progress', description: 'Record progress in your groups' },
     '/perfil': { label: 'Profile', description: 'Your photo, email and phone' },
     '/docente/asistencia': { label: 'Attendance', description: 'Today’s roll call' },
     '/docente/calificaciones': { label: 'Grades', description: 'Entry by subject and term' },
@@ -262,6 +279,7 @@ const tarjetasEn: Tarjetas = {
     '/privacidad': { label: 'Privacy', description: 'Privacy notice' },
   },
   familia: {
+    '/familia/progreso': { label: 'Progress', description: 'Your children’s current level and progress' },
     '/perfil': { label: 'Profile', description: 'Your photo, email and phone' },
     '/familia/calendario': { label: 'Calendar', description: 'Events, homework and check-ins' },
     '/avisos': { label: 'Announcements', description: 'What the school sends' },
@@ -271,6 +289,7 @@ const tarjetasEn: Tarjetas = {
     '/privacidad': { label: 'Privacy', description: 'Privacy notice' },
   },
   alumno: {
+    '/alumno/progreso': { label: 'My progress', description: 'Your current level and progress' },
     '/perfil': { label: 'Profile', description: 'Your photo, email and phone' },
     '/alumno/qr': { label: 'My ID card', description: 'Your QR code to get in' },
     '/alumno/calificaciones': { label: 'Grades', description: 'Your report card and averages' },
@@ -320,6 +339,8 @@ export const panelEs = {
   },
   accesos: {
     titulo: 'Accesos rápidos',
+    /** Mensaje 125: solo en deporte, idiomas y talleres. */
+    progreso: { label: 'Progreso', description: 'Ver el avance' },
     docente: {
       horario: { label: 'Mi horario', description: 'Consultar clases' },
       asistencia: { label: 'Asistencia', description: 'Pasar lista al grupo' },
@@ -373,7 +394,7 @@ export const panelEs = {
     verMenos: 'Ver menos',
     hola: (nombre: string) => `Hola, ${nombre}`,
     esencial: 'Lo esencial',
-    botones: { alumnado: 'Alumnado', pagos: 'Pagos', avisos: 'Avisos', grupos: 'Grupos', misGrupos: 'Mis grupos', asistencia: 'Asistencia', tareas: 'Tareas', calificaciones: 'Calificaciones', misTareas: 'Mis tareas', misClases: 'Mis clases', credencialQr: 'Credencial QR', miCredencialQr: 'Mi credencial QR', escanearQr: 'Escanear QR' },
+    botones: { alumnado: 'Alumnado', pagos: 'Pagos', avisos: 'Avisos', grupos: 'Grupos', misGrupos: 'Mis grupos', asistencia: 'Asistencia', tareas: 'Tareas', calificaciones: 'Calificaciones', progreso: 'Progreso', misTareas: 'Mis tareas', misClases: 'Mis clases', credencialQr: 'Credencial QR', miCredencialQr: 'Mi credencial QR', escanearQr: 'Escanear QR' },
     sinGrupos: 'Aún no tienes grupos.',
   },
   hub: {
@@ -471,6 +492,7 @@ export const panelEn: typeof panelEs = {
   },
   accesos: {
     titulo: 'Quick access',
+    progreso: { label: 'Progress', description: 'See progress' },
     docente: {
       horario: { label: 'My schedule', description: 'See your classes' },
       asistencia: { label: 'Attendance', description: 'Take attendance' },
@@ -522,7 +544,7 @@ export const panelEn: typeof panelEs = {
     verMenos: 'See less',
     hola: (nombre) => `Hello, ${nombre}`,
     esencial: 'The essentials',
-    botones: { alumnado: 'Students', pagos: 'Payments', avisos: 'Announcements', grupos: 'Groups', misGrupos: 'My groups', asistencia: 'Attendance', tareas: 'Homework', calificaciones: 'Grades', misTareas: 'My homework', misClases: 'My classes', credencialQr: 'QR ID card', miCredencialQr: 'My QR ID card', escanearQr: 'Scan QR' },
+    botones: { alumnado: 'Students', pagos: 'Payments', avisos: 'Announcements', grupos: 'Groups', misGrupos: 'My groups', asistencia: 'Attendance', tareas: 'Homework', calificaciones: 'Grades', progreso: 'Progress', misTareas: 'My homework', misClases: 'My classes', credencialQr: 'QR ID card', miCredencialQr: 'My QR ID card', escanearQr: 'Scan QR' },
     sinGrupos: 'You don’t have any groups yet.',
   },
   hub: {

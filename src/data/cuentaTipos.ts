@@ -1,3 +1,4 @@
+import type { Giro } from '../lib/giro'
 import type { Level, Role } from './types'
 import type { ResumenSuscripcion } from '../lib/suscripcion'
 import type { Producto } from '../lib/productos'
@@ -60,7 +61,7 @@ export interface SesionPublica {
 }
 
 export interface DatosRegistro {
-  escuela: { nombre: string; niveles: Level[]; correoContacto: string; subdominio?: string }
+  escuela: { nombre: string; niveles: Level[]; correoContacto: string; subdominio?: string; /** Mensaje 125: sin él, escolar. */ giro?: Giro }
   admin: { nombre: string; correo: string; contrasena: string }
   /** Mensaje 23: la persona marcó «He leído y acepto los términos…». Sin esto el servidor no registra. */
   aceptaTerminos: boolean

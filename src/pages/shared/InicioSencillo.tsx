@@ -78,7 +78,7 @@ function InicioSencillo() {
   const sueltos = lista.filter((e) => !deHijo(e) && !(sinRepetir && e.to && estaEnBarra(session, true, e.to)))
   // Mensaje 98: en web van en un solo renglón. En celular son dos por renglón y, si son nones, uno ocupa el renglón
   // completo: el primero (Mensaje 104: el QR en familia y administración).
-  const columnas = ['', '', '', 'amplio:grid-cols-3', 'amplio:grid-cols-4', 'amplio:grid-cols-5'][sueltos.length] ?? 'amplio:grid-cols-4'
+  const columnas = ['', '', '', 'amplio:grid-cols-3', 'amplio:grid-cols-4', 'amplio:grid-cols-5', 'amplio:grid-cols-6'][sueltos.length] ?? 'amplio:grid-cols-4'
   const nones = '[&>:first-child]:col-span-2 amplio:[&>:first-child]:col-span-1'
   const rejilla = `grid grid-cols-2 gap-3 sm:gap-4 ${columnas} ${sueltos.length > 1 && sueltos.length % 2 ? nones : ''}`
 

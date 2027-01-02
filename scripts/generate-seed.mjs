@@ -514,7 +514,7 @@ const db = {
   },
   staff, cycles, periods, grades, groups, subjects, teachers, assignments, schedule, guardians, students,
   attendance, gradeRecords, closures, homework, announcements, receipts, events, concepts, charges, payments, reminders, invoices: [], audit, homeworkSubmissions: [],
-  rooms, checkins, studentUpdates, chatThreads, chatMessages, notifications, cards: [], paymentReceipts: [], paymentReviews: [], staffRoles: [], roleAssignments: [], carreras, courses: [], courseMaterials: [],
+  rooms, checkins, studentUpdates, progress: [], chatThreads, chatMessages, notifications, cards: [], paymentReceipts: [], paymentReviews: [], staffRoles: [], roleAssignments: [], carreras, courses: [], courseMaterials: [],
   // Mensaje 53: el campus de muestra va aparte (no es una tabla): el servidor no lo carga en la base de la demo y la
   // app solo lo muestra con el interruptor «Campus virtual» prendido (src/lib/demoCampus.ts).
   muestraCampus: { courses, courseMaterials, homework: tareasCampus, homeworkSubmissions },

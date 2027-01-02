@@ -120,6 +120,7 @@ const RUTAS: [prefijo: string, regla: Regla, exacta?: boolean][] = [
   ['/grupos', 'estructura'],
   ['/admin/calificaciones', 'calificaciones'],
   ['/docente/calificaciones', 'calificaciones'],
+  ['/admin/progreso', 'calificaciones'],
   ['/docente/asistencia', 'asistencia'],
   ['/admin/clases', 'tareas'],
   ['/admin/aulas', 'aulas'],
@@ -210,6 +211,8 @@ const TABLA_AREAS: Record<TableName, { leer: AreaId[] | 'base' | 'admin'; escrib
   invoices: { leer: ['facturacion', 'pagos'], escribir: ['facturacion'] },
   checkins: { leer: ['entradas'], escribir: ['entradas'] },
   studentUpdates: { leer: ['novedades'], escribir: ['novedades'] },
+  // Mensaje 125: validar un avance es como capturar una calificación.
+  progress: { leer: ['calificaciones'], escribir: ['calificaciones'] },
   // La matriz base: el chat docente-familia no lo ve la dirección; tampoco el personal.
   chatThreads: { leer: 'admin', escribir: 'admin' },
   chatMessages: { leer: 'admin', escribir: 'admin' },
@@ -307,6 +310,7 @@ export function puedeCambiarMeta(p: Permisos, clave: keyof Meta | string, nuevo:
     case 'branding':
     case 'appearance':
     case 'checkinPlaces':
+    case 'giro':
       return puedeEditar(p, 'configuracion')
     case 'cfdiConfig':
       // Al timbrar avanza el folio: con Facturación basta; lo demás de CFDI es configuración.

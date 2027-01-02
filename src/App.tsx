@@ -50,6 +50,7 @@ import {
   ScanPage,
   AttendancePage,
   GradesPage,
+  ProgresoPage,
   HomeworkPage,
   SchedulePage,
   TeacherHome,
@@ -205,6 +206,7 @@ export function App() {
           <Route path="/admin/escuela" element={<RequireRole roles={['admin']}><SchoolStructure /></RequireRole>} />
           <Route path="/mas" element={<RequireRole roles={['docente', 'familia', 'alumno']}><SettingsHub /></RequireRole>} />
           <Route path="/admin/ajustes" element={<RequireRole roles={['admin']}><SettingsHub /></RequireRole>} />
+          <Route path="/admin/progreso" element={<RequireRole roles={['admin']}><ProgresoPage /></RequireRole>} />
           <Route path="/admin/calificaciones" element={<RequireRole roles={['admin']}><GradesPage /></RequireRole>} />
           <Route path="/admin/calendario" element={<RequireRole roles={['admin']}><AdminCalendar /></RequireRole>} />
           <Route path="/admin/configuracion" element={<RequireRole roles={['admin']}><SchoolSettings /></RequireRole>} />
@@ -220,6 +222,7 @@ export function App() {
 
           <Route path="/docente" element={<RequireRole roles={['docente']}><InicioSegunModo><TeacherHome /></InicioSegunModo></RequireRole>} />
           <Route path="/docente/asistencia" element={<RequireRole roles={['docente', 'admin']}><AttendancePage /></RequireRole>} />
+          <Route path="/docente/progreso" element={<RequireRole roles={['docente']}><ProgresoPage /></RequireRole>} />
           <Route path="/docente/calificaciones" element={<RequireRole roles={['docente', 'admin']}><GradesPage /></RequireRole>} />
           <Route path="/docente/tareas" element={<RequireRole roles={['docente']}><HomeworkPage /></RequireRole>} />
           <Route path="/docente/entradas" element={<RequireRole roles={['docente']}><ScanPage /></RequireRole>} />
@@ -230,6 +233,7 @@ export function App() {
           <Route path="/familia" element={<RequireRole roles={['familia']}><InicioSegunModo><FamilyHome /></InicioSegunModo></RequireRole>} />
           <Route path="/familia/hijo/:id" element={<RequireRole roles={['familia']}><ChildPage /></RequireRole>} />
           <Route path="/familia/tarjetas" element={<RequireRole roles={['familia']}><FamilyCards /></RequireRole>} />
+          <Route path="/familia/progreso" element={<RequireRole roles={['familia']}><ProgresoPage /></RequireRole>} />
           <Route path="/familia/pagos" element={<RequireRole roles={['familia']}><FamilyPayments /></RequireRole>} />
           <Route path="/familia/qr" element={<RequireRole roles={['familia']}><QrPage /></RequireRole>} />
           <Route path="/familia/chat" element={<RequireRole roles={['familia']}><ChatPage /></RequireRole>} />
@@ -239,6 +243,7 @@ export function App() {
           <Route path="/alumno/horario" element={<RequireRole roles={['alumno']}><StudentSchedule /></RequireRole>} />
           <Route path="/alumno/tareas" element={<RequireRole roles={['alumno']}><StudentHomework /></RequireRole>} />
           <Route path="/alumno/qr" element={<RequireRole roles={['alumno']}><QrPage /></RequireRole>} />
+          <Route path="/alumno/progreso" element={<RequireRole roles={['alumno']}><ProgresoPage /></RequireRole>} />
           <Route path="/alumno/calificaciones" element={<RequireRole roles={['alumno']}><StudentGrades /></RequireRole>} />
           <Route path="/alumno/pagos" element={<RequireRole roles={['alumno']}><StudentPayments /></RequireRole>} />
 

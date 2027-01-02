@@ -3,7 +3,9 @@
 // descarga el diccionario ni revisa textos. Lo que se guarda (bitácora, conceptos, avisos) siempre queda en español.
 import { useSyncExternalStore } from 'react'
 import type { Database } from '../../data/types'
+import { giroDe } from '../giro'
 import { creaTraductor, type Traduce } from '../ingles/traduce'
+import type { creaVocabulario, Vocabulario } from '../vocabulario'
 import { textosDeLaEscuela } from './escuela'
 
 let traduce: Traduce | null = null
@@ -13,6 +15,31 @@ let base: Database | null = null
 let escrito: { de: Database | null; textos: ReadonlySet<string> } = { de: null, textos: new Set() }
 let enIngles = false
 let pidiendo: Promise<void> | null = null
+
+// Mensaje 125 — el giro de la escuela cambia el vocabulario (grupo → equipo, docente → entrenador) por el mismo camino, después
+// del idioma. El vocabulario se descarga solo si la escuela no es escolar; en una escolar todo sigue exactamente como antes.
+let crea: typeof creaVocabulario | null = null
+let palabras: { de: Database | null; voc: Vocabulario | null } = { de: null, voc: null }
+const vocabulario = (): Vocabulario | null => {
+  if (!crea || !base) return null
+  // Se rehace con los datos nuevos: lo que la escuela acaba de escribir también se respeta.
+  if (palabras.de !== base) palabras = { de: base, voc: giroDe(base.meta).tipo === 'escolar' ? null : crea(giroDe(base.meta), [...textosDeLaEscuela(base), ...nombresPropios(base)], !GRADO_ESCOLAR.test(base.grades.map((g) => g.name).join('|'))) }
+  return palabras.voc
+}
+/** Los nombres que la escuela puso a sus grados, grupos y materias no cambian aunque digan «Taller» o «Grupo». */
+const nombresPropios = (db: Database) =>
+  [db.grades, db.groups, db.subjects, db.rooms ?? [], db.concepts, db.carreras ?? [], db.courses ?? []].flatMap((t) => (t as object[]).map((f) => String((f as { name?: string }).name ?? (f as { nombre?: string }).nombre ?? '')))
+const GRADO_ESCOLAR = /maternal|k[ií]nder|primaria|secundaria|preparatoria|semestre/i
+/** Lo público (portada, precios, registro, acceso) y el contrato hablan de EDUGRID, no de la escuela abierta. */
+const PUBLICA = /^#?\/?($|\?|(iniciar-sesion|precios|cotizador|preguntas-frecuentes|quienes-somos|modulo\/(?!campus)[\w-]+|registro-escuela|contratar|terminos|aviso-privacidad|acuerdo-tratamiento-datos|licencia-uso|accesibilidad|invitacion|restablecer|plataforma)(?![\w-]))/
+const conGiro = () => !!vocabulario() && !(typeof location !== 'undefined' && PUBLICA.test(location.hash))
+
+/** Descarga el vocabulario si estos datos lo necesitan. Se espera antes de mostrarlos para que nada cambie de nombre a la vista. */
+export function prepararGiro(db: { meta: { giro?: unknown } } | null): Promise<void> | null {
+  if (crea || giroDe(db?.meta).tipo === 'escolar') return null
+  return import('../vocabulario').then((m) => void (crea = m.creaVocabulario)).catch(() => undefined)
+}
+
 /** Los datos de la escuela abierta: lo que ella escribió no se traduce nunca (ver textosDeLaEscuela). Se revisan solo en inglés. */
 export const fijarEscuela = (db: Database | null) => {
   base = db
@@ -29,8 +56,18 @@ const avisa = () => {
   oyentes.forEach((f) => f())
 }
 
-/** El traductor en uso, o null en español (o mientras llega el diccionario). */
-export const traductorActivo = (): Traduce | null => (enIngles ? traduce : null)
+const aIngles = (): Traduce | null => (enIngles ? traduce : null)
+const enGiro: Traduce = (texto) => vocabulario()?.es(texto) ?? texto
+const enGiroEIngles: Traduce = (texto, piezas) => {
+  const t = traduce ? traduce(texto, piezas) : texto
+  return vocabulario()?.en(t, texto) ?? t
+}
+/** El traductor en uso (idioma, giro o los dos), o null si los textos se ven como están escritos. */
+export const traductorActivo = (): Traduce | null => (conGiro() ? (aIngles() ? enGiroEIngles : enGiro) : aIngles())
+/** Un texto en español con las palabras del giro: para los PDF, que siempre van en español. */
+export const enPalabrasDelGiro = (texto: string): string => vocabulario()?.es(texto) ?? texto
+/** Avisa que cambió el giro de la escuela abierta: se vuelve a dibujar todo. */
+export const avisaGiro = () => avisa()
 
 /** Lo llama src/lib/idioma.ts al abrir y al cambiar de idioma. Si la descarga falla, la app sigue en español y se reintenta al volver a elegir. */
 export function fijarIngles(si: boolean): Promise<void> {
@@ -63,11 +100,11 @@ export const useTraductor = (): Traduce | null => useSyncExternalStore(alCambiar
 export const tr = (texto: string): string => traductorActivo()?.(texto) ?? texto
 
 /** Nombre de un color. Va aparte porque «Rosa», «Violeta» o «Blanco» también son nombres y apellidos. */
-export const trColor = (nombre: string): string => (traductorActivo() ? (colores[nombre] ?? nombre) : nombre)
+export const trColor = (nombre: string): string => (aIngles() ? (colores[nombre] ?? nombre) : nombre)
 
 /** Una frase con sus valores ya listos: trCon('{0}, de {1}', …). Para valores que el traductor no reconoce por sí solo. */
 export const trCon = (frase: string, ...valores: string[]): string =>
-  (traductorActivo() ? (frases[frase] ?? frase) : frase).replace(/\{(\d+)\}/g, (_, n: string) => valores[Number(n)] ?? '')
+  (aIngles() ? (frases[frase] ?? frase) : frase).replace(/\{(\d+)\}/g, (_, n: string) => valores[Number(n)] ?? '')
 
 /** Idioma para fechas sueltas (día o mes abreviado: «mar» es martes y marzo). Las fechas completas las traduce el diccionario. */
-export const localeVista = () => (traductorActivo() ? 'en-US' : 'es-MX')
+export const localeVista = () => (aIngles() ? 'en-US' : 'es-MX')
