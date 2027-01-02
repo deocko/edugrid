@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { GiroDemo } from '../../components/GiroDemo'
 import { InterruptorCampusDemo } from '../../components/InterruptorCampusDemo'
 import { InterruptorIA } from '../../components/InterruptorIA'
 import { InterruptorSencillo } from '../../components/InterruptorSencillo'
@@ -30,6 +31,7 @@ export function SettingsHub() {
       <PageHeader title={hub.title} subtitle={hub.subtitle} />
       <InterruptorSencillo />
       <InterruptorCampusDemo />
+      <GiroDemo />
       <InterruptorIA />
       <Pila nombre="secciones" className="mt-6">
       {seccionesDelHub(session.role, hub.items, t.panel).map((s) => (

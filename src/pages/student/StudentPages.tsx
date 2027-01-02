@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { FilaEnlace } from '../../components/FilaEnlace'
-import { rutaAviso, rutaTarea } from '../../lib/destinos'
+import { nivelDe } from '../../lib/progreso'
+import { puedeIr, rutaAviso, rutaTarea } from '../../lib/destinos'
 import { ReportCardButton } from '../../components/ReportCardButton'
 import { ScheduleView } from '../../components/ScheduleView'
 import { AttendanceList, GradesTable } from '../../components/StudentRecords'
@@ -180,7 +181,7 @@ function siguienteClase(db: Database, groupId: string, idioma: Idioma, ac: Texto
  * tareas pendientes con su entrega, promedio del periodo y su credencial QR.
  */
 function useTarjetasAlumno() {
-  const { db, me } = useMe()
+  const { db, session, me } = useMe()
   const { t, idioma } = useIdioma()
   const ac = t.panel.accesos
   if (!me) return null
@@ -237,6 +238,8 @@ function useTarjetasAlumno() {
           ),
           description: evals ? ac.evaluaciones(evals) : undefined,
         },
+        // Mensaje 125: solo en deporte, idiomas y talleres.
+        ...(puedeIr(session, '/alumno/progreso') ? [{ to: '/alumno/progreso', icon: 'historial' as const, label: ac.progreso.label, valor: <span className="block text-sm font-semibold">{nivelDe(db, me).actual ?? ac.progreso.description}</span> }] : []),
         {
           to: '/alumno/qr',
           icon: 'qr',

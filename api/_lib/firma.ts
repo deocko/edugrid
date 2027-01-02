@@ -13,6 +13,7 @@ const FIRMAS: Partial<Record<TableName, { clave: string; nombre: string; ficha?:
   receipts: { clave: 'userKey', nombre: 'userName' },
   checkins: { clave: 'scannedBy', nombre: 'scannedByName' },
   announcements: { clave: 'authorId', nombre: 'authorName', ficha: true },
+  progress: { clave: 'recordedBy', nombre: 'recordedByName' },
   studentUpdates: { clave: 'teacherId', nombre: 'teacherName', ficha: true },
 }
 
@@ -27,6 +28,8 @@ export function firmar(o: Operacion, s: SesionPublica): Operacion {
     const filas = c.filas as unknown as Record<string, unknown>[]
     if (c.tabla === 'audit') for (const f of filas) Object.assign(f, { actorKey: clave, actorName: nombre, role: rol })
     const firma = FIRMAS[c.tabla]
+    // Mensaje 125: también firma quien valida un avance.
+    if (c.tabla === 'progress') for (const f of filas) if (f.reviewedBy === clave) f.reviewedByName = nombre
     if (firma) for (const f of filas) if (f[firma.clave] === (firma.ficha ? ficha : clave)) f[firma.nombre] = nombre
   }
   return o

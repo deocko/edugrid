@@ -126,7 +126,7 @@ const r1 = await cuenta<{ ok: boolean }>('solicitud-prueba', base)
 assert.equal(r1.status, 201, JSON.stringify(r1.body))
 assert.deepEqual([r1.body.ok, await total()], [true, 1])
 // El cotizador es la migración 27: la 21 quedó sin usar y las anteriores conservan su número.
-assert.deepEqual(MIGRACIONES.map((m) => m.version), [...Array.from({ length: 20 }, (_, i) => i + 1), 22, 23, 24, 25, 26, 27])
+assert.deepEqual(MIGRACIONES.map((m) => m.version), [...Array.from({ length: 20 }, (_, i) => i + 1), 22, 23, 24, 25, 26, 27, 28])
 for (const [campo, cambio] of [
   ['escuela', { escuela: ' ' }],
   ['nivel', { nivel: 'kinder' }],

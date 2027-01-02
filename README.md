@@ -22,6 +22,13 @@ EDUGRID es una plataforma web de gestión escolar para escuelas en México, púb
 | **Pay** | Administración y familias | Conceptos (inscripción, colegiatura, otros), cargos por alumno, colegiatura masiva del mes, registro de pagos (efectivo, transferencia, tarjeta; solo registro), adeudos, estado de cuenta y recordatorios. |
 | **CFDI** | Administración | Facturas CFDI 4.0 en **modo demo** (XML + PDF con marca DEMO), cancelación con motivo, configuración del emisor y adaptador PAC listo para conectar un PAC real. |
 
+## Giro de la escuela y progreso (Mensaje 125)
+
+- Cada escuela elige su giro al registrarse: Escolar, Deporte, Idiomas o Talleres, con especialidad opcional. Se cambia en Configuración → Marca y queda en la bitácora. Sin giro guardado, la escuela es Escolar y nada cambia.
+- Las pantallas se escriben una sola vez, en escolar. `src/lib/vocabulario.ts` cambia las palabras (grupo → equipo, docente → entrenador) justo antes de verse en pantalla, PDF, correo y aviso al celular. Lo que escribió la escuela no cambia.
+- «Progreso» existe solo fuera de lo escolar: quien enseña registra, la escuela valida y hasta entonces lo ven la familia y el alumnado. Se guarda en la tabla `avances`, con RLS por escuela.
+- En la demo, el giro se cambia en Configuración, en «Más» o en el perfil, y solo vale en ese navegador.
+
 ## Comunicación escuela-familia
 
 - **Credencial QR:** cada alumno tiene una credencial QR (Familia → QR, o Alumno → Mi credencial QR). El QR solo lleva un código opaco, sin nombre ni datos personales. La dirección puede generar una credencial nueva si se pierde.

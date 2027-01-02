@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { rutaAviso } from '../../lib/destinos'
+import { nivelDe } from '../../lib/progreso'
+import { FilaEnlace } from '../../components/FilaEnlace'
+import { puedeIr, rutaAviso } from '../../lib/destinos'
 import { Icon, IconoCaja, IconoGigante, type IconName } from '../../components/Icon'
 import { Badge, EmptyState, PageHeader } from '../../components/ui'
 import { attendanceSummary } from '../../lib/attendance'
@@ -67,6 +69,8 @@ export function FamilyHome() {
                       <span className="text-xs text-heading min-[400px]:text-sm">Saldo{de}</span>
                     </Link>
                   </div>
+                  {/* Mensaje 125: solo en deporte, idiomas y talleres. */}
+                  {puedeIr(session, '/familia/progreso') && <FilaEnlace to={`/familia/progreso?alumno=${k.id}`} className="mx-0 bg-surface-2 px-3" abre="Abrir"><span className="flex flex-wrap justify-between gap-x-3"><span className="font-semibold text-heading">Progreso</span><span className="text-muted">{nivelDe(db, k).actual ?? 'Aún sin registrar'}</span></span></FilaEnlace>}
                   {bal.overdue > 0 && <p className="text-sm font-semibold text-danger">Tienes {formatMoney(bal.overdue)} vencido.</p>}
                 </TarjetaHijo>
               </Pieza>

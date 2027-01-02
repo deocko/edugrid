@@ -3,10 +3,11 @@
 import type { Database, Homework, Payment, Role, Session } from '../data/types'
 import { homeFor } from '../layout/nav'
 import { RUTA_AULA, rutaCurso } from './campus'
+import { giroPermite } from './giro'
 import { rutaPermitida } from './productos'
 import { puedeAbrir } from './roles'
 
-type Quien = Pick<Session, 'role' | 'permisos' | 'producto' | 'conCuenta' | 'campusDemo'>
+type Quien = Pick<Session, 'role' | 'permisos' | 'producto' | 'conCuenta' | 'campusDemo' | 'giro'>
 
 /** Perfiles que abren cada ruta: los mismos de `RequireRole` en App.tsx (gana el primer prefijo que coincide). */
 const PERFILES: [prefijo: string, perfiles: Role[]][] = [
@@ -37,7 +38,7 @@ export function puedeIr(quien: Quien | null, liga: string): boolean {
   if (dentroDe(RUTA_AULA, ruta) && !quien.conCuenta && !quien.campusDemo) return false
   const perfiles = PERFILES.find(([p]) => dentroDe(p, ruta))?.[1]
   if (perfiles && !perfiles.includes(quien.role)) return false
-  if (!rutaPermitida(quien.producto, ruta)) return false
+  if (!rutaPermitida(quien.producto, ruta) || !giroPermite(quien.giro, ruta)) return false
   return quien.role !== 'admin' || puedeAbrir(quien.permisos, ruta)
 }
 

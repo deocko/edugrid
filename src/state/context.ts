@@ -1,3 +1,4 @@
+import type { Giro } from '../lib/giro'
 import { createContext, useContext } from 'react'
 import type { EdugridRepository } from '../data/repository'
 import type { AuditEntry, Database, Session } from '../data/types'
@@ -39,6 +40,8 @@ export interface StoreValue {
   campusDemo: boolean
   /** Mensaje 53: prende o apaga el campus de la sesión demo (no hace nada con cuenta real; no escribe en la base). */
   cambiarCampusDemo: (prendido: boolean) => void
+  /** Mensaje 125: en la demo, el giro que se muestra (no hace nada con cuenta real; no escribe en la base). */
+  cambiarGiroDemo: (g: Giro) => void
   theme: ThemeChoice
   setTheme: (t: ThemeChoice) => void
 }

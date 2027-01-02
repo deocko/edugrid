@@ -7,6 +7,8 @@ import { asegurarEsquema, CLAVE_ACEPTACIONES, enContexto, enEscuela, guardarAcep
 import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { mensajeConLiga, type AdaptadorCorreo, type ResultadoEnvio } from './correo.js'
+import { palabrasDeEscuela, type EnGiro } from './giro.js'
+import { leerGiro } from '../../src/lib/giro.js'
 import type { Cupo, Reserva } from './limites.js'
 import { datosEscuelaNueva } from '../../src/data/escuelaNueva.js'
 import {
@@ -382,8 +384,10 @@ export function leerRegistro(cuerpo: unknown): DatosRegistro {
   if (subdominio && errorSubdominio(subdominio)) throw new ErrorCuenta(400, errorSubdominio(subdominio))
   // Mensaje 23: sin la casilla de términos marcada no se crea nada.
   if (c.aceptaTerminos !== true) throw new ErrorCuenta(400, MENSAJE_SIN_TERMINOS)
+  const giro = c.escuela?.giro === undefined ? null : leerGiro(c.escuela.giro)
+  if (c.escuela?.giro !== undefined && !giro) throw new ErrorCuenta(400, 'Elige el giro de la escuela: escolar, deporte, idiomas o talleres.')
   if (c.producto !== undefined && !esProducto(c.producto)) throw new ErrorCuenta(400, 'Elige qué quieres contratar: gestión escolar, gestión + campus o solo campus virtual.')
-  return { ...(esProducto(c.producto) ? { producto: c.producto } : {}), escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) }, aceptaTerminos: true }
+  return { ...(esProducto(c.producto) ? { producto: c.producto } : {}), escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}), ...(giro ? { giro } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) }, aceptaTerminos: true }
 }
 
 const aceptacion = (correo: string, origen: AceptacionTerminos['origen'], ahora: Date): AceptacionTerminos => ({ at: ahora.toISOString(), version: TERMINOS_VERSION, correo, origen })
@@ -403,7 +407,7 @@ export async function registrarEscuela(db: Ejecutor, d: DatosRegistro, op: Opcio
   const adminId = nuevoId('adm')
   const usuarioId = nuevoId('usr')
   const perfilId = nuevoId('pf')
-  const datos = datosEscuelaNueva({ id: escuela, nombre: d.escuela.nombre, niveles: d.escuela.niveles, correoContacto: d.escuela.correoContacto, admin: { id: adminId, nombre: d.admin.nombre, correo: d.admin.correo }, hoy: ahora })
+  const datos = datosEscuelaNueva({ id: escuela, nombre: d.escuela.nombre, niveles: d.escuela.niveles, giro: d.escuela.giro, correoContacto: d.escuela.correoContacto, admin: { id: adminId, nombre: d.admin.nombre, correo: d.admin.correo }, hoy: ahora })
   const hash = await hashContrasena(d.admin.contrasena)
   const ses = consultaSesion(escuela, usuarioId, perfilId, ahora)
   const consultas: Consulta[] = [
@@ -583,7 +587,7 @@ const perfilesDeFila = (f: Record<string, unknown>): PerfilInv[] => [
 ]
 
 /** Correo de invitación con todos los perfiles que da (por ejemplo familia y alumno). */
-function mensajeInvitacion(escuelaNombre: string, correo: string, nombre: string, perfiles: PerfilInv[], liga: string) {
+function mensajeInvitacion(escuelaNombre: string, correo: string, nombre: string, perfiles: PerfilInv[], liga: string, enGiro: EnGiro) {
   const tipos = [...new Set(perfiles.map((p) => p.tipo))]
   const nombres = tipos.map((t) => NOMBRE_PERFIL[t].toLowerCase())
   const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : nombres[0]
@@ -603,6 +607,7 @@ function mensajeInvitacion(escuelaNombre: string, correo: string, nombre: string
     parrafos: [`${escuelaNombre} te dio de alta en EDUGRID con ${tipos.length > 1 ? 'los perfiles' : 'el perfil'} de ${lista}.`, ...extra, 'Abre la liga para crear tu contraseña y entrar. Si ya tienes cuenta en esta escuela con este correo, solo se agregan los perfiles nuevos.'],
     boton: 'Crear mi contraseña',
     liga,
+    enGiro,
     pie: 'La liga vence en 7 días y solo se puede usar una vez. Si no esperabas este correo, puedes ignorarlo.',
   })
 }
@@ -768,7 +773,8 @@ join "usuarios" u on u.school_id = p.school_id and u.id = p.usuario_id where p.s
     resultados[inv.resultado] = { ...resultados[inv.resultado]!, estado: 'sin-cupo', motivo: mensajeTope(cupo!.tope, true) }
   }
 
-  const mensajes = envios.map((inv) => mensajeInvitacion(sesion.escuela.nombre, inv.correo, inv.nombre, [inv.principal, ...inv.extra], ligaInvitacion(ligas, inv.token!)))
+  const enGiro = envios.length ? await palabrasDeEscuela(db, sesion.escuela.id, [sesion.escuela.nombre, ...envios.map((x) => x.nombre)]) : (t: string) => t
+  const mensajes = envios.map((inv) => mensajeInvitacion(sesion.escuela.nombre, inv.correo, inv.nombre, [inv.principal, ...inv.extra], ligaInvitacion(ligas, inv.token!), enGiro))
   const enviados = mensajes.length ? await ligas.correo.enviar(mensajes) : []
   await cupo?.devolver(envios.length - enviados.filter((e) => e.enviado).length)
   envios.forEach((inv, k) => {
@@ -834,7 +840,7 @@ export async function reenviarInvitacion(db: Ejecutor, sesion: SesionPublica, id
   await enEscuela(db, escuela, [
     { text: `update "invitaciones" set token = $3, expira_at = $4 where school_id = $1 and id = $2 and usada_at is null`, params: [escuela, id, huella(token), new Date(op.ahora().getTime() + DURACION_INVITACION_MS)] },
   ])
-  const [e] = await ligas.correo.enviar([mensajeInvitacion(sesion.escuela.nombre, String(f.correo), String(f.nombre), perfiles, ligaInvitacion(ligas, token))])
+  const [e] = await ligas.correo.enviar([mensajeInvitacion(sesion.escuela.nombre, String(f.correo), String(f.nombre), perfiles, ligaInvitacion(ligas, token), await palabrasDeEscuela(db, escuela, [sesion.escuela.nombre, String(f.nombre)]))])
   if (!e?.enviado) await cupo?.devolver(1)
   return {
     tipo: perfiles[0]!.tipo,

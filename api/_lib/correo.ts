@@ -246,7 +246,11 @@ export function correoDe(variables: Record<string, string | undefined>): Adaptad
 const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
 
 /** Correo con un botón: invitación o recuperación de contraseña. */
-export function mensajeConLiga(o: { para: string; asunto: string; saludo: string; parrafos: string[]; boton: string; liga: string; pie: string }): Mensaje {
+export function mensajeConLiga(o: { para: string; asunto: string; saludo: string; parrafos: string[]; boton: string; liga: string; pie: string; /** Mensaje 125: las palabras del giro de la escuela. */ enGiro?: (t: string) => string }): Mensaje {
+  if (o.enGiro) {
+    const g = o.enGiro
+    return mensajeConLiga({ ...o, enGiro: undefined, asunto: g(o.asunto), saludo: o.saludo, parrafos: o.parrafos.map(g), boton: g(o.boton), pie: g(o.pie) })
+  }
   const texto = [o.saludo, '', ...o.parrafos, '', `${o.boton}: ${o.liga}`, '', o.pie, '', 'EDUGRID · La gestión escolar, en un solo lugar.'].join('\n')
   const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f3f6fa;font-family:Arial,Helvetica,sans-serif;color:#243247">
 <div style="max-width:520px;margin:0 auto;padding:24px">

@@ -12,6 +12,7 @@ import { appearanceOf } from '../../lib/appearance'
 import { DEFAULT_BRANDING, SCHOOL_PRESETS, brandTokens, brandingOf, contrast, isHex, logoToPng, type SchoolPreset } from '../../lib/branding'
 import { colorPropio, superficiesDe, tonosBarra, tonosMenu, varsBarra, varsMenu, type TemaMenu } from '../../lib/menuColor'
 import { ColoresTarjetas } from './ColoresTarjetas'
+import { GiroEscuela } from './GiroEscuela'
 import { PaletasMarca } from './PaletasMarca'
 import { VistaTarjetas } from './VistaTarjetas'
 import { useApp, useStore } from '../../state/context'
@@ -25,6 +26,7 @@ export function SchoolSettings() {
       <PageHeader title="Configuración de la escuela" subtitle="El logo y los colores que ven todos los miembros." />
       <div className="space-y-4">
         <DireccionEscuela />
+        <GiroEscuela />
         <PaletasMarca />
         <PresetPicker />
         <IdentityForm />

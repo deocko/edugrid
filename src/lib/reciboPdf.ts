@@ -4,6 +4,7 @@ import { brandingOf, brandTokens } from './branding'
 import { CANAL_LABEL, formaDePago, nombreDe } from './cobro'
 import { formatDate, formatMoney } from './format'
 import { NAVY, TEXT, drawBrandHeader, drawDemoWatermark } from './pdfBrand'
+import { conPalabrasDelGiro } from './pdfGiro'
 import { groupLabel, studentName } from './scope'
 
 /** Responsable a cuyo nombre sale el recibo (el primero del alumno). */
@@ -15,6 +16,7 @@ export const responsableDe = (db: Database, r: PaymentReceipt) => {
 export async function buildReciboPdf(db: Database, r: PaymentReceipt, demo: boolean): Promise<Blob> {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'letter' })
+  conPalabrasDelGiro(doc)
   const W = doc.internal.pageSize.getWidth()
   const student = db.students.find((s) => s.id === r.studentId)
   const cargo = db.charges.find((c) => c.id === r.chargeId)

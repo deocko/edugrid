@@ -46,6 +46,7 @@ export const NotificationsPage = perezosa(() => import('./pages/connect/Notifica
 export const QrPage = perezosa(() => import('./pages/family/QrPage'), 'QrPage')
 export const ScanPage = perezosa(() => import('./pages/shared/ScanPage'), 'ScanPage')
 export const AttendancePage = perezosa(() => import('./pages/academy/AttendancePage'), 'AttendancePage')
+export const ProgresoPage = perezosa(() => import('./pages/progreso/ProgresoPage'), 'ProgresoPage')
 export const GradesPage = perezosa(() => import('./pages/academy/GradesPage'), 'GradesPage')
 export const HomeworkPage = perezosa(() => import('./pages/academy/HomeworkPage'), 'HomeworkPage')
 export const SchedulePage = perezosa(() => import('./pages/academy/SchedulePage'), 'SchedulePage')

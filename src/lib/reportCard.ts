@@ -2,6 +2,7 @@
 import type { Database } from '../data/types'
 import { formatDate, todayISO } from './format'
 import { CYAN, NAVY, TEXT, drawBrandHeader, drawDemoWatermark } from './pdfBrand'
+import { conPalabrasDelGiro } from './pdfGiro'
 import { subjectHex } from './subjects'
 import { brandTokens, brandingOf } from './branding'
 import { averageFor, formatAverage, formatScore, groupLabel, homeroomName, isPreschool, levelOfGroup, studentName, subjectName } from './scope'
@@ -12,6 +13,7 @@ export async function buildReportCardPdf(db: Database, studentId: string): Promi
   if (!student) throw new Error('No se encontró el expediente')
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'letter' })
+  conPalabrasDelGiro(doc)
   const W = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
   const level = levelOfGroup(db, student.groupId)

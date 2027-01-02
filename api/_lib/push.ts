@@ -12,6 +12,7 @@ import { createECDH, randomBytes } from 'node:crypto'
 import type { Agent } from 'node:https'
 import webpush from 'web-push'
 import type { Ejecutor } from './db.js'
+import { palabrasDeEscuela } from './giro.js'
 import { enContexto } from './servicio.js'
 import { ErrorCuenta } from './cuentas.js'
 import type { AppNotification, Role } from '../../src/data/types'
@@ -282,6 +283,7 @@ returning data`,
       params: [escuela, JSON.stringify(revisadas), ahora.toISOString()],
     },
   ])
+  const enGiro = await palabrasDeEscuela(db, escuela)
   const validas = (marcadas ?? []).map((f) => (typeof f.data === 'string' ? JSON.parse(f.data) : f.data) as AppNotification)
   const r: ResultadoEnvio = { ...vacio, notificaciones: validas.length }
   const porPersona = new Map<string, AppNotification[]>()
@@ -295,7 +297,8 @@ returning data`,
     const muertas = new Set<string>()
     const envios = notas.flatMap((n) => {
       // Solo título, cuerpo y liga (más el id como «tag» para no apilar la misma notificación dos veces).
-      const payload = JSON.stringify({ title: n.title, body: n.body, link: n.link, tag: n.id })
+      // Mensaje 125: con las palabras del giro, menos lo que escribió una persona (avisos, chat y novedades).
+      const payload = JSON.stringify({ title: n.kind === 'aviso' ? n.title : enGiro(n.title), body: n.kind === 'entrada' || n.kind === 'salida' ? enGiro(n.body) : n.body, link: n.link, tag: n.id })
       return subs.map((s) => async () => {
         if (muertas.has(String(s.id))) return
         const estado = await enviador.enviar({ endpoint: String(s.endpoint), p256dh: String(s.p256dh), auth: String(s.auth) }, payload)

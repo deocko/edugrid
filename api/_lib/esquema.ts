@@ -919,6 +919,25 @@ end $$`,
       `create policy solo_plataforma on "solicitudes_prueba" for select using (current_setting('edugrid.plataforma', true) = 'si')`,
     ],
   },
+  {
+    version: 28,
+    nombre: 'Progreso por niveles: avances de cada estudiante (avances), con RLS por escuela',
+    sql: [
+      // Mensaje 125. Misma forma que todas las tablas de datos (en una base nueva ya la creó la migración 1). El giro de la
+      // escuela vive en «escuelas».data.giro: las que ya existían no lo tienen y siguen en escolar.
+      `create table if not exists "avances" (
+  school_id text not null references "escuelas" (school_id) on delete cascade,
+  id text not null,
+  orden bigint generated always as identity,
+  data jsonb not null,
+  actualizado timestamptz not null default now(),
+  primary key (school_id, id)
+)`,
+      ...rls('"avances"'),
+      `create index if not exists "avances_escuela_orden" on "avances" (school_id, orden)`,
+      `create index if not exists "avances_estudiante" on "avances" (school_id, (data->>'studentId'))`,
+    ],
+  },
 ]
 
 const CREAR_CONTROL = `create table if not exists "edugrid_migraciones" (

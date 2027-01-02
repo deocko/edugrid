@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { contrasteAlto, suscribirAccesibilidad } from '../lib/accesibilidad'
 import { ApiRepository, apiUrl } from '../data/apiAdapter'
 import { anotarPorCerrar } from '../data/llaveSesion'
@@ -12,11 +12,13 @@ import { apagarAlSalir, EVENTO_RENOVAR, sincronizarPush } from '../lib/push'
 import { userKey } from '../lib/scope'
 import { PRODUCTO_PREDETERMINADO } from '../lib/productos'
 import { bloqueoTotal } from '../lib/campusPrueba'
+import type { muestraDeGiro } from '../lib/giroDemo'
 import { guardarIADemo } from '../lib/iaDemo'
 import { datosDemo, guardarCampusDemo, leerCampusDemo, productoDemo, type SemillaDemo } from '../lib/demoCampus'
 import { cargarSemillaDemo } from '../data/semilla'
 import { StoreContext, type AuditInput, type StoreValue, type ThemeChoice } from './context'
-import { fijarEscuela } from '../lib/traductor'
+import { giroDe, guardarGiroDemo, leerGiroDemo, type Giro } from '../lib/giro'
+import { avisaGiro, fijarEscuela, prepararGiro } from '../lib/traductor'
 
 const SESSION_KEY = 'edugrid.demo.sesion'
 const THEME_KEY = 'edugrid.tema'
@@ -82,9 +84,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   const necesitaDatos = !!session || demoPedida
   const [status, setStatus] = useState<StoreValue['status']>(necesitaDatos ? 'cargando' : 'sin-datos')
   const [error, setError] = useState<string | null>(null)
-  const [db, setDb] = useState<Database | null>(null)
-  // Mensaje 117: con la app en inglés, lo que escribió la escuela se queda como está.
-  fijarEscuela(db)
+  const [db, ponDb] = useState<Database | null>(null)
+  // Mensaje 125: si la escuela no es escolar, primero llega su vocabulario y luego se muestran sus datos.
+  const setDb = useCallback((d: Database | null) => {
+    const espera = prepararGiro(d)
+    if (espera) return espera.then(() => ponDb(d))
+    ponDb(d)
+  }, [])
   const [theme, setThemeState] = useState<ThemeChoice>(readTheme)
   /** Aviso cuando un cambio no se pudo guardar (por ejemplo, sin internet con la base de datos en línea). */
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -113,7 +119,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     guardarSesion(null)
     setCuenta(null)
     setDb(null)
-  }, [])
+  }, [setDb])
 
   // D9: cualquier consulta de cuenta que responda 401 (por ejemplo, le quitaron el rol) cierra la sesión aquí.
   useEffect(() => {
@@ -162,12 +168,14 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         }
         const snap = await datos
         if (!alive) return
+        await prepararGiro(snap)
+        if (!alive) return
         setDb(snap)
         setStatus('listo')
         const entrada = auditarEntrada.current
         auditarEntrada.current = null
         const s = token ? sesionDeCuenta(leerSesionGuardada()) : null
-        if (entrada && s) void writeAudit(s, { action: 'Inició sesión', detail: entrada, kind: 'acceso' }, repo).then(() => repo.snapshot().then((d) => alive && setDb(d)))
+        if (entrada && s) void writeAudit(s, { action: 'Inició sesión', detail: entrada, kind: 'acceso' }, repo).then(() => repo.snapshot().then((d) => (alive ? setDb(d) : undefined)))
       } catch (e) {
         if (!alive) return
         if (e instanceof ErrorApi && e.estado === 401) return salirLocal()
@@ -204,7 +212,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     }
   }, [theme])
 
-  const refresh = useCallback(async () => setDb(await repo.snapshot()), [repo])
+  const refresh = useCallback(async () => setDb(await repo.snapshot()), [repo, setDb])
 
   // Adaptador en línea: datos nuevos que llegan por detrás, guardados que fallaron,
   // sesión que expiró o prueba que terminó.
@@ -218,7 +226,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       if (e.tipo === 'error') setSaveError(e.mensaje)
       void repo.snapshot().then(setDb)
     })
-  }, [repo, token, salirLocal, actualizarCuenta])
+  }, [repo, token, salirLocal, actualizarCuenta, setDb])
 
   // Mensaje 69: al entrar (y cuando el navegador cambia la suscripción) se revisa el push de esta persona en este
   // dispositivo y se renueva si venció. Nunca pide permiso: solo si ya lo había activado aquí.
@@ -260,15 +268,49 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   useEffect(() => {
     if (faltaSemilla) cambiarCampusDemo(true)
   }, [faltaSemilla, cambiarCampusDemo])
-  const dbVisible = useMemo(() => (db && !cuenta ? datosDemo(db, campusDemo, semilla) : db), [db, cuenta, campusDemo, semilla])
+  // Mensaje 125: en la demo el giro cambia solo en este navegador, con categorías, grupos y avances de muestra. Primero se
+  // descarga (vocabulario y muestra) y luego se cambia, para que la pantalla siga a la vista.
+  const [giroDemo, setGiroDemo] = useState<Giro | null>(leerGiroDemo)
+  const [muestraGiro, setMuestraGiro] = useState<typeof muestraDeGiro | null>(null)
+  const cambiarGiroDemo = useCallback(async (g: Giro) => {
+    const nuevo = g.tipo === 'escolar' ? null : g
+    if (nuevo) {
+      try {
+        const [m] = await Promise.all([import('../lib/giroDemo'), prepararGiro({ meta: { giro: nuevo } })])
+        setMuestraGiro(() => m.muestraDeGiro)
+      } catch {
+        // Sin internet: la demo se queda en el giro escolar en vez de esperar para siempre.
+        setGiroDemo(null)
+        setSaveError('No se pudo cambiar el giro de la demo. Revisa tu internet e intenta de nuevo.')
+        return
+      }
+    }
+    guardarGiroDemo(nuevo)
+    setGiroDemo(nuevo)
+  }, [])
+  const faltaMuestraGiro = !cuenta && necesitaDatos && !!giroDemo && !muestraGiro
+  useEffect(() => {
+    if (faltaMuestraGiro && giroDemo) void cambiarGiroDemo(giroDemo)
+  }, [faltaMuestraGiro, giroDemo, cambiarGiroDemo])
+  const dbVisible = useMemo(() => {
+    if (!db || cuenta) return db
+    const demo = datosDemo(db, campusDemo, semilla)
+    return giroDemo && muestraGiro ? muestraGiro(demo, giroDemo) : demo
+  }, [db, cuenta, campusDemo, semilla, giroDemo, muestraGiro])
+  // Mensaje 117: con la app en inglés, lo que escribió la escuela se queda como está. Mensaje 125: y su giro da el vocabulario.
+  fijarEscuela(dbVisible)
+  const giro = giroDe(dbVisible?.meta)
+  const claveGiro = `${giro.tipo}:${giro.subtipo ?? ''}`
+  useLayoutEffect(avisaGiro, [claveGiro])
+  const sesionVisible = useMemo(() => (session && giro.tipo !== 'escolar' ? { ...session, giro: giro.tipo } : session), [session, giro.tipo])
 
   const value = useMemo<StoreValue>(
     () => ({
-      status: faltaSemilla && status === 'listo' ? 'cargando' : status,
+      status: (faltaSemilla || faltaMuestraGiro) && status === 'listo' ? 'cargando' : status,
       error,
       db: dbVisible,
       repo,
-      session,
+      session: sesionVisible,
       esDemo: !cuenta,
       cuenta,
       theme,
@@ -340,6 +382,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         await repo.reset()
         // Mensaje 53: restablecer la demo también apaga el campus (vuelve a «Gestión escolar»).
         cambiarCampusDemo(false)
+        void cambiarGiroDemo({ tipo: 'escolar' })
         guardarIADemo(false)
         await refresh()
       },
@@ -347,10 +390,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       cambiarCampusDemo: (prendido) => {
         if (!cuenta) cambiarCampusDemo(prendido)
       },
+      cambiarGiroDemo: (g) => {
+        if (!cuenta) void cambiarGiroDemo(g)
+      },
     }),
     // `session` se deriva de cuenta y demoSession.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [status, faltaSemilla, error, dbVisible, repo, cuenta, demoSession, sesionDemo, campusDemo, cambiarCampusDemo, theme, refresh, writeAudit, salirLocal, actualizarCuenta, pedirDemo],
+    [status, faltaSemilla, faltaMuestraGiro, cambiarGiroDemo, error, dbVisible, sesionVisible, repo, cuenta, demoSession, sesionDemo, campusDemo, cambiarCampusDemo, theme, refresh, writeAudit, salirLocal, actualizarCuenta, pedirDemo],
   )
 
   return (

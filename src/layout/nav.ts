@@ -2,6 +2,7 @@ import type { IconName } from '../components/Icon'
 import type { Role, Session } from '../data/types'
 import { textosDe, type Textos } from '../lib/idioma'
 import type { EtiquetaMenu, GrupoMenu, RutaMenu, TemaHub } from '../lib/idiomaPanel'
+import { giroPermite } from '../lib/giro'
 import { inicioDe, puedeAbrir, puedeVer } from '../lib/roles'
 import { RUTA_CAMPUS, RUTA_USUARIOS_CAMPUS, rutaPermitida } from '../lib/productos'
 
@@ -38,6 +39,7 @@ const NAV: Record<Role, NavDef[]> = {
     { to: '/admin/familias', icon: 'hijo' },
     { to: '/admin/docentes', icon: 'docente' },
     { to: '/admin/calificaciones', icon: 'calificaciones' },
+    { to: '/admin/progreso', icon: 'historial' },
     { to: '/admin/calendario', icon: 'calendario' },
     { to: '/admin/clases', icon: 'horario' },
     { to: '/admin/aulas', icon: 'aula' },
@@ -56,6 +58,7 @@ const NAV: Record<Role, NavDef[]> = {
     { to: '/docente/chat', icon: 'chat' },
     { to: '/docente/asistencia', icon: 'asistencia' },
     { to: '/docente/calificaciones', icon: 'calificaciones' },
+    { to: '/docente/progreso', icon: 'historial' },
     { to: '/avisos', icon: 'avisos' },
     { to: '/docente/tareas', icon: 'tareas' },
     { to: '/docente/horario', icon: 'horario' },
@@ -63,6 +66,7 @@ const NAV: Record<Role, NavDef[]> = {
   familia: [
     { to: '/familia', icon: 'hijo', end: true },
     { to: RUTA_CAMPUS, icon: 'campus' },
+    { to: '/familia/progreso', icon: 'historial' },
     { to: '/familia/qr', icon: 'qr' },
     { to: '/familia/chat', icon: 'chat' },
     { to: '/avisos', icon: 'avisos' },
@@ -76,6 +80,7 @@ const NAV: Record<Role, NavDef[]> = {
     { to: '/alumno/horario', icon: 'horario' },
     { to: '/alumno/tareas', icon: 'tareas' },
     { to: '/alumno/calificaciones', icon: 'calificaciones' },
+    { to: '/alumno/progreso', icon: 'historial' },
     { to: '/alumno/qr', icon: 'qr' },
     { to: '/alumno/pagos', icon: 'pagos' },
     { to: '/avisos', icon: 'avisos' },
@@ -104,6 +109,7 @@ const ADMIN_SETTINGS: SettingsDef[] = [
   { to: '/admin/familias', icon: 'hijo' },
   { to: '/admin/docentes', icon: 'docente' },
   { to: '/admin/calificaciones', icon: 'calificaciones' },
+  { to: '/admin/progreso', icon: 'historial' },
   { to: '/admin/calendario', icon: 'calendario' },
   { to: '/admin/clases', icon: 'horario' },
   { to: '/admin/aulas', icon: 'aula' },
@@ -131,6 +137,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
     { to: '/perfil', icon: 'persona' },
     { to: '/docente/asistencia', icon: 'asistencia' },
     { to: '/docente/calificaciones', icon: 'calificaciones' },
+    { to: '/docente/progreso', icon: 'historial' },
     { to: '/avisos', icon: 'avisos' },
     { to: '/docente/tareas', icon: 'tareas' },
     { to: '/docente/horario', icon: 'horario' },
@@ -142,6 +149,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
   ],
   familia: [
     { to: '/perfil', icon: 'persona' },
+    { to: '/familia/progreso', icon: 'historial' },
     { to: '/avisos', icon: 'avisos' },
     { to: '/familia/calendario', icon: 'calendario' },
     { to: '/familia/pagos', icon: 'pagos' },
@@ -152,6 +160,7 @@ const MORE_ITEMS: Record<Exclude<Role, 'admin'>, SettingsDef[]> = {
   alumno: [
     { to: '/perfil', icon: 'persona' },
     { to: '/alumno/calificaciones', icon: 'calificaciones' },
+    { to: '/alumno/progreso', icon: 'historial' },
     { to: '/alumno/qr', icon: 'qr' },
     { to: '/alumno/pagos', icon: 'pagos' },
     { to: '/avisos', icon: 'avisos' },
@@ -165,7 +174,7 @@ interface TemaDef {
   id: TemaHub
   rutas: string[]
 }
-type QuienNavega = Pick<Session, 'role' | 'permisos' | 'conCuenta' | 'producto' | 'campusDemo'>
+type QuienNavega = Pick<Session, 'role' | 'permisos' | 'conCuenta' | 'producto' | 'campusDemo' | 'giro'>
 
 const conTarjetas = (who: QuienNavega, ruta: string) => ruta !== RUTA_TARJETAS || !who.conCuenta
 
@@ -175,9 +184,10 @@ const conTarjetas = (who: QuienNavega, ruta: string) => ruta !== RUTA_TARJETAS |
  * - Mensaje 48: el derecho de la escuela (base, campus o ambos) decide si aparece Campus y, con solo campus,
  *   deja únicamente Campus, Usuarios y roles y Configuración/Perfil.
  * - Mensaje 114: «Mis tarjetas» guarda tarjetas de prueba para el pago de demostración: solo en la demo pública.
+ * - Mensaje 125: «Progreso», solo si la escuela no es escolar.
  * - Mensaje 53: en la demo pública, el interruptor «Campus virtual» prendido muestra Campus (producto «ambos»).
  */
-const visible = (who: QuienNavega) => (d: NavDef) => conTarjetas(who, d.to) && (d.to !== RUTA_CAMPUS || !!who.conCuenta || !!who.campusDemo) && rutaPermitida(who.producto, d.to)
+const visible = (who: QuienNavega) => (d: NavDef) => giroPermite(who.giro, d.to) && conTarjetas(who, d.to) && (d.to !== RUTA_CAMPUS || !!who.conCuenta || !!who.campusDemo) && rutaPermitida(who.producto, d.to)
 
 /** E2: ¿el personal con rol tiene alguna sección de configuración? Sin ella, su menú no dice «Configuración». */
 const sinConfiguracion = (who: QuienNavega) => who.role === 'admin' && !!who.permisos && !puedeVer(who.permisos, 'configuracion')
@@ -204,7 +214,7 @@ const TEMAS: Record<Role, TemaDef[]> = {
   admin: [
     CUENTA,
     { id: 'comunidad', rutas: [RUTA_USUARIOS_CAMPUS, '/admin/familias', '/admin/docentes'] },
-    { id: 'academica', rutas: ['/admin/calificaciones', '/admin/calendario', '/admin/clases', '/admin/aulas', '/admin/escuela'] },
+    { id: 'academica', rutas: ['/admin/calificaciones', '/admin/progreso', '/admin/calendario', '/admin/clases', '/admin/aulas', '/admin/escuela'] },
     { id: 'finanzas', rutas: ['/pagos', '/facturacion', '/admin/cobro', '/admin/datos-bancarios', '/admin/suscripcion'] },
     { id: 'controlAcceso', rutas: ['/admin/lugares-qr', '/admin/entradas'] },
     { id: 'sistema', rutas: ['/admin/configuracion', '/admin/permisos', '/admin/respaldo', '/admin/bitacora'] },
@@ -212,15 +222,16 @@ const TEMAS: Record<Role, TemaDef[]> = {
   docente: [
     CUENTA,
     { id: 'jornada', rutas: ['/docente/asistencia', '/docente/horario', '/docente/entradas'] },
-    { id: 'gestion', rutas: ['/docente/calificaciones', '/docente/tareas'] },
+    { id: 'gestion', rutas: ['/docente/calificaciones', '/docente/progreso', '/docente/tareas'] },
     { id: 'comunicacion', rutas: ['/avisos', '/docente/chat', '/docente/novedades'] },
   ],
   familia: [
     CUENTA,
+    { id: 'progreso', rutas: ['/familia/progreso'] },
     { id: 'comunicacionAgenda', rutas: ['/avisos', '/familia/calendario'] },
     { id: 'finanzasFamiliares', rutas: ['/familia/pagos', RUTA_TARJETAS] },
   ],
-  alumno: [CUENTA, { id: 'miEscuela', rutas: ['/alumno/calificaciones', '/alumno/qr', '/alumno/pagos', '/avisos'] }],
+  alumno: [CUENTA, { id: 'miEscuela', rutas: ['/alumno/calificaciones', '/alumno/progreso', '/alumno/qr', '/alumno/pagos', '/avisos'] }],
 }
 
 /** Una sección de la pantalla de tarjetas, con su título. */
@@ -250,10 +261,10 @@ export const hubFor = (who: QuienNavega, tx: TextosPanel = ES) => {
       ajustes: !sin,
       title: sin ? tx.hub.masOpciones : tx.hub.configuracion,
       subtitle: who.permisos ? tx.hub.subRol : tx.hub.subDireccion,
-      items: tarjetas('admin', ADMIN_SETTINGS, tx).filter((i) => puedeAbrir(who.permisos, i.to) && rutaPermitida(who.producto, i.to)),
+      items: tarjetas('admin', ADMIN_SETTINGS, tx).filter((i) => puedeAbrir(who.permisos, i.to) && giroPermite(who.giro, i.to) && rutaPermitida(who.producto, i.to)),
     }
   }
-  return { to: '/mas', label: tx.hub.mas, short: undefined, ajustes: false, title: tx.hub.masOpciones, subtitle: tx.hub.subMas, items: tarjetas(who.role, MORE_ITEMS[who.role], tx).filter((i) => conTarjetas(who, i.to) && rutaPermitida(who.producto, i.to)) }
+  return { to: '/mas', label: tx.hub.mas, short: undefined, ajustes: false, title: tx.hub.masOpciones, subtitle: tx.hub.subMas, items: tarjetas(who.role, MORE_ITEMS[who.role], tx).filter((i) => conTarjetas(who, i.to) && giroPermite(who.giro, i.to) && rutaPermitida(who.producto, i.to)) }
 }
 
 /** Menú del perfil; el personal con rol solo ve los módulos de su rol. */
@@ -295,7 +306,7 @@ const GRUPOS: Record<Role, GrupoDef[]> = {
     { id: 'inicio', icon: 'inicio', rutas: ['/admin'], suelto: true },
     CAMPUS,
     { id: 'comunidad', icon: 'alumnos', rutas: [RUTA_USUARIOS_CAMPUS, '/admin/alumnos', '/admin/familias', '/admin/docentes'], destacado: true },
-    { id: 'academica', icon: 'libro', rutas: ['/admin/escuela', '/admin/clases', '/admin/aulas', '/admin/calificaciones'], destacado: true },
+    { id: 'academica', icon: 'libro', rutas: ['/admin/escuela', '/admin/clases', '/admin/aulas', '/admin/calificaciones', '/admin/progreso'], destacado: true },
     { id: 'comunicacionAgenda', icon: 'avisos', rutas: ['/avisos', '/admin/calendario'] },
     { id: 'finanzas', icon: 'cartera', rutas: ['/pagos', '/facturacion'] },
     { id: 'controlAcceso', icon: 'qr', rutas: ['/admin/entradas'] },
@@ -306,13 +317,14 @@ const GRUPOS: Record<Role, GrupoDef[]> = {
     { id: 'inicio', icon: 'inicio', rutas: ['/docente'], suelto: true },
     CAMPUS,
     { id: 'jornada', icon: 'horario', rutas: ['/docente/horario', '/docente/asistencia', '/docente/entradas'], destacado: true },
-    { id: 'gestion', icon: 'libro', rutas: ['/docente/calificaciones', '/docente/tareas'] },
+    { id: 'gestion', icon: 'libro', rutas: ['/docente/calificaciones', '/docente/progreso', '/docente/tareas'] },
     { id: 'comunicacion', icon: 'chat', rutas: ['/docente/chat', '/avisos'] },
     { id: 'actualizaciones', icon: 'camara', rutas: ['/docente/novedades'] },
   ],
   familia: [
     { id: 'hijos', icon: 'hijo', rutas: ['/familia'], suelto: true },
     CAMPUS,
+    { id: 'progreso', icon: 'historial', rutas: ['/familia/progreso'], suelto: true },
     { id: 'accesoEscolar', icon: 'qr', rutas: ['/familia/qr'], destacado: true },
     { id: 'comunicacionEscolar', icon: 'chat', rutas: ['/familia/chat', '/avisos'] },
     { id: 'agenda', icon: 'calendario', rutas: ['/familia/calendario'] },
@@ -321,7 +333,7 @@ const GRUPOS: Record<Role, GrupoDef[]> = {
   alumno: [
     { id: 'inicio', icon: 'inicio', rutas: ['/alumno'], suelto: true },
     CAMPUS,
-    { id: 'actividades', icon: 'libro', rutas: ['/alumno/horario', '/alumno/tareas', '/alumno/calificaciones'] },
+    { id: 'actividades', icon: 'libro', rutas: ['/alumno/horario', '/alumno/tareas', '/alumno/calificaciones', '/alumno/progreso'] },
     { id: 'comunicacionEscolar', icon: 'avisos', rutas: ['/avisos'] },
     { id: 'identidad', icon: 'qr', rutas: ['/alumno/qr'] },
     { id: 'finanzas', icon: 'cartera', rutas: ['/alumno/pagos'] },

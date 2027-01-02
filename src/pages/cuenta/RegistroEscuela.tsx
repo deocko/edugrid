@@ -9,7 +9,7 @@ import { Button, Field, FilePickButton, Input, Notice } from '../../components/u
 import { ApiRepository, apiUrl } from '../../data/apiAdapter'
 import { cuentaApi, ErrorApi, hayServidor } from '../../data/cuenta'
 import { CONTRASENA_MINIMA, type SesionPublica } from '../../data/cuentaTipos'
-import { datosEscuelaNueva } from '../../data/escuelaNueva'
+import { EDAD, datosEscuelaNueva } from '../../data/escuelaNueva'
 import { direccionDe, errorSubdominio, limpiarSubdominio, MENSAJE_OCUPADO, proponerSubdominio } from '../../data/subdominio'
 import type { Level } from '../../data/types'
 import { formatMoney, plural } from '../../lib/format'
@@ -20,6 +20,9 @@ import { EMAIL_RE } from '../../lib/profile'
 import { tokenRecaptcha, useRecaptcha } from '../../lib/recaptcha'
 import type { PlanPago } from '../../lib/planes'
 import { cotizarProducto, esProducto, incluyeCampus, incluyeGestion, PRODUCTOS, RUTA_CAMPUS, type Producto } from '../../lib/productos'
+import { nombreGiro, type Giro } from '../../lib/giro'
+import { tr } from '../../lib/traductor'
+import { ElegirGiro } from '../../components/ElegirGiro'
 import { LEVELS } from '../../lib/scope'
 import { useStore } from '../../state/context'
 import { AuthLayout, PasswordInput } from './AuthLayout'
@@ -62,7 +65,9 @@ export function RegistroEscuela() {
     const p = params.get('producto')
     return esProducto(p) ? p : 'base'
   })
-  const [escuela, setEscuela] = useState({ nombre: '', niveles: [] as Level[], correoContacto: '' })
+  const [escuela, setEscuela] = useState({ nombre: '', niveles: [] as Level[], correoContacto: '', giro: { tipo: 'escolar' } as Giro })
+  // Mensaje 125: fuera de lo escolar, los niveles se eligen por edad.
+  const escolar = escuela.giro.tipo === 'escolar'
   const [admin, setAdmin] = useState({ nombre: '', correo: '', contrasena: '', confirmacion: '' })
   const [ver, setVer] = useState(false)
   const [tipo, setTipo] = useState<TipoImportacion>('alumnos')
@@ -87,7 +92,7 @@ export function RegistroEscuela() {
 
   // Vista previa contra una escuela vacía con los niveles elegidos (así se revisan grados y correos repetidos).
   const vacia = useMemo(
-    () => datosEscuelaNueva({ id: 'nueva', nombre: escuela.nombre, niveles: escuela.niveles, correoContacto: escuela.correoContacto, admin: { id: 'adm', nombre: admin.nombre, correo: admin.correo }, hoy: new Date() }),
+    () => datosEscuelaNueva({ id: 'nueva', nombre: escuela.nombre, niveles: escuela.niveles, giro: escuela.giro, correoContacto: escuela.correoContacto, admin: { id: 'adm', nombre: admin.nombre, correo: admin.correo }, hoy: new Date() }),
     [escuela, admin.nombre, admin.correo],
   )
   const filas: FilaRevisada[] | null = useMemo(() => (lectura ? revisar(vacia, tipo, lectura) : null), [lectura, vacia, tipo])
@@ -102,7 +107,7 @@ export function RegistroEscuela() {
       if (escuela.nombre.trim().length < 3) return setError(R.errNombreEscuela)
       const errSub = errorSubdominio(limpiarSubdominio(subdominio))
       if (errSub) return setError(errSub)
-      if (escuela.niveles.length === 0) return setError(R.errNivel)
+      if (escuela.niveles.length === 0) return setError(escolar ? R.errNivel : 'Elige al menos un grupo de edad.')
       if (!EMAIL_RE.test(escuela.correoContacto.trim())) return setError(R.errCorreoContacto)
       setOcupado(true)
       try {
@@ -224,8 +229,9 @@ export function RegistroEscuela() {
             </fieldset>
             <Field label={R.nombreEscuela}>{(id) => <Input id={id} value={escuela.nombre} onChange={(e) => setEscuela({ ...escuela, nombre: e.target.value })} autoComplete="organization" />}</Field>
             <CampoSubdominio label={R.direccionEscuela} ayuda={R.ayudaSubdominio} valor={subdominio} onChange={(v) => setSubEditado(v)} onOcupado={subEditado === null ? alOcupado : undefined} />
+            <ElegirGiro valor={escuela.giro} onChange={(giro) => setEscuela({ ...escuela, giro })} />
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold text-heading">{R.niveles}</legend>
+              <legend className="mb-2 text-sm font-semibold text-heading">{escolar ? R.niveles : 'Edades que atiende'}</legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {LEVELS.map((l) => (
                   <label key={l} className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3">
@@ -235,7 +241,7 @@ export function RegistroEscuela() {
                       checked={escuela.niveles.includes(l)}
                       onChange={(e) => setEscuela({ ...escuela, niveles: e.target.checked ? [...escuela.niveles, l] : escuela.niveles.filter((x) => x !== l) })}
                     />
-                    {R.niveles_[l]}
+                    {escolar ? R.niveles_[l] : EDAD[l]}
                   </label>
                 ))}
               </div>
@@ -289,7 +295,8 @@ export function RegistroEscuela() {
           <dl className="grid gap-3 text-sm">
             <div><dt className="text-muted">{R.rEscuela}</dt><dd className="font-semibold text-heading">{escuela.nombre}</dd></div>
             <div><dt className="text-muted">{R.rDireccion}</dt><dd className="font-semibold break-all text-heading">{direccionDe(limpiarSubdominio(subdominio))}</dd></div>
-            <div><dt className="text-muted">{R.rNiveles}</dt><dd className="font-semibold text-heading">{LEVELS.filter((l) => escuela.niveles.includes(l)).map((l) => R.niveles_[l]).join(', ')}</dd></div>
+            <div><dt className="text-muted">Giro</dt><dd className="font-semibold text-heading" data-resumen-giro={escuela.giro.tipo}>{nombreGiro(escuela.giro)}</dd></div>
+            <div><dt className="text-muted">{escolar ? R.rNiveles : 'Edades'}</dt><dd className="font-semibold text-heading">{LEVELS.filter((l) => escuela.niveles.includes(l)).map((l) => (escolar ? R.niveles_[l] : tr(EDAD[l]))).join(', ')}</dd></div>
             <div><dt className="text-muted">{R.rContacto}</dt><dd className="font-semibold break-all text-heading">{escuela.correoContacto}</dd></div>
             <div><dt className="text-muted">{R.rAdministrador}</dt><dd className="font-semibold break-all text-heading">{admin.nombre} · {admin.correo}</dd></div>
             <div><dt className="text-muted">{R.rExcel}</dt><dd className="font-semibold text-heading">{lectura && validas ? R.rParaImportar(plural(validas, R.tipos[tipo][0], R.tipos[tipo][1])) : R.rDespues}</dd></div>

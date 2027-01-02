@@ -23,6 +23,7 @@ export function textosDeLaEscuela(db: Database): ReadonlySet<string> {
   mete(db.courseMaterials, 'title', 'text')
   mete(db.studentUpdates, 'text')
   mete(db.chatMessages, 'text')
+  mete(db.progress, 'note', 'reason')
   s.add(db.meta.school.name)
   return s
 }

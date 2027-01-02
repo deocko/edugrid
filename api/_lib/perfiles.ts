@@ -159,6 +159,8 @@ const ALCANCE: { [K in TableName]: Regla<Tables[K]> } = {
   homeworkSubmissions: (e, a) => a.alumnado.has(e.studentId) || (a.perfil === 'docente' && a.tareas.has(e.homeworkId)),
   checkins: delAlumnado,
   studentUpdates: (u, a) => a.perfil !== 'alumno' && (a.alumnado.has(u.studentId) || (a.perfil === 'docente' && u.teacherId === a.yo)),
+  // Mensaje 125: la familia y el alumnado solo ven lo que la escuela ya validó; cada docente, lo de su alumnado.
+  progress: (p, a) => a.alumnado.has(p.studentId) && (a.perfil === 'docente' || (p.status === 'validado' && { ...p, recordedBy: '', reviewedBy: '' })),
   courses: (c, a) => a.grupos.has(c.groupId) || (a.perfil === 'docente' && c.teacherId === a.yo),
   // Los materiales ya llegan limitados a sus cursos (filtrarCampus).
   courseMaterials: todas,
@@ -467,10 +469,26 @@ const PERMITIDO: Partial<Record<TableName, Permitido>> = {
       return f.kind === 'mensaje' && f.authorId === c.yo && f.authorRole === 'docente' && para?.type === 'grupo' && c.esSuGrupo(para.groupId)
     },
   },
+  progress: {
+    // Siempre «pendiente»: validarlo y publicarlo es de la escuela.
+    alta: async (f, c, previa) => !previa && c.perfil === 'docente' && avanceValido(f) && f.recordedBy === c.clave && f.status === 'pendiente' && (await c.alumno(f.studentId))?.groupId === f.groupId,
+  },
   // Cursos y materiales: quién y qué lo revisa revisarCampus. Aquí, que un alta no reemplace algo que ya existe.
   courses: { alta: (_f, c, previa) => !previa && c.perfil === 'docente', edicion: (_p, _x, c) => c.perfil === 'docente', baja: (_p, c) => c.perfil === 'docente' },
   courseMaterials: { alta: (_f, c, previa) => !previa && c.perfil === 'docente', edicion: (_p, _x, c) => c.perfil === 'docente', baja: (_p, c) => c.perfil === 'docente' },
 }
+
+const CAMPOS_AVANCE = ['id', 'studentId', 'groupId', 'kind', 'name', 'next', 'value', 'note', 'date', 'at', 'recordedBy', 'recordedByName', 'status']
+const corto = (v: unknown, max: number) => esTexto(v) && v.length <= max
+const avanceValido = (f: Fila) =>
+  soloCampos(f, CAMPOS_AVANCE) &&
+  (f.kind === 'nivel' || f.kind === 'habilidad' || f.kind === 'marca') &&
+  corto(f.name, 80) &&
+  f.name !== '' &&
+  (f.next === undefined || corto(f.next, 80)) &&
+  (f.value === undefined || corto(f.value, 40)) &&
+  corto(f.note, 400) &&
+  /^\d{4}-\d{2}-\d{2}$/.test(String(f.date))
 
 const esSuTarea = async (previa: Fila, c: Contexto) => {
   const h = previa as unknown as Homework
