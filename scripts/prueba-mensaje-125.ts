@@ -18,7 +18,7 @@ import type { ResultadoInvitacion, SesionPublica } from '../src/data/cuentaTipos
 import type { Avance, Database } from '../src/data/types'
 import { datosEscuelaNueva } from '../src/data/escuelaNueva'
 import { puedeIr } from '../src/lib/destinos'
-import { GIROS, giroDe, leerGiro, SUBTIPOS, type Giro } from '../src/lib/giro'
+import { giroDe, leerGiro, type Giro } from '../src/lib/giro'
 import { muestraDeGiro } from '../src/lib/giroDemo'
 import { leerTiempo, marcasDeAlumno, nivelDe } from '../src/lib/progreso'
 import { LEVELS } from '../src/lib/scope'
@@ -31,7 +31,8 @@ log('Mensaje 125: giro de la escuela y progreso')
 const semilla = JSON.parse(readFileSync('src/data/seed.json', 'utf8')) as Database
 
 // ───────────── (a) Vocabulario ─────────────
-const giros: Giro[] = GIROS.flatMap((tipo) => [{ tipo }, ...SUBTIPOS[tipo].map((subtipo) => ({ tipo, subtipo }))]).filter((g) => g.tipo !== 'escolar')
+// Los del Mensaje 125, guardados como entonces (sin «v»): el catálogo completo lo revisa prueba-mensaje-126.
+const giros: Giro[] = [{ tipo: 'deporte' }, ...['futbol', 'basquetbol', 'americano', 'natacion'].map((subtipo): Giro => ({ tipo: 'deporte', subtipo })), { tipo: 'idiomas' }, { tipo: 'idiomas', subtipo: 'ingles' }, { tipo: 'talleres' }, { tipo: 'talleres', subtipo: 'taller' }]
 assert.equal(creaVocabulario({ tipo: 'escolar' }), null, 'una escuela escolar no lleva vocabulario: sus textos no pasan por ningún cambio')
 const futbol = creaVocabulario({ tipo: 'deporte', subtipo: 'futbol' })!
 const nado = creaVocabulario({ tipo: 'deporte', subtipo: 'natacion' })!

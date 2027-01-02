@@ -3,7 +3,7 @@
 // descarga el diccionario ni revisa textos. Lo que se guarda (bitácora, conceptos, avisos) siempre queda en español.
 import { useSyncExternalStore } from 'react'
 import type { Database } from '../../data/types'
-import { giroDe } from '../giro'
+import { giroDe, palabrasDelGiro, type Giro } from '../giro'
 import { creaTraductor, type Traduce } from '../ingles/traduce'
 import type { creaVocabulario, Vocabulario } from '../vocabulario'
 import { textosDeLaEscuela } from './escuela'
@@ -23,8 +23,21 @@ let palabras: { de: Database | null; voc: Vocabulario | null } = { de: null, voc
 const vocabulario = (): Vocabulario | null => {
   if (!crea || !base) return null
   // Se rehace con los datos nuevos: lo que la escuela acaba de escribir también se respeta.
-  if (palabras.de !== base) palabras = { de: base, voc: giroDe(base.meta).tipo === 'escolar' ? null : crea(giroDe(base.meta), [...textosDeLaEscuela(base), ...nombresPropios(base)], !GRADO_ESCOLAR.test(base.grades.map((g) => g.name).join('|'))) }
+  if (palabras.de !== base) palabras = { de: base, voc: crea(giroDe(base.meta), [...propiosDelGiro(giroDe(base.meta)), ...textosDeLaEscuela(base), ...nombresPropios(base)], !GRADO_ESCOLAR.test(base.grades.map((g) => g.name).join('|'))) }
   return palabras.voc
+}
+/** Mensaje 126: lo que la institución escribió de su propio giro. */
+const propiosDelGiro = (g: Giro) => [g.nombre ?? '', ...(g.propias ?? [])]
+/** Mensaje 126: nombres del catálogo de giros («Talleres», «Grupos multiedad»): no pasan por las palabras del giro puesto. */
+let delCatalogo: ReadonlySet<string> = new Set()
+export const fijarCatalogo = (textos: readonly string[]) => {
+  delCatalogo = new Set(textos)
+}
+/** Mensaje 126: cómo se diría un texto con otro giro, para verlo antes de guardar. Necesita `prepararGiro` con ese giro. */
+export const enPalabrasDe = (g: Giro, texto: string): string => {
+  const voc = crea?.(g)
+  const t = aIngles()
+  return t ? (voc?.en(t(texto), texto) ?? t(texto)) : (voc?.es(texto) ?? texto)
 }
 /** Los nombres que la escuela puso a sus grados, grupos y materias no cambian aunque digan «Taller» o «Grupo». */
 const nombresPropios = (db: Database) =>
@@ -36,7 +49,7 @@ const conGiro = () => !!vocabulario() && !(typeof location !== 'undefined' && PU
 
 /** Descarga el vocabulario si estos datos lo necesitan. Se espera antes de mostrarlos para que nada cambie de nombre a la vista. */
 export function prepararGiro(db: { meta: { giro?: unknown } } | null): Promise<void> | null {
-  if (crea || giroDe(db?.meta).tipo === 'escolar') return null
+  if (crea || palabrasDelGiro(giroDe(db?.meta)) === 'escolar') return null
   return import('../vocabulario').then((m) => void (crea = m.creaVocabulario)).catch(() => undefined)
 }
 
@@ -57,10 +70,10 @@ const avisa = () => {
 }
 
 const aIngles = (): Traduce | null => (enIngles ? traduce : null)
-const enGiro: Traduce = (texto) => vocabulario()?.es(texto) ?? texto
+const enGiro: Traduce = (texto) => (delCatalogo.has(texto) ? texto : (vocabulario()?.es(texto) ?? texto))
 const enGiroEIngles: Traduce = (texto, piezas) => {
   const t = traduce ? traduce(texto, piezas) : texto
-  return vocabulario()?.en(t, texto) ?? t
+  return delCatalogo.has(texto) ? t : (vocabulario()?.en(t, texto) ?? t)
 }
 /** El traductor en uso (idioma, giro o los dos), o null si los textos se ven como están escritos. */
 export const traductorActivo = (): Traduce | null => (conGiro() ? (aIngles() ? enGiroEIngles : enGiro) : aIngles())

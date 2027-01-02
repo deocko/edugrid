@@ -1,4 +1,4 @@
-// Mensaje 125 — progreso por niveles. Quien enseña registra, la escuela valida y solo entonces lo ven la familia y el alumnado.
+// Mensajes 125 y 126 — progreso por niveles. Quien enseña registra, la escuela valida y solo entonces lo ven la familia y el alumnado.
 import type { Avance, Database, Student } from '../data/types'
 import { giroDe, type Giro } from './giro'
 import { gradeOfGroup, LEVELS } from './scope'
@@ -16,7 +16,7 @@ const HABILIDADES: Record<string, string[]> = {
 const HABILIDADES_DEPORTE = ['Técnica', 'Coordinación', 'Condición física', 'Táctica', 'Juego en equipo']
 
 export type Tipo = Avance['kind']
-/** En deporte el nivel es la categoría (Sub-10, Sub-12…); en natación, idiomas y talleres, una escala fija. */
+/** En deporte el nivel es la categoría (Sub-10, Sub-12…); en natación, idiomas y los demás giros, una escala fija. */
 export const porCategoria = (g: Giro) => g.tipo === 'deporte' && g.subtipo !== 'natacion'
 export const tiposDe = (g: Giro): Tipo[] => (porCategoria(g) ? ['nivel', 'habilidad'] : g.subtipo === 'natacion' ? ['nivel', 'marca'] : ['nivel'])
 export const habilidadesDe = (g: Giro) => (porCategoria(g) ? (HABILIDADES[g.subtipo ?? ''] ?? HABILIDADES_DEPORTE) : [])
@@ -25,7 +25,7 @@ export function escalaDe(db: Database): string[] {
   const g = giroDe(db.meta)
   if (g.subtipo === 'natacion') return NIVELES_NATACION
   if (g.tipo === 'idiomas') return NIVELES_MCER
-  if (g.tipo === 'talleres') return MODULOS
+  if (g.tipo !== 'deporte') return MODULOS
   const orden = [...db.grades].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.order - b.order)
   return [...new Set(orden.map((x) => x.name))]
 }

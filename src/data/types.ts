@@ -646,7 +646,7 @@ export interface Meta {
    * viajan a esas escuelas). Lo agrega solo el GET de /api/datos con producto «campus»; no se guarda en la base.
    */
   cicloCampus?: string
-  /** Mensaje 125: giro de la escuela (escolar, deporte, idiomas o talleres). Sin él es escolar: leerlo con giroDe. */
+  /** Mensaje 125: y 126: giro de la institución, en tres niveles y con modalidades. Sin él es escolar: leerlo con giroDe. */
   giro?: Giro
 }
 

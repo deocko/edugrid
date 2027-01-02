@@ -22,6 +22,7 @@ const ART: [prefix: string, art: HeaderArt][] = [
   ['/admin/datos-bancarios', { icon: 'banco', accent: 'pagos', rubro: 'pagos' }],
   ['/admin/cobro', { icon: 'cartera', accent: 'pagos', rubro: 'pagos' }],
   ['/admin/configuracion', { icon: 'ajustes', accent: 'escudo', rubro: 'sistema' }],
+  ['/admin/giro', { icon: 'estructura', accent: 'libro', rubro: 'sistema' }],
   ['/admin/ajustes', { icon: 'ajustes', accent: 'estructura', rubro: 'sistema' }],
   ['/admin/permisos', { icon: 'escudo', accent: 'rol', rubro: 'sistema' }],
   ['/admin/respaldo', { icon: 'respaldo', accent: 'nube', rubro: 'sistema' }],

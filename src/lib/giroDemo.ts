@@ -1,8 +1,8 @@
 // Mensaje 125 — la demo con otro giro: los mismos alumnos y grupos ficticios con categorías, materias y avances de muestra.
 // Solo cambia lo que se ve en este navegador; no se guarda. Se descarga al elegir un giro que no sea escolar.
-import { EDAD } from '../data/escuelaNueva'
+import { EDAD, MATERIAS_GIRO } from '../data/escuelaNueva'
 import type { Avance, Database, Level } from '../data/types'
-import type { Giro } from './giro'
+import { conGrados, REGLAS, type Giro } from './giro'
 import { DOMINIO, habilidadesDe, MODULOS, NIVELES_MCER, NIVELES_NATACION, porCategoria, PRUEBAS } from './progreso'
 import { LEVELS } from './scope'
 
@@ -12,7 +12,7 @@ const MATERIAS: Record<'futbol' | 'natacion' | 'idiomas' | 'talleres', string[]>
   idiomas: ['Conversación', 'Comprensión auditiva', 'Lectura', 'Escritura', 'Gramática', 'Vocabulario'],
   talleres: ['Técnica', 'Proyecto', 'Materiales', 'Diseño', 'Seguridad', 'Muestra final'],
 }
-const materiasDe = (g: Giro) => MATERIAS[g.tipo === 'deporte' ? (g.subtipo === 'natacion' ? 'natacion' : 'futbol') : g.tipo === 'idiomas' ? 'idiomas' : 'talleres']
+const materiasDe = (g: Giro) => MATERIAS_GIRO[g.tipo] ?? MATERIAS[g.tipo === 'deporte' ? (g.subtipo === 'natacion' ? 'natacion' : 'futbol') : g.tipo === 'idiomas' ? 'idiomas' : 'talleres']
 
 /** Un nombre distinto para cada grado de la demo, en orden. */
 function nombreGrado(g: Giro, n: Level, i: number): string {
@@ -21,6 +21,10 @@ function nombreGrado(g: Giro, n: Level, i: number): string {
 }
 
 export function muestraDeGiro(db: Database, giro: Giro): Database {
+  const propios = new Set((db.progress ?? []).map((a) => a.id))
+  const conAvances = (x: Database): Database => (REGLAS[giro.tipo].progreso ? { ...x, progress: [...(x.progress ?? []), ...avancesDeMuestra(x, giro).filter((a) => !propios.has(a.id))] } : x)
+  // Mensaje 126: los giros con grados escolares (especial, guardería, regularización…) conservan los de la demo.
+  if (conGrados(giro)) return conAvances({ ...db, meta: { ...db.meta, giro } })
   const lista = materiasDe(giro)
   const grades = db.grades.map((x) => ({ ...x, name: nombreGrado(giro, x.level, x.order - 1) }))
   const nivelDeGrado = new Map(grades.map((x) => [x.id, x]))
@@ -39,8 +43,7 @@ export function muestraDeGiro(db: Database, giro: Giro): Database {
     subjects: db.subjects.map((s) => ({ ...s, name: materia.get(s.id) ?? s.name })),
     homework: db.homework.map((h) => (h.courseId ? h : { ...h, title: `Práctica de ${(materia.get(h.subjectId) ?? 'clase').toLowerCase()}`, description: 'Practica 20 minutos en casa y sube una foto o un video corto.' })),
   }
-  const propios = new Set((db.progress ?? []).map((a) => a.id))
-  return { ...mia, progress: [...(db.progress ?? []), ...avancesDeMuestra(mia, giro).filter((a) => !propios.has(a.id))] }
+  return conAvances(mia)
 }
 
 function avancesDeMuestra(db: Database, giro: Giro): Avance[] {

@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router'
 import { Card, EmptyState, Field, PageHeader, Select } from '../../components/ui'
-import { giroDe } from '../../lib/giro'
+import { giroDe, giroPermite } from '../../lib/giro'
 import { escalaDe, nivelDe, porCategoria } from '../../lib/progreso'
 import { groupLabel, studentName, visibleStudents } from '../../lib/scope'
 import { useApp } from '../../state/context'
@@ -24,11 +24,11 @@ export function ProgresoPage() {
   const ir = (clave: 'alumno' | 'grupo', valor: string) => setParams({ [clave]: valor }, { replace: true })
 
   // En una escuela escolar el módulo no existe: no hay menú que llegue aquí y, por dirección directa, se explica.
-  if (giroDe(db.meta).tipo === 'escolar')
+  if (!giroPermite(giroDe(db.meta).tipo, '/admin/progreso'))
     return (
       <>
         <PageHeader title="Progreso" />
-        <EmptyState icon="historial" title="Progreso no está activo">Es para escuelas de deporte, idiomas y talleres. La dirección elige el giro en Configuración → Marca.</EmptyState>
+        <EmptyState icon="historial" title="Progreso no está activo">Es para giros que avanzan por niveles o módulos, como deporte, idiomas o música. La dirección elige el giro en Configuración → Giro.</EmptyState>
       </>
     )
 

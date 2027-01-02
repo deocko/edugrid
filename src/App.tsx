@@ -73,6 +73,7 @@ import {
   StudentHomework,
   StudentSchedule,
   PlataformaPage,
+  GiroInstitucion,
   SchoolSettings,
   FamilyCards,
   AdminCalendar,
@@ -209,6 +210,7 @@ export function App() {
           <Route path="/admin/progreso" element={<RequireRole roles={['admin']}><ProgresoPage /></RequireRole>} />
           <Route path="/admin/calificaciones" element={<RequireRole roles={['admin']}><GradesPage /></RequireRole>} />
           <Route path="/admin/calendario" element={<RequireRole roles={['admin']}><AdminCalendar /></RequireRole>} />
+          <Route path="/admin/giro" element={<RequireRole roles={['admin']}><GiroInstitucion /></RequireRole>} />
           <Route path="/admin/configuracion" element={<RequireRole roles={['admin']}><SchoolSettings /></RequireRole>} />
           <Route path="/admin/lugares-qr" element={<RequireRole roles={['admin']}><CheckinPlaces /></RequireRole>} />
           <Route path="/admin/datos-bancarios" element={<RequireRole roles={['admin']}><BankSettings /></RequireRole>} />

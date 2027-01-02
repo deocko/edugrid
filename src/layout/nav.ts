@@ -125,6 +125,7 @@ const ADMIN_SETTINGS: SettingsDef[] = [
   { to: '/admin/entradas', icon: 'camara' },
   { to: '/admin/suscripcion', icon: 'tarjeta' },
   { to: '/admin/bitacora', icon: 'bitacora' },
+  { to: '/admin/giro', icon: 'estructura' },
   { to: '/privacidad', icon: 'candado' },
 ]
 
@@ -184,7 +185,7 @@ const conTarjetas = (who: QuienNavega, ruta: string) => ruta !== RUTA_TARJETAS |
  * - Mensaje 48: el derecho de la escuela (base, campus o ambos) decide si aparece Campus y, con solo campus,
  *   deja únicamente Campus, Usuarios y roles y Configuración/Perfil.
  * - Mensaje 114: «Mis tarjetas» guarda tarjetas de prueba para el pago de demostración: solo en la demo pública.
- * - Mensaje 125: «Progreso», solo si la escuela no es escolar.
+ * - Mensaje 125: «Progreso», solo si el giro lo lleva.
  * - Mensaje 53: en la demo pública, el interruptor «Campus virtual» prendido muestra Campus (producto «ambos»).
  */
 const visible = (who: QuienNavega) => (d: NavDef) => giroPermite(who.giro, d.to) && conTarjetas(who, d.to) && (d.to !== RUTA_CAMPUS || !!who.conCuenta || !!who.campusDemo) && rutaPermitida(who.producto, d.to)
@@ -217,7 +218,7 @@ const TEMAS: Record<Role, TemaDef[]> = {
     { id: 'academica', rutas: ['/admin/calificaciones', '/admin/progreso', '/admin/calendario', '/admin/clases', '/admin/aulas', '/admin/escuela'] },
     { id: 'finanzas', rutas: ['/pagos', '/facturacion', '/admin/cobro', '/admin/datos-bancarios', '/admin/suscripcion'] },
     { id: 'controlAcceso', rutas: ['/admin/lugares-qr', '/admin/entradas'] },
-    { id: 'sistema', rutas: ['/admin/configuracion', '/admin/permisos', '/admin/respaldo', '/admin/bitacora'] },
+    { id: 'sistema', rutas: ['/admin/configuracion', '/admin/permisos', '/admin/respaldo', '/admin/bitacora', '/admin/giro'] },
   ],
   docente: [
     CUENTA,

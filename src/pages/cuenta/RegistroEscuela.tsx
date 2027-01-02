@@ -20,9 +20,10 @@ import { EMAIL_RE } from '../../lib/profile'
 import { tokenRecaptcha, useRecaptcha } from '../../lib/recaptcha'
 import type { PlanPago } from '../../lib/planes'
 import { cotizarProducto, esProducto, incluyeCampus, incluyeGestion, PRODUCTOS, RUTA_CAMPUS, type Producto } from '../../lib/productos'
-import { nombreGiro, type Giro } from '../../lib/giro'
+import { detalleGiro, partesNombre } from '../../lib/catalogoGiros'
+import { conGrados, type Giro } from '../../lib/giro'
 import { tr } from '../../lib/traductor'
-import { ElegirGiro } from '../../components/ElegirGiro'
+import { GiroGuiado } from '../../components/GiroGuiado'
 import { LEVELS } from '../../lib/scope'
 import { useStore } from '../../state/context'
 import { AuthLayout, PasswordInput } from './AuthLayout'
@@ -52,6 +53,13 @@ function Avance({ paso, R }: { paso: number; R: Textos['registro'] }) {
  * 3 Cargar datos desde Excel (opcional) y 4 Resumen y crear. Al crear, la escuela
  * queda con 30 días de prueba y el administrador entra directo a su tablero.
  */
+const NombreGiro = ({ giro }: { giro: Giro }) => partesNombre(giro).map((p, i) => <span key={p}>{i > 0 && ' · '}{p === giro.nombre ? <span translate="no">{p}</span> : <span>{p}</span>}</span>)
+/** Lo opcional que se eligió, para el resumen. */
+const extrasDe = (g: Giro): [string, string[]][] => {
+  const d = detalleGiro(g)
+  return ([['Giros complementarios', d.complementarios], ['Especialidades', d.especialidades], ['Servicios', d.servicios], ['Modalidades', d.modalidades]] as [string, string[]][]).filter(([, l]) => l.length > 0)
+}
+
 export function RegistroEscuela() {
   const { entrarConCuenta } = useStore()
   const navigate = useNavigate()
@@ -67,7 +75,9 @@ export function RegistroEscuela() {
   })
   const [escuela, setEscuela] = useState({ nombre: '', niveles: [] as Level[], correoContacto: '', giro: { tipo: 'escolar' } as Giro })
   // Mensaje 125: fuera de lo escolar, los niveles se eligen por edad.
-  const escolar = escuela.giro.tipo === 'escolar'
+  const escolar = conGrados(escuela.giro)
+  // Mensaje 126: el giro se elige en cinco pasos, que se abren aquí mismo; sin abrirlos queda Educación escolar.
+  const [eligiendoGiro, setEligiendoGiro] = useState(false)
   const [admin, setAdmin] = useState({ nombre: '', correo: '', contrasena: '', confirmacion: '' })
   const [ver, setVer] = useState(false)
   const [tipo, setTipo] = useState<TipoImportacion>('alumnos')
@@ -104,6 +114,7 @@ export function RegistroEscuela() {
     e.preventDefault()
     setError('')
     if (paso === 0) {
+      if (eligiendoGiro) return setError('Termina de elegir el giro: toca «Usar este giro» en el último paso o «Cerrar».')
       if (escuela.nombre.trim().length < 3) return setError(R.errNombreEscuela)
       const errSub = errorSubdominio(limpiarSubdominio(subdominio))
       if (errSub) return setError(errSub)
@@ -229,7 +240,28 @@ export function RegistroEscuela() {
             </fieldset>
             <Field label={R.nombreEscuela}>{(id) => <Input id={id} value={escuela.nombre} onChange={(e) => setEscuela({ ...escuela, nombre: e.target.value })} autoComplete="organization" />}</Field>
             <CampoSubdominio label={R.direccionEscuela} ayuda={R.ayudaSubdominio} valor={subdominio} onChange={(v) => setSubEditado(v)} onOcupado={subEditado === null ? alOcupado : undefined} />
-            <ElegirGiro valor={escuela.giro} onChange={(giro) => setEscuela({ ...escuela, giro })} />
+            <section className="grid gap-3 rounded-xl border border-line p-4" aria-labelledby="registro-giro" data-registro-giro={escuela.giro.tipo}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 id="registro-giro" className="text-sm font-semibold text-heading">Giro de la institución</h3>
+                  <p className="font-bold text-heading"><NombreGiro giro={escuela.giro} /></p>
+                  <p className="text-xs text-muted">La app usa las palabras de tu giro. Lo puedes cambiar después en Configuración → Giro.</p>
+                </div>
+                <Button variant="secundario" aria-expanded={eligiendoGiro} onClick={() => setEligiendoGiro(!eligiendoGiro)} data-elegir-giro>{eligiendoGiro ? 'Cerrar' : 'Elegir giro'}</Button>
+              </div>
+              {eligiendoGiro && (
+                <GiroGuiado
+                  nueva
+                  inicial={escuela.giro}
+                  guardar="Usar este giro"
+                  onGuardar={(giro) => {
+                    setEscuela({ ...escuela, giro })
+                    setEligiendoGiro(false)
+                  }}
+                  niveles={<p className="text-sm text-muted">Los niveles o edades que atiendes se eligen aquí abajo, en este mismo paso del registro.</p>}
+                />
+              )}
+            </section>
             <fieldset>
               <legend className="mb-2 text-sm font-semibold text-heading">{escolar ? R.niveles : 'Edades que atiende'}</legend>
               <div className="grid gap-2 sm:grid-cols-3">
@@ -295,7 +327,8 @@ export function RegistroEscuela() {
           <dl className="grid gap-3 text-sm">
             <div><dt className="text-muted">{R.rEscuela}</dt><dd className="font-semibold text-heading">{escuela.nombre}</dd></div>
             <div><dt className="text-muted">{R.rDireccion}</dt><dd className="font-semibold break-all text-heading">{direccionDe(limpiarSubdominio(subdominio))}</dd></div>
-            <div><dt className="text-muted">Giro</dt><dd className="font-semibold text-heading" data-resumen-giro={escuela.giro.tipo}>{nombreGiro(escuela.giro)}</dd></div>
+            <div><dt className="text-muted">Giro</dt><dd className="font-semibold text-heading" data-resumen-giro={escuela.giro.tipo}><NombreGiro giro={escuela.giro} /></dd></div>
+            {extrasDe(escuela.giro).map(([que, lista]) => <div key={que}><dt className="text-muted">{que}</dt><dd className="font-semibold text-heading">{lista.map((x, i) => <span key={x}>{i > 0 && ' · '}<span>{x}</span></span>)}</dd></div>)}
             <div><dt className="text-muted">{escolar ? R.rNiveles : 'Edades'}</dt><dd className="font-semibold text-heading">{LEVELS.filter((l) => escuela.niveles.includes(l)).map((l) => (escolar ? R.niveles_[l] : tr(EDAD[l]))).join(', ')}</dd></div>
             <div><dt className="text-muted">{R.rContacto}</dt><dd className="font-semibold break-all text-heading">{escuela.correoContacto}</dd></div>
             <div><dt className="text-muted">{R.rAdministrador}</dt><dd className="font-semibold break-all text-heading">{admin.nombre} · {admin.correo}</dd></div>

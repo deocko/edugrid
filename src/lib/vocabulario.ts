@@ -1,7 +1,7 @@
-// Mensaje 125 — el vocabulario de cada giro. Las pantallas siguen escritas en escolar; con otro giro, cada texto de la
+// Mensajes 125 y 126 — el vocabulario de cada giro. Las pantallas siguen escritas en escolar; con otro giro, cada texto de la
 // interfaz pasa por aquí justo antes de verse (pantalla, PDF, correo y aviso al celular). No toca lo que se guarda.
 // No guarda estado: lo usan el traductor (src/lib/traductor), el servidor (correos y avisos) y las pruebas.
-import type { Giro } from './giro.js'
+import { palabrasDelGiro, type Giro, type Palabras } from './giro.js'
 
 /** [singular, plural] en femenino y masculino. */
 interface Persona {
@@ -25,6 +25,8 @@ interface Lexico {
   personal: string
   /** En deporte «titular» es quien juega de inicio: el grupo va «a cargo» de alguien. */
   responsable?: boolean
+  /** «Docentes» sin más se dice en femenino («educadoras»); «maestra o maestro» sigue nombrando a las dos personas. */
+  profeEnFemenino?: boolean
   en: { persona: string; profe: string; grupo: string; grado: string; materia?: string; nivel?: string }
 }
 
@@ -43,48 +45,59 @@ const EQUIPOS: Lexico = {
   en: { persona: 'player', profe: 'coach', grupo: 'team', grado: 'category', materia: 'discipline' },
 }
 
-export function lexicoDe(g: Giro): Lexico | null {
-  if (g.tipo === 'deporte')
-    return g.subtipo === 'natacion'
-      ? {
-          ...EQUIPOS,
-          persona: persona('nadadora', 'nadadoras', 'nadador', 'nadadores'),
-          profe: INSTRUCTOR,
-          personal: 'equipo de instructores',
-          en: { ...EQUIPOS.en, persona: 'swimmer', profe: 'instructor' },
-        }
-      : EQUIPOS
-  if (g.tipo === 'idiomas')
-    return {
-      persona: ESTUDIANTE,
-      profe: persona('maestra', 'maestras', 'maestro', 'maestros'),
-      grupo: { s: 'nivel', p: 'niveles' },
-      grado: { s: 'etapa', p: 'etapas', femenino: true },
-      nivel: { s: 'programa', p: 'programas' },
-      personal: 'equipo de maestros',
-      en: { persona: 'student', profe: 'teacher', grupo: 'level', grado: 'stage', nivel: 'program' },
-    }
-  if (g.tipo === 'talleres')
-    return {
-      persona: ESTUDIANTE,
-      profe: INSTRUCTOR,
-      grupo: { s: 'taller', p: 'talleres' },
-      grado: { s: 'etapa', p: 'etapas', femenino: true },
-      personal: 'equipo de instructores',
-      en: { persona: 'student', profe: 'instructor', grupo: 'workshop', grado: 'stage' },
-    }
-  return null
+const MAESTRO = persona('maestra', 'maestras', 'maestro', 'maestros')
+const PROFESOR = persona('profesora', 'profesoras', 'profesor', 'profesores')
+const PARTICIPANTE = persona('participante', 'participantes', 'participante', 'participantes')
+const GRUPO: Cosa = { s: 'grupo', p: 'grupos' }
+const GRADO: Cosa = { s: 'grado', p: 'grados' }
+const ETAPA: Cosa = { s: 'etapa', p: 'etapas', femenino: true }
+const CURSO: Cosa = { s: 'curso', p: 'cursos' }
+const ACTIVIDAD: Cosa = { s: 'actividad', p: 'actividades', femenino: true }
+const NIVEL_GRUPO = { grupo: { s: 'nivel', p: 'niveles' }, grado: ETAPA, nivel: { s: 'programa', p: 'programas' } }
+
+/** Un conjunto de palabras por renglón: un giro nuevo reusa uno de estos o agrega el suyo. null: como está escrita la app. */
+const LEXICOS: Record<Palabras, Lexico | null> = {
+  escolar: null,
+  universidad: { persona: ESTUDIANTE, profe: persona('catedrática', 'catedráticas', 'catedrático', 'catedráticos'), grupo: GRUPO, grado: { s: 'semestre', p: 'semestres' }, personal: 'personal académico', en: { persona: 'student', profe: 'professor', grupo: 'group', grado: 'semester' } },
+  guarderia: {
+    persona: persona('niña', 'niñas', 'niño', 'niños'), profe: persona('educadora', 'educadoras', 'educador', 'educadores'), grupo: { s: 'sala', p: 'salas', femenino: true }, grado: ETAPA, materia: ACTIVIDAD, personal: 'equipo de educadoras', profeEnFemenino: true,
+    en: { persona: 'child', profe: 'educator', grupo: 'room', grado: 'stage', materia: 'activity' },
+  },
+  equipos: EQUIPOS,
+  natacion: { ...EQUIPOS, persona: persona('nadadora', 'nadadoras', 'nadador', 'nadadores'), profe: INSTRUCTOR, personal: 'equipo de instructores', en: { ...EQUIPOS.en, persona: 'swimmer', profe: 'instructor' } },
+  deporte: { ...EQUIPOS, persona: persona('deportista', 'deportistas', 'deportista', 'deportistas'), en: { ...EQUIPOS.en, persona: 'athlete' } },
+  idiomas: { persona: ESTUDIANTE, profe: PROFESOR, ...NIVEL_GRUPO, materia: CURSO, personal: 'equipo de profesores', en: { persona: 'student', profe: 'teacher', grupo: 'level', grado: 'stage', materia: 'course', nivel: 'program' } },
+  idiomas125: { persona: ESTUDIANTE, profe: MAESTRO, ...NIVEL_GRUPO, personal: 'equipo de maestros', en: { persona: 'student', profe: 'teacher', grupo: 'level', grado: 'stage', nivel: 'program' } },
+  musica: { persona: persona('alumna', 'alumnas', 'alumno', 'alumnos'), profe: MAESTRO, grupo: GRUPO, grado: ETAPA, materia: { s: 'instrumento', p: 'instrumentos' }, personal: 'equipo de maestros', en: { persona: 'student', profe: 'teacher', grupo: 'group', grado: 'stage', materia: 'instrument' } },
+  artes: { persona: ESTUDIANTE, profe: MAESTRO, grupo: GRUPO, grado: ETAPA, materia: { s: 'disciplina', p: 'disciplinas', femenino: true }, personal: 'equipo de maestros', en: { persona: 'student', profe: 'teacher', grupo: 'group', grado: 'stage', materia: 'discipline' } },
+  talleres: { persona: PARTICIPANTE, profe: INSTRUCTOR, grupo: { s: 'taller', p: 'talleres' }, grado: ETAPA, materia: ACTIVIDAD, personal: 'equipo de instructores', en: { persona: 'participant', profe: 'instructor', grupo: 'workshop', grado: 'stage', materia: 'activity' } },
+  talleres125: { persona: ESTUDIANTE, profe: INSTRUCTOR, grupo: { s: 'taller', p: 'talleres' }, grado: ETAPA, personal: 'equipo de instructores', en: { persona: 'student', profe: 'instructor', grupo: 'workshop', grado: 'stage' } },
+  actividades: { persona: PARTICIPANTE, profe: INSTRUCTOR, grupo: GRUPO, grado: ETAPA, materia: ACTIVIDAD, personal: 'equipo de instructores', en: { persona: 'participant', profe: 'instructor', grupo: 'group', grado: 'stage', materia: 'activity' } },
+  tecnologia: { persona: ESTUDIANTE, profe: INSTRUCTOR, grupo: GRUPO, grado: ETAPA, materia: CURSO, personal: 'equipo de instructores', en: { persona: 'student', profe: 'instructor', grupo: 'group', grado: 'stage', materia: 'course' } },
+  capacitacion: { persona: PARTICIPANTE, profe: INSTRUCTOR, grupo: GRUPO, grado: ETAPA, materia: CURSO, personal: 'equipo de instructores', en: { persona: 'participant', profe: 'instructor', grupo: 'group', grado: 'stage', materia: 'course' } },
+  empresarial: { persona: PARTICIPANTE, profe: persona('facilitadora', 'facilitadoras', 'facilitador', 'facilitadores'), grupo: GRUPO, grado: ETAPA, materia: CURSO, personal: 'equipo de facilitadores', en: { persona: 'participant', profe: 'facilitator', grupo: 'group', grado: 'stage', materia: 'course' } },
+  regularizacion: { persona: ESTUDIANTE, profe: persona('asesora', 'asesoras', 'asesor', 'asesores'), grupo: GRUPO, grado: GRADO, personal: 'equipo de asesores', en: { persona: 'student', profe: 'tutor', grupo: 'group', grado: 'grade' } },
+  alternativa: { persona: ESTUDIANTE, profe: persona('guía', 'guías', 'guía', 'guías'), grupo: { s: 'ambiente', p: 'ambientes' }, grado: ETAPA, personal: 'equipo de guías', en: { persona: 'student', profe: 'guide', grupo: 'environment', grado: 'stage' } },
+  valores: { persona: PARTICIPANTE, profe: persona('formadora', 'formadoras', 'formador', 'formadores'), grupo: GRUPO, grado: ETAPA, materia: { s: 'tema', p: 'temas' }, personal: 'equipo de formadores', en: { persona: 'participant', profe: 'instructor', grupo: 'group', grado: 'stage', materia: 'topic' } },
+  enlinea: { persona: ESTUDIANTE, profe: PROFESOR, grupo: GRUPO, grado: GRADO, materia: CURSO, personal: 'equipo de profesores', en: { persona: 'student', profe: 'teacher', grupo: 'group', grado: 'grade', materia: 'course' } },
 }
+export const lexicoDe = (g: Giro): Lexico | null => LEXICOS[palabrasDelGiro(g)]
 
 const AL_PLURAL: Record<string, string> = { el: 'los', 'del': 'de los', al: 'a los', tu: 'tus', su: 'sus', mi: 'mis', todo: 'todos', este: 'estos', ese: 'esos', nuestro: 'nuestros', un: 'unos' }
 const A_FEMENINO: Record<string, string> = {
   el: 'la', los: 'las', del: 'de la', al: 'a la', un: 'una', unos: 'unas', otro: 'otra', otros: 'otras', este: 'esta', estos: 'estas', ese: 'esa', esos: 'esas',
   todo: 'toda', todos: 'todas', nuevo: 'nueva', nuevos: 'nuevas', primer: 'primera', ningún: 'ninguna', algún: 'alguna', mismo: 'misma', mismos: 'mismas', varios: 'varias', cuántos: 'cuántas', ambos: 'ambas',
+  // Van en medio y no cambian: «todos sus grupos» → «todas sus salas».
+  su: 'su', sus: 'sus', tu: 'tu', tus: 'tus', mis: 'mis',
 }
 /** Lo que puede ir después y concuerda. */
 const ADJETIVO_FEMENINO: Record<string, string> = {
   completo: 'completa', completos: 'completas', activo: 'activa', activos: 'activas', asignado: 'asignada', asignados: 'asignadas', registrado: 'registrada', registrados: 'registradas', creado: 'creada', borrado: 'borrada', vacío: 'vacía', educativo: 'educativa',
+  creados: 'creadas', borrados: 'borradas', actualizado: 'actualizada', actualizados: 'actualizadas', dado: 'dada', dados: 'dadas', separados: 'separadas', tomado: 'tomada', nuevo: 'nueva', nuevos: 'nuevas',
 }
+const alReves = (t: Record<string, string>) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'del' && k !== 'al').map(([m, f]) => [f, m]))
+const A_MASCULINO = { ...alReves(A_FEMENINO), de: 'de', a: 'a' }
+const ADJETIVO_MASCULINO = alReves(ADJETIVO_FEMENINO)
 /** Lo que sigue a «alumnado» y concuerda en singular: «el alumnado inscrito», «el alumnado de 3° A solo consulta». */
 const SIGUE_PLURAL: Record<string, string> = {
   activo: 'activos', inscrito: 'inscritos', vinculado: 'vinculados', ajeno: 'ajenos', nuevo: 'nuevos', registrado: 'registrados', completo: 'completos', asignado: 'asignados', importado: 'importados', total: 'en total',
@@ -98,7 +111,8 @@ const conMayuscula = (modelo: string, s: string) => {
 }
 const pasa = (tabla: Record<string, string>, palabras: string | undefined) => (palabras ?? '').replace(/[\p{L}]+/gu, (p) => (tabla[p.toLowerCase()] ? conMayuscula(p, tabla[p.toLowerCase()]!) : p))
 
-type Regla = [RegExp, (m: string[]) => string | null]
+/** `salvo`: si el texto ya trae esa palabra, la regla no corre («los cursos de sus materias» no es «los cursos de sus cursos»). */
+type Regla = [patron: RegExp, pon: (m: string[]) => string | null, salvo?: RegExp]
 /** Palabra completa: \b no conoce los acentos. */
 const re = (cuerpo: string) => new RegExp(`(?<![\\p{L}\\d_@/.-])(?:${cuerpo})(?![\\p{L}\\d_@]|\\.\\p{L}|/\\p{Ll})`, 'giu')
 const claves = (t: Record<string, string>) => Object.keys(t).sort((a, b) => b.length - a.length).join('|')
@@ -133,11 +147,25 @@ function reglasDePersona(p: Persona, fem: string, masc: string, neutro: string):
   ]
 }
 
+/** «Grupo 3° A creado», «Este grupo no está asignado»: lo corto que cabe entre la cosa y lo que concuerda con ella. */
+const HUECO = '(?: [\\p{L}\\d°º«»{}.-]{1,4}){0,2}?'
+const trasHueco = (t: Record<string, string>) => `((?:${HUECO} (?:${claves(t)}))*)`
+
 function reglasDeCosa(palabra: string, plural: string, c: Cosa): Regla[] {
   const fin = (x: string | undefined) => (x ? c.p : c.s)
   if (!c.femenino) return [[re(`${palabra}(${plural})?`), (m) => fin(m[1])]]
   const antes = claves(A_FEMENINO)
-  return [[re(`((?:(?:${antes}) )*)${palabra}(${plural})?((?: (?:${claves(ADJETIVO_FEMENINO)}))*)`), (m) => `${pasa(A_FEMENINO, m[1])}${fin(m[2])}${pasa(ADJETIVO_FEMENINO, m[3])}`]]
+  return [[re(`((?:(?:${antes}) )*)${palabra}(${plural})?${trasHueco(ADJETIVO_FEMENINO)}`), (m) => `${pasa(A_FEMENINO, m[1])}${fin(m[2])}${pasa(ADJETIVO_FEMENINO, m[3])}`]]
+}
+
+/** «Materia» es femenino: si la palabra del giro es masculina, cambia lo que la acompaña («las materias» → «los cursos»). */
+function reglasDeMateria(c: Cosa): Regla[] {
+  const salvo = new RegExp(`(?<!\\p{L})(?:${c.s}|${c.p})(?!\\p{L})`, 'iu')
+  if (c.femenino) return [[re('materia(s)?'), (m) => (m[1] ? c.p : c.s), salvo]]
+  // Los pronombres que hablan de ella, solo en textos que la nombran.
+  const suelta = new RegExp(`^(?!.*materia)|${salvo.source}`, 'isu')
+  const pronombres = ([['(agréga|asígna|escríbe|cambiar|regístra)la(s)?', (m) => `${m[1]}lo${m[2] ?? ''}`], ['una o varias', () => 'uno o varios']] as [string, Regla[1]][]).map(([a, b]): Regla => [re(a), b, suelta])
+  return [...pronombres, [re(`((?:(?:${claves(A_MASCULINO)}) )*)materia(s)?${trasHueco(ADJETIVO_MASCULINO)}`), (m) => `${pasa(A_MASCULINO, m[1]).replace(/(?<!\p{L})(de|a) el /giu, (_, p: string) => `${p}l `)}${m[2] ? c.p : c.s}${pasa(ADJETIVO_MASCULINO, m[3])}`, salvo]]
 }
 
 function reglasEs(l: Lexico): Regla[] {
@@ -165,28 +193,31 @@ function reglasEs(l: Lexico): Regla[] {
   return [
     ...fijas,
     ...reglasDePersona(l.persona, 'alumna', 'alumno', 'estudiante'),
+    ...(l.profeEnFemenino ? ([[re('regístralos(?= en docentes)'), () => 'regístralas']] as Regla[]) : []),
+    ...(l.profeEnFemenino ? reglasDeCosa('docente', 's', { s: l.profe.f[0], p: l.profe.f[1], femenino: true }).map((x): Regla => [new RegExp(`(?<!(?:^|[^\\p{L}])(?:la|las|una) [oy] (?:el|los|un) )${x[0].source}`, 'giu'), x[1]]) : []),
     ...reglasDePersona(l.profe, 'maestra|profesora', 'maestro|profesor', 'docente'),
+    ...(l.grupo.femenino ? ([[re('(te|se) los(?= asignan?)'), (m) => `${m[1]} las`, /^(?!.*grupo)/isu], [re('créalos(?= con «nuevo grupo| en la pestaña «?grupo)'), () => 'créalas']] as Regla[]) : []),
     ...reglasDeCosa('grupo', 's', l.grupo),
     ...reglasDeCosa('grado', 's', l.grado),
-    ...(l.materia ? ([[re('materia(s)?'), (m) => (m[1] ? l.materia!.p : l.materia!.s)]] as Regla[]) : []),
+    ...(l.materia ? reglasDeMateria(l.materia) : []),
     ...(l.nivel ? reglasDeCosa('nivel', 'es', l.nivel) : []),
   ]
 }
 
-const pluralEn = (s: string) => (s.endsWith('y') ? `${s.slice(0, -1)}ies` : /(ch|s|x)$/.test(s) ? `${s}es` : `${s}s`)
+const pluralEn = (s: string) => (s === 'child' ? 'children' : s.endsWith('y') ? `${s.slice(0, -1)}ies` : /(ch|s|x)$/.test(s) ? `${s}es` : `${s}s`)
 function reglasEn(l: Lexico, conGrado: boolean): Regla[] {
-  const cosa = (ingles: string, sale: string): Regla[] =>
+  const cosa = (ingles: string, sale: string, salvo?: RegExp): Regla[] =>
     ingles === sale ? [] : [[re(`(?:(an?) )?${ingles}(s|’s|s’)?`), (m) => {
-      const w = m[2] === 's' ? pluralEn(sale) : m[2] === 's’' ? `${pluralEn(sale)}’` : sale + (m[2] ?? '')
+      const w = m[2] === 's' ? pluralEn(sale) : m[2] === 's’' ? `${pluralEn(sale)}’`.replace('children’', 'children’s') : sale + (m[2] ?? '')
       return m[1] ? `${/^[aeio]/.test(sale) ? 'an' : 'a'} ${w}` : w
-    }]]
+    }, salvo]]
   return [
     [re('(?:achievement|access|progress) levels?|current level|next level|(?:e-?mail|tax|corporate) groups?|groups? of companies'), () => null],
     ...(l.responsable ? ([[re('homeroom(?: teachers?)?'), () => `head ${l.en.profe}`]] as Regla[]) : []),
     ...cosa('student', l.en.persona),
     ...cosa('teacher', l.en.profe),
     ...cosa('group', l.en.grupo),
-    ...(l.en.materia ? cosa('subject', l.en.materia) : []),
+    ...(l.en.materia ? cosa('subject', l.en.materia, new RegExp(`\\b(?:${l.en.materia}|${pluralEn(l.en.materia)})\\b`, 'i')) : []),
     ...(conGrado ? cosa('grade', l.en.grado) : []),
     ...(l.en.nivel ? cosa('level', l.en.nivel) : []),
   ]
@@ -233,8 +264,8 @@ export function creaVocabulario(g: Giro, propios: Iterable<string> = [], porEdad
         // «Ana Maestro», «Luis Grado»: un apellido. Con «·» o «:» antes ya no es un nombre.
         r = r.replace(/(?<=\p{Lu}\p{Ll}+ )(?:Maestr[oa]|Grado|Alumno|Docente)(?=$|[ ,.·)])/gu, guarda)
         if (porEdades) r = edades(r)
-        for (const [patron, pon] of reglas)
-          r = r.replace(patron, (...a: unknown[]) => {
+        for (const [patron, pon, salvo] of reglas)
+          r = salvo?.test(texto) ? r : r.replace(patron, (...a: unknown[]) => {
             const grupos = a.slice(0, a.findIndex((x) => typeof x === 'number')) as string[]
             const sale = pon(grupos)
             return guarda(sale === null ? grupos[0]! : conMayuscula(grupos[0]!, sale))
