@@ -131,6 +131,7 @@ const RUTAS: [prefijo: string, regla: Regla, exacta?: boolean][] = [
   ['/facturacion/configuracion', 'facturacion'],
   ['/facturacion', 'facturacion'],
   ['/admin/configuracion', 'configuracion'],
+  ['/admin/giro', 'configuracion'],
   ['/admin/lugares-qr', 'configuracion'],
   ['/admin/bitacora', 'bitacora'],
   ['/admin/datos-bancarios', 'soloAdmin'],

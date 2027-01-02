@@ -58,7 +58,7 @@ let pasos = 0
 const ok = (m) => console.log(`✓ M61 e2e ${++pasos}. ${m}`)
 const fallos = []
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r))))))
 
 async function contexto(tema, ancho) {
   const ctx = await browser.newContext({ viewport: { width: ancho, height: ancho === 390 ? 844 : 900 }, deviceScaleFactor: FOTOS ? 2 : 1, reducedMotion: 'reduce', serviceWorkers: 'block' })

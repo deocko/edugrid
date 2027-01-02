@@ -46,9 +46,9 @@ const falla = (m) => {
 const NORMAL = (s) => s.replace(/\s+/g, ' ').trim()
 const rutaDe = (page) => page.evaluate(() => location.hash.slice(1))
 async function lista(page) {
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
   await page.waitForFunction(() => [...document.querySelectorAll('#contenido h1')].some((h) => h.getClientRects().length) || ([...document.querySelectorAll('#contenido p')].some((p) => p.textContent.length > 20) && !document.querySelector('#contenido [role=status] .eg-spin')))
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 }
 const ir = async (page, ruta) => {
   // La pantalla anterior se queda a la vista mientras baja la nueva: se marca, y se espera a que ya no esté.

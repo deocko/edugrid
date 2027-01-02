@@ -111,6 +111,7 @@ import { contandoFallos, ipDe, limiteGeneral, limitesActivos, mismoSecreto, rese
 import { conSesionEnCookie, tokenDe } from './sesionCookie.js'
 import { cambiarContacto, guardarContacto, leerContacto, listarContactos } from './contactos.js'
 import { idValido, revisarValor } from './entradas.js'
+import { validarGiro } from '../../src/lib/catalogoGiros.js'
 
 export interface Entorno {
   /** Conexión a la base (se crea al pedirla para poder avisar si falta DATABASE_URL). */
@@ -182,6 +183,8 @@ function leerCambio(cuerpo: unknown): Cambio {
   if (op === 'meta') {
     if (!esObjeto(cuerpo.cambios)) throw new Invalida('Faltan los cambios.')
     exigirValido(cuerpo.cambios)
+    // Mensaje 126: el giro que se guarda tiene que existir en el catálogo.
+    if (cuerpo.cambios.giro !== undefined && !validarGiro(cuerpo.cambios.giro)) throw new Invalida('El giro no está en el catálogo.')
     return { op, cambios: cuerpo.cambios, quitar: listaDeTexto(cuerpo.quitar) }
   }
   if (!esTabla(cuerpo.tabla)) throw new Invalida('Tabla desconocida.')

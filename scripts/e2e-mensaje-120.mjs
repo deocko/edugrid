@@ -43,7 +43,7 @@ const falla = (m) => {
 }
 let recorridas = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 const rutaDe = (page) => page.evaluate(() => location.hash.slice(1))
 
 async function abrir(rol, tema, { ancho = 390, movimiento = 'reduce' } = {}) {
@@ -324,7 +324,7 @@ async function movimiento(rol) {
     const antes = await pos()
     const [luego, n] = await tira.getByRole('button', { name: nombre }).evaluate(async (b) => {
       b.click()
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      await new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r))))
       const u = b.closest('[data-tira]').querySelector('.tira')
       return [u.scrollLeft, u.getAnimations().length]
     })

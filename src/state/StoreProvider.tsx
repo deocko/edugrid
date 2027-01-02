@@ -17,7 +17,7 @@ import { guardarIADemo } from '../lib/iaDemo'
 import { datosDemo, guardarCampusDemo, leerCampusDemo, productoDemo, type SemillaDemo } from '../lib/demoCampus'
 import { cargarSemillaDemo } from '../data/semilla'
 import { StoreContext, type AuditInput, type StoreValue, type ThemeChoice } from './context'
-import { giroDe, guardarGiroDemo, leerGiroDemo, type Giro } from '../lib/giro'
+import { esDeSiempre, giroDe, guardarGiroDemo, leerGiroDemo, type Giro } from '../lib/giro'
 import { avisaGiro, fijarEscuela, prepararGiro } from '../lib/traductor'
 
 const SESSION_KEY = 'edugrid.demo.sesion'
@@ -273,7 +273,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   const [giroDemo, setGiroDemo] = useState<Giro | null>(leerGiroDemo)
   const [muestraGiro, setMuestraGiro] = useState<typeof muestraDeGiro | null>(null)
   const cambiarGiroDemo = useCallback(async (g: Giro) => {
-    const nuevo = g.tipo === 'escolar' ? null : g
+    const nuevo = esDeSiempre(g) ? null : g
     if (nuevo) {
       try {
         const [m] = await Promise.all([import('../lib/giroDemo'), prepararGiro({ meta: { giro: nuevo } })])
@@ -300,7 +300,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   // Mensaje 117: con la app en inglés, lo que escribió la escuela se queda como está. Mensaje 125: y su giro da el vocabulario.
   fijarEscuela(dbVisible)
   const giro = giroDe(dbVisible?.meta)
-  const claveGiro = `${giro.tipo}:${giro.subtipo ?? ''}`
+  const claveGiro = JSON.stringify(giro)
   useLayoutEffect(avisaGiro, [claveGiro])
   const sesionVisible = useMemo(() => (session && giro.tipo !== 'escolar' ? { ...session, giro: giro.tipo } : session), [session, giro.tipo])
 

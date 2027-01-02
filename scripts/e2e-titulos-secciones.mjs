@@ -34,7 +34,7 @@ const HUB = {
   alumno: ['Mi cuenta', 'Mi escuela'],
 }
 /** Cuántas tarjetas hay en «Configuración» o «Más» de la demo. */
-const TARJETAS = { admin: 21, docente: 11, familia: 7, alumno: 7 }
+const TARJETAS = { admin: 22, docente: 11, familia: 7, alumno: 7 }
 const fallas = new Set()
 const falla = (m) => {
   if (!fallas.has(m)) console.error(`✗ ${m}`)
@@ -42,7 +42,7 @@ const falla = (m) => {
 }
 let revisados = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 
 /** Corre en el navegador: los grupos de tarjetas a la vista que no tienen un título visible justo arriba. */
 const revisar = () => {

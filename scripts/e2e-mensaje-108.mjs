@@ -45,7 +45,7 @@ let pantallas = 0
 let tarjetas = 0
 let iconos = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadro = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadro = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 async function ir(page, ruta) {
   // La marca se va con la pantalla anterior: así no se mide dos veces la misma.
   await page.evaluate((r) => {

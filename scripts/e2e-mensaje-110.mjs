@@ -52,7 +52,7 @@ const falla = (m) => {
 const debe = (que, a, b) => a === b || falla(`${que}: ${a}, se esperaba ${b}`)
 let mediciones = 0
 const browser = await chromium.launch(process.env.QA_CANAL ? { channel: process.env.QA_CANAL } : {})
-const cuadro = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadro = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 
 async function abrir(rol, ancho = 390) {
   const ctx = await browser.newContext({ viewport: { width: ancho, height: 844 }, serviceWorkers: 'block', deviceScaleFactor: FOTOS ? 2 : 1 })

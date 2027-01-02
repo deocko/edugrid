@@ -3,7 +3,7 @@
 //   (a) la interfaz usa las palabras del giro y no queda «alumno», «alumnado» ni «docente» en pantalla ni en nombres accesibles;
 //   (b) «Progreso» está en el menú o en el inicio, abre lo que dice y enseña nivel actual, siguiente e historial;
 //   (c) todo texto contrasta 4.5:1, nada se sale a lo ancho y el botón del chat no tapa el menú de abajo;
-//   (d) se registra, se valida y hasta entonces lo ve la familia; Marca cambia el giro;
+//   (d) se registra, se valida y hasta entonces lo ve la familia; Configuración → Giro lo cambia;
 //   (e) una escuela escolar no cambia: sin «Progreso», con sus palabras de siempre y sin descargar nada del giro.
 // Uso: npm run build && npx vite preview --port 4186 &   QA_URL=http://localhost:4186/edugrid/ npm run prueba:giro
 //   (QA_ROL y QA_GIRO acotan; QA_CANAL=chrome usa el Chrome instalado; QA_FOTOS=1 guarda capturas en qa-output/m125)
@@ -53,7 +53,7 @@ async function ir(page, ruta) {
     location.hash = r
   }, ruta)
   await page.waitForFunction((r) => location.hash.startsWith(`#${r}`) && !!document.querySelector('#contenido:not([data-anterior]) h1') && !document.querySelector('#contenido [role=status] .eg-spin'), ruta)
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 }
 
 /** Corre en el navegador: palabras escolares a la vista o en nombres accesibles, sin contar lo que escribieron las personas. */
@@ -134,7 +134,7 @@ async function perfil(nombre, rol, tema, sencillo) {
     }
     for (const ancho of [768, 1280, 390]) {
       await page.setViewportSize({ width: ancho, height: 844 })
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
       for (const m of await page.evaluate(orden)) falla(`${et} ${ancho} px: ${m}`)
       if (FOTOS && ancho !== 768) await page.screenshot({ path: `qa-output/m125/${et.replace(/[ ,/]+/g, '-')}-${ancho}.png`, fullPage: ancho === 390 })
     }
@@ -211,16 +211,17 @@ async function recorrido(nombre) {
       if (rol === 'familia' && !(await page.locator(`[data-crecimiento="${yo}"]`).count())) continue
       if (!(await page.locator('[data-historial]', { hasText: nota }).count())) falla(`${et}: ${rol} no ve lo que ya se validó`)
     }
-  // Marca: a otro giro y de regreso a Escolar.
+  // Configuración → Giro (Mensaje 126; antes, en Marca): a otro giro y de regreso a Educación escolar.
   await cambiar('admin')
-  await ir(page, '/admin/configuracion')
   for (const [g, hay] of [[nombre === 'talleres' ? 'deporte' : 'talleres', true], ['escolar', false]]) {
-    await page.locator(`[data-giro-escuela] [data-giro-opcion=${g}]`).check()
-    await page.locator('[data-giro-escuela]').getByRole('button', { name: 'Guardar giro' }).click()
-    await page.locator('[data-giro-escuela] [role=status]').waitFor()
+    await ir(page, '/admin/giro')
+    await page.locator(`[data-giro-guiado] [data-opcion=${g}]`).check()
+    await page.locator('[data-giro-guiado] [data-paso="5"]').click()
+    await page.locator('[data-giro-guiado] [data-guardar-giro]').click()
+    await page.locator('#contenido [role=status]', { hasText: 'Listo' }).waitFor()
+    await page.locator(`[data-giro-guiado][data-giro=${g}]`).waitFor()
     await ir(page, '/admin/ajustes')
     if (((await page.locator('#contenido a[href*="/admin/progreso"]').count()) > 0) !== hay) falla(`${et}: con ${g}, «Progreso» ${hay ? 'no aparece' : 'sigue a la vista'}`)
-    await ir(page, '/admin/configuracion')
   }
   await ctx.close()
 }

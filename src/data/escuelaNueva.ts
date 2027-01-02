@@ -1,4 +1,4 @@
-import type { Giro } from '../lib/giro.js'
+import { conGrados, esDeSiempre, type Giro, type TipoGiro } from '../lib/giro.js'
 import { LEVELS } from '../lib/scope.js'
 import type { Database, Level, SubjectColor, TableName } from './types'
 
@@ -29,6 +29,21 @@ export const EDAD: Record<Level, string> = { maternal: 'Primera infancia', kinde
 const CATEGORIAS: Record<Level, string[]> = { maternal: ['Sub-4'], kinder: ['Sub-6'], primaria: ['Sub-8', 'Sub-10', 'Sub-12'], secundaria: ['Sub-14', 'Sub-16'], preparatoria: ['Sub-18'], universidad: ['Primera fuerza'] }
 const TRES: [string, string[]][] = [['1', ['A1', 'A2']], ['2', ['B1', 'B2']], ['3', ['C1', 'C2']]]
 
+/** Mensaje 126: con qué materias arranca cada giro que va por etapas. Son un punto de partida: la escuela las cambia o borra. */
+export const MATERIAS_GIRO: Partial<Record<TipoGiro, string[]>> = {
+  tecnologia: ['Programación', 'Robótica', 'Diseño digital', 'Electrónica', 'Redes y soporte', 'Proyecto'],
+  capacitacion: ['Teoría', 'Práctica', 'Seguridad', 'Herramientas', 'Atención a clientes', 'Proyecto'],
+  bienestar: ['Movilidad', 'Fuerza', 'Resistencia', 'Relajación', 'Postura', 'Nutrición'],
+  artes: ['Dibujo', 'Pintura', 'Escultura', 'Fotografía', 'Grabado', 'Historia del arte'],
+  musica: ['Piano', 'Guitarra', 'Violín', 'Canto', 'Batería y percusiones', 'Instrumentos de viento'],
+  escenicas: ['Danza', 'Teatro', 'Expresión corporal', 'Voz', 'Improvisación', 'Montaje'],
+  religiosa: ['Valores', 'Estudio', 'Convivencia', 'Servicio', 'Reflexión', 'Canto'],
+  ambiental: ['Naturaleza', 'Experimentos', 'Agua y energía', 'Reciclaje', 'Huerto', 'Astronomía'],
+  empresarial: ['Liderazgo', 'Comunicación', 'Trabajo en equipo', 'Seguridad e higiene', 'Ventas', 'Gestión de proyectos'],
+  otros: ['Teoría', 'Práctica', 'Proyecto', 'Seguridad', 'Herramientas', 'Evaluación final'],
+}
+const COLORES: SubjectColor[] = ['azul', 'morado', 'naranja']
+
 /** Los grados de un nivel con sus grupos, y las materias de la escuela, según el giro. */
 export function arranqueDe(giro: Giro | undefined, n: Level): { grados: { name: string; grupos: string[] }[]; materias: [string, SubjectColor][] } {
   switch (giro?.tipo) {
@@ -41,6 +56,8 @@ export function arranqueDe(giro: Giro | undefined, n: Level): { grados: { name: 
     case 'talleres':
       return { grados: TRES.map(([x]) => ({ name: `${EDAD[n]} ${x}`, grupos: ['A'] })), materias: [['Técnica', 'azul'], ['Proyecto', 'naranja'], ['Muestra final', 'morado']] }
     default:
+      if (giro && !conGrados(giro))
+        return { grados: TRES.map(([x]) => ({ name: `${EDAD[n]} ${x}`, grupos: ['A'] })), materias: MATERIAS_GIRO[giro.tipo]!.slice(0, 3).map((m, i) => [m, COLORES[i]!]) }
       return { grados: GRADOS_POR_NIVEL[n].map((name) => ({ name, grupos: ['A'] })), materias: MATERIAS_POR_NIVEL[n] }
   }
 }
@@ -69,7 +86,7 @@ export function datosEscuelaNueva(o: { id: string; nombre: string; niveles: Leve
     // La facturación sigue en modo demo (sin PAC real) hasta configurarla.
     cfdiConfig: { rfcEmisor: '', razonSocial: o.nombre.toUpperCase(), regimenFiscal: '601', codigoPostal: '', serie: 'A', nextFolio: 1, pacProvider: 'demo', demo: true },
     checkinPlaces: ['Puerta principal', 'Salón'],
-    ...(o.giro && o.giro.tipo !== 'escolar' ? { giro: o.giro } : {}),
+    ...(o.giro && !esDeSiempre(o.giro) ? { giro: o.giro } : {}),
   }
   db.staff = [{ id: o.admin.id, name: o.admin.nombre, position: 'Dirección', email: o.admin.correo }]
   db.cycles = [ciclo]

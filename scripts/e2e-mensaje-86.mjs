@@ -50,7 +50,7 @@ const rutaDe = (page) => page.evaluate(() => location.hash.slice(1))
 
 async function lista(page) {
   await page.waitForFunction(() => document.querySelector('#contenido h1, #contenido [data-pantalla-lista], [data-no-encontrada] h1') || [...document.querySelectorAll('#contenido p')].some((p) => /No encontramos|No tienes/.test(p.textContent)), null, { timeout: 8000 })
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 }
 
 /** Revisión de una pantalla ya abierta (corre en el navegador). */
@@ -182,7 +182,7 @@ async function abrirYVolver({ page, et }, origen, selector, destino, { titulo = 
   for (const forma of formas) {
     await tarjeta.scrollIntoViewIfNeeded()
     await page.evaluate((s) => document.querySelector(`#contenido ${s}`).scrollIntoView({ block: 'center' }), selector)
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
     const antes = await page.evaluate(() => scrollY)
     const ruta = await rutaDe(page)
     const texto = await tarjeta.evaluate((a) => (a.closest('.tarjeta-tocable') ?? a).innerText)

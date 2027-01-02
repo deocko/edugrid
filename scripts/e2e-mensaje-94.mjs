@@ -78,7 +78,7 @@ async function recorrido(role, ancho, tema) {
     await page.waitForFunction(() => !!document.querySelector('#contenido:not([data-anterior])'))
     await page.waitForFunction((x) => location.hash === `#${x}`, r)
     // Dos cuadros: el marco cambia de pantalla antes de buscar su título.
-    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))))
+    await page.evaluate(() => new Promise((ok) => (setTimeout(ok, 3000), requestAnimationFrame(() => requestAnimationFrame(ok)))))
     await lista()
   }
   try {

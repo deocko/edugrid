@@ -41,7 +41,7 @@ const falla = (m) => {
   if (!fallas.has(m)) console.error(`✗ ${m}`)
   fallas.add(m)
 }
-const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))))
+const cuadros = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r))))))
 /** Marca la pantalla que se va y espera a que ya no esté, para no medir la anterior. */
 const cambiar = async (page, ruta, accion) => {
   await page.evaluate(() => (document.querySelector('#contenido').dataset.anterior = ''))

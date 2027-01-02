@@ -22,11 +22,13 @@ EDUGRID es una plataforma web de gestión escolar para escuelas en México, púb
 | **Pay** | Administración y familias | Conceptos (inscripción, colegiatura, otros), cargos por alumno, colegiatura masiva del mes, registro de pagos (efectivo, transferencia, tarjeta; solo registro), adeudos, estado de cuenta y recordatorios. |
 | **CFDI** | Administración | Facturas CFDI 4.0 en **modo demo** (XML + PDF con marca DEMO), cancelación con motivo, configuración del emisor y adaptador PAC listo para conectar un PAC real. |
 
-## Giro de la escuela y progreso (Mensaje 125)
+## Giro de la institución y progreso (Mensajes 125 y 126)
 
-- Cada escuela elige su giro al registrarse: Escolar, Deporte, Idiomas o Talleres, con especialidad opcional. Se cambia en Configuración → Marca y queda en la bitácora. Sin giro guardado, la escuela es Escolar y nada cambia.
+- Tres niveles: un giro principal (obligatorio), giros complementarios y especialidades y servicios. La modalidad (presencial, en línea…) y el nivel educativo van aparte. Se elige al registrarse y se cambia en Configuración → Giro, con bitácora. Sin giro guardado, la escuela es de Educación escolar y nada cambia.
+- Todo vive en `escuelas.data.giro` (sin migración). `src/lib/giro.ts` tiene las reglas de cada categoría; `src/lib/catalogoGiros.ts`, los nombres, subgiros y especialidades. Para agregar un giro: su renglón en `REGLAS` y su ficha en `CATALOGO`, con su inglés. Las claves ya publicadas no se renombran ni se quitan.
+- Los giros guardados en el Mensaje 125 no llevan `v: 2` y conservan sus palabras hasta que la institución pida las nuevas.
 - Las pantallas se escriben una sola vez, en escolar. `src/lib/vocabulario.ts` cambia las palabras (grupo → equipo, docente → entrenador) justo antes de verse en pantalla, PDF, correo y aviso al celular. Lo que escribió la escuela no cambia.
-- «Progreso» existe solo fuera de lo escolar: quien enseña registra, la escuela valida y hasta entonces lo ven la familia y el alumnado. Se guarda en la tabla `avances`, con RLS por escuela.
+- «Progreso» existe solo en los giros que avanzan por niveles o módulos: quien enseña registra, la escuela valida y hasta entonces lo ven la familia y el alumnado. Se guarda en la tabla `avances`, con RLS por escuela.
 - En la demo, el giro se cambia en Configuración, en «Más» o en el perfil, y solo vale en ese navegador.
 
 ## Comunicación escuela-familia

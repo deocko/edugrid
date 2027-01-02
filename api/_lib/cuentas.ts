@@ -8,7 +8,7 @@ import { TERMINOS_VERSION } from '../../src/lib/legal.js'
 import { NOMBRES_TABLAS, tablaSql } from './tablas.js'
 import { mensajeConLiga, type AdaptadorCorreo, type ResultadoEnvio } from './correo.js'
 import { palabrasDeEscuela, type EnGiro } from './giro.js'
-import { leerGiro } from '../../src/lib/giro.js'
+import { validarGiro } from '../../src/lib/catalogoGiros.js'
 import type { Cupo, Reserva } from './limites.js'
 import { datosEscuelaNueva } from '../../src/data/escuelaNueva.js'
 import {
@@ -384,8 +384,8 @@ export function leerRegistro(cuerpo: unknown): DatosRegistro {
   if (subdominio && errorSubdominio(subdominio)) throw new ErrorCuenta(400, errorSubdominio(subdominio))
   // Mensaje 23: sin la casilla de términos marcada no se crea nada.
   if (c.aceptaTerminos !== true) throw new ErrorCuenta(400, MENSAJE_SIN_TERMINOS)
-  const giro = c.escuela?.giro === undefined ? null : leerGiro(c.escuela.giro)
-  if (c.escuela?.giro !== undefined && !giro) throw new ErrorCuenta(400, 'Elige el giro de la escuela: escolar, deporte, idiomas o talleres.')
+  const giro = c.escuela?.giro === undefined ? null : validarGiro(c.escuela.giro)
+  if (c.escuela?.giro !== undefined && !giro) throw new ErrorCuenta(400, 'Elige el giro de la institución en el catálogo.')
   if (c.producto !== undefined && !esProducto(c.producto)) throw new ErrorCuenta(400, 'Elige qué quieres contratar: gestión escolar, gestión + campus o solo campus virtual.')
   return { ...(esProducto(c.producto) ? { producto: c.producto } : {}), escuela: { nombre, niveles: [...new Set(niveles)], correoContacto, ...(subdominio ? { subdominio } : {}), ...(giro ? { giro } : {}) }, admin: { nombre: adminNombre, correo: adminCorreo, contrasena: validarContrasena(c.admin?.contrasena) }, aceptaTerminos: true }
 }

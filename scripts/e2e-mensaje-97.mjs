@@ -94,7 +94,7 @@ const botones = () => {
   })
 }
 
-const cuadros = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+const cuadros = (page) => page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
 
 /** Cambia la configuración guardada de la escuela y vuelve a cargar. */
 async function conMeta(page, meta) {
@@ -198,11 +198,11 @@ async function revisar(role, tema, ancho, meta, nombre = '') {
       else await page.evaluate((r) => (location.hash = r), to)
       await page.waitForFunction((r) => location.hash.startsWith(`#${r}`), to)
       // Primero se quita la pantalla anterior y luego llega la nueva (cada una se descarga al abrirla).
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
       await page.locator('#contenido h1').first().waitFor()
       // El cursor fuera de la barra: se mide el color en reposo, no el de «al pasar».
       await page.mouse.move(5, 300)
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      await page.evaluate(() => new Promise((r) => (setTimeout(r, 3000), requestAnimationFrame(() => requestAnimationFrame(r)))))
       vistas++
       const bs = await cuidar(page, et, to, enBarra.includes(to) ? to : null, false)
       const inactivo = bs.find((b) => !b.activo)
