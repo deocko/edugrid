@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { FueraDePila } from '../../components/Cabeza'
 import { IconoCaja } from '../../components/Icon'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Notice, PageHeader, Select } from '../../components/ui'
@@ -38,9 +39,9 @@ export function Rooms() {
             <Pieza key={r.id} id={r.id} titulo={r.name} icono="aula" tono="seccion" dato={over ? <Badge tone="peligro">Sobrecupo</Badge> : gs.length ? <Badge tone="exito">Ocupada</Badge> : <Badge>Libre</Badge>}>
             <Card as="article">
               <div className="flex items-start gap-3">
-                <IconoCaja name="aula" size={30} medida="size-12" />
+                <FueraDePila><IconoCaja name="aula" size={30} medida="size-12" /></FueraDePila>
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-bold text-heading">{r.name}</h2>
+                  <FueraDePila><h2 className="font-bold text-heading">{r.name}</h2></FueraDePila>
                   <p className="text-sm text-muted">{KIND[r.kind]} · {r.floor} · cupo {r.capacity}</p>
                 </div>
                 {over ? <Badge tone="peligro">Sobrecupo</Badge> : gs.length ? <Badge tone="exito">Ocupada</Badge> : <Badge>Libre</Badge>}

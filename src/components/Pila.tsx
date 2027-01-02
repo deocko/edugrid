@@ -5,12 +5,14 @@ import { estaEnBarra } from '../layout/nav'
 import { appearanceOf } from '../lib/appearance'
 import { brandingOf } from '../lib/branding'
 import { ColoresGrupo, coloresDeGrupo, ColorPieza, SIN_REPETIR } from '../lib/coloresGrupo'
+import { EnPila } from '../lib/enPila'
 import { useVista } from '../lib/modoSencillo'
 import { abreDe, alFrente, columnasDe, controlesDe, recientesDe, recordarFrente, repartir, repartirTiras, sinMovimiento, useAcomodo, usePuntero, useSoloInforman, type Abre, type Acomodo, type Tarjeta } from '../lib/pestanas'
 import { userKey } from '../lib/scope'
 import { useApp } from '../state/context'
 import { AccesosRapidos, TarjetaAcceso } from './AccesosRapidos'
-import { IconoCaja, type IconName } from './Icon'
+import { Renglon } from './Cabeza'
+import type { IconName } from './Icon'
 import { Tira } from './Tira'
 import { Card, Stat } from './ui'
 import './Pila.css'
@@ -117,6 +119,8 @@ const columnasPara = (e: HTMLElement) => {
  * Mensaje 119: la primera activación de una tarjeta de atrás (dedo, cursor, teclado o lector de pantalla) solo la trae al
  * frente y lo anuncia; ya al frente, la tarjeta y sus botones abren lo de siempre. Todas siguen en la página y en su orden.
  *
+ * Mensaje 122: la pestaña y la tarjeta al frente llevan arriba el mismo ícono y título, en el mismo lugar (Cabeza.tsx).
+ *
  * Mensaje 120: la escuela elige la vista. «Deslizables» las pone en un carrusel (Tira.tsx) y «Mixta» combina las dos.
  */
 export function Pila({ nombre, className = '', children }: { nombre: string; className?: string; children: ReactNode }) {
@@ -207,18 +211,27 @@ function esperarSegundoToque(li: Element, x: number, y: number) {
   window.addEventListener('click', segundo, true)
 }
 
+/**
+ * Dónde se ve el ícono de la cabeza de una tarjeta, asomada o al frente, y cuánto mide la tarjeta. El cursor levanta unos
+ * pixeles la pestaña o la tarjeta: con el lugar del ícono, el movimiento arranca justo ahí y el título no brinca.
+ */
+const lugarDe = (li: Element) => ({
+  top: ((li.querySelector(':scope > [data-pestana]') ?? li).querySelector('.caja-icono') ?? li).getBoundingClientRect().top,
+  height: li.getBoundingClientRect().height,
+})
+
 /** Una pila. La del frente se dibuja al final (encima de todas); en la página, el orden no cambia. */
 function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes: string[]; alTraer: (id: string, abre: Abre) => void }) {
   const lista = useRef<HTMLUListElement>(null)
   const { conPuntero, alPresionar } = usePuntero()
   const soloInforma = useSoloInforman(lista, tarjetas)
-  const antes = useRef<{ alturas: Map<Element, DOMRect>; mostrar: boolean } | null>(null)
+  const antes = useRef<{ alturas: Map<Element, { top: number; height: number }>; mostrar: boolean } | null>(null)
   const frente = alFrente(tarjetas.map((t) => t.id), recientes)
 
   const traer = (id: string, li: Element) => {
     if (id === frente || !lista.current) return
     const abre = abreDe(li)
-    antes.current = { alturas: new Map([...lista.current.children].map((li) => [li, li.getBoundingClientRect()])), mostrar: true }
+    antes.current = { alturas: new Map([...lista.current.children].map((e) => [e, lugarDe(e)])), mostrar: true }
     alTraer(id, abre)
   }
 
@@ -230,7 +243,7 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
     const quieto = sinMovimiento()
     for (const li of quieto ? [] : lista.current.children) {
       const a = previo.alturas.get(li)
-      const b = li.getBoundingClientRect()
+      const b = lugarDe(li)
       if (!a) continue
       const dy = a.top - b.top
       const sube = li.hasAttribute('data-frente')
@@ -301,7 +314,9 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
             data-detras={detras ? '' : undefined}
             {...t.datos}
           >
-            <div className="pila-cuerpo">{t.nodo}</div>
+            <EnPila.Provider value={t}>
+              <div className="pila-cuerpo">{t.nodo}</div>
+            </EnPila.Provider>
             {detras && <Pestana tarjeta={t} />}
           </li>
         )
@@ -311,13 +326,11 @@ function Mazo({ tarjetas, recientes, alTraer }: { tarjetas: Tarjeta[]; recientes
 }
 
 /** Lo que se asoma de una tarjeta de atrás. Repite su título y su cifra, así que el lector de pantalla se la salta. */
-function Pestana({ tarjeta: { id, titulo, icono, dato } }: { tarjeta: Tarjeta }) {
-  const color = useContext(ColoresGrupo)?.get(id) ?? ''
+function Pestana({ tarjeta }: { tarjeta: Tarjeta }) {
+  const color = useContext(ColoresGrupo)?.get(tarjeta.id) ?? ''
   return (
     <span aria-hidden="true" className={`pestana pointer-events-none relative flex items-center gap-3 ${color}`} data-pestana>
-      <IconoCaja tipo="clara" name={icono} size={22} medida="size-8" />
-      <span className={`pestana-titulo min-w-0 flex-1 leading-tight font-extrabold tracking-tight ${titulo.length > 32 ? 'text-sm' : 'text-base text-balance'}`}>{titulo}</span>
-      {dato !== undefined && <span className="pestana-dato shrink-0 text-right text-lg leading-tight font-extrabold tracking-tight tabular-nums">{dato}</span>}
+      <Renglon tarjeta={tarjeta} clase="pestana" />
     </span>
   )
 }

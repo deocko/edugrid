@@ -131,8 +131,15 @@ const revisar = (minimo) => {
   return { malos: [...new Set(malos)], n, pilas: pilas.length }
 }
 /** Lo que ofrece la pantalla, sin repetir ni contar lo oculto. */
-const ofrece = () =>
-  [...document.querySelectorAll('#contenido :is(a[href], button)')].filter((e) => e.getClientRects().length).map((e) => `${e.getAttribute('href') ?? 'botón'} ${(e.getAttribute('aria-label') ?? e.textContent).replace(/\s+/g, ' ').trim()}`).sort()
+const ofrece = () => {
+  // Lo mismo que oye el lector de pantalla: ni iniciales ni la cifra que la cabeza de la tarjeta repite sin mostrarla (Mensaje 122).
+  const seOye = (e) => {
+    const c = e.cloneNode(true)
+    for (const x of c.querySelectorAll('[aria-hidden="true"]')) x.remove()
+    return c.textContent
+  }
+  return [...document.querySelectorAll('#contenido :is(a[href], button)')].filter((e) => e.getClientRects().length).map((e) => `${e.getAttribute('href') ?? 'botón'} ${(e.getAttribute('aria-label') ?? seOye(e)).replace(/\s+/g, ' ').trim()}`).sort()
+}
 
 async function perfil(rol, tema, sencillo) {
   const et = `${rol} ${tema} ${sencillo ? 'sencillo' : 'completa'}`

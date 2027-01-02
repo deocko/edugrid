@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router'
 import { artFor, rubroDe } from '../layout/headerArt'
 import { useColorGrupo } from '../lib/coloresGrupo'
 import { appearanceOf } from '../lib/appearance'
+import { useEnPila } from '../lib/enPila'
+import { Cabeza, ConEsquina, PieDePila } from './Cabeza'
 import { HeaderArt } from './HeaderArt'
 import { Icon, IconoCaja, IconoGigante, type IconName } from './Icon'
 import type { Session } from '../data/types'
@@ -78,11 +80,24 @@ function useTarjetas() {
 
 /** Mensaje 108, «Mosaico»: tarjeta de contenido. Es una pieza del color de la sección con el título grande, y su contenido va en
  * un panel claro. `seccion`: la ruta de la que habla, si no es la de la pantalla; pone su color y su ícono enorme.
- * Mensaje 121: en un grupo manda el color que le tocó ahí; sin título, ese color es el marco del panel (`clasePanel` lo ajusta). */
-export function Card({ children, className = '', clasePanel = '', title, action, seccion, as: As = 'section' }: { children: ReactNode; className?: string; clasePanel?: string; title?: ReactNode; action?: ReactNode; seccion?: string; as?: 'section' | 'div' | 'article' }) {
+ * Mensaje 121: en un grupo manda el color que le tocó ahí; sin título, ese color es el marco del panel (`clasePanel` lo ajusta).
+ * Mensaje 122: en una pila lleva la cabeza de su pestaña; `titular` es su título con enlace, cuando abre algo. */
+export function Card({ children, className = '', clasePanel = '', title, titular, action, seccion, as: As = 'section' }: { children: ReactNode; className?: string; clasePanel?: string; title?: ReactNode; titular?: ReactNode; action?: ReactNode; seccion?: string; as?: 'section' | 'div' | 'article' }) {
   const deSeccion = useTarjetas() === 'seccion' && seccion ? rubroDe(seccion) : ''
   const deGrupo = useColorGrupo(`tarjeta:${typeof title === 'string' ? title : ''}`)
   const propio = deGrupo ?? deSeccion
+  const enPila = useEnPila()
+  if (enPila)
+    return (
+      <As className={`${propio} ${title || action ? '' : 'marco'} mosaico sombra-tarjeta flex min-w-0 flex-col ${className}`} data-tarjeta-contenido>
+        <div className="banda">
+          <Cabeza as="h2">{titular}</Cabeza>
+          {action}
+        </div>
+        <div className={`panel min-w-0 flex-1 ${clasePanel}`}>{children}</div>
+        <PieDePila />
+      </As>
+    )
   if (!title && !action && deGrupo)
     return (
       <As className={`${deGrupo} marco mosaico sombra-tarjeta flex min-w-0 flex-col ${className}`} data-tarjeta-contenido>
@@ -304,9 +319,10 @@ export function Stat({
   // El dato manda: entre más corto, más grande. Una cantidad de dinero cabe completa desde 360 px.
   const largo = typeof value === 'string' || typeof value === 'number' ? String(value).length : 12
   const medida = largo <= 4 ? 'text-[2.625rem] sm:text-5xl' : largo <= 7 || ancha ? 'text-3xl sm:text-4xl amplio:text-[1.375rem] ancho:text-3xl' : 'text-lg min-[400px]:text-xl sm:text-2xl'
+  const enPila = useEnPila()
   const cifra = (
     <>
-      <span className="block text-sm leading-5 font-bold text-heading">{label}</span>
+      {!enPila && <span className="block text-sm leading-5 font-bold text-heading">{label}</span>}
       <span className={`mt-1 block leading-none font-extrabold tracking-tight tabular-nums break-words text-heading ${medida}`}>{value}</span>
       {pct !== null && (
         <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${label}: ${pct}%`}>
@@ -322,7 +338,17 @@ export function Stat({
       <Icon name="derecha" size={14} className="transition group-hover:translate-x-0.5" />
     </span>
   )
-  const body = ancha ? (
+  const body = enPila ? (
+    <>
+      <Cabeza />
+      {largo > 4 && cifra}
+      <ConEsquina tono={urgente}>
+        {largo <= 4 && cifra}
+        {apoyo}
+        <span className="mt-auto block pt-1">{abrir}</span>
+      </ConEsquina>
+    </>
+  ) : ancha ? (
     <span className="flex flex-1 items-end gap-3">
       <span className="flex min-w-0 flex-1 flex-col self-stretch">
         {cifra}

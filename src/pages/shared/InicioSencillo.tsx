@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
+import { Cabeza, ConEsquina, FueraDePila } from '../../components/Cabeza'
 import { IconoGigante } from '../../components/Icon'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { StatList } from '../../components/StatList'
@@ -25,6 +26,8 @@ export function InicioSegunModo({ children }: { children: ReactNode }) {
 
 const BOTON = 'solido sombra-tarjeta tarjeta-viva relative flex h-full min-h-40 w-full flex-col overflow-hidden rounded-[1.75rem] p-4 text-left text-lg leading-tight font-extrabold tracking-tight no-underline max-[375px]:text-base min-[400px]:text-xl'
 
+const SIN_LEER = 'min-w-9 rounded-full bg-[var(--r-on)] px-2 text-center text-lg leading-9 font-bold text-[var(--r)]'
+
 /** Mensaje 88: botones grandes con lo esencial del perfil. Cada uno abre la misma pantalla de la vista completa. */
 function InicioSencillo() {
   const { db, session } = useApp()
@@ -46,14 +49,16 @@ function InicioSencillo() {
     const color = rubroDe(e.to ?? '/grupos')
     const contenido = (
       <>
-        <span>
-          {tx.botones[e.id]}
-          {n > 0 && <span className="sr-only">, {t.panel.sinLeer(n)}</span>}
-        </span>
-        <span aria-hidden="true" className="mt-auto -mr-9 -mb-7 flex items-end justify-between self-stretch pr-2">
-          {n > 0 ? <span className="mb-7 min-w-9 rounded-full bg-[var(--r-on)] px-2 text-center text-lg leading-9 font-bold text-[var(--r)]">{n}</span> : <span />}
-          <IconoGigante name={e.icon} size={96} className="size-24" />
-        </span>
+        <Cabeza />
+        <FueraDePila>{tx.botones[e.id]}</FueraDePila>
+        {n > 0 && <span className="sr-only">, {t.panel.sinLeer(n)}</span>}
+        <ConEsquina>{n > 0 && <span aria-hidden="true" className={`mt-auto ${SIN_LEER}`}>{n}</span>}</ConEsquina>
+        <FueraDePila>
+          <span aria-hidden="true" className="mt-auto -mr-9 -mb-7 flex items-end justify-between self-stretch pr-2">
+            {n > 0 ? <span className={`mb-7 ${SIN_LEER}`}>{n}</span> : <span />}
+            <IconoGigante name={e.icon} size={96} className="size-24" />
+          </span>
+        </FueraDePila>
       </>
     )
     return (

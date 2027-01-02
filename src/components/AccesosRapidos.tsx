@@ -3,8 +3,10 @@ import { Link } from 'react-router'
 import { rubroDe } from '../layout/headerArt'
 import { estaEnBarra } from '../layout/nav'
 import { useColorGrupo } from '../lib/coloresGrupo'
+import { useEnPila } from '../lib/enPila'
 import { useVista } from '../lib/modoSencillo'
 import { useApp } from '../state/context'
+import { Cabeza, ConEsquina } from './Cabeza'
 import { IconoGigante, type IconName } from './Icon'
 
 export interface AccesoRapido {
@@ -50,18 +52,29 @@ export function AccesosRapidos({ titulo, items: todos, grande = false, className
 
 export function TarjetaAcceso({ acceso: it, grande = false }: { acceso: AccesoRapido; grande?: boolean }) {
   const color = useColorGrupo(`acceso:${it.to}`) ?? rubroDe(it.to)
-  const clase = `${color} solido sombra-tarjeta tarjeta-viva group flex h-full overflow-hidden rounded-[1.75rem] p-4 text-left no-underline sm:p-5 ${grande ? 'min-h-44' : 'min-h-28'}`
-  const contenido = (
+  const enPila = useEnPila()
+  const clase = `${color} solido sombra-tarjeta tarjeta-viva group flex h-full overflow-hidden rounded-[1.75rem] p-4 text-left no-underline sm:p-5 ${enPila ? 'flex-col' : ''} ${grande ? 'min-h-44' : 'min-h-28'}`
+  const contador = !!it.contador && it.contador > 0 && (
+    <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--r-on)] px-1.5 text-xs font-bold text-[var(--r)]">
+      <span aria-hidden="true">{it.contador}</span>
+      {it.contadorLabel && <span className="sr-only">{it.contadorLabel}</span>}
+    </span>
+  )
+  const contenido = enPila ? (
+    <>
+      <Cabeza />
+      <ConEsquina>
+        {contador}
+        {it.valor !== undefined && <span className="mt-1 block max-w-full">{it.valor}</span>}
+        {it.description && <span className="mt-1 block text-sm text-muted">{it.description}</span>}
+      </ConEsquina>
+    </>
+  ) : (
     <span className="flex w-full min-w-0 flex-col">
       <span className="min-w-0">
         <span className="flex items-center gap-2 text-lg leading-tight font-extrabold tracking-tight text-heading max-[420px]:text-base max-[375px]:text-[0.9375rem] sencillo:max-[375px]:text-[0.8125rem]">
           <span className="min-w-0">{it.label}</span>
-          {!!it.contador && it.contador > 0 && (
-            <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--r-on)] px-1.5 text-xs font-bold text-[var(--r)]">
-              <span aria-hidden="true">{it.contador}</span>
-              {it.contadorLabel && <span className="sr-only">{it.contadorLabel}</span>}
-            </span>
-          )}
+          {contador}
         </span>
         {it.valor !== undefined && <span className="mt-1 block">{it.valor}</span>}
       </span>

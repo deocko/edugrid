@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { qrMatrix } from '../lib/qr'
+import { qrMatrix } from '../lib/qrMatriz'
 
 /** Código QR en SVG (siempre negro sobre blanco para que cualquier lector lo lea). */
 export function QrCode({ value, size = 240, label }: { value: string; size?: number; label: string }) {

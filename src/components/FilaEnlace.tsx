@@ -31,13 +31,13 @@ export function FilaEnlace({ to, children, className = '', flecha = true, abre }
  * Título que abre el detalle en una tarjeta que además tiene botones: la zona del enlace cubre toda la tarjeta (el
  * contenedor lleva `tarjeta-tocable`) y los botones quedan encima.
  */
-export function TituloEnlace({ to, children, className = '' }: { to: string; children: ReactNode; className?: string }) {
+export function TituloEnlace({ to, children, className = '', flecha = true }: { to: string; children: ReactNode; className?: string; flecha?: boolean }) {
   const { session } = useStore()
   if (!puedeIr(session, to)) return <span className={className}>{children}</span>
   return (
     <Link to={to} className={`enlace-tarjeta text-heading no-underline ${className}`} data-tarjeta={to}>
       {children}
-      <Icon name="derecha" size={16} className="ml-1 inline-block align-[-2px] text-muted" />
+      {flecha && <Icon name="derecha" size={16} className="ml-1 inline-block align-[-2px] text-muted" />}
     </Link>
   )
 }

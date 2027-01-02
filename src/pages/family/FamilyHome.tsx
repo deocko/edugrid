@@ -13,8 +13,10 @@ import { useApp } from '../../state/context'
 import { useDatosAlDia } from '../../state/useAlDia'
 import type { SchoolEvent, Database } from '../../data/types'
 import { ConsentimientoFamilia } from '../../components/ConsentimientoFamilia'
+import { Cabeza, FueraDePila, PieDePila } from '../../components/Cabeza'
 import { Grupo, Pieza, Pila } from '../../components/Pila'
 import { TarjetaHijo } from '../../components/TarjetaHijo'
+import { useEnPila } from '../../lib/enPila'
 import { rubroDeHijo } from '../../lib/rubros'
 import { localeVista } from '../../lib/traductor'
 
@@ -151,25 +153,31 @@ function Fecha({ evento: e, destacada = false }: { evento: SchoolEvent; destacad
 /** Pieza del inicio en el color de su sección: contador grande, título, enlace, ícono enorme y su lista en un panel claro. */
 function HomeCard({ icon, title, count = 0, link, destacado, children }: { icon: IconName; title: string; count?: number; link: { to: string; label: string }; destacado?: ReactNode; children: ReactNode }) {
   const color = useColorGrupo('') ?? rubroDe(link.to)
+  const enPila = useEnPila()
   return (
     <section aria-label={title} className={`${color} mosaico sombra-tarjeta flex h-full flex-col`}>
       <div className="banda">
-        <div className="flex items-center gap-3 overflow-hidden -m-4 p-4 sm:-m-6 sm:p-6">
+        <Cabeza as="h2">{count > 0 && <span className="sr-only">{count} </span>}{title}</Cabeza>
+        <div className={`flex items-center gap-3 ${enPila ? '' : 'overflow-hidden -m-4 p-4 sm:-m-6 sm:p-6'}`}>
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading sm:text-xl">
-              {count > 0 && <span className="mb-1 block text-5xl leading-none tabular-nums">{count} </span>}
-              {title}
-            </h2>
+            {enPila && count > 0 && <p aria-hidden="true" className="mb-1 text-5xl leading-none font-extrabold tracking-tight tabular-nums">{count}</p>}
+            <FueraDePila>
+              <h2 className="text-lg leading-tight font-extrabold tracking-tight text-heading sm:text-xl">
+                {count > 0 && <span className="mb-1 block text-5xl leading-none tabular-nums">{count} </span>}
+                {title}
+              </h2>
+            </FueraDePila>
             <Link to={link.to} className="liga-solida -mb-2 -ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-bold text-link no-underline">
               {link.label}
               <Icon name="derecha" size={16} />
             </Link>
           </div>
-          <IconoGigante name={icon} size={128} className={`-mr-9 ${count > 0 ? '-my-4 size-32' : '-my-8 size-26'}`} />
+          <FueraDePila><IconoGigante name={icon} size={128} className={`-mr-9 ${count > 0 ? '-my-4 size-32' : '-my-8 size-26'}`} /></FueraDePila>
         </div>
         {destacado}
       </div>
       {children && <div className="panel flex-1">{children}</div>}
+      <PieDePila />
     </section>
   )
 }

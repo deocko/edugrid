@@ -85,11 +85,18 @@ async function poner(page, guardado) {
 }
 
 /** Lo que ofrece la pantalla, sin los botones del carrusel. */
-const ofrece = () =>
-  [...document.querySelectorAll('#contenido :is(a[href], button)')]
+const ofrece = () => {
+  // Lo mismo que oye el lector de pantalla: ni iniciales ni la cifra que la cabeza de la tarjeta repite sin mostrarla (Mensaje 122).
+  const seOye = (e) => {
+    const c = e.cloneNode(true)
+    for (const x of c.querySelectorAll('[aria-hidden="true"]')) x.remove()
+    return c.textContent
+  }
+  return [...document.querySelectorAll('#contenido :is(a[href], button)')]
     .filter((e) => e.getClientRects().length && !e.closest('[data-tira-controles]'))
-    .map((e) => `${e.getAttribute('href') ?? 'botón'} ${(e.getAttribute('aria-label') ?? e.textContent).replace(/\s+/g, ' ').trim()}`)
+    .map((e) => `${e.getAttribute('href') ?? 'botón'} ${(e.getAttribute('aria-label') ?? seOye(e)).replace(/\s+/g, ' ').trim()}`)
     .sort()
+}
 
 /** Corre en el navegador: desbordes, menús y chat, y los carruseles a la vista. */
 const revisar = (minimo) => {
@@ -163,7 +170,10 @@ async function carruseles(page, et, ruta) {
       }
       // (c) La del frente abre lo suyo; al volver sigue al frente.
       if (!t.destino) continue
-      await abre(page, t.destino, () => pieza(t.id).locator('.pila-cuerpo a[href^="#"]').first().tap()).catch(() => falla(`${donde}: tocarla al frente no abre ${t.destino}`))
+      const liga = pieza(t.id).locator('.pila-cuerpo a[href^="#"]').first()
+      // Como una persona: si quedó detrás del menú de abajo, primero desplaza la página.
+      await liga.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
+      await abre(page, t.destino, () => liga.tap()).catch(() => falla(`${donde}: tocarla al frente no abre ${t.destino}`))
       await ir(page, ruta)
       if (!(await alFrente(page, t.id))) falla(`${donde}: al volver ya no está al frente`)
       for (const m of await page.evaluate(revisar, 44)) falla(`${donde}, al volver: ${m}`)
