@@ -29,7 +29,7 @@ export function Rooms() {
           Registra los salones y espacios de la escuela con su cupo. Después asigna a cada grupo su aula para ver la ocupación y evitar sobrecupos.
         </EmptyState>
       )}
-      <Pila nombre="aulas">
+      <Pila nombre="aulas" titulo="Aulas y espacios">
       <Grupo className="grid gap-3 sm:grid-cols-2 amplio:grid-cols-3 ancho:grid-cols-4">
         {rooms.map((r) => {
           const gs = groupsIn(r)

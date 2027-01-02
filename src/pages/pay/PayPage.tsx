@@ -130,7 +130,7 @@ function Debts() {
   return (
     <>
       <GrupoDeColores>
-      <Grupo className="piezas mb-4 grid grid-cols-2 gap-3" datos={{ 'data-extra': '' }}>
+      <Grupo titulo="Resumen de cobranza" className="piezas mb-4 grid grid-cols-2 gap-3" datos={{ 'data-extra': '' }}>
         <Stat ancha label="Adeudo vencido" value={formatMoney(total)} icon="alerta" tone="peligro" action="Ver por alumna o alumno" details={<StatList rows={[...rows].sort((a, b) => b.overdue - a.overdue).map((r) => ({ key: r.student.id, label: studentName(r.student), value: formatMoney(r.overdue), to: `/pagos/estado/${r.student.id}` }))} empty="No hay adeudos vencidos." />} />
         <Stat ancha label="Cobrado este mes" value={formatMoney(monthPaid)} hint={`de ${formatMoney(monthExpected)} esperado · ${plural(monthPayments.length, 'pago', 'pagos')}`} icon="pagos" tone="exito" action="Ver pagos" details={<StatList rows={monthPayments.map((p) => ({ key: p.id, label: studentName(db.students.find((s) => s.id === p.studentId)), value: `${formatMoney(p.amount)} · ${formatDate(p.paidAt)}`, to: rutaPago(db, p) }))} empty="Aún no hay pagos este mes." />} />
         <Stat label="Estudiantes con atraso" value={rows.length} hint={`de ${plural(db.students.filter((s) => s.status === 'activo').length, 'estudiante', 'estudiantes')}`} icon="alumnos" tone="aviso" progress={rows.length / Math.max(1, db.students.filter((s) => s.status === 'activo').length)} details={<StatList rows={rows.map((r) => ({ key: r.student.id, label: studentName(r.student), value: groupLabel(db, r.student.groupId), to: `/pagos/estado/${r.student.id}` }))} empty="Todas las familias están al corriente." />} />

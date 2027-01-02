@@ -191,6 +191,8 @@ async function carruseles(page, et, ruta) {
     const r = await pieza(ts[1].id).evaluate((e) => {
       const ul = e.parentElement
       ul.scrollIntoView({ block: 'center', behavior: 'instant' })
+      // Con una tarjeta más alta que la pantalla, al centrarla su orilla de arriba queda detrás del encabezado.
+      if (e.getBoundingClientRect().top < 120) window.scrollBy({ top: e.getBoundingClientRect().top - 200, behavior: 'instant' })
       const q = e.getBoundingClientRect()
       return { x: q.left + Math.min(20, (Math.min(ul.getBoundingClientRect().right, innerWidth) - q.left) / 2), y: q.top + Math.min(30, q.height / 2) }
     })

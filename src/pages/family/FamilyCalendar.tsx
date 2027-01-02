@@ -69,7 +69,7 @@ export function FamilyCalendar() {
       {items.length === 0 ? (
         <EmptyState icon="calendario" title="No hay fechas próximas">Aquí aparecerán los eventos de la escuela, las entregas de tareas y los cierres de trimestre.</EmptyState>
       ) : (
-        <Pila nombre="meses">
+        <Pila nombre="meses" titulo="Próximas fechas">
         <Grupo className="space-y-4">
           {months.map((m) => (
             <Pieza key={m} id={m} titulo={monthTitle(m)} icono="calendario" tono="seccion" dato={items.filter((i) => i.date.startsWith(m)).length}>

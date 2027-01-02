@@ -189,7 +189,12 @@ export function Tira({ tarjetas, desde, total, recientes, etiqueta = 'Tarjetas',
         </span>
         <span className="min-w-0 flex-1 text-sm leading-tight text-muted">
           <span className="block font-bold whitespace-nowrap text-heading tabular-nums" data-tira-posicion>{posicionDe(aqui)}</span>
-          {varias && <span className="block text-xs">{tramo}</span>}
+          {varias && (
+            <span className="block text-xs">
+              {desde > 0 && <span className="block font-semibold">{etiqueta}</span>}
+              <span className="block">{tramo}</span>
+            </span>
+          )}
         </span>
         {boton('Anterior')}
         {boton('Siguiente')}

@@ -40,14 +40,14 @@ export function TeacherHome() {
       <PageHeader title={`Hola, ${session.name.split(' ')[0]}`} subtitle="Esto es lo que tienes para hoy." actions={<><LinkButton to="/docente/entradas" icon="qr">Escanear QR</LinkButton><LinkButton to="/docente/novedades" variant="secundario" icon="camara">Enviar novedad</LinkButton></>} />
       {/* Mensaje 108: lo que falta por hacer hoy va primero y en piezas anchas; después, sus grupos y los accesos. */}
       <Pila nombre="inicio">
-      <Grupo className="piezas grid grid-cols-2 gap-3">
+      <Grupo titulo="Resumen de tus grupos" className="piezas grid grid-cols-2 gap-3">
         <Stat ancha label="Listas de hoy" value={`${takenToday}/${groups.length}`} hint={takenToday === groups.length ? 'Asistencia completa' : 'Grupos con asistencia'} icon="asistencia" tone="exito" progress={groups.length ? takenToday / groups.length : 0} to="/docente/asistencia" action="Pasar lista" />
         <Stat ancha label="Calificaciones abiertas" value={openGrades} hint="2º trimestre · por capturar" icon="calificaciones" tone="aviso" to="/docente/calificaciones" action="Capturar" />
         <Stat label="Mis grupos" seccion="/grupos" value={groups.length} hint="Grupos asignados" icon="alumnos" tone="info" action="Ver grupos" details={<StatList rows={groups.map((g) => ({ key: g.id, label: groupLabel(db, g), value: `${g.homeroomTeacherId === session.personId ? 'Titular · ' : ''}${db.students.filter((s) => s.groupId === g.id && s.status === 'activo').length} estudiantes`, to: rutaGrupo(g.id) }))} />} />
         <Stat label="Alumnado" seccion="/alumnos" value={myStudents.length} hint="Estudiantes activos" icon="hijo" tone="info" action="Ver alumnado" details={<StatList rows={myStudents.map((s) => ({ key: s.id, label: studentName(s), value: groupLabel(db, s.groupId), to: `/alumnos/${s.id}` }))} />} />
       </Grupo>
       <AccesosRapidos
-        className="mt-4"
+        className="mt-6"
         titulo={ac.titulo}
         items={[
           { to: '/docente/horario', icon: 'horario', ...ac.docente.horario },
@@ -56,7 +56,7 @@ export function TeacherHome() {
           { to: '/docente/chat', icon: 'chat', ...ac.docente.mensajes, contador: chatSinLeer, contadorLabel: t.panel.menuUi.mensajesSinLeer(chatSinLeer) },
         ]}
       />
-      <Grupo className="mt-4 grid gap-4 medio:grid-cols-3">
+      <Grupo titulo="Clases, tareas y avisos" className="grid gap-4 medio:grid-cols-3">
         <Card seccion="/docente/horario" title={`Clases del ${DAYS[day]?.toLowerCase()}`} action={classes.length > 0 && <span className="text-sm text-muted">{mine} de {classes.length} las impartes tú</span>} className="medio:col-span-2">
           {classes.length === 0 ? (
             <EmptyState icon="horario" title={`Aún no hay clases registradas para el ${DAYS[day]?.toLowerCase()}`}>Cuando la dirección cargue el horario de tus grupos, aquí verás las clases del día.</EmptyState>
